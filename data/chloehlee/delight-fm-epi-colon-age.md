@@ -2,96 +2,106 @@
 
 ## Resumen
 
-DELIGHT-FM Epi-colon Age es un modelo de regresión de edad desarrollado por chloehlee dentro de la familia DELIGHT-FM, orientada al análisis de expresión génica de célula única. Se trata de un checkpoint específico de tarea construido sobre el modelo fundacional `chloehlee/delight-fm-epi-colon`, que predice la edad de desarrollo de tejido de colon humano a partir de perfiles de expresión génica. La salida del modelo es un único valor escalar que representa log2(PCW) (edad posconcepcional en semanas), convertible a edad lineal mediante `2**predicción`.
+DELIGHT-FM Epi-colon Age es un modelo de regresión de edad biológica a partir de datos de expresión génica de célula única (scRNA-seq) en tejido epitelial de colon humano. Lo publica la autora chloehlee como parte de la familia DELIGHT-FM, y se construye mediante fine-tuning del backbone fundacional chloehlee/delight-fm-epi-colon, al que se le añade una cabeza de regresión ajustada que predice log2(PCW) (edad post-concepción en semanas, en escala logarítmica). El modelo resuelve un problema concreto de biología computacional: estimar la edad del tejido a partir del perfil transcriptómico de una célula y permitir experimentos in silico de perturbación génica o de regulones SCENIC+ para observar cómo cambia la edad predicha.
 
-El modelo emplea una arquitectura de tipo Mamba (tag `geneformer_mamba`) adaptada a datos de célula única, con 20.852.225 parámetros totales y una longitud de contexto de 2048 tokens génicos. Se distribuye en formato safetensors bajo licencia Apache 2.0, con código personalizado que requiere `trust_remote_code=True` en transformers. El repositorio ocupa aproximadamente 0,1 GB y no incluye los datos celulares originales.
+La arquitectura es un transformer híbrido con capas Mamba (geneformer_mamba), orientado a feature-extraction sobre secuencias de tokens génicos, con 20.852.225 parámetros totales (unos 20,9 millones) y una longitud de contexto de 2048 tokens. Trabaja sobre 18.253 features génicas de referencia, con entradas compuestas por IDs de token génicos, expresión log-normalizada z-scored en float32 recortada a ±5 y máscaras HVG alineadas.
 
-Su relevancia radica en que combina un backbone fundacional preentrenado con supervisión auxiliar de edad y cabezas adversarias de lote/dominio, y añade una cabeza de regresión ajustada específicamente para la predicción de edad. Además, permite ejecutar perturbaciones de edad verificadas sobre el modelo, lo que lo hace útil para estudiar respuestas del modelo ante ediciones génicas controladas, siempre con la advertencia de que estas miden respuesta del modelo y no efectos causales experimentales.
+Su relevancia actual reside en el auge de los modelos fundacionales de célula única y en la posibilidad de reutilizar un backbone biológico preentrenado para tareas downstream específicas de tejido, con un paquete que incluye pesos, código de inferencia, recursos de preprocesado y cuadernos de perturbación reproducibles bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | geneformer_mamba (Mamba adaptada a tokens génicos) |
+| Arquitectura | geneformer_mamba (transformer híbrido con capas Mamba, código personalizado) |
 | Parametros totales | 20.852.225 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens génicos |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo biológico, no lingüístico) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | no disponible (inferencia documentada en float32 con autocast/TF32 desactivado) |
+| Idiomas soportados | no aplica (modelo biológico sobre tokens génicos); no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers, requiere trust_remote_code) |
+| Features génicas de referencia | 18.253 |
+| Tarea | Regresión de log2(PCW) (edad post-concepción) |
+| Pipeline | feature-extraction |
+| Tamaño del repositorio | 0,1 GB |
+| Época fundacional seleccionada | 7.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un backbone fundacional de tipo Mamba aplicado a expresión génica de célula única, con 18.253 características génicas de referencia y una ventana de contexto de 2048 tokens. El preentrenamiento combina modelado enmascarado de genes con supervisión auxiliar de clúster celular, tipo celular amplio y escala de edad aprendida, además de cabezas adversarias de lote y dominio. Sobre este backbone se ajusta una cabeza de regresión separada para predecir log2(PCW), que es la que se distribuye en este checkpoint junto con el backbone fine-tuneado.
+El modelo se apoya en el backbone fundacional DELIGHT-FM Epi-colon, que según la model card combina modelado enmascarado de genes con supervisión auxiliar de clúster celular, tipo celular amplio y escala de edad aprendida, además de cabezas adversarias de lote y dominio. Sobre ese backbone se ajusta una cabeza de regresión de salida única que predice log2(PCW); el paquete incluye tanto la cabeza ajustada como el backbone fine-tuneado. La arquitectura concreta es geneformer_mamba, un diseño de transformer con capas Mamba para secuencias de tokens génicos, implementado mediante código personalizado que exige trust_remote_code en transformers.
 
-Los datos de entrenamiento declarados comprenden 85.035 células en el subconjunto de entrenamiento y 25.155 en validación/test. La época fundacional seleccionada es la 7.0. La selección del modelo maximizó la media de macro F1 de clúster, macro F1 de localización y correlación de Pearson de edad, excluyendo tareas explícitas de clase única. Los resultados son seleccionados sobre validación, y el subconjunto de test original participó en la selección, por lo que no constituye un benchmark externo intacto. Para nuevas tareas downstream se recomienda usar particiones train/validation/test disjuntas por donante.
+En cuanto a datos, el subconjunto de entrenamiento comprende 85.035 células y el de validación/test 25.155 células, con 18.253 features génicas de referencia y contexto de 2048. La selección del modelo maximizó la media de macro F1 de clúster, macro F1 de localización y correlación de Pearson de edad, excluyendo tareas explícitas de clase única; los valores por componente están en metadata/selection.json. La inferencia se documenta en float32 con autocast y TF32 desactivados, y los pesos se mantienen sin cambios respecto al checkpoint fuente final. No se detalla en la información disponible el número total de tokens de preentrenamiento ni la composición exacta del corpus.
 
 ## Capacidades
 
-- Predicción de edad de desarrollo en tejido de colon humano a partir de expresión génica de célula única, con salida escalar en log2(PCW).
-- Extracción de características (pipeline `feature-extraction`) y embeddings celulares a partir de tokens génicos y valores de expresión.
-- Ejecución de perturbaciones de edad verificadas sobre el modelo, comparando predicciones y embeddings frente a una línea base inmutable.
-- Procesamiento de entradas que combinan IDs de tokens génicos, expresión log-normalizada z-scored en float32 recortada a ±5 y máscaras HVG alineadas.
-- Integración con transformers mediante `AutoModelForSequenceClassification` con `trust_remote_code=True`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo, por tratarse de un modelo biológico especializado.
+- Extracción de features y embeddings a partir de perfiles de expresión génica de célula única.
+- Regresión de edad biológica: predice log2(PCW) con conversión directa mediante 2**predicción (sin restar uno).
+- Análisis de perturbación génica in silico: eliminación de tokens génicos seleccionados y medición del delta de edad predicha.
+- Perturbación de regulones SCENIC+: eliminación conjunta de tokens diana mapeados de un eRegulon y, opcionalmente, del token del factor de transcripción.
+- Interpretación de signo en perturbaciones: deltas positivos indican mayor edad predicha (log2(PCW)) y negativos, menor edad.
+- Soporte de flujos reproducibles: baseline inmutable, verificación de orden de células, entradas, código, recursos y pesos.
+- No dispone de generación de texto, tool calling, capacidades de agente ni multimodalidad; es un modelo especializado de biología computacional.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Predicción de edad de desarrollo en estudios de colon humano: el modelo recibe perfiles de expresión de célula única y devuelve log2(PCW), permitiendo estimar la edad del tejido sin reentrenar, siguiendo el notebook `01_predict_age.ipynb`.
-- Análisis de perturbaciones génicas controladas: mediante ediciones firmadas en float32 (`float32_v2`), se puede medir cómo cambia la edad predicha ante modificaciones de expresión de genes objetivo, comparando contra una línea base fija.
-- Estudio de maduración tisular en cohortes de donantes: al usar particiones disjuntas por donante, el modelo puede apoyar análisis de generalización de la señal de edad en muestras nuevas.
-- Extracción de embeddings celulares para análisis exploratorio: el backbone permite obtener representaciones de células de colon para agruparlas o compararlas con otras poblaciones.
-- Evaluación de hipótesis sobre regulones: el modelo puede usarse para observar la respuesta de la edad predicha ante cambios en la expresión de genes presentes en el vocabulario, siempre que la dirección de la edición esté justificada independientemente.
-- Reutilización como punto de partida para nuevas tareas downstream: el notebook `01_finetune.ipynb` documenta el ajuste del compañero fundacional para una nueva tarea, y este checkpoint sirve como referencia de cabeza de regresión ya ajustada.
+- Predicción de edad tisular en cohortes de colon: dado un perfil scRNA-seq preprocesado con las estadísticas de referencia del repositorio, el modelo estima log2(PCW) por célula, útil para estudiar envejecimiento epitelial en estudios longitudinales o comparativos.
+- Análisis de envejecimiento diferencial por tipo celular: aplicando el modelo a subpoblaciones epiteliales de colon, se pueden comparar edades predichas entre tipos celulares y detectar poblaciones con edad transcriptómica desviada.
+- Cribado in silico de genes candidatos: mediante eliminación de tokens génicos y comparación con el baseline inmutable, se priorizan genes cuya pérdida desplaza la edad predicha, generando hipótesis para validación experimental.
+- Estudio de programas reguladores con SCENIC+: la perturbación de eRegulones epiteliales de colon (usando resources/regulons.tsv) permite evaluar qué programas reguladores reconstruidos modulan la edad predicha.
+- Control de calidad y armonización de datasets: los embeddings del backbone pueden emplearse como representación para detectar lotes anómalos o células mal anotadas antes de análisis downstream.
+- Reproducción de experimentos computacionales: los cuadernos incluidos (predicción de edad y perturbaciones génicas/SCENIC+) permiten replicar el flujo completo con un modelo guardado y un baseline verificado, adecuado para publicaciones que requieran reproducibilidad.
+- Evaluación de hipótesis de rejuvenecimiento celular: comparando deltas de edad predicha ante perturbaciones, se pueden explorar intervenciones que reduzcan la edad transcriptómica estimada, siempre como respuesta del modelo y no como efecto causal demostrado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la selección se basó en la media de macro F1 de clúster, macro F1 de localización y correlación de Pearson de edad, pero no se proporcionan los valores numéricos en la información disponible; estos se remiten a `metadata/selection.json`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que la selección del modelo maximizó la media de macro F1 de clúster, macro F1 de localización y correlación de Pearson de edad, con valores por componente en metadata/selection.json, pero no se proporcionan cifras concretas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 20,85 millones de parámetros, el peso en float32 ronda los 83 MB, por lo que la VRAM necesaria para los pesos es reducida, aunque el consumo real depende del backend y de las extensiones Mamba compiladas.
-- GPU recomendadas: no disponible de forma explícita; los notebooks describen un stack probado de PyTorch/CUDA 11.8 con extensiones Mamba compiladas.
-- Cabe en GPU consumer: probable por tamaño de parámetros, pero no confirmado en la información disponible.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; no se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: no disponibles. La model card advierte que la ejecución completa en GPU y el entrenamiento no se validaron en el contenedor de preparación, que era solo CPU.
+- VRAM estimada para inferencia: con 20,85 millones de parámetros en float32, el peso de los parámetros ocupa aproximadamente 83 MB; sumando activaciones, contexto de 2048 tokens y extensiones Mamba compiladas, el consumo total es moderado y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con soporte CUDA 11.8 y suficiente memoria para el stack de PyTorch y las extensiones Mamba; una RTX 3090, RTX 4090 o superior es más que suficiente. También es viable en GPUs de gama media con memoria suficiente.
+- Cabe en GPU de consumo: sí, dado el tamaño reducido del modelo.
+- Opciones de despliegue: transformers con AutoModelForSequenceClassification y trust_remote_code=True; requiere Python 3.10, stack PyTorch/CUDA 11.8 probado y extensiones Mamba compiladas según requirements.txt. No se documentan opciones como vLLM, llama.cpp u Ollama, que no son aplicables a este tipo de modelo biológico.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| chloehlee/delight-fm-epi-colon-age | 20.852.225 | 2048 | Regresión de edad (log2 PCW) en colon | Apache 2.0 | Hugging Face |
-| chloehlee/delight-fm-epi-colon | no disponible | 2048 | Fundacional de colon, cabezas amplias | Apache 2.0 | Hugging Face |
-| chloehlee/delight-fm-epi-ileum-age | no disponible | 2048 | Regresión de edad en íleon | Apache 2.0 | Hugging Face |
-| chloehlee/delight-fm-stromal-age | no disponible | 2048 | Regresión de edad en estroma | Apache 2.0 | Hugging Face |
+| DELIGHT-FM Epi-colon Age (este modelo) | 20,85 M | 2048 | Regresión de edad en epitelio de colon | Apache 2.0 | Hugging Face |
+| DELIGHT-FM Epi-ileum Age | no disponible | no disponible | Regresión de edad en íleon | Apache 2.0 | Hugging Face |
+| DELIGHT-FM Stromal Age | no disponible | no disponible | Regresión de edad en estroma | Apache 2.0 | Hugging Face |
+| DELIGHT-FM Immune Age | no disponible | no disponible | Regresión de edad en inmune | Apache 2.0 | Hugging Face |
+| DELIGHT-FM (fundacional) | no disponible | no disponible | Cabeza amplia de célula | Apache 2.0 | Hugging Face |
+
+La comparación con modelos de propósito general como Geneformer o scGPT no está disponible en la información proporcionada; los únicos comparables documentados son los miembros de la propia familia DELIGHT-FM, que comparten backbone y licencia pero se especializan por tejido.
 
 ## Limitaciones y advertencias
 
-- Las perturbaciones miden la respuesta del modelo, no efectos causales establecidos experimentalmente.
-- Las ediciones firmadas reconstruyen la abundancia de forma aproximada tras el recorte de z-scores, cambian solo tokens objetivo presentes y requieren definiciones de dirección justificadas de forma independiente; los nombres de regulones por sí solos no especifican la dirección del cambio de expresión.
-- Los resultados son seleccionados sobre validación y el subconjunto de test original participó en la selección, por lo que no constituyen un benchmark externo intacto.
-- No se distribuyen datos celulares originales, identificadores de donantes ni predicciones de referencia.
-- Se requiere tokenización y estadísticas génicas de referencia específicas de `resources/`; la tokenización genérica de Geneformer no es intercambiable.
-- Los rangos empatados en el sistema inmune pueden depender del despacho NumPy AVX512; se recomienda conservar las entradas tokenizadas entre workers.
-- El modelo requiere `trust_remote_code=True`; conviene revisar el código personalizado y fijar un SHA de commit publicado para reproducibilidad.
-- No debe sustituirse el backbone fundacional ni reajustarse la cabeza de edad entre trabajos de perturbación.
-- La ejecución completa en GPU y el entrenamiento no se validaron en el contenedor de preparación solo CPU.
-- No se documentan sesgos conocidos, riesgos de alucinación ni limitaciones idiomáticas en la información disponible, al no ser un modelo lingüístico.
-- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de los datos de entrada y las referencias al modelo base.
+- Las perturbaciones miden la respuesta del modelo, no efectos causales establecidos experimentalmente; los deltas de edad predicha no deben interpretarse como causalidad biológica.
+- La eliminación de genes o regulones es una operación sobre tokens: elimina el token seleccionado, sus valores de expresión y las máscaras HVG alineadas, lo que puede introducir artefactos respecto a una perturbación biológica real.
+- Los sufijos de signo de SCENIC+ identifican programas de regulones reconstruidos y no se usan para invertir la eliminación en sobreexpresión; no se debe asumir que un delta negativo equivale a un efecto de sobreexpresión.
+- Los resultados son seleccionados sobre validación, pero el subconjunto de test original participó en la selección del modelo; las métricas reportadas pueden estar optimistas y las nuevas tareas downstream deben usar particiones disjuntas por donante y evaluar la generalización de forma independiente.
+- Es obligatorio usar las estadísticas de referencia y la tokenización de resources/ que coincidan con el modelo; sustituir el backbone fundacional o reajustar la cabeza de edad entre trabajos de perturbación invalida la comparación.
+- Requiere datos de scRNA-seq humano emparejados por tejido; no es aplicable a otros tejidos, especies u otras modalidades ómicas sin validación adicional.
+- La inferencia debe realizarse en float32 con autocast y TF32 desactivados; desviarse de esta configuración puede alterar los resultados.
+- Requiere trust_remote_code=True y código personalizado; conviene revisar el código Python antes de habilitarlo en entornos de producción.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre un subconjunto específico de células epiteliales de colon, puede no representar bien poblaciones poco frecuentes o donantes atípicos.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de predicciones de edad poco fiables fuera de la distribución de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial de los pesos y el código de este repositorio, pero los activos de referencia y dependencias mantienen sus términos originales (ver docs/THIRD_PARTY_NOTICES.md).
 
 ## Enlaces
 
-- [Hugging Face: chloehlee/delight-fm-epi-colon-age](https://huggingface.co/chloehlee/delight-fm-epi-colon-age)
-- [Modelo base: chloehlee/delight-fm-epi-colon](https://huggingface.co/chloehlee/delight-fm-epi-colon)
-- [DELIGHT-FM fundacional](https://huggingface.co/chloehlee/delight-fm)
-- [DELIGHT-FM Epi-ileum](https://huggingface.co/chloehlee/delight-fm-epi-ileum)
-- [DELIGHT-FM Epi-ileum Age](https://huggingface.co/chloehlee/delight-fm-epi-ileum-age)
-- [DELIGHT-FM Stromal](https://huggingface.co/chloehlee/delight-fm-stromal)
-- [DELIGHT-FM Stromal Age](https://huggingface.co/chloehlee/delight-fm-stromal-age)
-- [DELIGHT-FM Immune](https://huggingface.co/chloehlee/delight-fm-immune)
-- [DELIGHT-FM Immune Age](https://huggingface.co/chloehlee/delight-fm-immune-age)
-- [Notebook de predicción de edad](notebooks/01_predict_age.ipynb)
-- [Notebook de perturbaciones verificadas](https://huggingface.co/chloehlee/delight-fm-epi-colon/blob/main/notebooks/02_verified_perturbations.ipynb)
-- [Notebook de fine-tuning](https://huggingface.co/chloehlee/delight-fm-epi-colon/blob/main/notebooks/01_finetune.ipynb)
-- [Perfil del autor](https://huggingface.co/chloehlee)
+- Modelo en Hugging Face: https://huggingface.co/chloehlee/delight-fm-epi-colon-age
+- Modelo base: https://huggingface.co/chloehlee/delight-fm-epi-colon
+- Modelo fundacional: https://huggingface.co/chloehlee/delight-fm
+- DELIGHT-FM Epi-ileum: https://huggingface.co/chloehlee/delight-fm-epi-ileum
+- DELIGHT-FM Epi-ileum Age: https://huggingface.co/chloehlee/delight-fm-epi-ileum-age
+- DELIGHT-FM Stromal: https://huggingface.co/chloehlee/delight-fm-stromal
+- DELIGHT-FM Stromal Age: https://huggingface.co/chloehlee/delight-fm-stromal-age
+- DELIGHT-FM Immune: https://huggingface.co/chloehlee/delight-fm-immune
+- DELIGHT-FM Immune Age: https://huggingface.co/chloehlee/delight-fm-immune-age
+- Repositorio de código y flujos: https://github.com/ChloeHJ/delight_fm_v1
+- Dataset de soporte: https://huggingface.co/datasets/chloehlee/delight_fm_v1-data
+- Perfil de la autora: https://huggingface.co/chloehlee

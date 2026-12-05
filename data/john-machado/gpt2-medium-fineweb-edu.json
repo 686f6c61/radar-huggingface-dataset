@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "John-Machado/gpt2-medium-fineweb-edu",
+  "slug": "john-machado-gpt2-medium-fineweb-edu",
+  "author": "John-Machado",
+  "url": "https://huggingface.co/John-Machado/gpt2-medium-fineweb-edu",
+  "created_at": "2026-12-05T18:39:40.000Z",
+  "updated_at": "2026-12-05T18:40:20.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "from-scratch",
+    "fineweb-edu",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 354823168,
+  "parameters_human": "354.8M",
+  "storage_bytes": 1419322880,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

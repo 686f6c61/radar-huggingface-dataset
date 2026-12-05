@@ -2,96 +2,95 @@
 
 ## Resumen
 
-`tiny-random/inkling2-loop` es un checkpoint diminuto de inicialización aleatoria derivado de `thinkingmachines/Inkling-2-Mini`, publicado por el usuario `tiny-random`. No es un modelo entrenado ni utilizable para tareas reales: su proposito es servir como fixture de pruebas y depuracion para la implementacion del modelo Inkling 2 en SGLang, concretamente para validar la variante "looped" (con bloque de atencion residual reutilizado en multiples pasadas por token). Con 94.976.276 parametros totales y un repo de 0,2 GB, reproduce la geometria del modelo original a escala reducida.
+`tiny-random/inkling2-loop` es un checkpoint diminuto de inicialización aleatoria derivado de `thinkingmachines/Inkling-2-Mini`, publicado por el usuario `tiny-random` con fines exclusivos de prueba y depuración de infraestructura de inferencia. No es un modelo entrenado: sus pesos son aleatorios y su propósito es validar que las herramientas de servicio (en este caso SGLang) cargan correctamente la arquitectura del modelo original, incluyendo sus particularidades de enrutamiento de expertos, atención híbrida y capas de predicción multi-token.
 
-La relevancia de esta ficha es acotada: no hay ningun caso de uso productivo. Su valor esta en que permite a desarrolladores de infraestructura verificar la carga de pesos mixtos NVFP4/MXFP8, la atencion hibrida (5 capas SWA + 1 global), el modulo MTP (multi-token prediction) y el pipeline `image-text-to-text` sin necesidad de descargar el checkpoint completo de 20,16 GB del modelo fuente.
+El interés técnico del repositorio reside en que reproduce a escala mínima la geometría del modelo base: 12 capas decodificadoras con bloques residuales de atención, un núcleo recurrente ("loop core") con 3 pasadas por token, ciclo de atención compuesto por 5 ventanas deslizantes más 1 atención global, 96 expertos enrutados con 8 activos por token, vocabulario de 201.024 tokens y capas MTP (multi-token prediction). Todo ello con tan solo 94.976.276 parámetros totales y un repositorio de 0,2 GB.
 
-El modelo se sirve exclusivamente mediante una version no publicada de SGLang (PR #51926), con backend de atencion `fa4` y parsers de razonamiento y tool calling especificos de Inkling. La model card indica explicitamente que ha sido generado por GPT-6.1-Sol y que su unico proposito es testing y debugging.
+Su relevancia es práctica para ingenieros de plataformas de inferencia: permite iterar sobre parsers de razonamiento y de tool calling, validar el soporte multimodal imagen-texto y comprobar configuraciones de tensor/pipeline parallelism sin consumir recursos de GPU a gran escala. No debe emplearse para ninguna tarea de producción ni evaluarse como modelo de lenguaje funcional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con bloque de atencion residual "looped" (multiples pasadas por token) y MoE enrutado |
+| Arquitectura | Transformer con núcleo recurrente (loop core), mezcla de expertos (MoE), atención híbrida SWA/global y capas MTP |
 | Parametros totales | 94.976.276 |
-| Parametros activos | no disponible (96 expertos enrutados, 8 por token; no se especifica el computo activo exacto) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `--context-length 2048` |
-| Tipos de cuantizacion | Pesos mixtos: expertos en NVFP4 y MXFP8 (10 capas NVFP4 + 2 MXFP8); tensores BF16, F32, F8_E4M3 y U8 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Parametros activos | No disponible (el modelo base activa 8 de 128 expertos por token; este checkpoint, 8 de 96) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de servicio usa `--context-length 2048` |
+| Tipos de cuantizacion | Pesos en BF16, F32, F8_E4M3 y U8; expertos en NVFP4 y MXFP8 (10 capas NVFP4 + 2 MXFP8) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors (`model.safetensors` 153,8 MB; `mtp.safetensors` 6,7 MB) |
-| Libreria | sglang |
-| Pipeline | image-text-to-text |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
 
 ## Arquitectura y entrenamiento
 
-El modelo replica la topologia de Inkling-2-Mini a escala tiny. Consta de 12 capas de decoder con un bloque de atencion residual compartido que se recorre en 3 pasadas por token sobre un rango de loop core de 6 a 11, lo que da 24 visitas de capa totales (frente a 24 capas y 48 visitas en el modelo fuente). El ciclo de atencion alterna 5 capas de sliding window attention con 1 capa de atencion global, y el checkpoint tiny contiene dos ciclos completos de ese patron.
+El checkpoint replica la estructura de `thinkingmachines/Inkling-2-Mini` a escala reducida. Consta de 12 capas decodificadoras organizadas en bloques residuales de atención de 6 capas, con un núcleo recurrente que realiza 3 pasadas por token sobre un rango de 6 a 11 capas del núcleo (24 visitas de capa en total, frente a las 48 del modelo original). El patrón de atención alterna 5 capas de ventana deslizante (SWA) con 1 capa de atención global, completando dos ciclos en este checkpoint. La dimensión oculta es de 128 y la anchura de experto también de 128, con 8 cabezas de consulta, 4 de clave/valor y dimensión de cabeza 128.
 
-La capa MoE tiene 96 expertos enrutados con 8 activos por token, distribuidos en dos regiones de precision (10 capas NVFP4 y 4 MXFP8 en el original; 10 NVFP4 + 2 MXFP8 en el tiny). La anchura oculta es de 128 (frente a 2.304 en el original) y la anchura de experto tambien 128 (frente a 1.152). La atencion usa 8 cabezas Q, 4 cabezas KV y dimension de cabeza 128. El vocabulario es de 201.024 tokens con embeddings no atados. Incluye un modulo de vision de 4 capas y anchura 32, y un modulo MTP de 3 capas con block size 8 y Markov rank 8.
+La mezcla de expertos emplea 96 expertos enrutados con 8 activos por token, distribuidos en dos regiones de precisión: 10 capas en NVFP4 y 2 en MXFP8. El vocabulario es de 201.024 tokens con embeddings no atados. Incorpora un módulo de visión de 4 capas y anchura 32, y 3 capas MTP con tamaño de bloque 8 y rango de Markov 8 (frente a 256 en el original), con puntos de extracción de características en las capas 5, 11, 23 y 24.
 
-No hay entrenamiento: los pesos son de inicializacion aleatoria. La model card no documenta dataset, tokens de entrenamiento ni fases de RLHF/DPO. La innovacion tecnica que se valida es la estructura "looped" con MTP y expertos en precision mixta NVFP4/MXFP8, soportada por una implementacion especifica en SGLang.
+No hubo entrenamiento: los pesos son de inicialización aleatoria, generados mediante el script `.meta/create_model.py` y documentados en `.meta/model.log` y `.meta/env.json`. La model card indica que el repositorio fue generado por "GPT-6.1-Sol". No se dispone de información sobre datasets, número de tokens, RLHF, DPO ni ninguna otra fase de alineamiento.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno a nivel de interfaz (el checkpoint no produce salidas coherentes por estar sin entrenar).
-- Procesamiento de imagen y texto (`image-text-to-text`): acepta partes `image_url` con URLs `data:` en el endpoint compatible con OpenAI.
-- Soporte de tool calling mediante el parser `inkling2` en SGLang.
-- Soporte de razonamiento con parser `inkling` (`--reasoning-parser inkling`).
-- Multi-token prediction (MTP) con 3 capas y block size 8, util para decodificacion especulativa.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: solo vision, segun el pipeline declarado.
+- Generación de texto: técnicamente posible en cuanto a forma, pero sin valor semántico por tratarse de pesos aleatorios.
+- Procesamiento imagen-texto: pipeline `image-text-to-text` con torre de visión de 4 capas; acepta partes de contenido `image_url` con URL `data:` en el endpoint compatible con OpenAI.
+- Tool calling: el ejemplo de servicio configura `--tool-call-parser inkling2`, lo que indica soporte de parseo de llamadas a herramientas en la arquitectura.
+- Razonamiento: el ejemplo configura `--reasoning-parser inkling`, asociado a las etiquetas think del formato del modelo base.
+- Predicción multi-token (MTP): 3 capas MTP con tamaño de bloque 8, orientadas a decodificación especulativa.
+- Capacidades multilingües: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Pruebas de integracion de SGLang: validar la carga de un checkpoint con expertos en precision mixta NVFP4/MXFP8 y tensores en cuatro dtypes distintos antes de pasar al modelo completo.
-- Depuracion de la atencion hibrida: comprobar que el ciclo 5 SWA + 1 global se ejecuta correctamente sobre dos ciclos completos con el bloque residual looped.
-- Verificacion del modulo MTP: ejercitar las 3 capas MTP con block size 8 y los feature taps (5, 11, 23, 24) en un entorno de CI sin GPU de gran memoria.
-- Test del pipeline multimodal: enviar peticiones `image-text-to-text` con imagenes base64 al endpoint OpenAI-compatible y comprobar el enrutado de partes de contenido.
-- Validacion de parsers: probar `--reasoning-parser inkling` y `--tool-call-parser inkling2` con respuestas sinteticas para asegurar el parseo de bloques de razonamiento y llamadas a herramientas.
-- Pruebas de despliegue multi-GPU: usar `--tp 2 --ep 2` con `--mem-fraction-static 0.2` para validar el reparto de expertos y la configuracion de CUDA graphs deshabilitados en decode y prefill.
-- Benchmarking de infraestructura: medir latencia de arranque y overhead del servidor SGLang con un modelo de 0,2 GB antes de escalar al checkpoint de 20,16 GB.
+- Validación de despliegue en SGLang: sirve para comprobar que una revisión concreta de SGLang (PR #51926) resuelve correctamente las rutas de prefill y decode del modelo Inkling a grafos completos, sin flags de CUDA graph.
+- Pruebas de parsers de razonamiento y tool calling: permite verificar de extremo a extremo que `--reasoning-parser inkling` y `--tool-call-parser inkling2` procesan respuestas con etiquetas think y llamadas a funciones sin necesidad de un modelo grande.
+- Integración continua de pipelines multimodales: al ocupar 0,2 GB, se puede incluir en tests automatizados que envíen peticiones con imágenes en base64 al endpoint `/v1/chat/completions` y comprueben el contrato de la API.
+- Validación de paralelismo tensor/pipeline: el ejemplo usa `--tp 2 --ep 2`, de modo que el checkpoint sirve para probar configuraciones de reparto de expertos entre GPUs y detectar errores de comunicación colectiva.
+- Depuración de geometría MTP y decodificación especulativa: con 3 capas MTP y tamaño de bloque 8, permite validar el cableado de las cabezas de predicción multi-token antes de pasar al modelo completo.
+- Pruebas de cuantización mixta NVFP4/MXFP8: al incluir capas en ambas precisiones, es útil para verificar kernels de dequantización y rutas Marlin en SM90 sin coste de memoria relevante.
+- Benchmarking de servidores de inferencia: permite medir latencia de arranque, tiempo de carga de safetensors y overhead del servidor con un modelo de tamaño despreciable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un checkpoint de inicializacion aleatoria sin entrenamiento, cualquier metrica de calidad (MMLU, HumanEval, GSM8K) carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un checkpoint de pesos aleatorios, cualquier métrica de calidad (MMLU, HumanEval, GSM8K) carecería de significado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en BF16 para los 94,98 M de parametros; el repo completo ocupa 0,2 GB en disco.
-- El ejemplo de la model card usa `--tp 2 --ep 2`, es decir, 2 GPUs con paralelismo tensorial y de expertos, y `--mem-fraction-static 0.2`.
-- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.), aunque el ejemplo oficial asume un entorno multi-GPU.
-- Backend de atencion requerido: `fa4` (FlashAttention 4) segun el comando de ejemplo.
-- Despliegue: exclusivamente SGLang desde la PR #51926 (`git+https://github.com/sgl-project/sglang.git@refs/pull/51926/head#subdirectory=python`), no hay wheel publicada. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- CUDA graphs deshabilitados en decode y prefill en la configuracion de ejemplo; `--watchdog-timeout 1800`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en BF16 para los 94,98 M de parámetros (unos 190 MB de pesos), más overhead de activaciones y del servidor.
+- GPU recomendadas: cualquier GPU con soporte de BF16 y de los kernels NVFP4/MXFP8 del modelo base; el ejemplo de la model card asume arquitectura SM90 (Hopper), por la mención al "SM90 Marlin floor" en la dimensión oculta.
+- GPU de consumo: cabe holgadamente en cualquier GPU consumer moderna (RTX 3060 en adelante), aunque la ruta de cuantización mixta puede requerir kernels específicos no disponibles en todas ellas.
+- Opciones de despliegue: SGLang es la vía verificada, instalando la revisión del PR #51926 con `SGLANG_BUILD_RUST_EXTS=none`. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI).
+- Configuración de referencia: `--tp 2 --ep 2 --dtype bfloat16 --attention-backend fa4 --enable-multimodal --context-length 2048 --mem-fraction-static 0.2 --watchdog-timeout 1800`.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Proposito |
-|---|---|---|---|---|---|
-| tiny-random/inkling2-loop | 94,98 M | no disponible | no disponible | Hugging Face, requiere SGLang PR #51926 | Fixture de test |
-| thinkingmachines/Inkling-2-Mini | no disponible (checkpoint de 20,16 GB) | no disponible | no disponible | Hugging Face | Modelo base real |
-| Otros repos `tiny-random/*` | variable | no disponible | no disponible | Hugging Face | Fixtures de test |
+| Modelo | Parametros | Contexto | Licencia | Proposito |
+|---|---|---|---|---|
+| tiny-random/inkling2-loop | 94,98 M | No disponible (ejemplo con 2048) | No disponible | Pruebas de infraestructura |
+| thinkingmachines/Inkling-2-Mini (modelo base) | No disponible en la informacion proporcionada | No disponible | No disponible | Modelo funcional multimodal |
+| Otros checkpoints "tiny-random" de Hugging Face | Variable (tipicamente < 100 M) | No disponible | Variable | Pruebas de carga y pipelines |
 
-La comparativa con modelos de produccion de tamano similar no es significativa: este checkpoint no compite en calidad ni rendimiento, solo en geometria estructural con su modelo base.
+La comparación con alternativas de la misma categoría funcional (modelos multimodales pequeños realmente entrenados) no está disponible en la información proporcionada, ya que este checkpoint no compite en calidad de salida con ningún modelo entrenado.
 
 ## Limitaciones y advertencias
 
-- Pesos de inicializacion aleatoria: las salidas no son coherentes y el modelo no debe usarse para inferencia real, evaluacion de calidad ni produccion.
-- No hay informacion sobre licencia; no se puede asumir uso comercial permitido.
-- No se documentan idiomas soportados ni sesgos, al no haber entrenamiento.
-- Dependencia de una PR no fusionada de SGLang: la API y el comportamiento pueden cambiar sin aviso.
-- El comando de ejemplo requiere `--attention-backend fa4`, lo que limita el hardware compatible.
-- El contexto maximo no esta declarado; el ejemplo usa 2048 tokens, muy por debajo de lo habitual en modelos de produccion.
-- La model card indica que el repo ha sido generado por GPT-6.1-Sol; conviene tratar la documentacion como material de referencia y no como especificacion contractual.
-- No apto para benchmarks de calidad: cualquier metrica obtenida seria ruido estadistico.
+- Pesos de inicialización aleatoria: el modelo no produce texto coherente ni respuestas útiles; cualquier salida es ruido estadístico.
+- No apto para producción: no debe desplegarse en aplicaciones reales, ni siquiera como fallback o demo pública.
+- Licencia no especificada: la ausencia de licencia impide determinar condiciones de uso comercial; debe asumirse que no está permitido hasta confirmación del autor.
+- Idiomas no declarados: no hay garantía de cobertura lingüística alguna.
+- Sesgos: no evaluables, al no haber entrenamiento; no obstante, hereda la estructura del vocabulario del modelo base (201.024 tokens), cuyo sesgo subyacente no se ha analizado aquí.
+- Riesgo de alucinación: total, en el sentido de que toda salida es inventada por construcción.
+- Dependencia de una revisión concreta de SGLang: el ejemplo fija el commit `87d973030a5903c52b656e43bad37de15a4c9132` del PR #51926; otras versiones pueden no resolver las rutas de prefill/decode del modelo.
+- Requisitos de kernels específicos: las capas NVFP4/MXFP8 y la dimensión oculta de 128 (suelo de Marlin en SM90) pueden fallar en GPUs no Hopper o en backends alternativos.
+- Contexto de ejemplo limitado a 2048 tokens: no se documenta la ventana real del modelo base.
+- Trazabilidad: la model card indica generación automática por "GPT-6.1-Sol", sin revisión humana documentada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tiny-random/inkling2-loop
+- Repositorio Hugging Face: https://huggingface.co/tiny-random/inkling2-loop
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- PR de SGLang con soporte looped Inkling 2: https://github.com/sgl-project/sglang/pull/51926
-- Script de creacion del repo: `.meta/create_model.py` (dentro del repositorio)
+- Pull request de SGLang referenciado: PR #51926 en https://github.com/sgl-project/sglang
+- Commit de SGLang usado en el ejemplo: https://github.com/sgl-project/sglang/commit/87d973030a5903c52b656e43bad37de15a4c9132
+- Script de creación: `.meta/create_model.py` (dentro del repositorio)
 - Log de estructura del modelo: `.meta/model.log` (dentro del repositorio)
-- Entorno de generacion: `.meta/env.json` (dentro del repositorio)
+- Entorno de generación: `.meta/env.json` (dentro del repositorio)

@@ -2,81 +2,86 @@
 
 ## Resumen
 
-AstroPTv3 70M es un modelo de investigación de tipo "large observation model" para astronomía, desarrollado por Smith42 en el marco del proyecto abierto UniverseTBD. Se trata de un transformer decoder-only entrenado de forma autorregresiva sobre secuencias intercaladas de imágenes, espectros y valores escalares de catálogo correspondientes a un mismo objeto astronómico. El checkpoint publicado es un snapshot pre-alpha (paso 80.000) y no un modelo terminado: el propio autor advierte que los pesos, el formato de configuración y el código de carga pueden cambiar sin aviso.
+AstroPTv3 70M es un modelo de investigación en fase pre-alpha desarrollado por Smith42 dentro del proyecto abierto UniverseTBD. Se trata de un transformer decoder-only de tipo "large observation model" orientado a astronomía, entrenado de forma autorregresiva sobre secuencias intercaladas de imágenes, espectros y valores escalares de catálogo correspondientes a un mismo objeto astronómico. El backbone tiene 69,4 millones de parámetros (23 capas, dimensión oculta 512, 8 cabezas de consulta y 2 de clave/valor), y el total asciende a 192,4 millones al incluir los normalising flows y las cabezas de mezcla gaussiana por modalidad.
 
-El modelo combina un backbone de 69,4 millones de parámetros (23 capas, dimensión oculta 512, 8 cabezas de query y 2 de KV) con flujos normalizadores y cabezas de mezcla gaussiana por modalidad, hasta alcanzar 192,4 millones de parámetros totales. Cubre 59 modalidades, entre ellas imágenes de Legacy Survey North/South, HSC, espectros DESI y SDSS, RGB de galaxies-with-hats, GZ10 y escalares de catálogo. Está pensado como base para explorar el modelado generativo multimodal en astronomía, no para uso en producción.
+La relevancia del modelo es fundamentalmente metodológica: propone tratar observaciones astronómicas heterogéneas (59 modalidades, incluyendo Legacy Survey North/South, HSC, espectros DESI y SDSS, galaxies-with-hats RGB, GZ10 y escalares de catálogo) como un único flujo autorregresivo, con tokens continuos modelados mediante normalising flows y cabezas de mezcla gaussiana por modalidad. Esto lo sitúa en la estela de los "large observation models" y de los enfoques multimodales nativos para datos científicos.
 
-Su relevancia actual es la de un artefacto de investigación reproducible: libera pesos en safetensors bfloat16, fija la semilla (42) y el commit de código exacto (`b627214`), y documenta con honestidad sus fallos conocidos. No obstante, no se ha validado en ninguna tarea downstream ni se han publicado benchmarks.
+No obstante, el propio autor advierte de que es una instantánea de investigación: los pesos, el formato de configuración y el código de carga pueden cambiar sin aviso, y no se ha evaluado en tareas downstream. El checkpoint publicado corresponde al paso 80.000 de entrenamiento y no debe considerarse un modelo terminado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only autorregresivo con flujos normalizadores por modalidad y cabezas de mezcla gaussiana |
-| Parámetros totales | 192.403.456 (backbone: 69,4 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | No disponible (modelo multimodal astronómico, no lingüístico) |
+| Arquitectura | Transformer decoder-only autorregresivo con normalising flows por modalidad y cabezas de mezcla gaussiana |
+| Parametros totales | 192.403.456 (69,4 M en el backbone; el resto en flows y cabezas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (tamaño de secuencia de entrenamiento) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo multimodal científico, no orientado a lenguaje natural) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer decoder-only de 23 capas con hidden size 512 y atención con 8 cabezas de query y 2 de KV (GQA). Sobre él se añaden flujos normalizadores específicos por modalidad y cabezas de mezcla gaussiana que permiten modelar tokens continuos (píxeles, flujos espectrales, escalares) en lugar de tokens discretos. El entrenamiento es autorregresivo sobre secuencias intercaladas de las 59 modalidades del mismo objeto astronómico.
+El backbone es un transformer decoder-only de 23 capas con dimensión oculta 512 y atención con 8 cabezas de consulta y 2 de clave/valor (GQA). Sobre esta columna vertebral se añaden, por cada una de las 59 modalidades, un normalising flow que transforma los valores continuos en una representación tokenizable y una cabeza de mezcla gaussiana que modela la distribución de salida. El entrenamiento es autorregresivo sobre secuencias intercaladas de imágenes, espectros y escalares del mismo objeto astronómico.
 
-El checkpoint corresponde al paso 80.000, con batch global de 32 × 4096 tokens, lo que supone aproximadamente 2.100 millones de tokens frescos sin padding (10.500 millones contando padding y el eco ×4). Se usó LR 1e-3 con warmup de 2.000 pasos y decaimiento coseno hasta 1e-4, semilla 42 y precisión bfloat16. Los datasets de entrenamiento son `UniverseTBD/mmu_ssl_legacysurvey_north`, `hugging-science/mmu_legacysurvey_dr10_south_21`, `UniverseTBD/mmu_sdss_sdss`, `UniverseTBD/mmu_desi_edr_sv3`, `hugging-science/mmu_hsc_pdr3_wide_21`, `Smith42/galaxies-with-hats`, `UniverseTBD/mmu_desi_provabgs` y `UniverseTBD/mmu_gz10`. No se documenta RLHF, DPO ni ninguna fase de alineamiento.
+El entrenamiento cubrió 80.000 pasos con un batch global de 32 × 4096 tokens, lo que supone aproximadamente 2.100 millones de tokens frescos sin padding (10.500 millones contando padding y eco ×4). Se usó un learning rate de 1e-3 con warmup de 2.000 pasos y decaimiento coseno hasta 1e-4, semilla 42 y precisión bfloat16. Los schedules de learning rate y de ruido pre-flow son cosenos sobre los 80.000 pasos completos, por lo que los checkpoints intermedios publicados (cada 10.000 pasos, en ramas `step10000` a `step80000`) son instantáneas a mitad de schedule, no ejecuciones más cortas ya convergidas.
 
 ## Capacidades
 
-- Generación autorregresiva de secuencias multimodales intercaladas de objetos astronómicos.
-- Modelado generativo de imágenes de Legacy Survey North/South y HSC.
-- Modelado generativo de espectros DESI y SDSS (nivel de continuo aproximadamente correcto).
-- Modelado de escalares de catálogo y etiquetas Galaxy Zoo (GZ10).
-- Modelado de imágenes RGB de galaxias (galaxies-with-hats), aunque con calidad muy limitada en este checkpoint.
+- Generación autorregresiva de observaciones astronómicas multimodales: imágenes, espectros y valores escalares de catálogo.
+- Modelado conjunto de 59 modalidades, incluyendo Legacy Survey North/South, HSC, DESI, SDSS, galaxies-with-hats RGB, GZ10 y escalares de catálogo.
+- Generación condicional sobre el contexto de un mismo objeto (no validada en held-out según el autor).
+- Modelado de distribuciones continuas mediante normalising flows y mezclas gaussianas, lo que permite muestreo probabilístico de valores continuos.
 - No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe ni de texto natural: no es un modelo de lenguaje.
+- No se documentan capacidades multilingües ni de lenguaje natural: el modelo no está orientado a texto conversacional.
 
 ## Casos de uso
 
-- Investigación sobre modelado generativo multimodal en astronomía: el modelo sirve como banco de pruebas para estudiar cómo se comportan flujos normalizadores y cabezas gaussianas sobre datos heterogéneos (imágenes, espectros, escalares) de un mismo objeto.
-- Estudio de representaciones internas de observaciones astronómicas: al ser un backbone pequeño (69,4 M) y con licencia abierta, es viable extraer activaciones y analizarlas en un entorno académico.
-- Reproducción de experimentos: el checkpoint fija semilla, commit y receta de entrenamiento, lo que permite reproducir el paso 80.000 y comparar variantes.
-- Desarrollo de pipelines de datos multimodales: los datasets de entrenamiento y el código de carga (`astropt3`) pueden reutilizarse para construir flujos de preprocesado de Legacy Survey, DESI, SDSS y HSC.
-- Docencia y divulgación: por su tamaño reducido (0,4 GB de repo) y su naturaleza abierta, es adecuado para demonstrar conceptos de modelado autorregresivo multimodal en astronomía.
-- Base para fine-tuning exploratorio: aunque no validado, el checkpoint puede servir como inicialización para experimentos supervisados en tareas astronómicas concretas, siempre con evaluación propia.
+- Investigación en modelos de observación astronómica: servir como base reproducible para estudiar el paradigma de "large observation models" con tokens continuos, comparando arquitecturas y estrategias de tokenización científica.
+- Aumento de datos sintéticos en astronomía: generar espectros o imágenes sintéticas de galaxias para aumentar conjuntos de entrenamiento de clasificadores, siempre que se validen previamente las muestras (el autor señala espectros con picos espurios y sin líneas en el redshift correcto).
+- Análisis de representaciones internas: extraer embeddings del backbone para estudiar si las representaciones latentes agrupan objetos por propiedades físicas (tipo morfológico, redshift, masa estelar) sin entrenamiento supervisado.
+- Prototipado de pipelines multimodales: integrar imágenes, espectros y escalares de catálogo de un mismo objeto en un único flujo de tokens para experimentar con arquitecturas de fusión temprana.
+- Reproducibilidad y educación: dado que publica checkpoints intermedios cada 10.000 pasos con schedules documentados, es útil para estudiar dinámicas de entrenamiento y estabilidad de pérdidas en modelos multimodales científicos.
+- Evaluación de técnicas de modelado continuo: comparar normalising flows frente a discretización por bins en la tokenización de espectros y magnitudes, usando este checkpoint como línea base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ha ejecutado ninguna evaluación sobre datos reservados (held-out) para este checkpoint.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que "nothing here has been benchmarked for downstream use" y que no se ha ejecutado ninguna evaluación en held-out sobre este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo completo en bfloat16 ocupa aproximadamente 0,4 GB (192 M de parámetros), por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: cualquier GPU moderna (RTX 3060 en adelante, A100, H100) es suficiente; no se requiere hardware de datacenter.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM.
-- Opciones de despliegue: la carga se realiza vía `transformers` con `AutoModel.from_pretrained` tras instalar el paquete `astropt3` desde el repositorio de código; la generación se hace con `astro/scripts/generate.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint completo en bfloat16 ocupa aproximadamente 385 MB (192,4 M parámetros × 2 bytes), más overhead de activaciones y de los flujos por modalidad. Cabe holgadamente en cualquier GPU consumer con 8 GB o más.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; para entrenamiento o muestreo por lotes conviene una A100 o H100.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs consumer modernas con 8 GB o más.
+- Opciones de despliegue: la carga estándar es vía `transformers` con el paquete `astropt3` instalado desde el repositorio GitHub del autor (commit `b627214`). El muestreo se realiza con `astro/scripts/generate.py --checkpoint <dir>` sobre una copia local descargada con `huggingface_hub.snapshot_download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (large observation models multimodales para astronomía) con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
+| Modelo | Parámetros | Contexto | Modalidades | Licencia | Estado |
+|---|---|---|---|---|---|
+| AstroPTv3 70M (este) | 192,4 M totales (69,4 M backbone) | 4096 tokens | 59 (imágenes, espectros, escalares) | CC-BY-SA-4.0 | Pre-alpha, sin benchmarks |
+| AstroPT (versiones anteriores del proyecto) | No disponible | No disponible | Astronomía multimodal | No disponible | No disponible |
+| Modelos multimodales científicos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información suficiente en la documentación proporcionada para establecer una comparativa rigurosa con alternativas de la misma categoría. Se recomienda consultar el repositorio del proyecto UniverseTBD para localizar versiones previas de AstroPT y modelos afines.
 
 ## Limitaciones y advertencias
 
-- Versión pre-alpha: los pesos, el formato de configuración y el código de carga pueden cambiar sin aviso.
-- Las modalidades RGB (`galaxies`, galaxies-with-hats) producen ruido coloreado por parches a las 74k pasos; no son utilizables.
-- Las imágenes de Legacy South solo empezaron a parecerse a galaxias al final del entrenamiento (≈74k pasos); son compactas y centradas pero demasiado pequeñas y con bordes de parche visibles.
+- Modelo en fase pre-alpha: los pesos, el formato de configuración y el código de carga pueden cambiar sin aviso; no es apto para producción.
+- Las modalidades RGB son débiles: los muestreos de `galaxies` (galaxies-with-hats RGB) seguían siendo ruido con color de parche a los 74.000 pasos.
+- Los muestreos de imágenes Legacy South solo empezaron a parecer galaxias hacia el paso 74.000; son compactas y centradas pero demasiado pequeñas, y algunas muestran bordes duros de parche.
 - Los espectros generados tienen un nivel de continuo aproximadamente correcto, pero presentan picos espurios y carecen de líneas en el redshift correcto.
-- La generación condicional no está validada: no se ha ejecutado ninguna evaluación sobre datos reservados.
-- La pérdida de la modalidad `galaxies` fue inestable durante el entrenamiento, con saltos entre aproximadamente −1 y −950 nats por parche; se sospecha de un learning rate demasiado alto para este tamaño.
-- No es un modelo de lenguaje: no soporta texto natural, tool calling ni agentes.
-- Licencia CC-BY-SA-4.0: obliga a atribución y a compartir las obras derivadas bajo la misma licencia; conviene revisar compatibilidad antes de uso comercial.
-- No apto para producción: es un snapshot de investigación sin garantías de calidad ni de estabilidad.
+- La generación condicional no está validada: no se ha ejecutado ninguna evaluación en held-out sobre este checkpoint.
+- Pérdida inestable en la modalidad `galaxies`: durante el entrenamiento osciló en ráfagas entre aproximadamente −1 y −950 nats por parche; el autor sospecha que el learning rate es demasiado alto para este tamaño.
+- Licencia CC-BY-SA-4.0: permite uso comercial, pero exige atribución y compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
+- No se documentan sesgos, idiomas ni comportamiento en lenguaje natural porque el modelo no está orientado a esas tareas.
+- Riesgo de alucinación: no aplica en el sentido conversacional, pero sí existe riesgo de generar observaciones físicamente implausibles, como los espectros con picos espurios mencionados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Smith42/astroPT_v3.0-pre-alpha-70m
-- Código (commit fijado): https://github.com/Smith42/AstroPTv3/tree/b627214fb1ed069be8f72b6d46c1d665be531e58
+- Repositorio de código AstroPTv3 (commit `b627214`): https://github.com/Smith42/AstroPTv3/tree/b627214fb1ed069be8f72b6d46c1d665be531e58
 - Proyecto UniverseTBD: https://universetbd.org
 - Discord de UniverseTBD: https://discord.gg/MNEVegvfJq

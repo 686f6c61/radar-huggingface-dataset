@@ -2,84 +2,106 @@
 
 ## Resumen
 
-GLM-5.3-Flash-REAP50-FP8 es un checkpoint de investigación derivado de GLM-5.3-Flash, el modelo multimodal MoE de Z.ai, al que se le ha aplicado una poda del 50% de los expertos enrutados mediante la técnica REAP (Router-weighted Expert Activation Pruning, arXiv:2510.13999). El autor, patrickbdevaney, elimina 144 de los 288 expertos por capa manteniendo el enrutamiento top-8 intacto, con el objetivo de reducir el tamaño del modelo para su despliegue en hardware edge como NVIDIA Jetson Thor. El resultado es un modelo de aproximadamente 161.7 mil millones de parámetros en FP8, con una huella de 157 GiB, que conserva la arquitectura híbrida de atención dispersa y lineal del original.
+GLM-5.3-Flash-REAP50-FP8 es una versión podada del modelo multimodal zai-org/GLM-5.3-Flash, publicada por el usuario patrickbdevaney. Se trata de un experimento de reducción de mezcla de expertos (MoE) mediante la técnica REAP (expert pruning), que elimina el 50% de los expertos enrutados de cada capa MoE: de 288 expertos por capa se conservan 144, manteniendo intacto el enrutamiento top-8 y el experto compartido. El resultado pasa de 321.300 millones de parámetros en el modelo base a 161.700 millones, con un peso en disco de 157 GiB en FP8.
 
-Este checkpoint es relevante porque explora los límites de la compresión por poda de expertos en una arquitectura MoE multimodal de última generación, manteniendo la licencia MIT del modelo base. Sin embargo, es crucial destacar que no ha sido evaluado en ningún benchmark: el autor verifica únicamente la integridad estructural (conteo de expertos, routers recortados, tensores cargables) y reporta una retención de masa de saliencia de 0.643 frente a 0.50 de poda aleatoria, lo que indica que el criterio de selección es mejor que el azar, pero no garantiza calidad funcional. Se trata de un artefacto de investigación pendiente de evaluación, no de un reemplazo directo del modelo original.
+El modelo conserva la arquitectura original `Glm5NextForConditionalGeneration`, con 45 capas de decodificador (34 de atención lineal KDA y 11 de atención MLA con atención dispersa DSA), tamaño oculto de 4096 y una torre de visión de 24 bloques. La longitud de contexto se mantiene en 1.048.576 tokens. La cuantización FP8 E4M3 con escalas de bloque 128×128 se hereda del modelo base, igual que la licencia MIT.
+
+La relevancia de esta ficha es doble: por un lado, documenta un caso real de poda de expertos a gran escala; por otro, el propio autor advierte de que esta versión (v1) está superada por versiones posteriores (v2 y v3) y que no ha sido probada en inferencia real. La evaluación de la v2, que comparte metodología, muestra un deterioro severo en prompts de conocimiento general e instrucciones, lo que convierte a este checkpoint en una referencia reproducible más que en una opción recomendada para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida (atencion dispersa + lineal) basada en GLM-5.3-Flash, con 144 expertos enrutados por capa (50% podados) |
-| Parametros totales | 161.662.756.766 (~161,7B) |
-| Parametros activos | no disponible (el modelo base tiene 18B activos por token; la poda reduce el numero de expertos pero no se especifica el nuevo conteo activo) |
-| Longitud de contexto | 1.048.576 tokens (heredado del base) |
-| Tipos de cuantizacion | FP8 E4M3 con block scales de 128x128 (heredado del base) |
+| Arquitectura | `Glm5NextForConditionalGeneration` (`glm5_next`), transformer híbrido con 34 capas de atención lineal KDA y 11 capas MLA con atención dispersa DSA; 45 capas de decodificador; capas 0-2 con MLP denso y capas 3-44 MoE; torre de visión de 24 bloques |
+| Parametros totales | 161.662.756.766 (161,7B) según recuento de safetensors |
+| Parametros activos | no disponible (el autor indica que no se calcularon) |
+| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | FP8 E4M3 con escalas de bloque 128×128 (expertos enrutados y compartidos, proyecciones MLA, capas densas 0-2); BF16 en atención KDA, indexador DSA, routers, embeddings, `lm_head`, torre de visión y pesos de hiperconexión |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (FP8) |
+| Licencia | MIT (heredada del modelo base) |
+| Formato de pesos | safetensors (62 shards, 157,0 GiB / 168.549.039.624 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de GLM-5.3-Flash, que introduce por primera vez en la serie GLM una arquitectura híbrida que combina atención dispersa (sparse attention) y atención lineal, reduciendo los costes de servicio en contexto largo. La versión REAP50 aplica poda de expertos enrutados: de los 288 expertos por capa, se eliminan 144, manteniendo el mecanismo de enrutamiento top-8 sin cambios. La poda se realiza con REAP, un método que pondera la contribución de cada experto según la activación del router, calibrado sobre un corpus multi-dominio con licencias permisivas (agentic 24%, código 21%, matemáticas 15%, multimodal 15%, ciencia y bio 10%, finanzas 8%, lastre 7%). Se incluyen pares reales de imagen-texto para preservar los expertos que sirven a tokens de visión, ya que el tower de visión no contiene MoE y permanece intacto.
+El modelo base GLM-5.3-Flash emplea una arquitectura híbrida poco habitual: de sus 45 capas, 34 usan atención lineal KDA y 11 usan MLA con atención dispersa DSA, lo que reduce el coste computacional del contexto largo frente a un transformer denso convencional. Las tres primeras capas tienen MLP denso y el resto son MoE con 288 expertos enrutados, enrutamiento top-8 y un experto compartido. El checkpoint aquí descrito no entrena desde cero: aplica una pasada de poda REAP (pass-1) que selecciona 144 de los 288 expertos por capa y reajusta escalares de "healing" medidos por capa. No se incluye el bloque MTP (multi-token prediction): no hay tensores de la capa 45 y `num_nextn_predict_layers` es 0.
 
-El proceso incluye un "healing" o corrección de escala de salida de primer momento, derivado de la saliencia de calibración (ganancia mediana de 0,696 aplicada a los block scales F32). No es destilación ni recuperación de conocimiento. El bloque MTP (multi-token-prediction) de la capa 45 se excluye de la poda porque `transformers` no lo instancia en `Glm5NextForConditionalGeneration`; sus tensores originales se archivan sin modificar. El autor advierte que REAP no tiene datos publicados por encima del 50% de compresión, por lo que este checkpoint se sitúa en el techo validado de la técnica.
+No se dispone de información sobre el volumen de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO. La calibración de la poda utilizó secuencias de 2.048 tokens. El autor reporta una tasa de coincidencia top-1 del 0,837 frente al modelo sin podar sobre 241.516 tokens retenidos, evaluados en modo teacher-forced. La selección de expertos de esta v1 coincide en aproximadamente el 91% con la de la v2.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del base GLM-5.3-Flash, pero sin evaluación propia, por lo que el rendimiento real es incierto.
-- Codificación y tareas agénticas: el modelo base está optimizado para programación compleja y agentes de largo horizonte; la poda está calibrada con una mezcla ponderada hacia código y agentes (45% combinado).
-- Multimodalidad: entrada de imagen y vídeo (heredada del base), con el tower de visión intacto y tokens de imagen enrutados a través del mismo pool de expertos que el texto.
-- Soporte de tool calling y function calling: no confirmado explícitamente, pero el base GLM-5.3-Flash lo soporta; se espera que se conserve aunque sin garantías.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de pensamiento (thinking mode): no confirmado; el base no lo documenta como tal.
+- Generación de texto y razonamiento conversacional multi-turno, heredados del modelo base.
+- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`), con torre de visión de 24 bloques en BF16.
+- Generación de código: la evaluación del sucesor v2 reporta una retención del 94,8% de la puntuación HumanEval+ del modelo sin podar.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el autor no lo documenta y la evaluación del sucesor sugiere degradación en instrucciones.
+- Modo thinking: no disponible en la información proporcionada.
+- Contexto largo de hasta 1.048.576 tokens, aunque la calibración se hizo con secuencias de 2.048 tokens.
 
 ## Casos de uso
 
-- Despliegue en hardware edge (NVIDIA Jetson Thor): el objetivo principal de este checkpoint es reducir la huella de memoria para ejecutar un modelo de 161B en dispositivos de borde. Con el backend cutlass fused-MoE y `TRITON_MLA` para las 11 capas MLA+DSA, puede servir inferencia de código y agentes en entornos con restricciones de VRAM.
-- Investigación en poda de MoE: sirve como artefacto para estudiar el impacto de la eliminación del 50% de expertos enrutados en tareas de razonamiento, codificación y visión, comparando con el base sin podar.
-- Evaluación de robustez del criterio REAP: al ser un checkpoint sin evaluar, permite validar si la saliencia del router (0.643 vs 0.50 aleatorio) se traduce en retención de calidad real.
-- Experimentación con cuantización FP8 y block scales: los pesos se almacenan en FP8 E4M3 con escalas de bloque, lo que permite probar técnicas de inferencia de baja precisión en MoE.
-- Pruebas de calibración multi-dominio: la mezcla de calibración (código, agentes, matemáticas, multimodal, finanzas, ciencia) puede compararse con otras estrategias de poda para entender qué dominios se ven más afectados.
-- Generación de código asistida en entornos sin GPU de gran tamaño: aunque no se ha evaluado, si el modelo conserva las capacidades de codificación del base, podría usarse en pipelines de CI/CD con hardware modesto, pero requiere validación previa.
+- Investigación sobre poda de expertos en MoE: sirve como baseline reproducible para comparar selecciones de expertos (pass-1 frente a pass-2 y HOPE) manteniendo el formato FP8 del modelo original.
+- Reproducción de experimentos de evaluación: el par de pesos y la métrica de coincidencia top-1 (0,837) permiten validar pipelines de evaluación teacher-forced sobre 241.516 tokens retenidos.
+- Estudio de degradación por poda: útil para medir cómo afecta la eliminación del 50% de expertos a tareas de conocimiento general e instrucciones, comparando con el modelo base sin podar.
+- Prototipado en entornos con memoria limitada: los 157 GiB en FP8 permiten cargar el modelo en nodos de 8×H100 o 8×A100 de 80 GB, frente a los 305,8 GiB del modelo base, aunque el autor no ha probado el servicio en ningún runtime.
+- Experimentación con arquitecturas híbridas de atención lineal y dispersa: las 34 capas KDA y 11 MLA con DSA permiten estudiar el comportamiento de atención eficiente a contexto largo en un modelo abierto con licencia MIT.
+- Base para cuantizaciones posteriores: el autor publica builds NVFP4 (95,9 GiB en v1) y GGUF derivados de la v2, de modo que este checkpoint puede servir como referencia de pesos FP8 antes de cuantizar.
+- Evaluación de capacidades multimodales tras poda: la torre de visión se mantiene íntegra en BF16, lo que permite aislar el efecto de la poda en el lado lingüístico frente al visual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explícitamente: "This checkpoint has not been evaluated. No benchmark has been run against it - not coding, not agentic, not vision, not knowledge." La única métrica reportada es estructural: la poda midió 1.29x mejor que la poda aleatoria en retención de contribución de salida de expertos (masa de saliencia 0.643 frente a 0.50). Esto no constituye una evaluación de rendimiento del modelo.
+No se han publicado resultados de benchmarks en la información disponible para este checkpoint (v1). El autor indica explícitamente que no se ha ejecutado ningún benchmark de generación sobre estos pesos FP8. Los únicos datos disponibles son de la versión sucesora v2, comparada en generación emparejada con el modelo sin podar:
+
+| Metrica | v2 podado | Modelo sin podar | Notas |
+|---|---|---|---|
+| Coincidencia top-1 (teacher-forced) | 0,8425 | referencia | 241.516 tokens retenidos |
+| HumanEval+ (retención) | 94,8% | 100% | puntuación relativa |
+| MMLU-Pro | 44/100 | 84/100 | prompts no completados |
+| IFBench | 32/100 | 56/100 | prompts no completados |
+| Prompts generales/instrucción no completados | 44-72% | 0% | generación emparejada |
+
+Para la v1, la coincidencia top-1 es de 0,8370 y la coincidencia en texto general de 0,572 (frente a 0,580 en v2). El autor infiere, sin medirlo, que la v1 se comportará al menos igual de mal que la v2 en prompts generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 157 GiB en FP8 (según el tamaño del repo de 168.6 GB, con pesos de 157 GiB). Se requieren múltiples GPUs o una GPU con memoria unificada de gran tamaño.
-- GPUs recomendadas: NVIDIA H100 (80GB) en configuración multi-GPU (2-3 unidades), o A100 80GB en configuración similar. En consumer GPU no cabe; incluso una RTX 4090 (24GB) es insuficiente.
-- Para Jetson Thor: el autor indica usar el backend cutlass fused-MoE (el kernel Marlin FP4 MoE falla con >=256 expertos) y `TRITON_MLA` para las capas MLA+DSA (FLASHINFER no es válido para MLA). Jetson Thor tiene memoria unificada LPDDR5X, pero no se especifica la capacidad exacta; el modelo requiere al menos 157 GiB, por lo que solo es viable en configuraciones con memoria amplia.
-- Opciones de despliegue: llama.cpp (si se convierte a GGUF), vLLM (si soporta el formato FP8 y la arquitectura Glm5Next), TGI, o el backend cutlass mencionado para Jetson. No se proporcionan datos de latencia ni throughput.
+- VRAM estimada para inferencia: al menos 157 GiB solo para pesos en FP8, más overhead de activaciones y caché KV; en la práctica, un nodo de 8 GPU de 80 GB (640 GB) es el mínimo razonable para servir el modelo.
+- GPU recomendadas: H100 80 GB, H200 141 GB, A100 80 GB; el autor no ha validado ningún runtime, por lo que no hay configuraciones de referencia.
+- ¿Cabe en GPU de consumo? No. Ni siquiera en una RTX 4090 (24 GB) ni en una RTX 6000 Ada (48 GB). Para hardware de consumo habría que recurrir a los builds NVFP4 (95,9 GiB en v1) o GGUF de la v2, que tampoco caben en una sola GPU de consumo.
+- Opciones de despliegue: el autor advierte que no se ha probado con transformers estándar, vLLM ni SGLang; solo se ha cargado capa por capa con el arnés de evaluación en streaming del pipeline. No se proporciona comando de servicio. Existen builds GGUF de la v2 para llama.cpp en un repositorio separado.
+- Latencia y throughput: no disponible. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| GLM-5.3-Flash (base) | 320B totales, 18B activos | 1.048.576 | MIT | Evaluado por Z.ai, rendimiento publicado |
-| GLM-5.3-Flash-REAP50-FP8 (este) | 161,7B totales | 1.048.576 | MIT | Sin evaluar, artefacto de investigación |
-| cerebras/Kimi-Linear-REAP-35B-A3B | 35B totales, 3B activos (aprox.) | no disponible | no disponible | Publicado como análogo de poda REAP; pierde 3.4 puntos en FRAMES con 30% de poda |
-
-El modelo base GLM-5.3-Flash es la referencia natural: con 320B totales y 18B activos, ofrece un rendimiento conocido en codificación y tareas agénticas, pero requiere más memoria. Este checkpoint reduce los parámetros a la mitad, pero a costa de una posible regresión en recall factual (el autor espera que sea el primer dominio afectado, basándose en el análogo Kimi-Linear). No hay comparativa directa con otros modelos podados de tamaño similar.
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash-REAP50-FP8 (v1, este) | 161,7B | 1.048.576 | MIT | Superado, sin probar en inferencia | Top-1 0,837; sin bloque MTP; 157,0 GiB |
+| GLM-5.3-Flash-REAP50-FP8-v2 | no disponible (misma poda) | 1.048.576 | MIT | Recomendado por el autor | Top-1 0,8425; incluye bloque MTP; 160,6 GiB |
+| GLM-5.3-Flash-REAP50-NVFP4-v2 | no disponible (misma poda) | 1.048.576 | MIT | Recomendado para 128 GB | Top-1 0,8386; 98,2 GiB; uso centrado en código |
+| zai-org/GLM-5.3-Flash (base) | 321,3B | 1.048.576 | MIT | Modelo original sin podar | 305,8 GiB en FP8; referencia de calidad |
+| Unsloth UD-Q2_K_XL (GGUF del base) | no disponible | no disponible | no disponible | Alternativa cuantizada | Coincide con el modelo sin podar en las cinco métricas citadas por el autor, según este |
 
 ## Limitaciones y advertencias
 
-- No ha sido evaluado en ningún benchmark: no se puede afirmar que funcione correctamente para ninguna tarea. Es un artefacto de investigación, no un modelo listo para producción.
-- El bloque MTP (multi-token-prediction) de la capa 45 está excluido de la poda y sus tensores originales se archivan sin modificar; esto puede afectar a la coherencia del modelo si se usa con `transformers`.
-- Se espera regresión en recall factual antes que en razonamiento o codificación, según el análogo publicado (Kimi-Linear-REAP pierde 3.4 puntos en FRAMES con solo 30% de poda).
-- El healing es una corrección de escala de primer momento, no una destilación; no recupera conocimiento perdido.
-- El routing está más perturbado de lo que sugiere el conteo de expertos: los expertos retenidos llevan ~0.90x la masa de routing que un experto promedio, porque REAP preserva expertos raros pero fuertes sobre comunes pero débiles.
-- REAP no tiene datos publicados por encima del 50% de compresión; este checkpoint se sitúa en el límite validado, no más allá.
-- Los idiomas soportados no están documentados; el modelo base es multilingüe pero no se especifica qué lenguas se ven afectadas por la poda.
-- Aunque la licencia es MIT, el uso comercial requiere validación previa del rendimiento, dado el estado sin evaluar.
+- Checkpoint superado: el autor recomienda usar la v2 (FP8 o NVFP4) o, en su defecto, la v3 experimental; la v1 se conserva solo como baseline reproducible.
+- Inferencia no validada: ningún runtime (transformers, vLLM, SGLang) ha servido este checkpoint; solo se ha cargado capa por capa en un arnés de evaluación en streaming.
+- Faltan ficheros de procesador: el repositorio no incluye `preprocessor_config.json` ni `processor_config.json`; para entrada de imagen hay que tomarlos de la v2.
+- Degradación severa esperada en conocimiento general e instrucciones: la v2 falla en completar entre el 44% y el 72% de los prompts de MMLU-Pro e IFBench; la v1 tiene peor coincidencia en texto general (0,572 frente a 0,580), por lo que se espera un comportamiento igual o peor, aunque no medido.
+- Sin bloque MTP: no hay tensores de la capa 45 ni predicción multi-token, lo que puede afectar al rendimiento en decodificación especulativa.
+- Calibración con contexto corto: la poda se calibró con secuencias de 2.048 tokens, muy por debajo de la ventana declarada de 1.048.576; el comportamiento en contexto largo no está validado.
+- Riesgo de alucinación: no cuantificado en la información disponible; la poda de expertos y la pérdida de capacidad en instrucciones aumentan el riesgo en producción.
+- Idiomas soportados no declarados: no hay lista de idiomas en la model card ni en los metadatos.
+- Sesgos: no documentados por el autor.
+- Licencia MIT: permite uso comercial, pero al derivar de un modelo podado y no validado, el usuario asume el riesgo de calidad en producción.
+- Tamaño en disco elevado (157 GiB) y repo de 332,7 GB, lo que dificulta su descarga y almacenamiento frente a alternativas cuantizadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-FP8
-- Modelo base GLM-5.3-Flash: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Paper de REAP (arXiv:2510.13999): https://arxiv.org/abs/2510.13999
-- Documentación de GLM-5.3 de Z.ai: https://docs.z.ai/guides/llm/glm-5.3
-- Artículo de MarkTechPost sobre GLM-5.3-Flash: https://www.marktechpost.com/2026/08/26/z-ai-releases-glm-5-3-flash-a-320b-a18b-natively-multimodal-moe-with-a-1m-token-context/
-- Página de Parasail sobre GLM-5.3 Flash: https://www.parasail.io/models/glm-53-flash
+- Versión sucesora v2 FP8: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-FP8-v2
+- Versión sucesora v2 NVFP4: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-NVFP4-v2
+- Versión v1 NVFP4 (no usar): https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-NVFP4
+- Builds GGUF para llama.cpp: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-GGUF
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Licencia del modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/LICENSE
+- GGUF sin podar de Unsloth: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- Paper de referencia citado en los tags: arxiv:2510.13999 (https://arxiv.org/abs/2510.13999)

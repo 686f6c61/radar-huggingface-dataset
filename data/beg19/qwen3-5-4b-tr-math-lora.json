@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "BEG19/Qwen3.5-4B-TR-Math-LoRA",
+  "slug": "beg19-qwen3-5-4b-tr-math-lora",
+  "author": "BEG19",
+  "url": "https://huggingface.co/BEG19/Qwen3.5-4B-TR-Math-LoRA",
+  "created_at": "2026-12-04T09:35:55.000Z",
+  "updated_at": "2026-12-04T11:09:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "math",
+    "turkish",
+    "gsm8k",
+    "lora",
+    "qwen3.5",
+    "text-generation",
+    "conversational",
+    "tr",
+    "dataset:malhajar/gsm8k-tr",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 359,
+  "trending_score": 0,
+  "parameters": 4659865088,
+  "parameters_human": "4.66B",
+  "storage_bytes": 9332636142,
+  "storage_human": "9.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Turkish math word problems",
+      "dataset": "GSM8K-TR v0.2 (test, 1,316 questions)",
+      "metric": "Accuracy (greedy, final answer in \\boxed{})",
+      "value": 84.1
+    }
+  ],
+  "sources": []
+}

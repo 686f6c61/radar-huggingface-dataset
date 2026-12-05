@@ -2,117 +2,90 @@
 
 ## Resumen
 
-MudraForge MSPMF1 (`law2code-msparser-mspmf1`) es un paquete de parsing estatutario publicado por MudraForge, orientado a la extraccion estructurada de entidades en textos legales de derecho corporativo y comercial. No es un modelo unico, sino un pipeline cooperativo que orquesta tres micro-especialistas neuronales —S1A-M1 (cantidades y terminos definidos), S1A-M2 (referencias cruzadas) y S1A-M3 (operadores deonticos y logicos)— bajo un arbitro de consenso en dos fases. El conjunto pesa aproximadamente 6,5 MB y esta disenado para funcionar sobre geometria ortografica y morfosintactica de 17 dimensiones, sin expresiones regulares ni diccionarios de clase abierta.
+MudraForge law2code-msparser-mspmf1 es un componente de extraccion de informacion legal basado en una arquitectura neuro-simbolica denominada NeuSym MuStage, desarrollada por MudraForge. El modelo se presenta como un ensemble de tres micro-especialistas de token-classification (S1A-M1, S1A-M2 y S1A-M3) que, en conjunto, suman menos de 820.000 parametros y estan disenados para parsear estatutos corporativos, comerciales y financieros (Companies Act, IBC, regulaciones SEBI, Internal Revenue Code de EE. UU.) y transformarlos en representaciones estructuradas aptas para compilacion a codigo formal (Catala DSL, solvers SMT, motores de reglas).
 
-La relevancia del paquete radica en su enfoque de "legal2code": convertir prosa estatutaria en hojas (leaves) cerradas y sub-spans relacionales listos para compilacion en un AST de condiciones. Frente a modelos fundacionales de proposito general, esta propuesta apuesta por especializacion extrema y huella minima, con inferencia en CPU y GPU de consumo. La model card declara metricas de F1 exacto del 99,18 % sobre provisiones no vistas, con recall del 100 % (303/303 atomos dorados capturados).
+El problema que aborda es la falta de determinismo y la degradacion de etiquetas en pipelines de NLP legal: los modelos generativos introducen alucinaciones estocasticas y los etiquetadores secuenciales monoliticos pierden la sintaxis relacional necesaria para la sintesis logica posterior. La propuesta es dividir el trabajo entre percepcion neuronal continua (cada especialista implementa un Concept Bottleneck Model basado en prototipos, Proto-CBM, con subespacios metricos L2-normalizados de 32 dimensiones) y compilacion simbolica determinista que emite nodos AST tipados.
 
-El modelo se publica bajo licencia Apache 2.0, soporta unicamente ingles y esta etiquetado como `token-classification` dentro del pipeline. Su fecha de creacion es el 28 de noviembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni likes.
+Es relevante ahora porque ofrece una alternativa de huella minima (817K parametros, 6,5 MB binario, menos de 180 MB de VRAM) y latencia declarada de 124 ms neuronales y 338,4 ms extremo a extremo, sin expresiones regulares ni diccionarios abiertos codificados a mano, con salidas auditables mediante identificadores de prototipo ganador y margenes de similitud. La model card indica que el repositorio ocupa 0,0 GB y que el modelo solo soporta ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de tres micro-especialistas neuronales (S1A-M1, S1A-M2, S1A-M3) con arbitro de consenso en dos fases |
-| Parametros totales | ~817K (283K + 230K + 304K) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en `.pt`, tamano total ~6,5 MB) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Neuro-simbolica NeuSym MuStage: ensemble de 3 micro-especialistas Proto-CBM (Concept Bottleneck basado en prototipos) con compilacion simbolica determinista |
+| Parametros totales | Menos de 820K en el ensemble completo (S1A-M1, S1A-M2, S1A-M3); 817K segun la comparativa de la model card |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en formato PyTorch .pt; tamano binario declarado de 6,5 MB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoints PyTorch (`.pt`): `stage1_micro_qty_term_pure_v1.pt`, `stage1_micro_xref_pure_v1.pt`, `stage1_micro_op_pure_v1.pt` |
+| Formato de pesos | PyTorch (.pt): stage1_micro_qty_term_pure_v1.pt, stage1_micro_xref_pure_v1.pt, stage1_micro_op_pure_v1.pt |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de tres redes neuronales de muy baja capacidad que operan sobre una representacion geometrica de 17 dimensiones de caracteristicas ortograficas y morfosintacticas. S1A-M1 (283K parametros) resuelve nodos de decision conceptual de 6 bits y ensambla unidades compuestas para las clases `MONEY`, `RATE`, `DATE`, `DURATION`, `COUNT` y `DEFINED_TERM`. S1A-M2 (230K parametros) se encarga de las referencias cruzadas (`XREF`) con separacion de coordenadas en multiples niveles e inmunidad estructural a anclas. S1A-M3 (304K parametros) gestiona 18 opcodes de operadores (`OP`): modales deonticos, comparadores, overrides y conectores logicos.
+La arquitectura NeuSym separa dos capas. La capa neuronal, Case-Based Proto-CBM, proyecta tokens candidatos y ventanas de contexto en subespacios metricos L2-normalizados de 32 dimensiones, donde cada pregunta estatutaria se evalua contra M prototipos positivos (YES) y M negativos (NO), incluyendo foils de casi-fallo dificiles; la decision queda acotada por similitud geometrica a ejemplares aprendidos, lo que aporta interpretabilidad intrinseca y permite auditar el prototipo ganador y su margen. La capa simbolica toma esas representaciones candidatas y, mediante invariantes de frontera y protocolos de consenso en dos fases, las convierte en nodos AST formalmente tipados.
 
-Sobre las tres salidas actua un arbitro de consenso colaborativo en dos fases, con inmunidad estructural de nivel 1 y prioridad lexica, que decide que spans se reclaman como hojas estatutarias y cuales se difieren a una reserva de sub-spans (`sub_spans`) con estado `PENDING_CLAIM`. El diseno declara explicitamente cero expresiones regulares y cero diccionarios de clase abierta codificados a mano. No se proporcionan en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+El ensemble MuStage reparte el ciclo de parsing en tres micro-especialistas acotados y autonomos: S1A-M1 cubre cantidades, ventanas temporales y terminos definidos (MONEY, RATE, DATE, DURATION, COUNT, DEFINED_TERM); S1A-M2 cubre referencias cruzadas legislativas y anclajes estructurales (XREF) entre secciones, subsecciones, clausulas, provisos, schedules y reglas administrativas secundarias sin gazetteers de titulos predefinidos; S1A-M3 cubre operadores ejecutables y modalidades deonticas (OP) con 18 opcodes canonicos, distinguiendo obligaciones (shall, must) de autorizaciones (may), comparadores de umbral (within, not exceeding, more than) y puntos de override (unless, provided that). La model card afirma cero expresiones regulares y cero diccionarios de clase abierta codificados a mano, pero no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos figuran como no disponibles.
 
 ## Capacidades
 
-- Extraccion de entidades estatutarias cerradas: importes (`MONEY`), tasas (`RATE`), fechas (`DATE`), duraciones (`DURATION`), recuentos (`COUNT`) y terminos definidos (`DEFINED_TERM`).
-- Resolucion de referencias cruzadas legales (`XREF`) con separacion de coordenadas en multiples niveles.
-- Deteccion de operadores deonticos y logicos (`OP`, 18 opcodes): modales como `shall`, `may`, `must`; comparadores de umbral (`within`, `after`, `>`); overrides (`unless`, `provided that`); conectores (`or`, `and`, `nor`, `no`).
-- Salida en dos capas: hojas reclamadas (`leaves`) y reserva diferida de sub-spans (`sub_spans`) con `claim_status: PENDING_CLAIM`.
-- Etiquetado de funciones relacionales de condicion (`COND_GUARD`, `NEG_LOGIC`) con resolucion de opcode del 100 % segun la model card.
-- Capacidad de procesamiento en CPU y GPU de consumo con latencias declaradas inferiores al medio segundo por provision.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
+- Token-classification especializada en dominio legal-financiero: etiquetado de cantidades monetarias, tasas, fechas, duraciones, conteos y terminos definidos.
+- Reconocimiento de referencias cruzadas legislativas multinivel (secciones, subsecciones, clausulas, provisos, schedules, reglas secundarias).
+- Deteccion de modalidades deonticas y operadores normativos con 18 opcodes canonicos, incluyendo comparadores de umbral y clausulas de excepcion.
+- Salida interpretable y auditable: identificador de prototipo ganador y margen de similitud por decision.
+- Determinismo declarado del pipeline completo, con cero expresiones regulares y cero diccionarios abiertos.
+- Capacidad de alimentar etapas posteriores de compilacion simbolica a AST tipado, Catala DSL o solvers SMT.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad generativa; el multi-paso se limita al pipeline de tres especialistas.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: modo thinking, vision y audio no disponibles.
 
 ## Casos de uso
 
-- Extraccion de terminos financieros en contratos corporativos: el pipeline identifica importes, tasas y duraciones en provisiones de financiacion, permitiendo poblar bases de datos estructuradas de obligaciones contractuales sin post-procesado manual.
-- Construccion de un AST de condiciones legales: los `sub_spans` diferidos (`if`, `where`, `or`, `and`) alimentan un compilador posterior que reconstruye la logica condicional de cada clausula, util para motores de cumplimiento normativo.
-- Indexacion y busqueda semantica de referencias cruzadas: la deteccion de `XREF` con coordenadas en multiples niveles facilita la construccion de grafos de dependencias entre articulos, secciones y anexos de un corpus estatutario.
-- Validacion automatizada de borradores contractuales: el modelo marca terminos definidos y operadores deonticos para verificar que cada obligacion usa el modal correcto (`shall` frente a `may`) antes de la firma.
-- Preprocesado para asistentes juridicos: al transformar prosa en hojas cerradas con etiquetas tipadas, se reduce la carga de contexto que un LLM generativo necesita para razonar sobre la clausula, lo que abarata el coste por consulta.
-- Auditoria de cumplimiento en tiempo casi real: con ~3 provisiones por segundo en una GPU RTX 3050 y ~2,4 por segundo en CPU, el pipeline puede procesar lotes de contratos en hardware modesto sin depender de servicios en la nube.
-- Extraccion de umbrales y plazos en politicas internas: la deteccion de `DURATION`, `DATE` y comparadores (`within`, `after`) permite monitorizar vencimientos y condiciones temporales en flujos de gestion documental.
+- Extraccion de umbrales financieros en estatutos corporativos: S1A-M1 identifica caps, floors, porcentajes escalonados y plazos de cumplimiento en textos como el Companies Act, produciendo etiquetas MONEY, RATE y DURATION listas para un motor de reglas.
+- Compilacion de normativa a Catala DSL: el pipeline convierte referencias cruzadas y obligaciones detectadas por S1A-M2 y S1A-M3 en nodos AST tipados que alimentan el compilador, reduciendo la transcripcion manual de estatutos a codigo verificable.
+- Auditoria de contratos y clausulas de excepcion: S1A-M3 aisla juncturas unless y provided that, permitiendo revisar sistematicamente que excepciones normativas se aplican en cada provision.
+- Construccion de grafos de citas legislativas: S1A-M2 resuelve citas jerarquicas sin gazetteers, lo que sirve para generar grafos de dependencias entre secciones, schedules y reglas administrativas secundarias.
+- Verificacion de cumplimiento en tiempo real: con latencia declarada de 124 ms neuronales y 338,4 ms extremo a extremo, el modelo puede integrarse en servicios de validacion de documentos regulatorios con requisitos de baja latencia.
+- Preprocesado para solvers SMT: las etiquetas de comparadores de umbral y modalidades deonticas se traducen a restricciones SMT, habilitando la comprobacion formal de consistencia normativa.
+- Despliegue en infraestructura limitada: con menos de 180 MB de VRAM y binarios de 6,5 MB, cabe en entornos edge o contenedores pequenos donde un LLM de 7B no es viable.
+- Anonimizacion y enmascarado de datos sensibles en textos legales: el etiquetado de terminos definidos y cantidades permite localizar y tratar campos especificos antes de compartir documentos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor, evaluados de extremo a extremo sobre provisiones corporativas y comerciales no vistas:
-
-| Metrica global | Resultado | Desglose |
-|---|---|---|
-| F1 exacto | 99,18 % | IoU = 1,0, coincidencia exacta de etiqueta |
-| Recall | 100,00 % | 303 / 303 atomos dorados capturados |
-| Precision | 98,38 % | 303 TP, 5 FP (el autor indica que los 5 FP son omisiones reales del gold standard) |
-| F1 relajado | 99,18 % | IoU >= 0,50 |
-
-| Clase estatutaria | Gold | TP | FP | FN | Precision | Recall | F1 exacto | Motor |
-|---|---|---|---|---|---|---|---|---|
-| MONEY | 12 | 12 | 0 | 0 | 100,00 % | 100,00 % | 100,00 % | S1A-M1 |
-| RATE | 11 | 11 | 0 | 0 | 100,00 % | 100,00 % | 100,00 % | S1A-M1 |
-| DATE | 9 | 9 | 0 | 0 | 100,00 % | 100,00 % | 100,00 % | S1A-M1 |
-| DURATION | 25 | 25 | 0 | 0 | 100,00 % | 100,00 % | 100,00 % | S1A-M1 |
-| COUNT | 12 | 12 | 0 | 0 | 100,00 % | 100,00 % | 100,00 % | S1A-M1 |
-| DEFINED_TERM | 10 | 10 | 0 | 0 | 100,00 % | 100,00 % | 100,00 % | S1A-M1 |
-| XREF | 50 | 50 | 0 | 0 | 100,00 % | 100,00 % | 100,00 % | S1A-M2 |
-| OP | 174 | 174 | 5 | 0 | 97,21 % | 100,00 % | 98,58 % | S1A-M3 |
-
-Latencia declarada por el autor:
-
-| Hardware | Inferencia neuronal pura | Pipeline completo extremo a extremo |
-|---|---|---|
-| NVIDIA GeForce RTX 3050 6 GB Laptop GPU | 124,0 ms / provision | 338,4 ms / provision (~3 provisiones/s) |
-| Intel Core i5 / x86_64 | no disponible | 422,8 ms / provision (~2,4 provisiones/s) |
-
-No se han publicado comparaciones con modelos de referencia externos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta cifras de latencia y huella: 124,0 ms neuronales y 338,4 ms extremo a extremo por provision, 817K parametros totales, 6,5 MB binario y menos de 180 MB de VRAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en inferencia; el paquete completo pesa ~6,5 MB en disco, por lo que cabe en cualquier GPU de consumo actual.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM. El autor reporta mediciones en una RTX 3050 de 6 GB para portatil; tarjetas superiores (RTX 4090, A100, H100) no aportan ventaja significativa dado el tamano del modelo.
-- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060, RX 6600 y superiores.
-- Despliegue: el autor publica el paquete como `MudraForgeModularPipeline` (modulo Python `modular_pipeline`); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, y por el formato de pesos (`.pt` propietario) no son directamente aplicables.
-- Latencia y throughput declarados: 338,4 ms por provision en RTX 3050 (aproximadamente 3 provisiones/s) y 422,8 ms por provision en Intel Core i5 (aproximadamente 2,4 provisiones/s).
+- VRAM estimada: menos de 180 MB para el ensemble completo en inferencia, segun la model card.
+- GPU recomendadas: cualquier GPU con al menos 180 MB de VRAM libre; no se especifican modelos concretos en la informacion disponible.
+- Cabe en GPU de consumo: si, por la huella declarada; la model card no detalla modelos concretos (RTX 4090, etc.).
+- Opciones de despliegue: los pesos se distribuyen como ficheros PyTorch .pt; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 124,0 ms neuronales y 338,4 ms extremo a extremo por provision; el throughput no esta disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con modelos alternativos en la informacion proporcionada. Como referencia estructural, se puede contrastar con las siguientes familias, aunque no hay datos de rendimiento comparables:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MudraForge law2code-msparser-mspmf1 | 817K (ensemble) | No disponible | Neuro-simbolico Proto-CBM, 3 micro-especialistas | Apache 2.0 | Hugging Face |
+| LegalBERT | 110M | No disponible en la informacion | Etiquetado secuencial transformer | No disponible en la informacion | Hugging Face |
+| RoBERTa | 125M-355M | No disponible en la informacion | Etiquetado secuencial transformer | No disponible en la informacion | Hugging Face |
+| GPT-4 / LLaMA (referencia generativa) | 7B-70B | No disponible en la informacion | Generacion autoregresiva | No disponible en la informacion | APIs / Hugging Face |
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| MudraForge MSPMF1 | ~817K (3 micro-especialistas) | no disponible | Pipeline de parsing estatutario con arbitraje de consenso | Apache 2.0 |
-| Modelos NER legales genericos (p. ej., Legal-BERT) | ~110M | 512 tokens | Token classification sobre texto legal | Varía (habitualmente Apache 2.0 o MIT) |
-| LLM generativos de proposito general | Miles de millones | 32K-128K+ | Generacion y razonamiento | Varía |
-
-La comparacion cuantitativa con alternativas concretas no esta disponible en la informacion proporcionada.
+La comparativa se basa en la tabla incluida en la model card del autor, que situa a los modelos generativos en 1.500-4.000 ms por provision y a los etiquetadores genericos en 300-800 ms, frente a los 124,0 ms neuronales y 338,4 ms extremo a extremo declarados para este modelo. No se dispone de resultados de benchmarks que permitan comparar calidad de extraccion.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo soporta ingles (`en`); no se declara cobertura multilingue.
-- Dominio restringido: entrenado para derecho corporativo y comercial; su comportamiento en otras ramas juridicas (penal, administrativo, laboral) no esta documentado.
-- Metricas no verificadas de forma independiente: los resultados (F1 exacto 99,18 %, recall 100 %) proceden de la model card del autor y no se han replicado externamente. La justificacion de los 5 falsos positivos como "omisiones del gold standard" debe tratarse con cautela.
-- Riesgo de sobreajuste al esquema de anotacion: el pipeline depende de un conjunto cerrado de clases y opcodes; textos con convenciones de redaccion distintas pueden degradar el rendimiento.
-- Sin soporte de tool calling, function calling ni razonamiento multi-paso: no es un modelo generativo, por lo que no puede sustituir a un LLM en tareas de respuesta abierta.
-- Dependencia del runtime propietario: el quickstart usa `MudraForgeModularPipeline`; no hay pesos en formatos estandar (safetensors, GGUF) ni integracion con ecosistemas como Hugging Face Transformers, lo que limita la portabilidad.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del runtime `modular_pipeline` si se distribuye como parte de un producto.
-- Sin descargas ni validacion comunitaria: el repositorio no registra descargas ni likes en el momento de la ficha, por lo que no existe evidencia de uso en produccion por terceros.
-- Riesgo de alucinacion estructural: aunque no genera texto libre, puede producir spans espurios (falsos positivos) en clausulas atipicas; el autor reconoce 5 FP en su propia evaluacion.
-- Sin informacion sobre sesgos: la model card no documenta analisis de sesgo ni evaluacion de robustez frente a variaciones dialectales o de estilo.
+- Solo soporta ingles; no cubre normativa en otros idiomas.
+- El dominio esta restringido a estatutos corporativos, comerciales y financieros; su comportamiento fuera de ese dominio no esta documentado.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real en extraccion no puede verificarse con la informacion disponible.
+- La model card no detalla el dataset de entrenamiento ni el proceso de validacion, lo que dificulta evaluar sesgos y cobertura.
+- Riesgo de alucinacion: la model card afirma determinismo total, pero esa afirmacion no esta respaldada por metricas publicadas.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta garantias ni limitaciones de responsabilidad para uso en produccion legal.
+- El repositorio ocupa 0,0 GB y no se especifican formatos alternativos (GGUF, safetensors), lo que puede complicar el despliegue fuera de PyTorch.
+- No se documenta soporte para tool calling, agentes ni modos de razonamiento extendido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MudraForge/law2code-msparser-mspmf1
-- Repositorio del autor en Hugging Face: https://huggingface.co/MudraForge
-- Paper, blog, repositorio de codigo y demos: no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/MudraForge/law2code-msparser-mspmf1
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

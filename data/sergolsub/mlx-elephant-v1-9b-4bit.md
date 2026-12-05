@@ -2,109 +2,100 @@
 
 ## Resumen
 
-sergolsub/mlx-elephant-v1-9B-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo baselabs/elephant-1, un modelo de 9.000 millones de parámetros orientado a la toma de decisiones estructuradas. Lo publica el usuario sergolsub como artefacto derivado para ejecución en Apple Silicon mediante la librería `mlx_lm`, sin reentrenamiento ni cambios de arquitectura: se obtiene por desmantelamiento de una conversión previa a 8 bits y recuantización afín a 4 bits con el mismo tamaño de grupo.
+mlx-elephant-v1-9B-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo base `baselabs/elephant-1`, publicada por el usuario sergolsub. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue pensado para ejecutar el modelo original en Apple Silicon mediante la librería `mlx_lm`. El proceso de conversión no implica reentrenamiento ni cambios de arquitectura: se parte de una conversión previa a 8 bits, se desquantiza y se recuantiza a 4 bits afín con el mismo tamaño de grupo.
 
-El modelo no es un generador de texto conversacional al uso, sino un motor de decisión: expone una API `decide()` que resuelve tareas tipadas (`noul`, `choice`, `score`) con instrucciones y criterios definidos por el desarrollador. Esa orientación lo hace relevante para pipelines de clasificación y enrutamiento en producción, donde interesa una latencia controlada y una salida estructurada frente a texto libre.
+El modelo subyacente, `baselabs/elephant-1`, tiene 9.409.813.744 parámetros totales (aproximadamente 9,4 mil millones) y está etiquetado con la arquitectura `qwen3_5` en Hugging Face, lo que sugiere una variante de la familia Qwen. La model card describe un modo de funcionamiento orientado a la toma de decisiones estructuradas: el modelo no genera texto libre, sino que responde a tareas tipificadas (`noul`, `choice`, `score`) con cabezas de decisión específicas y probabilidades asociadas.
 
-La ficha se centra en el artefacto MLX 4 bits, del que el autor publica métricas medidas en un Mac mini M4 Pro con 48 GB de memoria unificada: 7,43 GB en disco, 8,24 GB de memoria residente máxima y una latencia mediana de decisión de 1654 ms. La licencia MIT se hereda de los pesos originales.
+La relevancia de esta ficha radica en su carácter práctico: ofrece pesos de 7,43 GB en disco que caben en un Mac mini M4 Pro de 48 GB, con una latencia mediana de 1654 ms por decisión y un consumo pico de memoria residente de 8,24 GB. Es, por tanto, una opción para inferencia local en hardware de consumo Apple, a costa de una pérdida de calidad medible frente a los pesos bf16 originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer (derivada de baselabs/elephant-1); incluye cabezas de decisión/joint según los ficheros `*_mlx.py`, `decision_config.json` y `joint_config.json` |
-| Parametros totales | 9B (según el nombre del repositorio) |
+| Arquitectura | qwen3_5 (según tag de Hugging Face); transformer con cabezas de decisión |
+| Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afín MLX (recuantizado desde una conversión previa a 8 bits, mismo tamaño de grupo) |
+| Tipos de cuantizacion | 4 bits afín (MLX), derivada de una conversión previa a 8 bits |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (heredada de los pesos originales; prevalece la LICENSE del repositorio upstream en caso de conflicto) |
-| Formato de pesos | safetensors en layout MLX, más `config.json`, tokenizer, `chat_template.jinja`, `*_mlx.py`, `decision_config.json` y `joint_config.json` |
+| Licencia | MIT |
+| Formato de pesos | safetensors (layout MLX), 3 shards |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantización, no un entrenamiento: el autor indica explícitamente que no hay reentrenamiento ni cambios de arquitectura. El proceso parte de una conversión propia a 8 bits en MLX, se desmantela y se recuantiza a 4 bits afín con el mismo tamaño de grupo, y se evalúa contra el modelo original. El modelo subyacente, baselabs/elephant-1, es un transformer de 9B parámetros del que esta ficha no dispone de detalles sobre composición del dataset, número de tokens de entrenamiento ni si hubo RLHF o DPO.
+La información disponible no detalla la arquitectura interna más allá del tag `qwen3_5`, que apunta a un transformer de la familia Qwen. El repositorio incluye archivos específicos de inferencia (`onejev_mlx.py`, `decision_config.json`, `joint_config.json`, `engine.py`, `readout.json`) que implementan un modo de decisión con cabezas dedicadas. El modelo no genera texto libre de forma convencional: recibe una entrada textual y un esquema de tareas, y devuelve una decisión tipificada con probabilidades.
 
-La innovación destacable no está en el preentrenamiento sino en la interfaz: el modelo incorpora un modo de decisión con cabezas específicas que resuelven preguntas tipadas (`noul`, `choice`, `score`) a partir de un texto de entrada, unas instrucciones y, en su caso, criterios de clasificación. El repositorio incluye el pegamento de inferencia necesario (`onejev_mlx.OneJev`) para ejecutar ese modo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La conversión a 4 bits se realizó mediante desquantización de la versión 8 bits y recuantización afín con el mismo tamaño de grupo, sin reentrenamiento. La model card indica que la calidad se evaluó contra los pesos originales mediante KL de salida sobre probabilidades de decisión, con un KL medio de 3,28e-02 nats para la versión 4 bits frente a 3,05e-04 de la 8 bits.
 
 ## Capacidades
 
-- Toma de decisiones binarias tipo `noul` (sí/no) sobre un texto de entrada, con instrucciones en lenguaje natural.
-- Clasificación por elección (`choice`) entre un conjunto de criterios etiquetados, útil para enrutamiento a equipos o categorías.
-- Puntuación ordinal (`score`) sobre una lista de niveles de severidad definidos por el desarrollador.
-- Salida estructurada por tarea: cada pregunta es un objeto independiente con su propio tipo, instrucciones y criterios.
-- Ejecución nativa en Apple Silicon mediante MLX (`mlx_lm`), con un cargador propio incluido en el repositorio.
-- Integración con el servidor `/v1/systemone` del autor mediante el mismo runtime `qev`.
-- Generación de texto libre: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Capacidades multimodales (visión, audio): no disponible.
-- Capacidades multilingües: no disponible.
+- Toma de decisiones estructuradas: el modelo responde a tareas tipificadas como `noul` (sí/no), `choice` (selección entre criterios) y `score` (puntuación sobre una escala), devolviendo probabilidades asociadas.
+- Clasificación y enrutamiento: puede asignar una consulta a un equipo o categoría según criterios definidos en el esquema de la tarea.
+- Evaluación de severidad: puntúa la gravedad de un incidente sobre una escala de criterios.
+- Procesamiento de texto de entrada en inglés: los ejemplos de la model card están en inglés; no se documentan capacidades multilingües.
+- Integración con MLX: compatible con `mlx_lm` y con el runtime propio `onejev_mlx`.
+- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y un mapa de equipos con sus descripciones, y devuelve el equipo asignado mediante una decisión `choice`. Encaja porque la salida es una etiqueta cerrada y la latencia medida (1654 ms de mediana) es compatible con colas de triaje.
-- Detección de intención de reembolso: con una decisión `noul` y la instrucción "¿el cliente quiere un reembolso?", se clasifica el mensaje antes de pasarlo al flujo de facturación, evitando derivaciones innecesarias.
-- Priorización de incidencias: con una decisión `score` sobre criterios como `cosmetic`, `annoying` o `blocks`, se asigna severidad a errores de plataforma (por ejemplo, fallos de exportación por cuota de disco) para ordenar la cola de trabajo.
-- Triaje de correos o formularios entrantes: cada mensaje se evalúa con varias preguntas independientes en paralelo (tipo, equipo, severidad) y se compone un registro estructurado listo para base de datos.
-- Moderación y clasificación de contenido en local: al ejecutarse en un Mac con MLX y 8,24 GB de memoria residente máxima, permite desplegar el clasificador en estaciones de trabajo sin GPU dedicada ni envío de datos a la nube.
-- Prototipado rápido de reglas de negocio: los criterios y las instrucciones se definen en el momento de la llamada, de modo que un equipo puede iterar sobre la política de decisión sin reentrenar ni redeployar el modelo.
-- Automatización de back office en macOS: integrado en scripts o servicios locales, resuelve decisiones repetitivas (asignación, severidad, sí/no) con un throughput sostenido de 0,89 decisiones cortas por segundo.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y un esquema `choice` con criterios como `billing` o `shipping`, y devuelve la probabilidad de cada equipo. Es adecuado porque su salida es directamente una distribución de probabilidad sobre categorías predefinidas.
+- Detección de intención de reembolso: con una tarea `noul` ("¿el cliente quiere un reembolso?"), el modelo devuelve una probabilidad calibrada que puede usarse como señal en un flujo de atención al cliente.
+- Priorización de incidencias: mediante una tarea `score` con criterios como `cosmetic`, `annoying` o `blocks`, el modelo asigna severidad a un error reportado, útil para colas de soporte técnico.
+- Triaje en pipelines de CI/CD: clasificar fallos de exportación o de ejecución (por ejemplo, "disk quota exceeded") en categorías de severidad para decidir si bloquean el despliegue.
+- Moderación o filtrado binario: usar tareas `noul` para decidir si un contenido cumple una política concreta, con umbral sobre la probabilidad devuelta.
+- Inferencia local en Apple Silicon: desplegar el modelo en un Mac mini M4 Pro para prototipos de clasificación sin depender de servicios en la nube, gracias a sus 7,43 GB en disco y 8,24 GB de memoria pico.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de calidad comparando la cuantización 4 bits con el modelo en bf16, además de medidas de ejecución en un Mac mini M4 Pro de 48 GB.
+Los datos disponibles son de evaluación propia del autor de la conversión, no benchmarks estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación tal como figuran en la model card.
 
-| Metrica | 4 bits (MLX) | bf16 (referencia) |
-|---|---|---|
-| Accuracy | 86,7 % | 92,2 % |
-| Noul | 92,5 % | 95,0 % |
-| Choice | 84,0 % | 92,0 % |
-| Score | 80,0 % | 88,0 % |
-| Perplejidad de calibración | 1,897 | 1,771 |
+| Version | Accuracy | noul | choice | score | PPL | KL salida vs original | Disco | Latencia mediana |
+|---|---|---|---|---|---|---|---|---|
+| original (bf16) | 92,2% | 95,0% | 92,0% | 88,0% | 1,771 | referencia | 18,84 GB | 735 ms |
+| 8 bits | 92,2% | 95,0% | 92,0% | 88,0% | 1,769 | 3,05e-04 | 11,4 GB | 657 ms |
+| 4 bits | 86,7% | 92,5% | 84,0% | 80,0% | 1,897 | 3,28e-02 | 7,43 GB | 1654 ms |
 
-| Medida de ejecución (Mac mini M4 Pro 48 GB) | Valor |
-|---|---|
-| Tamano en disco | 7,43 GB |
-| Tiempo de carga | 4,98 s |
-| Memoria residente maxima | 8,24 GB |
-| Latencia mediana de decisión | 1654 ms |
-| Throughput sostenido | 0,89 decisiones cortas/s |
+KL de salida sobre probabilidades de decisión (nats):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Par | Filas | Media | p95 | Máx |
+|---|---|---|---|---|
+| original → 8 bits | 100 | 3,05e-04 | 1,23e-03 | 2,04e-03 |
+| 8 bits → 4 bits | 100 | 3,28e-02 | 1,25e-01 | 4,64e-01 |
+| original → 4 bits | 100 | 3,28e-02 | 1,15e-01 | 4,82e-01 |
+
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 8,24 GB de memoria residente máxima medida; 7,43 GB de pesos en disco.
-- Hardware de referencia: Mac mini M4 Pro con 48 GB de memoria unificada; el consumo medido deja margen para ejecutarlo en equipos Apple Silicon con 16 GB o más.
-- GPU NVIDIA: no disponible; el artefacto está empaquetado para MLX, no para CUDA.
-- Cabe en GPU de consumo: no aplica en el formato publicado; para GPUs NVIDIA habría que recurrir a los pesos originales de baselabs/elephant-1 y a otra ruta de cuantización.
-- Opciones de despliegue: `mlx_lm` y el cargador incluido `onejev_mlx.OneJev`; el autor menciona el servidor `/v1/systemone` con el mismo runtime `qev`. vLLM, llama.cpp, Ollama y TGI no están soportados por este artefacto.
-- Latencia y throughput: mediana de 1654 ms por decisión y 0,89 decisiones cortas por segundo en el hardware de referencia; tiempo de carga de 4,98 s.
+- VRAM/memoria unificada estimada: 8,24 GB de memoria residente pico medida en un Mac mini M4 Pro de 48 GB.
+- GPU recomendadas: Apple Silicon (M-series); las medidas se tomaron en un M4 Pro. No se documenta soporte para GPU NVIDIA ni CUDA.
+- Cabe en hardware de consumo Apple: sí, con al menos 16 GB de memoria unificada según el pico de 8,24 GB medido.
+- Opciones de despliegue: `mlx_lm` y el runtime propio `onejev_mlx` incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia mediana de decisión de 1654 ms y 0,89 decisiones cortas por segundo sostenidas; carga del modelo en 4,98 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento (eval propia) |
 |---|---|---|---|---|---|
-| sergolsub/mlx-elephant-v1-9B-4bit | 9B | no disponible | MLX 4 bits | MIT | Decisiones estructuradas en Apple Silicon |
-| baselabs/elephant-1 (original) | 9B | no disponible | safetensors (bf16) | MIT | Decisiones estructuradas, referencia de calidad |
-| Conversión MLX 8 bits del mismo autor | 9B | no disponible | MLX 8 bits | MIT | Misma tarea con mayor precisión y más memoria |
+| sergolsub/mlx-elephant-v1-9B-4bit | 9,41 B | no disponible | MIT | safetensors MLX 4 bits | 86,7% accuracy; PPL 1,897 |
+| sergolsub/elephant-v1-9B-MLX-8bit | 9,41 B | no disponible | MIT | safetensors MLX 8 bits | 92,2% accuracy; PPL 1,769 |
+| baselabs/elephant-1 (bf16) | 9,41 B | no disponible | MIT | safetensors bf16 | 92,2% accuracy; PPL 1,771 |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto de modelos alternativos de la misma categoría en la información proporcionada, por lo que no es posible una comparación cuantitativa con terceros.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits degrada la calidad de forma medible: entre 3 y 8 puntos porcentuales en las métricas del autor (score cae de 88,0 % a 80,0 %), y la perplejidad de calibración sube de 1,771 a 1,897.
-- El artefacto está atado a MLX y Apple Silicon; no es portable a CUDA sin reconvertir desde los pesos originales.
-- La model card mezcla referencias: los ficheros listados incluyen `*.safetensors` descritos como "8-bit weights (MLX layout)" pese a que el repositorio se anuncia como 4 bits; conviene verificar la cuantización real de los tensores antes de desplegar.
-- El repositorio registra 0 descargas y 0 likes, y no hay pipeline declarado ni idiomas especificados: la validación externa es inexistente.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento fuera de las tareas de decisión tipadas.
-- La licencia MIT se hereda del repositorio upstream y este prevalece en caso de conflicto; conviene revisar la LICENSE de baselabs/elephant-1 antes de uso comercial.
-- El uso previsto es la decisión estructurada; emplearlo como generador de texto libre o en agentes multi-paso no está documentado ni validado.
-- La fecha de creación y actualización del repositorio (2026-11-22) y la ausencia de métricas de terceros aconsejan tratarlo como artefacto experimental.
+- Pérdida de calidad medible frente al original: la accuracy cae del 92,2% al 86,7% y la tarea `choice` del 92,0% al 84,0% tras la cuantización a 4 bits.
+- El KL de salida frente al original es de 3,28e-02 nats, dos órdenes de magnitud superior al de la versión 8 bits (3,05e-04).
+- La latencia mediana se multiplica por más de dos respecto al original (1654 ms frente a 735 ms) y por más de dos respecto a la versión 8 bits (657 ms).
+- El modelo está diseñado para tareas de decisión estructurada, no para generación de texto libre; usarlo fuera de ese esquema no está documentado.
+- No se documentan sesgos conocidos, riesgos de alucinación en generación libre ni limitaciones idiomáticas, pero tampoco se garantiza cobertura multilingüe.
+- La licencia MIT se hereda del repositorio original; en caso de conflicto, prevalece la licencia del repositorio upstream.
+- No se ha realizado auditoría de KL a nivel de peso (per-tensor) en este repositorio.
+- El soporte se limita a Apple Silicon y MLX; no hay evidencia de funcionamiento en CUDA ni en otros runtimes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sergolsub/mlx-elephant-v1-9B-4bit
 - Modelo base: https://huggingface.co/baselabs/elephant-1
-- Librería MLX: no disponible enlace oficial en la información proporcionada
-- Paper, blog o demo del autor: no disponible
+- Conversión 8 bits: https://huggingface.co/sergolsub/elephant-v1-9B-MLX-8bit

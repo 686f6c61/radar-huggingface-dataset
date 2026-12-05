@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`jackton439/plant-disease-detector` es un modelo de clasificación de imágenes publicado en Hugging Face por el usuario jackton439, orientado a la detección de enfermedades en hojas de plantas. Se trata de un fine-tuning de MobileNetV2, una red neuronal convolucional ligera diseñada originalmente por Google para clasificación de imágenes en dispositivos con recursos limitados. El modelo cuenta con 2.261.827 parámetros, lo que lo sitúa en la categoría de modelos ultracompactos, adecuados para inferencia en CPU o en hardware de borde.
+Plant disease detector es un modelo de clasificacion de imagenes publicado en Hugging Face por el usuario jackton439 bajo el identificador `jackton439/plant-disease-detector`. Se trata de un clasificador basado en la arquitectura MobileNetV2, una red neuronal convolucional disenada originalmente por Google para inferencia eficiente en dispositivos con recursos limitados. El modelo tiene 2.306.662 parametros totales, lo que lo situa en la categoria de modelos ultraligeros, aptos para despliegue en movil, Raspberry Pi o navegador.
 
-El modelo se distribuye en formato safetensors bajo la librería transformers y es compatible con los endpoints de Hugging Face (tag `endpoints_compatible`). La model card está generada automáticamente y no contiene información sustantiva sobre datos de entrenamiento, hiperparámetros, métricas de evaluación ni limitaciones, por lo que la mayor parte de los detalles técnicos no están disponibles.
+El proposito declarado por el nombre del repositorio es la deteccion de enfermedades en plantas a partir de imagenes, una tarea de clasificacion visual con aplicaciones directas en agricultura de precision. Sin embargo, la model card esta practicamente vacia: fue generada automaticamente por la plataforma y no incluye informacion sobre datos de entrenamiento, clases del dataset, metricas de evaluacion ni procedencia de los pesos. El repositorio tiene un tamano de 0.0 GB (redondeado), 114 descargas y 1 like, lo que indica un uso marginal dentro del ecosistema.
 
-Su relevancia práctica radica en el caso de uso: la clasificación automatizada de enfermedades foliares en cultivos (patata y tomate, según la demo asociada) es un problema agronómico con impacto directo en la productividad. Un modelo de 2,26 M de parámetros puede desplegarse en dispositivos móviles o Raspberry Pi, lo que lo hace atractivo para aplicaciones de campo sin conectividad.
+Su relevancia actual es limitada como modelo de referencia, pero resulta interesante como ejemplo de fine-tuning ligero de MobileNetV2 con `transformers` para tareas de vision muy especificas. Para cualquier evaluacion seria en produccion seria necesario auditar los pesos y validar el rendimiento sobre un conjunto de datos propio, dado que no hay documentacion tecnica publicada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV2 (CNN, clasificación de imágenes) |
-| Parámetros totales | 2.261.827 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantización | no disponible (compatible con cuantización estándar de transformers/PyTorch) |
-| Idiomas soportados | no disponible (no aplica, tarea de visión) |
+| Arquitectura | MobileNetV2 (CNN, red neuronal convolucional) |
+| Parametros totales | 2.306.662 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible via ONNX/TFLite, no documentada) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (compatible con transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es MobileNetV2, una red convolucional con bloques residuales invertidos y conexiones lineales de cuello de botella, publicada originalmente en el paper arXiv:1910.09700 (referenciado en los tags del modelo). El modelo base está diseñado para eficiencia computacional: usa convoluciones separables en profundidad y un factor de expansión controlado, lo que reduce drásticamente el coste de inferencia frente a CNN más pesadas como ResNet.
+La arquitectura es MobileNetV2, introducida por Sandler et al. en 2018, caracterizada por bloques residuales invertidos con conexiones lineales de cuello de botella (*inverted residuals*) y convoluciones separables en profundidad (*depthwise separable convolutions*). Esta diseno reduce drasticamente el coste computacional frente a CNN clasicas como ResNet, lo que explica su uso habitual en vision embebida. El modelo aqui publicado emplea la implementacion disponible en la libreria `transformers` bajo la etiqueta `mobilenet_v2` y esta configurado para la tarea `image-classification`.
 
-No se dispone de información sobre el proceso de entrenamiento: ni el dataset utilizado, ni el número de épocas, ni la resolución de entrada, ni si se aplicó data augmentation, ni los hiperparámetros. La model card no documenta ninguna innovación técnica adicional más allá de la arquitectura base de MobileNetV2. Tampoco se especifica si el fine-tuning se realizó sobre el checkpoint original de ImageNet o sobre otra inicialización.
+No hay informacion publicada sobre el proceso de entrenamiento: se desconoce el dataset utilizado, el numero de imagenes, las clases objetivo, si se partio de pesos preentrenados en ImageNet o se entreno desde cero, la funcion de perdida, el regimen de precision (fp32, fp16, bf16) ni si se aplicaron tecnicas de aumento de datos. La model card no incluye hiperparametros, curvas de aprendizaje ni detalles del *fine-tuning*. Tampoco consta si se aplico destilacion, pruning o cuantizacion posterior al entrenamiento. La unica referencia tecnica externa que aparece en los tags es el paper `arxiv:1910.09700`, que corresponde al calculo de impacto medioambiental de Lacoste et al., no a la arquitectura ni al entrenamiento del modelo.
 
 ## Capacidades
 
-- Clasificación de imágenes de hojas de plantas en categorías de enfermedad o estado saludable.
-- Salida de probabilidades por clase (clasificación multiclase), apta para umbrales de confianza configurables.
-- Inferencia ligera: 2,26 M de parámetros, viable en CPU y dispositivos de borde.
-- Integración con la librería transformers (`pipeline("image-classification")`).
-- Compatible con los endpoints de Hugging Face.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de capacidades multilingües ni de procesamiento de lenguaje natural.
-- No dispone de modo thinking, visión general, audio ni otras modalidades.
+- Clasificacion de imagenes en categorias (presumiblemente enfermedades de plantas, segun el nombre del repositorio).
+- Inferencia ultraligera: 2,3 M de parametros permiten ejecucion en CPU, movil y dispositivos embebidos.
+- Compatible con el pipeline `image-classification` de `transformers`.
+- Exportacion potencial a ONNX, TFLite o Core ML (no documentada en el repositorio).
+- Sin soporte de tool calling ni function calling (no es un modelo de lenguaje).
+- Sin capacidades de agentes ni razonamiento multi-paso.
+- Sin capacidades multilingues (no procesa texto).
+- Sin modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla de la clasificacion visual.
 
 ## Casos de uso
 
-- **Diagnóstico agronómico en campo**: el modelo clasifica una fotografía de hoja capturada con un smartphone y devuelve la enfermedad detectada con su puntuación de confianza, permitiendo al agricultor actuar sin conexión a internet gracias al reducido tamaño del modelo.
-- **Aplicación móvil offline para agricultores**: con 2,26 M de parámetros, el modelo puede empaquetarse en una app Android/iOS mediante conversión a ONNX o TFLite, ofreciendo diagnóstico instantáneo en zonas rurales sin cobertura.
-- **Despliegue en Raspberry Pi o dispositivos de borde**: la baja huella computacional permite ejecutar inferencia en tiempo real sobre imágenes capturadas por cámaras agrícolas instaladas en invernaderos o parcelas.
-- **Precribado en sistemas de monitorización de cultivos**: integrado en un pipeline que procesa imágenes periódicas de drones o cámaras fijas, el modelo puede marcar hojas sospechosas para revisión humana, reduciendo el volumen de imágenes que un experto debe inspeccionar.
-- **Herramienta educativa o de demostración**: la demo pública en Hugging Face Spaces permite a estudiantes y desarrolladores probar el modelo subiendo una imagen y viendo la distribución de probabilidades por clase.
-- **Prototipado rápido de clasificadores de visión**: sirve como punto de partida para fine-tuning sobre otros cultivos o enfermedades, dado su tamaño reducido y su compatibilidad con el ecosistema transformers.
-- **Sistema de alerta temprana en explotaciones agrícolas**: combinado con un servicio de mensajería, el modelo puede generar alertas cuando la confianza de detección de una enfermedad supera un umbral definido.
+- **Diagnostico preliminar de enfermedades foliares en campo**: integrado en una aplicacion movil, el modelo puede clasificar una foto de una hoja y devolver la clase de enfermedad mas probable. Su tamano reducido permite inferencia offline en el propio telefono sin conexion.
+- **Monitorizacion en invernadero con Raspberry Pi**: desplegado sobre una camara conectada a una Raspberry Pi, el modelo puede ejecutarse en tiempo real a varios FPS y disparar alertas cuando detecta una clase asociada a patologia.
+- **Triaje en estaciones de bajo coste**: en escenarios con conectividad limitada, el modelo puede prefiltrar imagenes en el borde y enviar solo las sospechosas a un sistema central mas pesado.
+- **Etiquetado asistido en anotacion de datasets agricolas**: usar el modelo como preanotador para reducir el coste de etiquetado manual, con revision humana posterior.
+- **Prototipado rapido de pipelines de vision con transformers**: sirve como base para experimentar con `Trainer`, `pipeline` y exportaciones a otros runtimes sin requerir GPU.
+- **Educacion y demos de fine-tuning de CNN**: por su tamano minimo, es util en cursos y talleres donde se quiere mostrar el ciclo completo de entrenamiento y despliegue en pocos minutos.
+- **Filtro previo en sistemas de recomendacion agronomica**: descartar imagenes no relevantes (hojas sanas, ruido) antes de invocar modelos mas costosos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de accuracy, F1, precisión ni recall sobre ningún conjunto de datos de validación o test.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exactitud, F1, matriz de confusion ni comparacion con otros modelos. Tampoco se especifica el conjunto de evaluacion ni el numero de clases.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: inferior a 1 GB en fp32 (2,26 M de parámetros × 4 bytes ≈ 9 MB de pesos, más activaciones y buffers de entrada). En la práctica, el modelo cabe holgadamente en cualquier GPU con al menos 1 GB de VRAM.
-- **GPU recomendadas**: no requiere GPU dedicada; cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) ejecutará la inferencia con latencia despreciable. Una GPU integrada o CPU es suficiente.
-- **Consumer GPU**: sí, cabe en cualquier GPU de consumo, e incluso en CPU y en dispositivos de borde (Raspberry Pi, móviles).
-- **Opciones de despliegue**: `transformers` con `pipeline("image-classification")`, exportación a ONNX Runtime, TensorFlow Lite, o integración en Hugging Face Inference Endpoints.
-- **Latencia y throughput estimados**: no disponibles en la información proporcionada. Dado el tamaño del modelo, se espera latencia de milisegundos en CPU moderna y throughput elevado en lotes, pero no se aportan cifras oficiales.
+- **VRAM estimada para inferencia**: inferior a 100 MB en fp32; aproximadamente 10-20 MB en fp16. Cabe holgadamente en cualquier GPU consumer, incluso en GPUs integradas.
+- **GPU recomendadas**: no requiere GPU dedicada. Funciona en CPU moderna (Intel/AMD) y en GPUs integradas. Una RTX 4090 o A100 estarian sobredimensionadas para este modelo.
+- **Cabe en consumer GPU**: si, en cualquier GPU consumer de los ultimos 15 anos, asi como en telefonos moviles y SBCs (Raspberry Pi 4/5, Coral, Jetson Nano).
+- **Opciones de despliegue**: `transformers` (PyTorch), exportacion a ONNX Runtime, TFLite, Core ML, `optimum` para aceleracion, y potencialmente `llama.cpp` no aplica (no es un LLM). Para servidores, se puede envolver en FastAPI o TorchServe.
+- **Latencia y throughput estimados**: no disponibles en la documentacion. Por el tamano del modelo, se espera latencia de pocos milisegundos en CPU moderna para una imagen de 224x224, y throughput de cientos a miles de imagenes por segundo en GPU, aunque estas cifras son estimaciones teoricas y no medidas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jackton439/plant-disease-detector | 2,26 M | Clasificación de enfermedades de plantas | Imagen (resolución no disponible) | no disponible | Hugging Face |
-| MobileNetV2 (base ImageNet) | ~3,5 M | Clasificación de imágenes general | Imagen 224×224 | Apache 2.0 (original) | TensorFlow Hub, torchvision |
-| ResNet-50 | ~25,6 M | Clasificación de imágenes general | Imagen 224×224 | BSD-3 (original) | torchvision, HF |
-| EfficientNet-B0 | ~5,3 M | Clasificación de imágenes general | Imagen 224×224 | Apache 2.0 (original) | torchvision, HF |
+| jackton439/plant-disease-detector | 2,3 M | Clasificacion de imagenes (plantas) | Imagen (resolucion no documentada) | no disponible | Hugging Face |
+| google/mobilenet_v2_1.0_224 | 3,5 M | Clasificacion ImageNet (1000 clases) | Imagen 224x224 | Apache 2.0 | TensorFlow Hub / transformers |
+| microsoft/resnet-18 | 11,7 M | Clasificacion ImageNet | Imagen 224x224 | MIT | Hugging Face |
+| google/efficientnet-b0 | 5,3 M | Clasificacion ImageNet | Imagen 224x224 | Apache 2.0 | TensorFlow Hub / transformers |
 
-La comparativa se limita a arquitecturas de visión de propósito general, ya que no se dispone de información sobre otros modelos específicos de detección de enfermedades de plantas en la información proporcionada. El modelo de jackton439 es el más pequeño de la tabla y el único especializado en el dominio agronómico, pero carece de documentación sobre licencia y rendimiento que permita una comparación rigurosa.
+La comparativa es aproximada: no se dispone de metricas del modelo de plantas para contrastar rendimiento. Frente a `mobilenet_v2_1.0_224` de Google, este modelo tiene menos parametros (2,3 M frente a 3,5 M), lo que sugiere una variante con menos canales o una cabeza de clasificacion mas pequena; sin la configuracion exacta no es posible confirmarlo.
 
 ## Limitaciones y advertencias
 
-- **Documentación inexistente**: la model card está generada automáticamente y no aporta información sobre datos de entrenamiento, evaluación, sesgos ni limitaciones, lo que impide validar su calidad de forma independiente.
-- **Licencia no disponible**: no se especifica la licencia, lo que genera incertidumbre legal para uso comercial. Es imprescindible contactar con el autor antes de integrarlo en un producto.
-- **Riesgo de alucinación**: como todo clasificador, puede asignar alta confianza a predicciones erróneas, especialmente ante imágenes fuera de distribución (iluminación distinta, otras especies, hojas dañadas por causas no patológicas).
-- **Dominio limitado**: la demo asociada menciona patata y tomate; no hay evidencia de que el modelo generalice a otros cultivos o enfermedades no presentes en el entrenamiento.
-- **Sin métricas de rendimiento**: no se puede estimar su precisión real ni compararla con alternativas; su uso en producción requeriría una evaluación propia sobre un conjunto de validación representativo.
-- **Sesgos potenciales**: si el dataset de entrenamiento está sesgado hacia ciertas variedades, condiciones de iluminación o regiones geográficas, el modelo heredará esos sesgos.
-- **Sin soporte de texto ni multilingüe**: no es aplicable a tareas de NLP; su uso está estrictamente limitado a clasificación de imágenes.
-- **Fecha de creación futura**: el repositorio figura creado en 2026-11-08, lo que puede indicar metadatos inconsistentes o un artefacto de la plataforma; conviene verificar la integridad del repositorio antes de confiar en él.
+- **Documentacion inexistente**: la model card esta vacia y fue generada automaticamente; no hay informacion sobre datos, clases, metricas ni procedencia de los pesos.
+- **Licencia no especificada**: no se puede garantizar el uso comercial. Es imprescindible contactar con el autor o asumir que no hay permiso explicito.
+- **Riesgo de sesgo en el dataset**: al desconocerse la procedencia de las imagenes, es probable que el modelo este sesgado hacia especies, condiciones de iluminacion o regiones geograficas concretas.
+- **Riesgo de alucinacion / falsos positivos**: en clasificacion, esto se traduce en predicciones erroneas con alta confianza; sin calibracion ni umbrales documentados, el riesgo en produccion es alto.
+- **Sin garantias de generalizacion**: no se ha validado sobre datasets externos; su uso en campo requiere reentrenamiento o validacion local.
+- **Modelo de vision, no de lenguaje**: no soporta texto, tool calling ni agentes; cualquier caso de uso conversacional queda fuera de su alcance.
+- **Repo de 0.0 GB**: el peso real del checkpoint es minimo, pero conviene verificar que los safetensors esten completos antes de desplegar.
+- **Autor unico sin historial**: 114 descargas y 1 like indican poca validacion por parte de la comunidad; no hay issues ni discusiones publicas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jackton439/plant-disease-detector
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/jackton439/plant-disease-demo
-- Demo alternativa (DP-PLANT): https://huggingface.co/spaces/DP-PLANT/Plant-detector-ai
-- Paper de MobileNetV2 (referenciado en tags): https://arxiv.org/abs/1910.09700
+- Paper de MobileNetV2 (Sandler et al., 2018): https://arxiv.org/abs/1801.04381
+- Paper citado en los tags (Lacoste et al., 2019, impacto medioambiental): https://arxiv.org/abs/1910.09700
+- Documentacion de MobileNetV2 en transformers: https://huggingface.co/docs/transformers/model_doc/mobilenet_v2
+- Calculadora de impacto ML: https://mlco2.github.io/impact

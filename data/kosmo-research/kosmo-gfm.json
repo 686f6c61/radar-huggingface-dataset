@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "Kosmo-Research/Kosmo-GFM",
+  "slug": "kosmo-research-kosmo-gfm",
+  "author": "Kosmo-Research",
+  "url": "https://huggingface.co/Kosmo-Research/Kosmo-GFM",
+  "created_at": "2026-11-05T10:08:05.000Z",
+  "updated_at": "2026-11-20T15:04:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-3d",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "computer-vision",
+    "multi-view-reconstruction",
+    "camera-pose-estimation",
+    "point-tracking",
+    "scene-flow",
+    "image-matching",
+    "image-to-3d",
+    "en",
+    "arxiv:2611.16840",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 156,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20609370637,
+  "storage_human": "20.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kosmo - Coffre-fort numérique & Messagerie sécurisée",
+      "url": "https://www.coffrekosmo.com/",
+      "snippet": "Kosmo est un véritable coffre-fort numérique au sens de l’article L. 103 du code des postes et des communications électroniques. Le …"
+    },
+    {
+      "title": "Kosmo - Coffre-fort numérique & Messagerie sécurisée",
+      "url": "https://app.coffrekosmo.com/",
+      "snippet": "Partagez vos documents sensibles avec vos clients et vos partenaires via une messagerie sécurisée."
+    },
+    {
+      "title": "Kosmo | Kinésithérapie & Balnéothérapie à Paris",
+      "url": "https://kosmo-balneo.fr/",
+      "snippet": "Nous suivre sur Instagram Venir chez Kosmo 3 Arts et Métiers 4 Étienne Marcel 11 Rambuteau"
+    },
+    {
+      "title": "Kosmo — Stratégie, exécution, investissement",
+      "url": "https://kosmo.eco/",
+      "snippet": "Kosmo conduit des missions de stratégie et d'exécution pour les dirigeants, les entrepreneurs et les décideurs publics. Le cabinet …"
+    },
+    {
+      "title": "Kosmo - Facebook",
+      "url": "https://www.facebook.com/Kosmo.france/",
+      "snippet": "Kosmo. 1,920 followers · 7 talking about this. Kosmo c'est votre rendez-vous aux portes du monde. Retrouvez une large gamme de …"
+    }
+  ]
+}

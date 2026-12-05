@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube TV Help",
-      "url": "https://support.google.com/youtubetv/?hl=en",
-      "snippet": "Official YouTube TV Help Center where you can find tips and tutorials on using YouTube TV and other answers to frequently asked …"
-    },
-    {
-      "title": "HangGlidersRule/Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning ...",
-      "url": "https://huggingface.co/HangGlidersRule/Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Abliterated-ModelOpt-W4A16-NVFP4",
-      "snippet": "Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Abliterated-ModelOpt-W4A16-NVFP4 Reduced-refusal model:a refusal-behavior edit was deliberately applied in BF16 before quantization. Read the safety warning before use. Summary NVIDIA ModelOpt quantization of the Darkstar Abliterated BF16 derivative of nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16, pinned upstream at ..."
-    },
-    {
-      "title": "YouTube Creator Awards",
-      "url": "https://support.google.com/youtube/answer/7682560?hl=en",
-      "snippet": "YouTube Creator Awards are our way of recognizing the extraordinary effort creators put into their growing channels and to build …"
-    },
-    {
-      "title": "HangGlidersRule/Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Base ...",
-      "url": "https://huggingface.co/HangGlidersRule/Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Base-ModelOpt-W4A16-NVFP4",
-      "snippet": "Nemotron-3-Nano-Omni family: same source revision, same quantization contract, no refusal-behavior edit. The language trunk's MoE expert projections (routed + shared, 5,894 modules) and lm_headare quantized to W4A16-NVFP4 group 16; the Mamba2/SSM path, attention, norms, embeddings, and the"
-    },
-    {
-      "title": "如何在中国大陆用「合法」的方式观看到youtube上面的「有价值」的 …",
-      "url": "https://www.zhihu.com/question/1903231775980913051",
-      "snippet": "YouTube 将自动为 添加翻译后的中文字幕，这一功能有效解决了语言障碍问题。 当你向下浏览时，部分 会标注相关信息。 例如，博 …"
-    }
-  ]
+  "sources": []
 }

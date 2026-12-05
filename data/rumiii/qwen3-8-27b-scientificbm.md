@@ -2,89 +2,114 @@
 
 ## Resumen
 
-Qwen3.8-27B-ScientificBM es un modelo de investigación especializado en convertir preguntas biomédicas en lenguaje natural a llamadas estructuradas a herramientas (tool calls). Desarrollado por el usuario Rumiii y publicado en Hugging Face, se trata de un fine-tune de Qwen/Qwen3.8-27B, un modelo denso de 27B parámetros, entrenado sobre el dataset gxx27/BioTool.
+Qwen3.8-27B-ScientificBM es un ajuste fino del modelo denso Qwen/Qwen3.8-27B (27.781 millones de parametros) desarrollado por el usuario Rumiii. Su proposito es actuar como capa de seleccion de herramientas (tool calling) en asistentes biomedicos: recibe una pregunta en lenguaje natural junto con un conjunto de esquemas de herramientas y devuelve una unica llamada de funcion bien formada contra APIs de NCBI, UniProt o Ensembl.
 
-Su objetivo es resolver un problema concreto: actuar como capa de selección de herramientas y generación de argumentos de un asistente biomédico. Dada una pregunta del usuario y un conjunto de esquemas de herramientas, el modelo elige la API biomédica adecuada y rellena sus parámetros, cubriendo bases de datos públicas como NCBI, UniProt y Ensembl.
+El modelo se distribuye como pesos completos fusionados en 16 bits en formato safetensors, es compatible con Transformers v5 o superior y se publica bajo licencia Apache-2.0. Esta entrenado exclusivamente en modo no-thinking, de modo que responde con una llamada estructurada corta en lugar de una traza de razonamiento larga.
 
-Es relevante porque aborda el nicho de agentes biomédicos con tool calling, una tarea donde los modelos generalistas suelen rendir de forma irregular. El modelo se publica con pesos completos fusionados en 16 bits (formato safetensors, unos 55,6 GB), bajo licencia Apache-2.0 y con uso declarado exclusivamente de investigación.
+Su relevancia reside en que aborda un problema concreto y medible: la seleccion de la API correcta y el rellenado de argumentos en dominios bioinformaticos, un paso critico en cualquier pipeline de agentes cientificos. El autor reporta resultados en el split de test de BioTool (1.408 preguntas) que superan a varios modelos frontera evaluados sin ajuste fino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.8-27B), pipeline image-text-to-text |
-| Parametros totales | 27.781.427.952 (dato real de safetensors) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer denso (base Qwen3.8-27B, tag qwen3_5) |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible (el entrenamiento excluyo muestras de mas de 3.072 tokens) |
-| Tipos de cuantizacion | Pesos originales en 16 bits (bfloat16); probado informalmente en 4 bits |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | no disponible en la model card; el autor menciona una carga informal en 4 bits |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (pesos completos fusionados, 16 bits, ~55,6 GB) |
+| Formato de pesos | safetensors (16 bits fusionados, formato Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B, un transformer denso de 27B parámetros de la familia Qwen3.8. No es un modelo MoE, por lo que todos los parámetros se activan en cada pasada. El fine-tune se distribuye como pesos completos fusionados en 16 bits, sin adaptadores LoRA separados.
+El modelo parte de Qwen/Qwen3.8-27B, un transformer denso de 27.781 millones de parametros. El ajuste fino se realizo sobre el dataset gxx27/BioTool y produce pesos completos fusionados en 16 bits, sin adaptadores separados. La tarea entrenada es la seleccion de herramienta y generacion de argumentos: dada una pregunta y una lista de esquemas, el modelo emite una sola llamada de funcion.
 
-El entrenamiento se realizó sobre el dataset gxx27/BioTool, centrado en llamadas a herramientas de tres bases de datos biomédicas: NCBI (E-utilities para búsqueda, fetch, link y summary, además de BLAST), UniProt (entradas de proteínas, proteomas, taxonomía, enfermedades, keywords y referencias cruzadas) y Ensembl (búsqueda de genes y transcritos, secuencias, variación, VEP, mapeo de coordenadas, genómica comparativa y regulación). Cada ejemplo de entrenamiento termina en una llamada a herramienta, y se excluyeron las muestras de más de 3.072 tokens. El modelo está entrenado para responder con una llamada estructurada corta en lugar de una traza de razonamiento larga, por lo que debe usarse con el thinking desactivado (`enable_thinking=False`).
+El entrenamiento se limita al modo no-thinking (con `enable_thinking=False`), y el autor indica que no se entreno capacidad de razonamiento, por lo que no se espera mejora sobre el modelo base en esa dimension. Las muestras de entrenamiento se truncaron a 3.072 tokens, lo que condiciona el comportamiento con esquemas de herramientas muy largos. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Seleccion de herramientas biomedicas: dado un esquema estilo OpenAI de varias herramientas, elige la API correcta para la pregunta del usuario.
-- Generacion de argumentos: rellena los parametros de la llamada con los valores extraidos de la pregunta (identificadores, coordenadas, especies, etc.).
-- Cobertura de NCBI, UniProt y Ensembl: busquedas E-utilities, BLAST, entradas de proteinas, genes, transcritos, variacion, VEP y mapeo de coordenadas.
-- Formato de salida estructurada: emite llamadas en formato `<function=...><parameter=...>` parseables con expresiones regulares.
-- Pipeline image-text-to-text: la model card lo etiqueta como multimodal (herencia del modelo base), aunque el uso documentado es textual.
-- No soporta cadenas multi-paso de herramientas: genera una sola llamada por peticion y no lee las salidas de las herramientas para redactar una respuesta final.
-- No esta entrenado para el modo thinking: la capacidad de razonamiento no se mejoro respecto al modelo base y debe desactivarse.
+- Seleccion de herramienta biomedica: elige la API adecuada entre las definidas en el prompt (NCBI, UniProt, Ensembl) y genera los argumentos correspondientes.
+- Cobertura funcional de NCBI: busqueda, recuperacion, enlace y resumen via E-utilities, ademas de BLAST.
+- Cobertura funcional de UniProt: entradas de proteinas, proteomas, taxonomia, enfermedades, palabras clave y referencias cruzadas.
+- Cobertura funcional de Ensembl: busqueda de genes y transcritos, secuencias, variacion, VEP, mapeo de coordenadas, genomica comparativa y regulacion.
+- Tool calling / function calling en formato estructurado, con una unica llamada por peticion.
+- Capacidad multimodal declarada por el pipeline image-text-to-text, heredada de la configuracion del modelo base.
+- Modo no-thinking exclusivamente; no se entreno razonamiento multi-paso ni lectura de resultados de herramientas.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Planificacion en pipelines de bioinformatica: como primer paso de un pipeline, el modelo convierte una pregunta en la llamada a la API correcta; tu codigo ejecuta la llamada y procesa los resultados, separando planificacion de ejecucion.
-- Prototipado de interfaces en lenguaje natural para NCBI, UniProt y Ensembl: permite que investigadores sin experiencia en estas APIs consulten bases de datos mediante preguntas en ingles.
-- Investigacion en agentes biomedicos: sirve como componente de estudio para evaluar como los LLM seleccionan herramientas en el dominio biomédico.
-- Benchmarking de tool calling biomedico: permite comparar enfoques de seleccion de herramientas biomédicas sobre el mismo conjunto de esquemas.
-- Asistentes de laboratorio internos: integrable en herramientas internas de grupos de investigación para consultas recurrentes sobre genes, proteínas y variantes.
-- Validacion de esquemas de herramientas: al generar llamadas estructuradas, facilita construir tests automaticos que verifiquen si los argumentos extraidos cumplen el esquema de la herramienta.
+- Planificacion en pipelines de bioinformatica: el modelo recibe la pregunta del investigador y emite la llamada a NCBI, UniProt o Ensembl; el codigo propio ejecuta la llamada y procesa los resultados. Encaja porque su tarea entrenada es exactamente ese paso de planificacion.
+- Interfaz en lenguaje natural sobre bases de datos publicas: prototipar un front-end conversacional que traduzca preguntas sobre genes, proteinas o variantes en consultas ejecutables contra las APIs reales.
+- Enrutado de consultas en asistentes cientificos: usar el modelo como clasificador y generador de argumentos antes de un ejecutor, filtrando previamente las preguntas fuera de alcance dado que el modelo no se abstiene.
+- Evaluacion comparativa de tool calling biomedico: emplearlo como referencia ajustada en experimentos que comparen estrategias de seleccion de herramientas, gracias a sus puntuaciones publicadas en el split de test de BioTool.
+- Automatizacion de busquedas bibliograficas y de secuencias: generar llamadas a E-utilities para recuperar resumenes o registros a partir de preguntas formuladas en lenguaje natural.
+- Extraccion de parametros en formularios cientificos: dado un esquema de herramienta, rellenar argumentos como identificadores de gen, organismo o rango de coordenadas a partir de texto libre.
+- Soporte a investigacion sobre agentes: estudiar el comportamiento de un modelo de 27B ajustado especificamente para una unica llamada por turno, como base para arquitecturas de un solo paso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks formales en la informacion disponible. La model card reporta unicamente una prueba informal (smoke test) de nueve consultas biomedicas escritas a mano, cargando el modelo en 4 bits: el modelo selecciono la herramienta correcta e incluyo los valores clave de la pregunta en los nueve casos, presentando cada consulta junto a la herramienta correcta mas herramientas distractoras. Los autores advierten explicitamente que esto no debe interpretarse como una medida de precision global. Hay planificada una evaluacion completa sobre el split de test reservado de BioTool.
+Resultados en el split de test de BioTool (1.408 preguntas), con el codigo oficial de evaluacion:
+
+| Score (%) | NCBI | UniProt | Ensembl | Overall |
+|---|---|---|---|---|
+| Exact Match | 44,3 | 8,5 | 42,3 | 31,7 |
+| API Success | 91,6 | 100,0 | 97,6 | 96,4 |
+| BioTool Score | 89,5 | 90,8 | 94,6 | 91,6 |
+
+Comparativa con los modelos del paper de BioTool citados en la model card (BioTool Score overall):
+
+| Modelo | BioTool Score (%) |
+|---|---|
+| Qwen3.8-27B-ScientificBM | 91,6 |
+| Claude 4.5 Sonnet | 81,4 |
+| Gemini 3 Pro | 79,2 |
+| GPT-5.1-Codex | 56,3 |
+| GPT-5.1 | 55,4 |
+
+El autor indica que el modelo selecciono la herramienta correcta en las 1.408 preguntas del test y que supera a 11 de los 12 modelos del paper; el unico que no supera es un Qwen3-4 ajustado (el texto de la model card queda truncado en ese punto). Quince preguntas no se puntuaron en vivo. Ademas se realizo una prueba informal con nueve consultas escritas a mano cargadas en 4 bits, con acierto en las nueve, que el propio autor califica como smoke test y no como benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 16 bits: unos 55-56 GB (tamano del repo de 55,6 GB), lo que requiere al menos una A100/H100 de 80 GB o dos GPUs de 48 GB (A6000, L40S).
-- En 4 bits (formato mencionado en la prueba informal), la VRAM estimada baja a unos 16-18 GB, por lo que cabria en una RTX 4090 (24 GB) o RTX 5090, aunque el modelo no se distribuye pre-cuantizado.
-- Con transformers>=5 y accelerate, `device_map="auto"` reparte el modelo entre las GPUs disponibles.
-- Despliegue documentado: Hugging Face Transformers (v5 o posterior) con `AutoModelForMultimodalLM`. No se mencionan compatibilidad verificada con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
-- Se recomienda generacion determinista (`do_sample=False`) y `max_new_tokens` moderado (256 en el ejemplo oficial), ya que las respuestas son llamadas cortas.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 55,6 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 64-80 GB.
+- VRAM estimada en 8 bits: alrededor de 28 GB de pesos, viable en una GPU de 40-48 GB.
+- VRAM estimada en 4 bits: alrededor de 14-16 GB de pesos, con overhead adicional; el autor reporta haber cargado el modelo en 4 bits para su prueba informal.
+- GPU recomendadas: A100 80 GB o H100 80 GB para 16 bits; A100 40 GB o L40S 48 GB para 8 bits; RTX 4090 24 GB o RTX 3090 24 GB para 4 bits, con margen ajustado.
+- Cabe en GPU de consumo en cuantizacion de 4 bits; en 16 bits no cabe en ninguna GPU de consumo actual.
+- Opciones de despliegue: Transformers v5 o superior (requisito explicito de la model card); vLLM, TGI, llama.cpp u Ollama no se mencionan en la informacion disponible, aunque el formato safetensors es compatible con los servidores basados en Transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-27B-ScientificBM | 27,8B (denso) | Tool calling biomedico (NCBI, UniProt, Ensembl) | Apache-2.0 | Pesos abiertos en Hugging Face |
-| Qwen/Qwen3.8-27B (base) | 27B (denso) | Generalista multimodal | no disponible | Pesos abiertos en Hugging Face |
-| Modelos generalistas con tool calling (p. ej. GPT-4-class o Qwen de tamano similar) | Variable | Tool calling generico, sin especializacion biomedica | Variable | Variable |
+| Modelo | Parametros | Contexto | BioTool Score | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-ScientificBM | 27,8B denso | no disponible | 91,6 | Apache-2.0 | Hugging Face |
+| Claude 4.5 Sonnet | no disponible | no disponible | 81,4 | propietaria | API |
+| Gemini 3 Pro | no disponible | no disponible | 79,2 | propietaria | API |
+| GPT-5.1 | no disponible | no disponible | 55,4 | propietaria | API |
+| Qwen3-4 ajustado en BioTool | ~4B | no disponible | superior a 91,6 segun la model card | no disponible | no disponible |
 
-La ventaja diferencial del fine-tune es su fiabilidad en la seleccion de herramientas de las tres bases de datos objetivo; a cambio, pierde flexibilidad: no esta entrenado para esquemas de herramientas no vistos ni para cadenas multi-paso.
+Los datos de los modelos frontera proceden del paper de BioTool y corresponden a uso sin ajuste fino. La comparacion con el Qwen3-4 ajustado queda incompleta porque el texto de la model card esta truncado en ese punto.
 
 ## Limitaciones y advertencias
 
-- No apto para uso clinico: la model card lo declara expresamente; sus salidas no deben informar diagnostico ni tratamiento.
-- Sin capacidad de abstencion: como todos los ejemplos de entrenamiento terminan en una llamada, el modelo tiende a llamar a una herramienta incluso con preguntas fuera del dominio biomedico. Filtra las preguntas fuera de ambito antes de invocarlo.
-- Una sola llamada por peticion: no esta entrenado para cadenas de herramientas multi-paso ni para leer salidas de herramientas y redactar respuestas finales.
-- Limitado a las herramientas vistas en entrenamiento: el comportamiento con esquemas no vistos u otras bases de datos no esta garantizado.
-- Argumentos imperfectos: puede anadir parametros opcionales no solicitados o emitir valores tipo placeholder (por ejemplo, la cadena `"null"`). Valida cada llamada contra el esquema antes de ejecutarla.
-- Prompts largos poco fiables: el entrenamiento excluyo muestras de mas de 3.072 tokens, por lo que esquemas de herramientas muy largos pueden degradar el rendimiento.
-- Modo thinking no entrenado: la capacidad de razonamiento no mejoro respecto al modelo base y debe usarse con `enable_thinking=False`.
-- Idioma: entrenado y documentado para ingles; el rendimiento en castellano no esta evaluado.
-- Sesgos y riesgo de alucinacion: no disponible; no se han publicado evaluaciones formales de sesgo ni de tasa de alucinacion.
-- Adopcion muy temprana: 67 descargas y 1 like en el momento de redaccion, sin comunidad ni evaluaciones de terceros.
+- No es un dispositivo medico: no debe usarse para diagnostico, tratamiento ni decisiones clinicas.
+- Una sola llamada por peticion: no esta entrenado para cadenas multi-paso ni para leer la salida de la herramienta y redactar una respuesta final.
+- Sin abtencion: todos los ejemplos de entrenamiento terminan en una llamada, por lo que tiende a invocar una herramienta incluso ante preguntas fuera de alcance; es necesario filtrar previamente.
+- Limitado a las herramientas vistas: el comportamiento con esquemas nuevos u otras bases de datos no esta garantizado.
+- Argumentos imperfectos: puede anadir parametros opcionales no solicitados o emitir valores de relleno como la cadena "null"; toda llamada debe validarse contra el esquema antes de ejecutarse.
+- Esquemas largos: el entrenamiento excluyo muestras de mas de 3.072 tokens, lo que reduce la fiabilidad con prompts extensos.
+- Solo modo no-thinking: no se entreno razonamiento y no se espera mejora sobre el modelo base en esa capacidad.
+- Solo ingles declarado, lo que limita su uso en castellano sin traduccion previa.
+- Riesgo de alucinacion en argumentos: identificadores, coordenadas o nombres de organismo pueden ser plausibles pero incorrectos; la validacion contra la API es imprescindible.
+- Licencia Apache-2.0 permite uso comercial, pero la model card restringe explicitamente el uso a investigacion y prohibe el uso clinico.
+- Modelo con muy poca adopcion (109 descargas, 1 like en el momento de la consulta); no hay validacion independiente de los resultados reportados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Rumiii/Qwen3.8-27B-ScientificBM
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Dataset de entrenamiento (BioTool): https://huggingface.co/datasets/gxx27/BioTool
-- Paper referenciado en tags (arXiv): https://arxiv.org/abs/2605.05758
+- Dataset de ajuste fino: https://huggingface.co/datasets/gxx27/BioTool
+- Paper de BioTool: https://arxiv.org/abs/2605.05758
+- Imagen de resultados comparativos: https://cdn-uploads.huggingface.co/production/uploads/66e00ba55e4fd4bfead4a97c/L0lCTdq1baUUXWoi51pmv.png

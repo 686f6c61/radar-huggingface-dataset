@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`Phoonnx/vits-ig-openbible-graphemes` es una voz de síntesis de voz (text-to-speech) para igbo, un modelo VITS originalmente entrenado por multilingual-tts y convertido a ONNX por Phoonnx (TigreGotico Lda) para su uso con la librería phoonnx. El modelo parte de `multilingual-tts/VITS-OpenBible-Igbo` y se distribuye como conversión directa de los pesos, sin reentrenamiento, con copias adicionales cuantizadas a int8.
+vits-ig-openbible-graphemes es un modelo de síntesis de voz (text-to-speech) para el idioma igbo (ig), desarrollado originalmente por multilingual-tts y convertido a formato ONNX por Phoonnx (TigreGotico Lda) para su uso con la librería phoonnx. Se trata de una conversión del modelo VITS-OpenBible-Igbo, que emplea la arquitectura VITS de Coqui y fue entrenado sobre el dataset open-bible-resources. El modelo resuelve la generación de audio hablado en igbo a partir de texto en caracteres (grafemas), sin necesidad de fonemizador intermedio.
 
-La relevancia del modelo es doble: por un lado, cubre una lengua de bajos recursos como el igbo (aproximadamente 31 millones de hablantes, principalmente en Nigeria), donde la oferta de TTS neuronal abierta es escasa; por otro, su empaquetado en ONNX con cuantización dinámica int8 y métricas de QA publicadas (RTF, tamaño de grafo, RSS) lo hace directamente desplegable en entornos de producción ligeros, incluidos asistentes de voz OVOS.
+La relevancia de esta ficha radica en que se trata de un modelo de voz de bajo recursos para una lengua africana de bajos recursos digitales, empaquetado en ONNX (114,3 MB en fp32 y 39,9 MB en int8) y con un factor de tiempo real (RTF) de 0,137 en fp32 sobre CPU de escritorio, lo que lo hace desplegable en hardware modesto. El modelo es monoaltavoz, opera a 22050 Hz y está pensado para integrarse en el ecosistema OVOS mediante el plugin ovos-tts-plugin-phoonnx.
 
-Arquitectura VITS (end-to-end, condicional a texto, con muestreo a 22050 Hz), 6 hablantes y entrada basada en grafemas (sin fonemizador). El modelo está entrenado sobre el corpus bíblico `davidguzmanr/open-bible-resources` y se publica bajo licencia CC BY-SA 4.0.
+La conversión no altera los pesos originales; las copias int8 los cuantizan dinámicamente. La licencia es CC BY-SA 4.0, lo que condiciona el uso comercial y obliga a atribuir a multilingual-tts.
 
 ## Especificaciones tecnicas
 
@@ -15,84 +15,84 @@ Arquitectura VITS (end-to-end, condicional a texto, con muestreo a 22050 Hz), 6 
 | Arquitectura | VITS (Coqui) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | fp32 y int8 (cuantizacion dinamica con onnxruntime.quantization.quantize_dynamic, pesos QInt8; nodos bajo `/duration_predictor/` permanecen en fp32) |
-| Idiomas soportados | igbo (`ig`) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | fp32 e int8 (cuantizacion dinamica con onnxruntime.quantization.quantize_dynamic, pesos QInt8) |
+| Idiomas soportados | igbo (ig) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | ONNX (`<graph>.onnx` y `<graph>_int8.onnx`) |
-| Frecuencia de muestreo | 22050 Hz |
-| Numero de hablantes | 6 |
-| Entrada de texto | caracteres (grafemas); sin fonemizador |
-| Puntuacion | no registrada en la config; phoonnx elimina la puntuacion antes de la sintesis |
-| Tamano del grafo | 114.3 MB (fp32) / 39.9 MB (int8) |
-| Pico de RSS | 414.8 MB (fp32) / 398.7 MB (int8) |
-| RTF (mediana de 3, 4 hilos) | 0.137 (fp32) / 0.477 (int8) |
-| Tamano del repo | 0.2 GB |
-| Libreria | phoonnx |
+| Formato de pesos | ONNX (grafos `<graph>.onnx` en fp32 y `<graph>_int8.onnx` en int8) |
+
+Otros datos tecnicos: frecuencia de muestreo 22050 Hz; monoaltavoz; entrada de texto por grafemas (sin fonemizador); puntuación de entrenamiento `! " ' ( ) , - . : ; ?`; tamaño del repositorio 0,2 GB; tamaño del grafo 114,3 MB (fp32) y 39,9 MB (int8); pico de RSS 414,8 MB (fp32) y 398,7 MB (int8); RTF mediana de 3 ejecuciones con 4 hilos: 0,137 (fp32) y 0,477 (int8), medido en AMD Ryzen 5 7600.
 
 ## Arquitectura y entrenamiento
 
-VITS es un modelo generativo end-to-end que combina un encoder de texto, un predictor de duraciones, un flujo normalizador y un decoder basado en HiFi-GAN, entrenado con pérdidas adversarias y de verosimilitud variacional. En esta variante concreta, la entrada es directamente el texto en grafemas: no hay fonemizador intermedio, lo que simplifica el pipeline pero traslada al modelo la responsabilidad de aprender la correspondencia grafema-fonema del igbo a partir de los datos.
+El modelo emplea la arquitectura VITS de Coqui, un modelo generativo de extremo a extremo que combina un codificador de texto, un predictor de duración, un normalizing flow y un decodificador basado en HiFi-GAN para producir waveform directamente a 22050 Hz. La entrada es puramente a nivel de grafema: el modelo lee los caracteres del texto y no requiere fonemizador, lo que simplifica el pipeline pero limita la generalización a la ortografía vista en entrenamiento. Es un modelo monoaltavoz.
 
-El entrenamiento original lo realizó multilingual-tts sobre el dataset `davidguzmanr/open-bible-resources`, un corpus de audio y texto bíblico. No se dispone en la información proporcionada de detalles sobre número de horas, tokens, composición exacta del dataset ni sobre si se aplicaron técnicas de alineamiento o ajuste fino adicional. La conversión a ONNX realizada por Phoonnx no modifica los pesos; las copias int8 aplican cuantización dinámica y se validan con un control de calidad basado en longitud y silencio (sin ASR), usando 3 frases de FLORES-200 devtest.
+Los datos de entrenamiento provienen del dataset davidguzmanr/open-bible-resources, orientado a recursos bíblicos multilingües. El modelo base declarado es multilingual-tts/VITS-OpenBible-Igbo, del que esta ficha es una conversión cuantizada (base_model_relation: quantized). No se dispone de información sobre número de tokens de audio, composición exacta del dataset, ni sobre si se aplicaron técnicas de RLHF/DPO (no aplicables habitualmente en TTS). La conversión a ONNX no modifica los pesos; las copias int8 se generaron con onnxruntime 1.32.0 y mantienen los nodos bajo `/duration_predictor/` en fp32.
 
 ## Capacidades
 
 - Síntesis de voz en igbo a partir de texto en grafemas, con salida WAV a 22050 Hz.
-- Soporte de 6 hablantes distintos (multi-speaker TTS).
-- Ejecución en CPU mediante ONNX Runtime, sin necesidad de GPU.
-- Dos variantes de precisión: fp32 (mayor calidad y velocidad) e int8 (menor tamaño y RSS, mayor RTF).
-- Integración con la librería phoonnx mediante `TTSModelManager`.
-- Integración con OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
-- Eliminación automática de puntuación antes de la síntesis (gestionada por phoonnx).
-- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo TTS.
+- Manejo de puntuación: phoonnx 1.96.1a1 y posteriores conservan `, . ! ? : ;` en la síntesis; descarta `"`, `(` y `)`, interpreta un guion dentro de palabra como espacio, elimina apóstrofos al inicio de palabra y descarta puntos suspensivos finales.
+- Ejecución en CPU sin GPU, con RTF inferior a 1 en fp32 (0,137) e int8 (0,477) sobre Ryzen 5 7600.
+- Integración con el ecosistema OVOS mediante `ovos-tts-plugin-phoonnx`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Capacidad multilingüe: únicamente igbo; no hay soporte de otros idiomas.
+- No dispone de modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Asistentes de voz en igbo sobre OVOS: el plugin `ovos-tts-plugin-phoonnx` permite seleccionar esta voz en `mycroft.conf` y ofrecer respuestas habladas en igbo en un asistente doméstico o de escritorio, con un pico de RSS inferior a 500 MB.
-- Lectura de contenido bíblico y devocional: al estar entrenado sobre un corpus bíblico, es adecuado para narrar pasajes, planes de lectura o material doctrinal en igbo con una prosodia cercana al dominio de entrenamiento.
-- Accesibilidad para hablantes de igbo: conversión de artículos, notificaciones o documentos a audio para usuarios con discapacidad visual o dificultades de lectura, ejecutándose en CPU en un servidor modesto (RTF 0.137 en fp32 sobre Ryzen 5 7600).
-- Localización de interfaces y IVR: generación de avisos y mensajes pregrabados en igbo para sistemas telefónicos o aplicaciones, usando la variante int8 (39.9 MB) para despliegues con restricciones de memoria.
-- Generación de audio por lotes en pipelines de datos: creación de corpus sintéticos en igbo para entrenamiento de ASR u otros modelos, aprovechando el bajo coste de inferencia en CPU y la posibilidad de paralelizar por hilos.
-- Prototipado de productos de voz para el mercado nigeriano: evaluación rápida de la calidad y aceptación de una voz TTS en igbo antes de invertir en un modelo propio o en un servicio comercial.
-- Investigación en TTS de bajos recursos: el modelo sirve como referencia reproducible para estudiar el rendimiento de VITS con entrada en grafemas en lenguas de bajos recursos, con métricas de QA y artefactos ONNX publicados.
+- Lectura de textos bíblicos en igbo: el modelo se entrenó sobre open-bible-resources y puede narrar pasajes y versículos con la puntuación adecuada, integrándose en aplicaciones de lectura devocional o estudio bíblico para comunidades igbohablantes.
+- Accesibilidad para personas con discapacidad visual: conversión de contenido textual en igbo (noticias, artículos, documentación) a audio en un dispositivo de bajo coste, dado que el modelo corre en CPU con menos de 500 MB de RSS.
+- Asistentes de voz locales en OVOS: despliegue como plugin TTS en un asistente doméstico autoalojado para responder en igbo, seleccionando la voz `hf_community/multilingual-tts/VITS-OpenBible-Igbo` en `mycroft.conf`.
+- Preservación lingüística y educación: generación de material audio para aprendizaje del igbo, con pronunciación consistente a partir de texto escrito, útil en escuelas y plataformas de idiomas de bajos recursos.
+- Sistemas de anuncios y megafonía en entornos con conectividad limitada: síntesis en tiempo real (RTF 0,137 en fp32) sobre hardware de escritorio o embebido con CPU, sin dependencia de servicios en la nube.
+- Prototipado e investigación en TTS de bajos recursos: base cuantizada int8 (39,9 MB) para experimentos de despliegue en edge, evaluación de cuantización dinámica y comparación fp32 frente a int8 en calidad y latencia.
+- Integración en pipelines de accesibilidad web: conversión de contenido dinámico en igbo a audio bajo demanda mediante la API de phoonnx, con control de la puntuación conservada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MOS, WER, MCD) en la información disponible. El autor publica únicamente métricas de control de calidad e inferencia:
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), que no aplican a un modelo TTS. Sí incluye una verificación de calidad (QA) con comprobación de longitud y silencio, sin ASR, sobre 3 frases de FLORES-200 devtest:
 
 | Metrica | fp32 | int8 |
 |---|---|---|
-| Resultado QA (longitud y silencio) | pass | pass |
-| Caracteres por segundo | 5.6 a 12.8 | no disponible |
-| Ratio de longitud int8 / fp32 | no aplica | 0.88 a 1.22 |
-| Tamano del grafo | 114.3 MB | 39.9 MB |
-| Pico de RSS | 414.8 MB | 398.7 MB |
-| RTF (mediana de 3, 4 hilos) | 0.137 | 0.477 |
+| Resultado QA | pass | pass |
+| Caracteres por segundo | 5,6 a 12,8 | no disponible |
+| Longitud int8 / fp32 | no aplica | 0,88 a 1,22 |
+| Tamano del grafo | 114,3 MB | 39,9 MB |
+| Pico de RSS | 414,8 MB | 398,7 MB |
+| RTF (mediana de 3, 4 hilos) | 0,137 | 0,477 |
 
-Medido en un AMD Ryzen 5 7600 de 6 núcleos. El RTF es el tiempo de síntesis dividido por la duración del audio. El método de QA no usa ASR: solo comprueba longitud y ausencia de silencio, con 3 frases de FLORES-200 devtest.
+Medido en AMD Ryzen 5 7600 de 6 núcleos. El RTF es el tiempo de síntesis dividido por la duración del audio. No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+
+## Requisitos de hardware
+
+- VRAM: no aplica; el modelo se ejecuta en CPU. Pico de RSS de aproximadamente 415 MB en fp32 y 399 MB en int8.
+- GPU recomendadas: no necesarias; el modelo está optimizado para CPU mediante ONNX Runtime.
+- Cabe en cualquier equipo de consumo: se midió en un AMD Ryzen 5 7600; el tamaño del grafo (114,3 MB fp32, 39,9 MB int8) permite ejecución en sistemas embebidos y Raspberry Pi de gama alta, aunque no se han publicado mediciones en esas plataformas.
+- Opciones de despliegue: phoonnx (`pip install --pre phoonnx`) con ONNX Runtime; plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: RTF 0,137 en fp32 y 0,477 en int8 con 4 hilos, es decir, síntesis más rápida que tiempo real en ambos casos; la cuantización int8 reduce el tamaño a un tercio pero multiplica por aproximadamente 3,5 el RTF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Hablantes | Formato | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Phoonnx/vits-ig-openbible-graphemes | VITS (ONNX) | ig | 6 | ONNX fp32/int8 | CC BY-SA 4.0 | Conversion de multilingual-tts/VITS-OpenBible-Igbo; RTF 0.137 fp32 |
-| multilingual-tts/VITS-OpenBible-Igbo | VITS (Coqui) | ig | 6 | pesos Coqui (no confirmado en la informacion) | CC BY-SA 4.0 | Modelo upstream; requiere el stack Coqui TTS |
-| Otros modelos VITS de OpenBible de multilingual-tts | VITS | otras lenguas | no disponible | no disponible | CC BY-SA 4.0 | Misma familia y dataset, para otras lenguas |
+| Modelo | Arquitectura | Idioma | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Phoonnx/vits-ig-openbible-graphemes | VITS (Coqui) | igbo | no disponible | no aplica | CC BY-SA 4.0 | ONNX fp32/int8 | Hugging Face, 108 descargas |
+| multilingual-tts/VITS-OpenBible-Igbo | VITS (Coqui) | igbo | no disponible | no aplica | CC BY-SA 4.0 | no disponible (upstream) | Hugging Face |
+| Otros modelos VITS-OpenBible de multilingual-tts | VITS (Coqui) | otras lenguas de la Biblia abierta | no disponible | no aplica | CC BY-SA 4.0 | no disponible | Hugging Face |
 
-No se dispone en la información proporcionada de comparaciones con modelos TTS comerciales (Google, Azure, ElevenLabs) ni con otros modelos abiertos para igbo, por lo que no se incluyen cifras comparativas de calidad.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada. La comparativa se limita a arquitectura, idioma, licencia y formato, ya que no hay cifras de calidad objetiva publicadas.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado sobre un corpus bíblico, puede presentar prosodia y vocabulario sesgados hacia ese registro; el rendimiento en lenguaje coloquial, técnico o conversacional no está evaluado.
-- Sin fonemizador: la entrada en grafemas puede producir pronunciaciones incorrectas en palabras con ortografía ambigua o préstamos léxicos.
-- Puntuación eliminada por phoonnx: se pierden pausas y entonación asociadas a comas, puntos y signos de interrogación.
-- Sin métricas de calidad perceptual (MOS) ni de inteligibilidad (WER/MCD) publicadas; el QA se limita a comprobar longitud y ausencia de silencio con 3 frases.
-- La variante int8 es notablemente más lenta en CPU (RTF 0.477 frente a 0.137 en fp32) a pesar de ocupar menos memoria; conviene validar la latencia en el hardware objetivo.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir a multilingual-tts y a compartir las obras derivadas bajo la misma licencia; revisar implicaciones si se integra en productos propietarios.
-- Un solo idioma (igbo) y sin capacidades multilingües.
-- Riesgo de alucinación acústica (ruidos, sílabas espurias) inherente a los modelos generativos adversarios, no cuantificado en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de usuarios y validación comunitaria muy limitados.
+- Modelo monoaltavoz y monoidioma (igbo); no admite cambio de voz ni otros idiomas.
+- Sin fonemizador: la pronunciación depende de la correspondencia grafema-fonema aprendida; palabras fuera de la distribución de entrenamiento (nombres propios, préstamos, siglas) pueden pronunciarse de forma incorrecta.
+- La puntuación se filtra: phoonnx descarta `"`, `(` y `)`, convierte guiones internos en espacio y elimina apóstrofos iniciales y puntos suspensivos finales, lo que puede alterar la prosodia esperada.
+- Riesgo de alucinación acústica: como todo modelo generativo de audio, puede producir artefactos, silencios o audio no finito en entradas anómalas; la QA solo verificó 3 frases de FLORES-200, una muestra muy reducida.
+- Sesgos: al entrenarse sobre recursos bíblicos, el dominio y el estilo prosódico están sesgados hacia ese registro; el rendimiento en lenguaje coloquial, técnico o conversacional no está evaluado.
+- Licencia CC BY-SA 4.0: permite uso comercial pero obliga a atribuir a multilingual-tts y a compartir las obras derivadas bajo la misma licencia; conviene revisar las implicaciones para productos propietarios.
+- La cuantización int8 mantiene los nodos del predictor de duración en fp32; la calidad int8 se validó solo por longitud y ausencia de silencio, no por evaluación perceptual ni ASR.
+- No hay checkpoint de entrenamiento en el repositorio ni datos sobre el número de horas de audio o composición del dataset, lo que dificulta evaluar la cobertura lingüística.
+- No se han publicado mediciones en GPU ni en hardware embebido; los datos de latencia corresponden únicamente a un Ryzen 5 7600.
 
 ## Enlaces
 

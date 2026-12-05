@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "experimentalmachines/LFM2.5-VL-450M-MobileAgent-Dev-AndroidControlOnly-GGUF",
+  "slug": "experimentalmachines-lfm2-5-vl-450m-mobileagent-dev-androidcontrolonly-gguf",
+  "author": "experimentalmachines",
+  "url": "https://huggingface.co/experimentalmachines/LFM2.5-VL-450M-MobileAgent-Dev-AndroidControlOnly-GGUF",
+  "created_at": "2026-11-16T19:34:37.000Z",
+  "updated_at": "2026-11-26T17:58:33.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "android",
+    "gui-agent",
+    "mobile-agent",
+    "screenshot",
+    "image-text-to-text",
+    "en",
+    "base_model:experimentalmachines/LFM2.5-VL-450M-MobileAgent-Dev-AndroidControlOnly",
+    "base_model:quantized:experimentalmachines/LFM2.5-VL-450M-MobileAgent-Dev-AndroidControlOnly",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 367,
+  "trending_score": 0,
+  "parameters": 354483968,
+  "parameters_human": "354.5M",
+  "storage_bytes": 332128128,
+  "storage_human": "332 MB",
+  "context_length": 128000,
+  "base_model": "experimentalmachines/LFM2.5-VL-450M-MobileAgent-Dev-AndroidControlOnly",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

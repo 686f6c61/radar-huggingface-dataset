@@ -55,25 +55,25 @@
       "task": "Handwritten Digit Classification",
       "dataset": "MNIST",
       "metric": "Test Accuracy",
-      "value": 0.2293
+      "value": 0.9874
     },
     {
       "task": "Handwritten Digit Classification",
       "dataset": "MNIST",
       "metric": "Macro F1",
-      "value": 0.1631
+      "value": 0.9873
     },
     {
       "task": "Handwritten Digit Classification",
       "dataset": "MNIST",
       "metric": "Macro Precision",
-      "value": 0.3225
+      "value": 0.9873
     },
     {
       "task": "Handwritten Digit Classification",
       "dataset": "MNIST",
       "metric": "Macro Recall",
-      "value": 0.2292
+      "value": 0.9873
     }
   ],
   "sources": []

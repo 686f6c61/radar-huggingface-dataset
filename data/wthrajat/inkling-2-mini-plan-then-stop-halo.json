@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "wthrajat/Inkling-2-Mini-plan-then-stop-Halo",
+  "slug": "wthrajat-inkling-2-mini-plan-then-stop-halo",
+  "author": "wthrajat",
+  "url": "https://huggingface.co/wthrajat/Inkling-2-Mini-plan-then-stop-Halo",
+  "created_at": "2026-12-05T16:41:27.000Z",
+  "updated_at": "2026-12-05T18:42:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "inkling2_loop",
+    "image-text-to-text",
+    "halo",
+    "dpo",
+    "tool-calling",
+    "function-calling",
+    "white-circle-halo-competition",
+    "conversational",
+    "dataset:wthrajat/inkling-2-mini-plan-then-stop-dpo-pairs",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:finetune:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "8-bit",
+    "modelopt",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26388646440,
+  "parameters_human": "26.39B",
+  "storage_bytes": 20191385756,
+  "storage_human": "20.2 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Indoor Date Ideas: At-Home Date Ideas at Home You'll Love",
+      "url": "https://www.hitched.co.uk/wedding-planning/organising-and-planning/indoor-date-ideas/",
+      "snippet": "Jul 15, 2026 · 50+ At Home Date Night Ideas for Cute Couples Who Love to Stay In Why go out when you can have just as much fun …Read more"
+    }
+  ]
+}

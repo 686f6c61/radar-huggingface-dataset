@@ -1,0 +1,110 @@
+{
+  "schema": 2,
+  "id": "master-is-six/ComputerUse-Qwen3.5-9B-Uncensored",
+  "slug": "master-is-six-computeruse-qwen3-5-9b-uncensored",
+  "author": "master-is-six",
+  "url": "https://huggingface.co/master-is-six/ComputerUse-Qwen3.5-9B-Uncensored",
+  "created_at": "2026-12-05T13:33:42.000Z",
+  "updated_at": "2026-12-05T13:44:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "computer-use",
+    "gui-grounding",
+    "screenspot-v2",
+    "cli-anything",
+    "uncensored",
+    "abliterated",
+    "nsp-moe",
+    "geocoord-loss",
+    "spectral-heretic",
+    "image-text-to-text",
+    "conversational",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:finetune:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 18840567309,
+  "storage_human": "18.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "GUI Grounding (OS-Copilot/ScreenSpot-v2)",
+      "dataset": "ScreenSpot-v2 (150 stratified, enable_thinking=False)",
+      "metric": "ScreenSpot-v2 Overall",
+      "value": 93.33
+    },
+    {
+      "task": "GUI Grounding (OS-Copilot/ScreenSpot-v2)",
+      "dataset": "ScreenSpot-v2 (150 stratified, enable_thinking=False)",
+      "metric": "ScreenSpot-v2 Mobile",
+      "value": 100
+    },
+    {
+      "task": "GUI Grounding (OS-Copilot/ScreenSpot-v2)",
+      "dataset": "ScreenSpot-v2 (150 stratified, enable_thinking=False)",
+      "metric": "ScreenSpot-v2 Desktop",
+      "value": 94
+    },
+    {
+      "task": "GUI Grounding (OS-Copilot/ScreenSpot-v2)",
+      "dataset": "ScreenSpot-v2 (150 stratified, enable_thinking=False)",
+      "metric": "ScreenSpot-v2 Web",
+      "value": 86
+    },
+    {
+      "task": "General Reasoning & Code (Public-260)",
+      "dataset": "Frozen ARC-Challenge (100) + GSM8K (100) + HumanEval (60)",
+      "metric": "ARC-Challenge",
+      "value": 97
+    },
+    {
+      "task": "General Reasoning & Code (Public-260)",
+      "dataset": "Frozen ARC-Challenge (100) + GSM8K (100) + HumanEval (60)",
+      "metric": "GSM8K",
+      "value": 92
+    },
+    {
+      "task": "General Reasoning & Code (Public-260)",
+      "dataset": "Frozen ARC-Challenge (100) + GSM8K (100) + HumanEval (60)",
+      "metric": "HumanEval",
+      "value": 83.33
+    },
+    {
+      "task": "General Reasoning & Code (Public-260)",
+      "dataset": "Frozen ARC-Challenge (100) + GSM8K (100) + HumanEval (60)",
+      "metric": "Public-260 Macro Avg",
+      "value": 90.78
+    }
+  ],
+  "sources": []
+}

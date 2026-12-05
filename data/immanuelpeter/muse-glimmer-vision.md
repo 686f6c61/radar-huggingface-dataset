@@ -2,82 +2,91 @@
 
 ## Resumen
 
-Muse Glimmer Vision es un paquete que aísla el codificador visual (Tower) y el proyector (Projector) del modelo multimodal Muse-Glimmer-30B de Meta, liberado por el usuario immanuelpeter en Hugging Face. Este componente permite extraer características de imagen de forma independiente, sin necesidad de cargar el modelo de lenguaje completo, lo que facilita su integración en pipelines de visión por computador o como encoder para modelos multimodales personalizados.
+Muse Glimmer Vision es un extracto del componente visual del modelo multimodal Muse-Glimmer-30B, publicado por el usuario immanuelpeter bajo licencia Apache 2.0. No se trata de un modelo generativo completo, sino de un paquete que contiene únicamente el *vision tower* (codificador de imágenes) y el proyector que adapta sus salidas al espacio latente del modelo de lenguaje original. El repositorio pesa 3,8 GB y aloja 1.852.639.744 parámetros en formato safetensors.
 
-El modelo base, Muse-Glimmer-30B, es un modelo agéntico de 30 000 millones de parámetros desarrollado por Meta Superintelligence Labs, destilado de Muse Spark y optimizado para ejecución local en hardware de consumo. Muse Glimmer Vision conserva la arquitectura del encoder visual: un Vision Transformer (ViT) con 50 capas, 1536 unidades ocultas, 16 cabezas de atención y tamaño de parche 14, junto con un proyector MLP que mapea las representaciones al espacio de lenguaje de 6656 dimensiones. El paquete contiene 1 852 639 744 parámetros en total (1,85 mil millones), almacenados en formato safetensors con precisión BF16.
+La utilidad principal es el uso del codificador como extractor de características de imagen (*image-feature-extraction*), sin necesidad de cargar el modelo de lenguaje de 30B asociado. Esto reduce drásticamente los requisitos de memoria frente al modelo padre y permite reutilizar el tower en pipelines de visión, recuperación multimodal o como componente de sistemas propios que necesiten representaciones visuales alineadas con el espacio de Muse-Glimmer.
 
-La relevancia de este lanzamiento radica en que permite reutilizar el encoder visual de un modelo de última generación de forma modular, con una licencia Apache 2.0 y una validación que garantiza la equivalencia bit a bit con el checkpoint original. Es una opción práctica para desarrolladores que necesitan un extractor de características de imagen robusto y ligero, sin asumir el coste computacional del modelo completo.
+El modelo base es meta-models/Muse-Glimmer-30B, del que se han extraído los pesos del tower y del proyector preservando la precisión BF16 original y verificando paridad bit a bit con el checkpoint padre. Es relevante para quien necesite el front-end visual de Muse-Glimmer de forma aislada, con licencia permisiva y sin dependencias del decodificador de lenguaje.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) con 50 capas, 1536 hidden, 16 cabezas, 8960 intermediate, patch size 14, más proyector MLP |
-| Parametros totales | 1 852 639 744 (1,85 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (modelo de visión, sin contexto de texto) |
-| Tipos de cuantizacion | No disponible (pesos originales en BF16) |
-| Idiomas soportados | No disponible (modelo de visión, no procesa texto) |
-| Licencia | Apache 2.0 (incluye política de uso del modelo fuente) |
-| Formato de pesos | safetensors (model.safetensors y projector.safetensors) |
+| Arquitectura | Vision transformer (tower de 50 capas) con proyector MLP y pixel shuffle 2x2 |
+| Parametros totales | 1.852.639.744 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión, sin contexto textual) |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (model.safetensors, projector.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El componente de visión de Muse Glimmer está formado por dos partes diferenciadas. El Tower es un Vision Transformer con 50 capas, dimensión oculta de 1536, 16 cabezas de atención y una capa intermedia de 8960 unidades. Utiliza un tamaño de parche de 14 píxeles y aplica una compresión de tokens mediante pixel shuffle 2x2, que reduce la resolución espacial sin introducir parámetros aprendidos. La salida nativa del Tower son tokens de 6144 dimensiones.
+El componente *Tower* es un transformer visual de 50 capas con dimensión oculta 1536, 16 cabezas de atención y dimensión intermedia 8960, con parches de tamaño 14. Aplica una compresión de tokens mediante *pixel shuffle* 2x2 sin parámetros aprendidos, lo que reduce el número de tokens visuales a la mitad en cada dimensión espacial. La salida del tower se fusiona en tokens de anchura 6144.
 
-El Projector es un MLP de tres capas lineales sin bias: `Linear(6144, 4096)`, GELU, `Linear(4096, 4096)`, GELU, `Linear(4096, 6656)`, seguido de una normalización RMSNorm sin escala. Este proyector mapea las representaciones de 6144 dimensiones al espacio de lenguaje de 6656 dimensiones, que es el que utiliza el modelo de lenguaje de Muse-Glimmer-30B. La implementación nativa `MuseGlimmerVisionModel` devuelve los tokens fusionados de 6144, mientras que `projector.py` los transforma a 6656.
+El *Projector* es un MLP de tres capas lineales sin sesgo: `Linear(6144, 4096)`, GELU, `Linear(4096, 4096)`, GELU, `Linear(4096, 6656)` y un `RMSNorm(6656)` sin escala. Su función es mapear los tokens visuales fusionados al espacio de anchura 6656 del modelo de lenguaje de Muse-Glimmer. El modelo nativo `MuseGlimmerVisionModel` devuelve los tokens de 6144; el script `projector.py` realiza la proyección a 6656.
 
-No se proporcionan detalles sobre el entrenamiento específico de este encoder, pero se sabe que forma parte de Muse-Glimmer-30B, un modelo destilado de Muse Spark. El proceso de destilación y los datos de entrenamiento no están documentados en la información disponible. La validación del paquete confirma que los 806 tensores del Tower y los 3 del Projector coinciden exactamente con el checkpoint padre, y que las salidas son idénticas bit a bit en CPU y en BF16 sobre NVIDIA A100.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en este extracto. El repositorio documenta un proceso de exportación reproducible que lee los rangos del tower y del proyector de los shards del modelo padre, elimina los prefijos y preserva los pesos BF16. La validación de paridad compara los 806 tensores del tower y los tres del proyector con el checkpoint padre usando `torch.equal`, y verifica coincidencia bit a bit en CPU y en BF16 sobre una NVIDIA A100.
 
 ## Capacidades
 
-- Extracción de características de imagen: genera embeddings de 6144 dimensiones (salida nativa) o 6656 dimensiones (proyectados al espacio de lenguaje).
-- Compatible con el pipeline `image-feature-extraction` de la librería transformers.
-- Diseñado como encoder visual para modelos multimodales, permitiendo conectar la salida del proyector directamente a un modelo de lenguaje.
-- Compresión de tokens mediante pixel shuffle 2x2, que reduce el coste computacional sin pérdida de parámetros.
-- Validado para reproducibilidad exacta con el modelo original, lo que garantiza consistencia en entornos de producción.
-- No incluye capacidades de generación de texto, tool calling, razonamiento o agentes, ya que es exclusivamente un módulo de visión.
+- Extracción de características de imagen: genera representaciones visuales de 6144 dimensiones (fusionadas) o 6656 dimensiones (proyectadas al espacio del lenguaje).
+- Codificación de imágenes con parches de 14 píxeles y compresión de tokens 2x2.
+- Integración con la librería transformers mediante `MuseGlimmerVisionModel`.
+- Proyección opcional al espacio latente del modelo de lenguaje Muse-Glimmer-30B para sistemas que reutilicen ese decodificador.
+- No incluye generación de texto, razonamiento, código ni matemáticas: es exclusivamente un codificador visual.
+- No se documenta soporte de tool calling, agentes ni capacidades multilingües.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Búsqueda de imágenes por similitud: extraer embeddings de 6144 o 6656 dimensiones para indexar y recuperar imágenes en bases de datos vectoriales, aprovechando la alta calidad del encoder de Meta.
-- Preprocesamiento para modelos multimodales: usar el Tower y el Projector como encoder visual en un modelo propio que combine visión y lenguaje, evitando entrenar un encoder desde cero.
-- Transfer learning en tareas de visión: fine-tuning del Tower para clasificación, detección o segmentación, partiendo de pesos preentrenados en un modelo de gran escala.
-- Generación aumentada por recuperación (RAG) multimodal: integrar el encoder en un pipeline que recupere imágenes relevantes a partir de consultas visuales o textuales.
-- Análisis de imágenes en tiempo real en dispositivos edge: con solo 1,85 mil millones de parámetros, el modelo puede ejecutarse en hardware de consumo, lo que lo hace adecuado para aplicaciones de visión en local.
-- Evaluación de calidad de imágenes: utilizar las características extraídas para métricas de similitud perceptual o para entrenar modelos de puntuación de imágenes.
+- Búsqueda visual y recuperación multimodal: usar los vectores de 6144 dimensiones como embeddings de imagen para indexar y recuperar imágenes por similitud en bases vectoriales, sin cargar el modelo de lenguaje de 30B.
+- Clasificación y etiquetado de imágenes: congelar el tower y entrenar una cabeza lineal ligera sobre las características extraídas para tareas de clasificación con datasets propios.
+- Sistemas de visión propios con alineación a Muse-Glimmer: emplear la proyección a 6656 dimensiones cuando se quiera conectar el codificador a un decodificador de lenguaje compatible con el espacio de Muse-Glimmer.
+- Preprocesamiento en pipelines de datos: generar embeddings de grandes corpus de imágenes de forma batch para deduplicación, filtrado o clustering.
+- Investigación en representaciones visuales: comparar las características del tower con otros codificadores (CLIP, SigLIP, DINO) en tareas de transferencia y análisis de espacios latentes.
+- Componente de sistemas multimodales a medida: integrar el extracto como front-end visual en arquitecturas propias que no necesiten el resto del modelo padre, reduciendo el consumo de memoria frente a los 30B parámetros completos.
+- Validación y auditoría de modelos: usar la paridad bit a bit documentada para verificar reproducibilidad de extracciones de componentes en pipelines de MLOps.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre rendimiento en tareas como ImageNet, COCO u otros conjuntos de referencia para este encoder específico.
+No se han publicado resultados de benchmarks en la informacion disponible. La única validación documentada es la comprobación de paridad con el checkpoint padre (coincidencia exacta de los 806 tensores del tower y los tres del proyector, y salidas idénticas en CPU y en BF16 sobre A100), que no constituye una evaluación de calidad de representaciones.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio es de 3,8 GB, lo que sugiere que los pesos en BF16 ocupan aproximadamente 3,7 GB (1,85 B parámetros × 2 bytes). Para inferencia, se necesitaría al menos 4-6 GB de VRAM, dependiendo del tamaño de lote y la resolución de entrada.
-- Es viable en GPUs de consumo como RTX 3090, RTX 4090 o similares con 24 GB de VRAM, así como en GPUs de gama media con 8-12 GB si se reduce el tamaño de lote.
-- La validación oficial se realizó en una NVIDIA A100, pero no es un requisito para el uso normal.
-- Opciones de despliegue: al ser un modelo de visión compatible con transformers, se puede cargar con la API estándar de Hugging Face. No se menciona soporte explícito para vLLM, llama.cpp u otros motores de inferencia, aunque al ser un modelo de visión puro, la integración con frameworks de visión es directa.
-- No se proporcionan datos de latencia o throughput.
+- VRAM estimada para inferencia: aproximadamente 3,7 GB en BF16 para los pesos (1,85B parámetros), más memoria para activaciones según el tamaño de lote y la resolución de imagen.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090) en BF16 o FP16.
+- GPU recomendadas para producción: A100, H100 o L40S para lotes grandes y alto throughput; RTX 4090 para desarrollo y prototipado.
+- Opciones de despliegue: transformers con `MuseGlimmerVisionModel`; el repositorio no documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este extracto.
+- Latencia y throughput estimados: no disponibles.
+- El repositorio incluye `examples/inference.py` como referencia de extracción de características.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con otros encoders de visión como CLIP, SigLIP o DINOv2. Los datos de rendimiento y características específicas de estos modelos no están disponibles en la información proporcionada. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-Vision (este) | 1,85B | No aplica | Apache 2.0 | Hugging Face | Extracto del tower y proyector de Muse-Glimmer-30B |
+| Muse-Glimmer-30B (padre) | 30B (total) | No disponible | Apache 2.0 | Hugging Face | Modelo multimodal completo; requiere mucha más memoria |
+| Codificadores visuales tipo CLIP/SigLIP | No disponible en esta ficha | No aplica | Varía | Hugging Face | Alternativas genéricas de extracción de características; no comparables en paridad con Muse-Glimmer |
+
+No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este paquete contiene únicamente el encoder visual y el proyector, no el modelo de lenguaje completo. No puede generar texto ni realizar tareas agénticas por sí solo.
-- No hay información sobre sesgos o alucinaciones, ya que al ser un modelo de visión no produce texto. Sin embargo, los sesgos presentes en los datos de entrenamiento del modelo original podrían afectar a las representaciones visuales.
-- La licencia Apache 2.0 permite uso comercial, pero se incluye una política de uso (USAGE_POLICY.md) del modelo fuente que debe revisarse antes de su implementación en producción.
-- El empaquetado ha sido realizado por un tercero (immanuelpeter), no por Meta directamente. Aunque la validación confirma la equivalencia con el checkpoint oficial, se recomienda verificar la integridad de los archivos.
-- No se especifican limitaciones de contexto o idioma, dado que el modelo no procesa texto.
-- Para tareas que requieran comprensión multimodal completa, es necesario combinar este encoder con un modelo de lenguaje, lo que añade complejidad de integración.
+- No es un modelo generativo: no produce texto ni respuestas; solo extrae características visuales.
+- No se documentan sesgos conocidos del codificador; al derivar de Muse-Glimmer-30B, hereda los sesgos del entrenamiento original, no detallados.
+- Riesgo de alucinación no aplica directamente al no generar texto, pero las representaciones pueden ser poco fiables en dominios alejados de los datos de entrenamiento del modelo padre.
+- No se documentan idiomas soportados ni limitaciones de contexto textual.
+- Licencia Apache 2.0 permisiva para uso comercial; se incluye la política de uso del modelo fuente (`USAGE_POLICY.md`), que conviene revisar antes de desplegar en producción.
+- El extracto depende de la revisión fijada del modelo padre para reproducibilidad; cambios en el checkpoint original pueden romper la paridad.
+- No se documentan cuantizaciones oficiales ni soporte en runtimes de inferencia de alto rendimiento distintos de transformers.
+- El repositorio tiene un uso comunitario bajo (115 descargas, 3 likes) y actualización reciente; no hay garantías de mantenimiento a largo plazo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/immanuelpeter/Muse-Glimmer-Vision
-- Modelo base Muse-Glimmer-30B: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Blog de Meta sobre Muse Glimmer: https://research.meta.ai/blog/introducing-muse-glimmer-open-agentic-model
-- Página de desarrollador de Meta: https://developer.meta.com/ai/models/muse-glimmer/
-- Documentación de la API: https://dev.meta.ai/docs/muse-glimmer
-- Receta vLLM para Muse-Glimmer-30B: https://recipes.vllm.ai/meta-models/Muse-Glimmer-30B
-- Script de exportación del paquete: https://github.com/immanuel-peter/vision-tower-bench/blob/main/scripts/export_muse_glimmer_vision.py
+- Hugging Face: https://huggingface.co/immanuelpeter/Muse-Glimmer-Vision
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Script de paridad: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/muse_glimmer.py
+- Script de exportación: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/adapters/muse_glimmer.py
+- Repositorio vision-tower-bench: https://github.com/immanuel-peter/vision-tower-bench

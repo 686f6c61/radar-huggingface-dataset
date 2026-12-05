@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "clap-htsat-fused · Models",
-      "url": "https://www.modelscope.cn/models/laion/clap-htsat-fused",
-      "snippet": "Second, we construct a contrastive language-audio pretraining model by considering different audio encoders and text encoders. We incorporate the feature fusion mechanism and keyword-to-caption augmentation into the model design to further enable the model to process audio inputs of variable lengths and enhance the performance."
-    },
-    {
-      "title": "clap-htsat-fused: Text-to-Audio model — overview, use cases, alternatives",
-      "url": "https://www.aimodels.fyi/models/huggingFace/clap-htsat-fused-laion",
-      "snippet": "Overview clap-htsat-fused is a contrastive language-audio pretraining model developed by laion that learns joint representations of audio and text by embedding them into a shared latent space. The model uses a SWINTransformer audio encoder to process log-Mel spectrograms and a RoBERTa text encoder, with both modalities projected to identical-dimension latent spaces where similarity is computed ..."
-    }
-  ]
+  "sources": []
 }

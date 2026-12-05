@@ -2,75 +2,98 @@
 
 ## Resumen
 
-El repositorio `mradermacher/tardis-27b-body-GGUF` contiene una versión cuantizada en formato GGUF del modelo `CodeMasterCody3D/tardis-27b-body`, preparada por el equipo de mradermacher. Se trata de un modelo de lenguaje de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones), orientado al inglés, aunque no se dispone de información pública sobre su arquitectura, entrenamiento o capacidades específicas. La relevancia de esta publicación radica en que ofrece múltiples niveles de cuantización (desde Q2_K hasta Q8_0) que permiten ejecutar el modelo en hardware con recursos limitados, desde GPU de consumo hasta entornos de servidor, utilizando herramientas compatibles con GGUF como llama.cpp u Ollama.
+tardis-27b-body-GGUF es la version cuantizada en formato GGUF del modelo tardis-27b-body, desarrollado originalmente por el usuario CodeMasterCody3D y convertido a GGUF por mradermacher, un conocido publicador de cuantizaciones para llama.cpp. El modelo base cuenta con 27.320.697.856 parametros (aproximadamente 27,3 mil millones) y esta orientado a tareas conversacionales en ingles, segun los metadatos disponibles.
 
-Al ser una cuantización estática (sin imatrix), el autor indica que la calidad puede variar según el tipo elegido, recomendando Q4_K_M o Q6_K para un equilibrio entre fidelidad y uso de memoria. No se han publicado métricas de rendimiento ni benchmarks para este modelo, y la licencia no está especificada, lo que supone una limitación importante para su uso en producción.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de 27B en hardware de consumo mediante cuantizaciones que van desde Q2_K (11,0 GB) hasta Q8_0 (29,1 GB), pasando por opciones intermedias como Q4_K_M (16,9 GB) o Q5_K_M (19,6 GB). El repositorio ocupa 189,2 GB en total porque incluye todas las variantes de cuantizacion estaticas.
 
-## Especificaciones técnicas
+Sin embargo, la informacion publica es muy escasa: no se especifican la arquitectura interna, la longitud de contexto, la licencia, los datos de entrenamiento ni resultados de benchmarks. Esta ficha documenta lo que se puede verificar y marca explicitamente como "no disponible" todo lo que no consta en la informacion proporcionada.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo transformer de 27B, inferido del tamano; no confirmado) |
 | Parametros totales | 27.320.697.856 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | en |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers presumiblemente safetensors, no confirmado |
+| Tamano del repositorio | 189,2 GB |
+| Modelo base | CodeMasterCody3D/tardis-27b-body |
+| Cuantizador | mradermacher |
+| Descargas | 112 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo base `tardis-27b-body` (por ejemplo, si se trata de un transformer denso, MoE o híbrido), ni sobre los datos de entrenamiento, el número de tokens procesados o las técnicas de alineación empleadas (RLHF, DPO, etc.). El repositorio de cuantización únicamente indica que se han generado archivos GGUF estáticos a partir de los pesos originales en formato Hugging Face, sin aplicar imatrix ni otras optimizaciones adicionales. Por tanto, cualquier detalle sobre arquitectura o entrenamiento queda fuera del alcance de la información disponible.
+No se dispone de informacion sobre la arquitectura interna del modelo base. Por el numero de parametros (27,3B) y la libreria declarada (transformers), se trata con alta probabilidad de un transformer decoder-only, pero no se confirma ni el tipo de atencion, ni si emplea mezcla de expertos, ni la composicion del dataset de entrenamiento. Tampoco consta si se aplicaron tecnicas de alineacion como RLHF o DPO.
+
+Lo unico documentado es el proceso de cuantizacion: mradermacher ha generado cuantizaciones estaticas (sin imatrix ni pesos ponderados, segun indica la propia model card) con la version 2 del esquema de cuantizacion y conversion desde el formato Hugging Face. La model card advierte que las cuantizaciones con imatrix "no parecen estar disponibles" en el momento de la publicacion y que, si no aparecen en una semana, probablemente no se planifiquen salvo peticion expresa en la seccion de discusiones de la comunidad.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas del modelo en la información proporcionada.
-- Al tratarse de un modelo de lenguaje de 27B parámetros, se espera que pueda realizar tareas estándar de generación de texto, razonamiento y posiblemente código, pero no hay confirmación oficial.
-- No se menciona soporte para tool calling, agentes, visión, audio ni modos de pensamiento explícitos.
-- El idioma declarado es únicamente inglés.
+- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` del repositorio.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere uso en despliegues tipo API.
+- Ejecucion local mediante llama.cpp y derivados (Ollama, LM Studio, etc.) gracias al formato GGUF.
+- Soporte de tool calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-Dado que no se dispone de documentación sobre el modelo base, los casos de uso son hipotéticos y deben validarse con pruebas propias. No obstante, por su tamaño y formato, podría emplearse en:
-
-- Inferencia local en equipos con GPU de consumo (por ejemplo, RTX 3090 o RTX 4090) utilizando cuantizaciones Q4_K_M o Q5_K_M, gracias a los archivos GGUF de entre 16 y 20 GB.
-- Despliegue en CPU con llama.cpp o herramientas similares, usando cuantizaciones más agresivas como Q2_K o Q3_K_M, aunque con mayor pérdida de calidad.
-- Prototipado rápido de aplicaciones conversacionales o de generación de texto en inglés, siempre que se acepte la falta de garantías sobre rendimiento y licencia.
-- Experimentación académica para comparar el efecto de distintas cuantizaciones en la calidad de salida de un modelo de 27B.
-- Integración en pipelines de inferencia basados en Ollama o LM Studio, que soportan GGUF de forma nativa.
-- Evaluación de la viabilidad de ejecutar un modelo de este tamaño en entornos con restricciones de memoria, gracias a la variedad de niveles de cuantización ofrecidos.
+- Prototipado local de asistentes conversacionales en ingles: con la cuantizacion Q4_K_M (16,9 GB) el modelo cabe en una GPU de consumo de 24 GB, lo que permite iterar en un chatbot de escritorio sin depender de servicios en la nube.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece once variantes del mismo modelo, util para medir el impacto de la cuantizacion en perplejidad y calidad de respuesta sobre una carga de trabajo concreta.
+- Despliegue en estaciones de trabajo con una sola GPU: la variante Q8_0 (29,1 GB) se ajusta a GPUs profesionales de 32 GB o superiores, ofreciendo la maxima fidelidad respecto al modelo original.
+- Fine-tuning ligero sobre el modelo base: al existir el checkpoint original en transformers (CodeMasterCody3D/tardis-27b-body), se puede partir de el para ajuste supervisado y despues cuantizar con el mismo pipeline de mradermacher.
+- Generacion de texto por lotes en CPU: las variantes Q2_K (11,0 GB) y Q3_K_S (12,4 GB) permiten ejecucion en equipos sin GPU dedicada, adecuadas para tareas de clasificacion o resumen no criticas en latencia.
+- Investigacion sobre degradacion por cuantizacion: comparar Q2_K frente a Q8_0 en tareas de razonamiento permite caracterizar el punto de ruptura de calidad en modelos de ~27B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos sobre MMLU, HumanEval, GSM8K u otras métricas estándar para este modelo ni para su versión cuantizada. Tampoco se ofrecen comparativas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los tamaños de archivo GGUF varían entre 11,0 GB (Q2_K) y 29,1 GB (Q8_0). Para inferencia, se necesita VRAM suficiente para cargar el modelo completo, más un margen para el contexto y las activaciones.
-- Con Q4_K_M (16,9 GB) cabe en GPUs de 24 GB como la RTX 3090, RTX 4090 o A5000.
-- Con Q6_K (22,5 GB) se requiere una GPU de 24 GB o más, o bien usar CPU con suficiente RAM.
-- Q8_0 (29,1 GB) necesita GPUs de 32 GB o más (por ejemplo, A100 40GB, H100) o ejecución en CPU con 64 GB de RAM.
-- Las cuantizaciones más pequeñas (Q2_K, Q3_K_S) pueden ejecutarse en GPUs de 12-16 GB, aunque con degradación notable de calidad.
-- Herramientas de despliegue compatibles: llama.cpp, Ollama, LM Studio, text-generation-webui (con backend de GGUF). vLLM no soporta GGUF directamente; requeriría conversión a safetensors.
-- No se dispone de datos de latencia o throughput para este modelo.
+- VRAM estimada para inferencia (solo pesos, sin cache KV): 11,0 GB (Q2_K), 12,4 GB (Q3_K_S), 13,6 GB (Q3_K_M), 14,7 GB (Q3_K_L), 15,5 GB (IQ4_XS), 15,9 GB (Q4_K_S), 16,9 GB (Q4_K_M), 19,1 GB (Q5_K_S), 19,6 GB (Q5_K_M), 22,5 GB (Q6_K), 29,1 GB (Q8_0). Hay que anadir varios GB para el contexto y el cache KV.
+- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40 GB, H100 o RTX 6000 Ada para Q8_0; GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo con cuantizaciones Q3 o IQ4_XS y contexto reducido.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con Q4_K_M o inferiores; en GPUs de 16 GB con Q3_K_M o IQ4_XS.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en transformers, vLLM o TGI si la arquitectura es soportada (no confirmado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (27B, GGUF, inglés). No se puede establecer una comparativa fiable sin datos de rendimiento o especificaciones del modelo base.
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas verificables. Se comparan alternativas de tamano similar ampliamente documentadas.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| tardis-27b-body | 27,3B | no disponible | no disponible | GGUF | Sin benchmarks publicos; solo ingles |
+| Gemma 2 27B | 27B | 8K | Gemma license | safetensors, GGUF | Benchmarks publicos, multilingue |
+| Mistral Small 24B | 24B | 32K | Apache 2.0 | safetensors, GGUF | Benchmarks publicos, tool calling |
+| Qwen2.5 32B | 32,5B | 128K | Apache 2.0 | safetensors, GGUF | Benchmarks publicos, multilingue |
+
+La comparativa muestra que tardis-27b-body carece de la documentacion, licencia clara y benchmarks que si acompanan a las alternativas establecidas, lo que limita su adopcion en produccion frente a estas.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que impide conocer si se permite uso comercial o modificación. Se debe contactar con el autor del modelo base antes de cualquier uso en producción.
-- No hay documentación sobre sesgos, alucinaciones o limitaciones idiomáticas más allá del inglés.
-- La cuantización estática (sin imatrix) puede provocar pérdidas de calidad, especialmente en los niveles más bajos (Q2_K, Q3_K_*).
-- El modelo base no tiene model card pública, por lo que se desconoce su procedencia, datos de entrenamiento y posibles riesgos asociados.
-- Al ser una publicación reciente con cero descargas y cero likes, no hay validación comunitaria sobre su funcionamiento.
-- La fecha de creación (2026) es inusual, pero no afecta a la operatividad del repositorio.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Es un riesgo legal relevante antes de desplegar en produccion.
+- Ausencia total de benchmarks: no hay evidencia publica de calidad en MMLU, HumanEval, GSM8K ni tareas conversacionales.
+- Solo ingles: los metadatos declaran unicamente el idioma `en`, sin soporte multilingue documentado.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo.
+- Riesgo de alucinacion: no cuantificado; al no haber evaluaciones publicas, se desconoce su tasa de error factico.
+- Sesgos: no documentados.
+- Cuantizaciones estaticas sin imatrix: la propia model card indica que las variantes ponderadas no estan disponibles, lo que puede suponer mayor degradacion en las cuantizaciones bajas (Q2_K, Q3_K_S) frente a alternativas con imatrix.
+- Popularidad muy baja (112 descargas, 0 likes): escasa validacion por parte de la comunidad y poca probabilidad de soporte o correcciones.
+- Proyecto de autor individual: sin garantias de mantenimiento a largo plazo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/tardis-27b-body-GGUF
-- Modelo base (sin documentación): https://huggingface.co/CodeMasterCody3D/tardis-27b-body
-- Perfil del cuantizador: https://huggingface.co/mradermacher
-- Página de solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Modelo base: https://huggingface.co/CodeMasterCody3D/tardis-27b-body
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#tardis-27b-body-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de perplejidad por tipo de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "manasrpandya/cnndm-summ",
+  "slug": "manasrpandya-cnndm-summ",
+  "author": "manasrpandya",
+  "url": "https://huggingface.co/manasrpandya/cnndm-summ",
+  "created_at": "2026-11-17T14:47:02.000Z",
+  "updated_at": "2026-11-28T19:21:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bart",
+    "summarization",
+    "cnn-dailymail",
+    "length-control",
+    "en",
+    "dataset:abisee/cnn_dailymail",
+    "base_model:facebook/bart-base",
+    "base_model:finetune:facebook/bart-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 79,
+  "trending_score": 0,
+  "parameters": 139470681,
+  "parameters_human": "139.5M",
+  "storage_bytes": 557912620,
+  "storage_human": "558 MB",
+  "context_length": null,
+  "base_model": "facebook/bart-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

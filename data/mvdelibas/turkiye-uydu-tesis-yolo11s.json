@@ -50,6 +50,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "Sentinel-2 Türkiye validation tiles (10,424 tiles, OSM labels)",
+      "metric": "mAP@50",
+      "value": 0.363
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Sentinel-2 Türkiye validation tiles (10,424 tiles, OSM labels)",
+      "metric": "mAP@50-95",
+      "value": 0.189
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Sentinel-2 Türkiye validation tiles (10,424 tiles, OSM labels)",
+      "metric": "Precision",
+      "value": 0.44
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Sentinel-2 Türkiye validation tiles (10,424 tiles, OSM labels)",
+      "metric": "Recall",
+      "value": 0.391
+    }
+  ],
   "sources": []
 }

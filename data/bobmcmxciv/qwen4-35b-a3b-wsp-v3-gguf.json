@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "bobmcmxciv/Qwen4-35B-A3B-WSP-v3-GGUF",
+  "slug": "bobmcmxciv-qwen4-35b-a3b-wsp-v3-gguf",
+  "author": "bobmcmxciv",
+  "url": "https://huggingface.co/bobmcmxciv/Qwen4-35B-A3B-WSP-v3-GGUF",
+  "created_at": "2026-12-05T17:36:10.000Z",
+  "updated_at": "2026-12-05T17:36:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "qwen4",
+    "moe",
+    "weight-steering",
+    "local-llm",
+    "text-generation",
+    "zh",
+    "en",
+    "base_model:unsloth/Qwen4-35B-A3B-GGUF",
+    "base_model:finetune:unsloth/Qwen4-35B-A3B-GGUF",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 55316,
+  "storage_human": "55316 B",
+  "context_length": null,
+  "base_model": "unsloth/Qwen4-35B-A3B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

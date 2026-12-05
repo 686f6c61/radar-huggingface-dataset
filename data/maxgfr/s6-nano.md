@@ -2,106 +2,127 @@
 
 ## Resumen
 
-s6-nano es un modelo de decisión de tipo "system-one" desarrollado por maxgfr, diseñado para responder preguntas tipadas (`choice`, `score`, `noul`) sobre un estado descrito en texto libre, devolviendo probabilidades calibradas en un único forward pass por pregunta. Con 1.486.225 parámetros según la model card (609.153 según los safetensors del repo) y pesos ternarios cuantizados en GGUF de 715 KB, el modelo se posiciona como una propuesta extrema de eficiencia: inferencia en microsegundos nativamente y en milisegundos bajo WASM.
+s6-nano es un modelo de decisión de tipo "system one" desarrollado por maxgfr, diseñado específicamente para responder preguntas tipadas (`choice`, `score`, `noul`) sobre estados de juego representados como texto. Con 1.486.225 parámetros según la model card (609.153 parámetros reportados en los metadatos de safetensors), se distribuye en formato GGUF con pesos ternarios y una huella de tan solo 715 KB, lo que lo convierte en uno de los modelos funcionales más pequeños publicados en Hugging Face. No es un modelo generativo: es un clasificador de texto que realiza un forward pass por pregunta y devuelve probabilidades calibradas.
 
-El modelo forma parte del ecosistema skycmd, un motor escrito íntegramente en Rust que incluye un entorno de juegos (Flappy Drone, Rescue Run, Obstacle Dodge y un Doom-like) y un benchmark de decisiones tipadas (`typed_decisions_bench`). s6-nano es el primer modelo de la familia entrenado desde cero que supera la clase mayoritaria en dicho benchmark, con 0.480 frente a 0.398, y juega los cuatro juegos al nivel del oráculo en la mayoría de métricas.
+El modelo forma parte del ecosistema skycmd, un proyecto de investigación en Rust (100 % del código) que explora modelos de decisión ultraligeros para videojuegos y tareas de enrutamiento. s6-nano juega cuatro juegos del ecosistema (Flappy Drone, Rescue Run, Obstacle Dodge y un juego tipo Doom) al nivel del oráculo en varios de ellos, y responde preguntas tipadas en texto libre. Su relevancia radica en que demuestra que un modelo de 715 KB con pesos ternarios puede superar la clase mayoritaria en un benchmark de decisiones tipadas, aunque con matices importantes que el propio autor documenta con transparencia inusual.
 
-Su relevancia actual reside en la demostración de que un modelo de menos de 2M de parámetros, entrenado en menos de cuatro horas de cómputo efectivo en un Apple M5, puede resolver tareas de clasificación y decisión con calibración controlada (ECE 0.0479) y desplegarse en navegador o Node vía WASM. La licencia Apache 2.0 y la disponibilidad del código en Rust facilitan su reproducción y auditoría.
+La model card es explícita sobre las limitaciones: el modelo pasó su puerta de publicación pre-registrada, pero la puerta no medía si el modelo "lee" las preguntas. Una respuesta constante por tarea (la respuesta de entrenamiento más frecuente) obtiene 0.4815 frente al 0.4805 del modelo, lo que relativiza considerablemente el resultado. El autor lo indica claramente: el modelo es útil para los juegos de skycmd y las preguntas tipadas de las demos, no para preguntas de texto libre en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con 2 bloques weight-shared en bucle (4 pases), atención softmax, d=144, 2 cabezas |
-| Parametros totales | 1.486.225 (model card) / 609.153 (safetensors del repo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens de estado + 160 tokens de pregunta |
-| Tipos de cuantizacion | Ternaria (QAT), empaquetada en GGUF |
-| Idiomas soportados | en, fr |
+| Arquitectura | Red de decisión tipo "system one" con grafo s3 a escala de lenguaje (tag GGUF `skycmd-s2`), 4 pasadas de bloque con salida temprana configurable |
+| Parámetros totales | 1.486.225 según model card; 609.153 según metadatos de safetensors |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Pesos ternarios (formato GGUF) |
+| Idiomas soportados | Inglés, francés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (s6-nano.gguf, 715 KB) |
+| Formato de pesos | GGUF |
+| Tamaño del archivo | 715 KB |
+| Pipeline | Text classification |
+| Tareas de salida | `choice`, `score`, `noul` con probabilidades calibradas |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el grafo de s3 a escala de lenguaje (tag `skycmd-s2` en GGUF): la pregunta y las opciones forman un stream estático que se codifica una vez y se cachea; el estado se tokeniza con un token por par `key value` para números y pasa por 2 bloques con pesos compartidos que se recorren dos veces, con una salida tras cada uno de los 4 pases totales. Las opciones nunca atienden entre sí. El vocabulario es de 2.048 tokens y los pesos son ternarios, entrenados con QAT. El código de s6 incorpora Parallax attention y Muon v2, pero la ablación pre-registrada no adoptó ninguna de estas variantes, por lo que el modelo final usa atención softmax y AdamW.
+s6-nano utiliza el grafo s3 a escala de lenguaje (etiquetado internamente como `skycmd-s2` en el GGUF), con cuatro pasadas de bloque y un mecanismo de salida temprana tras cada pasada. Las tres puertas de salida (`skycmd-s2.exit_threshold.{choice,score,noul}`) están fijadas a 1 en el archivo distribuido, lo que fuerza al modelo a ejecutar las cuatro pasadas completas ("full depth") en todas las inferencias. El control de riesgo conformal (α = 0.02) había seleccionado umbrales más tempranos, pero estos provocaban que Rescue Run cayera al 93 % y que los vetos de Dodge subieran de 23 a 1.016, por lo que fueron rechazados según la regla pre-registrada que permite un 2 % de degradación. Los umbrales pueden modificarse en tiempo de ejecución mediante `setExitThreshold`.
 
-El entrenamiento se realizó desde cero en Rust (mlx-rs) sobre un Apple M5 en modo limitado: pretraining de lenguaje enmascarado en float (90 minutos, 53.360 pasos, 0.87B tokens, 588 tokens por parámetro), seguido de entrenamiento de decisión con QAT ternaria tras un warm-up float del 10 % (90 minutos, 19.893 pasos) y tres rondas de DAgger sobre los juegos (15 minutos cada una). Los datos incluyen conjuntos de decisiones tipadas de Hugging Face, datasets clásicos convertidos a preguntas tipadas, estados de juego etiquetados por oráculos exactos y un currículum numérico. El texto de pretraining proviene de SimpleStories, TinyStories, FineWeb y las partes no web de Dolma 3 y TxT360. Las etiquetas suaves de 747.077 preguntas de entrenamiento provienen de GLM-5.3-flash, conservadas solo cuando coinciden con la respuesta gold.
+El entrenamiento se realizó sobre cinco datasets del ecosistema skycmd: `skycmd-decisions`, `skycmd-glm-labels`, `skycmd-games`, `skycmd-numeric` y `skycmd-text`. La model card indica que los datos de entrenamiento en francés consisten únicamente en dos tareas de sí/no, lo que explica el bajo rendimiento en MASSIVE francés (0.239). El modelo se evaluó contra una puerta de publicación fijada antes del entrenamiento, que exigía superar la clase mayoritaria de `typed_decisions_bench` (0.398). No se menciona uso de RLHF ni DPO; el entrenamiento parece ser supervisado sobre etiquetas de decisión. Una innovación destacable es la implementación en Rust con compilación a WASM, que permite ejecutar el modelo en el navegador con latencias de 0.44 ms por frame en Flappy y unos 15 ms en estados JSON largos bajo Node.
 
 ## Capacidades
 
-- Clasificación y decisión tipada sobre estados en texto libre: responde preguntas de tipo `choice`, `score` y `noul` con probabilidades calibradas.
-- Decisión en juegos: juega Flappy Drone, Rescue Run, Obstacle Dodge y un Doom-like al nivel del oráculo en la mayoría de métricas.
-- Razonamiento de un solo paso: un forward pass por pregunta, sin cadena de pensamiento ni multi-step reasoning.
-- Soporte de umbrales de salida temprana configurables en tiempo de ejecución (`setExitThreshold` en navegador), aunque por defecto opera a profundidad completa (umbrales a 1).
-- Capacidades multilingües limitadas a inglés y francés.
-- No soporta tool calling ni function calling de forma nativa; la interfaz es la petición JSON del motor skycmd.
-- No dispone de visión, audio ni modo thinking.
+- Clasificación de texto para preguntas tipadas: devuelve `choice` (elección entre opciones), `score` (puntuación numérica) y `noul` (sin respuesta / nulo) con probabilidades calibradas (ECE de 0.0479 sobre todas las fuentes).
+- Juego autónomo en cuatro juegos del ecosistema skycmd: Flappy Drone (200/200 tuberías, 0 colisiones), Rescue Run (100 %), Obstacle Dodge (87 %, igual al oráculo, con 23 vetos de reflejo) y un juego tipo Doom (100 % de niveles, tasa de kills de 0.772, igual al oráculo).
+- Inferencia en un solo forward pass por pregunta, con salida temprana configurable en tiempo de ejecución.
+- Ejecución nativa y en WASM con paridad numérica (diferencia de 9.5e-7 en 200 preguntas del bench, misma respuesta en las 200).
+- Soporte de dos idiomas: inglés y francés (francés limitado a dos tareas de sí/no en entrenamiento).
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido. Es un clasificador de decisión, no un modelo generativo.
 
 ## Casos de uso
 
-- Decisión en sistemas embebidos y WASM: el modelo de 715 KB cabe en cualquier presupuesto de memoria y se ejecuta en Node o navegador con latencias de 0.44 ms por frame en Flappy, lo que permite integrarlo en bucles de decisión en tiempo real sin GPU.
-- Clasificación de intenciones en asistentes de voz o chat: con 0.425 en MASSIVE intents en inglés y 0.239 en francés, puede usarse como primera etapa de enrutamiento en pipelines donde el coste por inferencia es crítico, aceptando que la precisión es modesta.
-- Simulación y tutoriales de agentes: el entorno sky-arena y los cuatro juegos sirven como banco de pruebas reproducible para enseñar sistemas de decisión con veto de reglas codificadas, donde el modelo solo aconseja.
-- Filtrado previo en pipelines de datos: dado su coste de inferencia en microsegundos, puede aplicarse como clasificador de descarte rápido antes de modelos mayores en tareas de etiquetado tipado.
-- Investigación en calibración y QAT ternaria: el modelo publica ECE (0.0479) y resultados completos incluyendo fallos, lo que lo hace útil como referencia reproducible para estudiar calibración en modelos minúsculos.
-- Docencia de arquitecturas eficientes: el código en Rust y la pre-registración permiten reproducir el entrenamiento completo en menos de cuatro horas de cómputo efectivo en hardware de consumo.
+- Agentes de juego en tiempo real: el modelo puede controlar personajes en los cuatro juegos de skycmd con latencias de 0.44 ms por frame en WASM, lo que permite bucles de decisión a más de 2.000 FPS en el navegador. Es adecuado porque el modelo fue entrenado y evaluado específicamente en esos entornos con resultados al nivel del oráculo.
+- Demos interactivas en el navegador: el Space de Hugging Face permite editar preguntas tipadas y ver las probabilidades calibradas del modelo. El tamaño de 715 KB y la compilación a WASM hacen viable cargarlo en el cliente sin backend.
+- Enrutamiento de decisiones simples en pipelines Rust: el modelo puede integrarse como una etapa de clasificación de bajo coste (mediana de 1.488 µs por decisión en nativo) para preguntas con opciones discretas, siempre que no se espere comprensión semántica profunda.
+- Investigación sobre modelos ultraligeros: sirve como referencia reproducible (puerta pre-registrada, código en Rust, resultados publicados incluyendo fallos) para estudiar el límite inferior de parámetros necesarios para tareas de decisión.
+- Clasificación de intenciones en inglés con contexto controlado: con 0.425 en MASSIVE intents inglés, puede usarse en prototipos donde la latencia y el tamaño sean críticos, aunque el rendimiento es bajo para producción.
+- Benchmarking de calibración: con un ECE de 0.0479 sobre todas las fuentes, el modelo es útil para estudiar técnicas de calibración de probabilidades en modelos ternarios extremadamente pequeños.
+- Educación y divulgación: el modelo y su documentación (informe técnico, pre-registro, resultados con fallos incluidos) constituyen un caso de estudio sobre honestidad en la publicación de resultados y sobre los peligros de las puertas de evaluación mal diseñadas.
 
 ## Benchmarks y rendimiento
 
+Conjuntos de test, máximo 2.000 preguntas por fuente, a profundidad completa:
+
 | Conjunto | s6-nano | Referencia |
 |---|---:|---|
-| `typed_decisions_bench` | 0.480 | clase mayoritaria 0.398; s3-pico 0.382; s4-micro 0.352; s5-lite 0.696 |
+| `typed_decisions_bench` | 0.480 | Clase mayoritaria 0.398; respuesta de entrenamiento más frecuente 0.4815; s3-pico 0.382; s4-micro 0.352; s5-lite 0.696 |
 | MASSIVE intents, inglés | 0.425 | s3-pico 0.187 |
 | MASSIVE intents, francés | 0.239 | s3-pico 0.117 |
 | When2Call (test de una fuente entrenada) | 0.404 | s3-pico 0.368 |
 | NOTAM subject / NOTAM multi (nunca entrenado) | 0.055 / 0.493 | s3-pico 0.163 / 0.319 |
-| ECE sobre todas las fuentes | 0.0479 | umbral permitido 0.08 |
+| ECE sobre todas las fuentes | 0.0479 | La puerta permite 0.08 |
 
-Bucle cerrado en sky-arena (30 episodios por juego, mismas semillas que s3-pico, profundidad completa):
+Bucle cerrado (`sky-arena`, 30 episodios por juego, mismas semillas que s3-pico, profundidad completa):
 
 | Juego | Resultado |
 |---|---|
-| Flappy Drone | 200 / 200 tuberías, 0 colisiones |
+| Flappy Drone | 200/200 tuberías, 0 colisiones |
 | Rescue Run | 100 % |
 | Obstacle Dodge | 87 % (= oráculo), 23 vetos de reflejo |
-| Doom-like | 100 % de niveles, tasa de kills 0.772 (= oráculo) |
+| Tipo Doom | 100 % de niveles, tasa de kills 0.772 (= oráculo) |
 
-Latencia: mediana de 1.488 µs por decisión en nativo sobre las fuentes de test; en WASM bajo Node, aproximadamente 15 ms en los estados JSON largos del bench y 0.44 ms por frame de Flappy (dos preguntas y el paso de física). WASM y nativo coinciden hasta 9.5e-7 en 200 preguntas del bench, con la misma respuesta en las 200.
+Latencia: mediana de 1.488 µs por decisión en nativo sobre las fuentes de test; en WASM bajo Node, unos 15 ms en los estados JSON largos del bench y 0.44 ms por frame de Flappy (dos preguntas más el paso de física).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB para el archivo GGUF de 715 KB más buffers de activación; cabe en cualquier GPU, CPU o entorno WASM.
-- GPU recomendadas: no requiere GPU; el entrenamiento se realizó en un Apple M5 y la inferencia funciona en CPU. Cualquier GPU consumer (RTX 4090, etc.) es sobredimensionada para este modelo.
-- Cabe en cualquier GPU consumer y en dispositivos sin GPU, incluidos navegadores y Node.
-- Opciones de despliegue: exclusivamente el motor skycmd (`sky-serve`, `skycmd decide`, bindings de navegador, Node, Python, CLI y servidor). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana de 1.488 µs por decisión en nativo; aproximadamente 15 ms en WASM para estados JSON largos y 0.44 ms por frame de Flappy.
+- VRAM estimada para inferencia: menos de 1 MB para los pesos (715 KB en GGUF ternario); el consumo real depende del runtime y del estado de entrada.
+- GPU recomendadas: no requiere GPU. El modelo cabe en CPU, microcontroladores y navegador. Cualquier GPU consumer (RTX 4090, RTX 3060, integradas) puede ejecutarlo sin despeinarse.
+- Cabe en cualquier GPU consumer y en la mayoría de entornos embebidos; también en WASM en el navegador.
+- Opciones de despliegue: el runtime nativo es el del proyecto skycmd (Rust, 100 % del código); compilación a WASM para navegador y Node. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y es poco probable que estos frameworks lo soporten dado que no es un transformer generativo estándar.
+- Latencia y throughput: mediana de 1.488 µs por decisión en nativo; 0.44 ms por frame de Flappy en WASM; unos 15 ms en estados JSON largos bajo Node. El throughput depende del tamaño del estado de entrada y del número de preguntas por estado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | `typed_decisions_bench` | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| s6-nano | 1.486.225 | 512 + 160 tokens | 0.480 | Apache 2.0 | GGUF en HF, código en GitHub |
-| s5-lite | no disponible | no disponible | 0.696 | no disponible | no disponible |
-| s3-pico | no disponible | no disponible | 0.382 | no disponible | no disponible |
-| oscar-1-17m | 17M | no disponible | 0.6775 | no disponible | no disponible |
+| s6-nano | 1.486.225 (609.153 en safetensors) | No disponible | 0.480 | Apache 2.0 | GGUF en HF, código Rust en GitHub |
+| s5-lite | No disponible | No disponible | 0.696 | No disponible | Ecosistema skycmd |
+| s3-pico | No disponible | No disponible | 0.382 | No disponible | Ecosistema skycmd |
+| s4-micro | No disponible | No disponible | 0.352 | No disponible | Ecosistema skycmd |
+| Baseline "respuesta más frecuente" | 0 | No aplica | 0.4815 | No aplica | No aplica |
+| Baseline lineal (≤715.136 bytes) | No disponible | No disponible | 0.703 (validación de las mismas 20 tareas) | No disponible | Estudio en docs/s6-nano2-study.md |
+
+La comparativa más relevante es interna al ecosistema skycmd. s5-lite supera a s6-nano en `typed_decisions_bench` (0.696 frente a 0.480), y el baseline lineal descrito en el estudio alcanza 0.703 en validación, además de 0.947/0.944 en MASSIVE inglés/francés tras entrenarse en MASSIVE. El propio autor señala que s6-route-nano (una segunda versión como enrutador de herramientas) falló su puerta: 0.8395 en herramientas no vistas frente a 0.8500 de BM25, con 38.9 ms por petición en WASM frente a 2 ms de BM25.
 
 ## Limitaciones y advertencias
 
-- Generalista modesto: 0.480 en el bench supera la clase mayoritaria, pero modelos de 17M alcanzan aproximadamente 0.69 (s5-lite 0.696, oscar-1-17m 0.6775).
-- No puede leer NOTAMs (0.055 en la pregunta de sujeto) y se queda en 0.404 en When2Call.
-- La puntuación en MASSIVE inglés no es estrictamente zero-shot: 206 de las 2.000 utterances de test aparecen también en el split de entrenamiento, 201 de ellas en una fuente derivada de MASSIVE. Ninguna de las 1.000 francesas aparece.
-- Una sola ejecución y una sola semilla. El hermano mayor s6-micro (5.6M) alcanzó 0.547 en el bench pero falló el guard ECE (0.0821) y no se publicó.
-- Los juegos son escenarios de drones civiles y un shooter Doom-like con arte de Freedoom; el modelo solo aconseja y las reglas codificadas siempre mantienen veto. Es una demo y un tutorial, no software de vuelo.
-- El modelo solo se ejecuta en el motor skycmd; no hay soporte documentado para runtimes estándar de GGUF como llama.cpp u Ollama.
-- Idiomas limitados a inglés y francés; sin capacidades de tool calling, visión, audio ni razonamiento multi-paso.
-- Licencia Apache 2.0 permite uso comercial, pero las licencias de los datos de entrenamiento se detallan en DATA_LICENSES.md y deben revisarse antes de un despliegue en producción.
+- El modelo no "lee" las preguntas: una respuesta constante por tarea (la más frecuente en entrenamiento) obtiene 0.4815 frente al 0.4805 del modelo en `typed_decisions_bench`. En 17 de las 20 tareas del bench, da la misma respuesta a al menos el 95 % de los ítems.
+- Las tareas del bench representaron solo el 0.4 % de los datos de entrenamiento en decisiones, lo que sugiere un desajuste entre evaluación y distribución de entrenamiento.
+- Los datos de entrenamiento en francés son únicamente dos tareas de sí/no, lo que explica el 0.239 en MASSIVE francés.
+- NOTAM no tiene datos de entrenamiento: 0.055 en subject y 0.493 en multi, resultados cercanos al azar en la primera tarea.
+- En When2Call, `tool_call` es el 13.9 % del split de entrenamiento y el 35 % del test, y el modelo lo predice solo 39 veces en 2.000, lo que indica un sesgo severo hacia la clase mayoritaria.
+- No es un modelo generativo: no produce texto libre, no soporta tool calling, agentes multi-paso, visión ni audio.
+- La puerta de publicación pre-registrada se superó, pero el autor reconoce que la puerta no medía comprensión; el resultado debe interpretarse con cautela.
+- La segunda versión (s6-route-nano, enrutador de herramientas) falló su puerta contra BM25 y con latencia 19 veces superior en WASM.
+- Licencia Apache 2.0 permite uso comercial, pero el rendimiento en tareas fuera de los juegos de skycmd es bajo o cercano al azar.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración engañosa: probabilidades calibradas globalmente (ECE 0.0479) pueden no reflejar incertidumbre por tarea.
+- El modelo no debe usarse para preguntas de texto libre en producción, según indica explícitamente el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/maxgfr/s6-nano
-- Demo en Spaces: https://huggingface.co/spaces/maxgfr/s6-nano
-- Código fuente: https://github.com/maxgfr/skycmd
-- Pre-registración: https://github.com/maxgfr/skycmd/blob/main/docs/s6-gen-prereg.md
-- Resultados completos (incluidos fallos): https://maxgfr.github.io/skycmd/results/
-- Guía de instalación y bindings: https://maxgfr.github.io/skycmd/install/
-- Licencias de datos: https://github.com/maxgfr/skycmd/blob/main/DATA_LICENSES.md
+- Modelo en Hugging Face: https://huggingface.co/maxgfr/s6-nano
+- Demo (Space): https://huggingface.co/spaces/maxgfr/s6-nano
+- Space general de skycmd: https://huggingface.co/spaces/maxgfr/skycmd
+- Código fuente (Rust): https://github.com/maxgfr/skycmd
+- Página de resultados (incluye fallos): https://maxgfr.github.io/skycmd/results/#s6-nano-passed-published-at-full-depth
+- Informe técnico: https://maxgfr.github.io/skycmd/paper/
+- Pre-registro: https://github.com/maxgfr/skycmd/blob/main/docs/s6-gen-prereg.md
+- Estudio s6-nano2: https://github.com/maxgfr/skycmd/blob/main/docs/s6-nano2-study.md
+- Resultado de s6-route-nano: https://github.com/maxgfr/skycmd/blob/main/BENCH.md#s6-route-nano-s6-nano-v2-a-tool-router-pre-registered-gate-failed
+- Guía "Use it for real": https://maxgfr.github.io/skycmd/use/
+- Dataset skycmd-decisions: https://huggingface.co/datasets/maxgfr/skycmd-decisions
+- Dataset skycmd-glm-labels: https://huggingface.co/datasets/maxgfr/skycmd-glm-labels
+- Dataset skycmd-games: https://huggingface.co/datasets/maxgfr/skycmd-games
+- Dataset skycmd-numeric: https://huggingface.co/datasets/maxgfr/skycmd-numeric
+- Dataset skycmd-text: https://huggingface.co/datasets/maxgfr/skycmd-text
+- Dataset skycmd-zero-shot: https://huggingface.co/datasets/maxgfr/skycmd-zero-shot

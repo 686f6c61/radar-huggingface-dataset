@@ -2,87 +2,107 @@
 
 ## Resumen
 
-Hojo-ASR-V1.5 es un modelo de reconocimiento automático del habla (ASR) publicado en Hugging Face por el usuario HojoAI bajo licencia Apache 2.0. El repositorio no incluye una model card sustantiva: el README se limita a la declaración de licencia, sin descripción de arquitectura, datos de entrenamiento, idiomas soportados ni instrucciones de uso. El modelo se publicó el 26 de noviembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni interacciones en la plataforma.
+Hojo-ASR-V1.5 es un modelo de reconocimiento automatico del habla (ASR) conversacional desarrollado por HojoAI. Se construye sobre el marco clasico encoder-adapter-LLM, empleando un decodificador basado en Qwen3 junto con una arquitectura propia de fusion acustica multiframe que combina caracteristicas acusticas de grano fino con la capacidad semantica del modelo de lenguaje. El modelo esta disenado para escenarios reales complejos: entornos con ruido, pronunciacion informal, correcciones orales y alternancia de codigo chino-ingles.
 
-La única referencia externa localizada es un artículo en arXiv sobre M5-TTS (un sistema text-to-speech multilingüe y multidialectal a pequeña escala) que menciona un modelo ASR como componente de evaluación y cita el repositorio GitHub del mismo autor, HojoAI/Hojo-TTS-Light. Esto sugiere que Hojo-ASR-V1.5 podría emplearse como evaluador de intelligibilidad en pipelines TTS, pero no confirma que sea su función principal ni aporta detalles técnicos sobre el propio modelo ASR.
+La version 1.5 incorpora mas datos de entrenamiento en ingles y un proceso de aprendizaje por refuerzo refinado respecto a la V1, ademas de optimizaciones sustanciales en la velocidad de inferencia. El modelo soporta reconocimiento de mandarin, ingles, cantonés y dialecto sichuanes, y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial y desarrollo secundario.
 
-La relevancia actual del modelo es, por tanto, limitada y difícil de evaluar: sin especificaciones publicadas, sin benchmarks y sin documentación de uso, su adopción en producción exigiría una validación empírica completa por parte del integrador. Esta ficha recoge exclusivamente los datos verificables disponibles y marca como "no disponible" todo aquello que el autor no ha hecho público.
+El repositorio ocupa 23,9 GB en formato safetensors y acumula 114 descargas en Hugging Face. Se trata de un modelo especializado en transcripcion, no de un LLM generativo de proposito general, por lo que su evaluacion se centra en tasas de error de palabra (WER) sobre conjuntos de datos publicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Encoder-Adapter-LLM con decodificador Qwen3 y fusion acustica multiframe |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | chino (mandarin), ingles, cantonés, dialecto sichuanes |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los resultados de búsqueda disponibles. No consta si se trata de un transformer encoder, un modelo híbrido CTC/attention, un sistema basado en Conformer, Whisper-like o cualquier otra familia arquitectónica habitual en ASR.
+El modelo sigue el esquema encoder-adapter-LLM: un encoder acustico procesa la senal de audio, un adaptador proyecta las representaciones hacia el espacio del decodificador, y un LLM basado en Qwen3 genera la transcripcion. La innovacion principal declarada es una arquitectura de fusion acustica multiframe personalizada que aprovecha caracteristicas acusticas de grano fino junto con la capacidad semantica del LLM. El entrenamiento se realizo en multiples etapas modulares combinadas con aprendizaje por refuerzo, orientado a mejorar el rendimiento en escenarios dificiles.
 
-Tampoco hay datos sobre el corpus de entrenamiento (horas de audio, composición lingüística, dominio, presencia de ruido o code-switching), sobre el uso de técnicas de aumento de datos, destilación o ajuste fino supervisado. La única pista contextual es la mención del modelo en el artículo de M5-TTS como sistema ASR de referencia para métricas de error (MER y CER) en evaluación de TTS multilingüe y multidialectal, lo que podría indicar capacidades multilingües, pero se trata de una inferencia no confirmada por el autor.
+Respecto a la V1, la version 1.5 anade mas datos de entrenamiento en ingles y refina el proceso de RL, ademas de optimizar la velocidad de inferencia. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni los detalles del esquema de RLHF/DPO empleado. El modelo hace uso de Flash Attention (version >= 2.8.3, < 2.9) para la inferencia.
 
 ## Capacidades
 
-- Reconocimiento automático del habla: la denominación del modelo y su uso citado en el paper de M5-TTS como evaluador ASR sugieren transcripción de audio a texto, aunque no se detalla el formato de entrada ni de salida.
-- Evaluación de intelligibilidad en pipelines TTS: el paper de M5-TTS lo emplea para calcular MER (Match Error Rate) y CER (Character Error Rate) sobre audio sintetizado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es una capacidad esperable en un modelo ASR).
-- Capacidades multilingües: no confirmadas oficialmente; el contexto del paper de M5-TTS es multilingüe y multidialectal, pero el autor no declara idiomas.
-- Capacidades especiales (thinking mode, visión, audio nativo, diarización): no disponible.
+- Transcripcion de voz a texto en mandarin, ingles, cantonés y dialecto sichuanes.
+- Reconocimiento robusto en entornos con ruido y pronunciacion informal.
+- Manejo de alternancia de codigo chino-ingles (code-switching) dentro de una misma emision.
+- Soporte de correcciones orales (oral correction) en el habla espontanea.
+- Procesamiento por lotes (batch) de audio, aceptando rutas de ficheros WAV, ficheros SCP o listas de bytes.
+- Inferencia acelerada mediante Flash Attention.
+- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Evaluación automática de sistemas TTS: usar el modelo para transcribir audio sintetizado y calcular MER y CER contra la transcripción de referencia, tal como se describe en el artículo de M5-TTS. Es el único caso de uso documentado de forma indirecta.
-- Transcripción de audio en prototipos de investigación: al estar bajo Apache 2.0, puede integrarse en experimentos académicos sin restricciones de licencia, siempre que el equipo valide previamente su calidad con su propio conjunto de test.
-- Benchmarking interno de otros modelos ASR: emplearlo como línea base adicional en comparaciones, asumiendo que su rendimiento no está publicado y debe medirse empíricamente.
-- Pipelines de subtitulado en entornos controlados: solo tras validar la tasa de error en el dominio objetivo (idioma, acento, calidad de micrófono), dado que no hay especificaciones de idioma ni de robustez.
-- Componente de sistemas de voz conversacionales: integrado como etapa ASR en un pipeline más amplio (ASR + LLM + TTS), con la advertencia de que la ausencia de documentación obliga a una fase de pruebas exhaustiva.
-- Investigación sobre TTS multilingüe: su mención en el ecosistema de M5-TTS lo hace candidato a reutilizarse como evaluador en estudios de síntesis de voz en varios idiomas y dialectos.
+- Transcripcion de reuniones corporativas: el modelo puede procesar audio de reuniones en ingles y chino con calidad conversacional, como demuestra su WER de 7,26 en AMI-Cleaned, adecuado para generar actas automaticas en entornos empresariales.
+- Subtitulado de contenido audiovisual: con WER de 1,15 en LibriSpeech Clean y 1,70 en SPGISpeech, es apto para generar subtitulos de alta precision en grabaciones de estudio y locuciones claras.
+- Atencion al cliente por voz: su tolerancia a ruido y pronunciacion informal permite transcribir llamadas de soporte para analitica, busqueda y control de calidad, incluyendo conversaciones con mezcla de chino e ingles.
+- Transcripcion de earnings calls y contenido financiero: el WER de 5,90 en Earnings22-Cleaned lo hace util para procesar llamadas de resultados y generar transcripciones indexables para analistas.
+- Documentacion clinica o legal dictada: la robustez ante correcciones orales facilita la transcripcion de dictados donde el hablante se autocorrige, reduciendo errores en textos especializados.
+- Sistemas de subtitulado en directo para dialectos: al cubrir cantonés y sichuanes, permite ampliar la accesibilidad de plataformas de streaming o retransmisiones dirigidas a hablantes de estas variedades.
+- Procesamiento por lotes de archivos de audio a gran escala: la API `run_infer` con soporte de batch y ficheros SCP permite integrar el modelo en pipelines de transcripcion masiva sobre GPU NVIDIA Ampere/Ada/Hopper.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo de M5-TTS menciona el uso de un modelo ASR para reportar MER y CER en porcentaje, pero no se confirma que Hojo-ASR-V1.5 sea el modelo empleado ni se ofrecen cifras asociadas a él.
+Resultados de WER (menor es mejor) en conjuntos de datos publicos en ingles, segun la model card:
+
+| Dataset | Hojo-ASR-V1.5 (WER) |
+|---|---|
+| AMI-Cleaned | 7,26 |
+| Earnings22-Cleaned | 5,90 |
+| Gigaspeech-Cleaned | 7,33 |
+| LibriSpeech Clean | 1,15 |
+| LibriSpeech Other | 2,62 |
+| SPGISpeech | 1,70 |
+| URGENT24 | 9,89 |
+| Voice Arena Monsoon | 3,47 |
+| Voxpopuli-AA-Cleaned | 2,03 |
+
+No se proporcionan resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros y el formato de pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, Whisper.cpp, etc.): no disponible; al no conocerse la arquitectura, no puede confirmarse el soporte en ningún runtime concreto.
-- Latencia y throughput estimados: no disponible.
+- GPU NVIDIA de arquitecturas Ampere, Ada o Hopper (requisito explicito de la model card); no se soportan GPUs sin CUDA o de generaciones anteriores.
+- Toolkit CUDA 12.0 o superior y compilador de C++ para compilar Flash Attention.
+- Python 3.10 o superior, PyTorch >= 2.9.1 y < 2.10, TorchAudio >= 2.9.1 y < 2.10, y librerias compartidas de FFmpeg para decodificacion de audio.
+- VRAM estimada: no disponible en la informacion proporcionada; el tamano del repositorio es de 23,9 GB en safetensors, lo que orienta sobre el orden de magnitud de la memoria necesaria.
+- No se confirma compatibilidad con GPUs de consumo (RTX 4090 u otras); la model card solo menciona Ampere/Ada/Hopper, que incluye algunas tarjetas de consumo, pero no se detalla.
+- Despliegue mediante el paquete propio `hojo_asr_fa`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles, aunque la version 1.5 declara optimizaciones sustanciales de velocidad de inferencia respecto a la V1.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin conocer el tamaño, la arquitectura ni los idiomas del modelo. A modo orientativo, se indican alternativas consolidadas de ASR open source que un integrador debería considerar mientras no haya datos públicos de Hojo-ASR-V1.5:
+No se dispone de datos comparativos con otros modelos ASR en la informacion proporcionada. A continuacion se indican las alternativas conocidas de la misma categoria, aunque sus especificaciones no se detallan aqui:
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Benchmarks publicos |
-|---|---|---|---|---|---|
-| Hojo-ASR-V1.5 | no disponible | no disponible | no disponible | Apache 2.0 | no disponible |
-| Whisper large-v3 (OpenAI) | ~1.550 M | ventanas de 30 s | ~99 idiomas | MIT | WER publicados por idioma |
-| Whisper small (OpenAI) | ~244 M | ventanas de 30 s | multilingüe | MIT | WER publicados |
-| Parakeet / Conformer-CTC (NVIDIA NeMo) | variable (decenas a cientos de M) | audio largo con chunking | principalmente inglés | Apache 2.0 / CC-BY-4.0 segun variante | WER en LibriSpeech y otros |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Hojo-ASR-V1.5 | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Whisper (OpenAI) | no disponible | no disponible | MIT | Hugging Face |
+| Qwen-Audio / Qwen2-Audio | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparación de rendimiento con Hojo-ASR-V1.5 queda pendiente de que el autor publique métricas o de que terceros las midan.
+Los datos de parametros, contexto y rendimiento de los modelos alternativos no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card no describe arquitectura, entrenamiento, idiomas ni uso previsto; cualquier integración requiere validación empírica propia.
-- Idiomas no declarados: no puede asumirse cobertura multilingüe ni un rendimiento concreto en castellano sin pruebas.
-- Sin benchmarks: no hay evidencia pública de WER, MER ni CER que permita comparar con alternativas consolidadas.
-- Riesgo de alucinación y errores de transcripción: inherente a todo sistema ASR, agravado aquí por la falta de métricas publicadas; en dominios con ruido, acentos o vocabulario técnico el riesgo es mayor.
-- Sesgos desconocidos: al no publicarse la composición del corpus de entrenamiento, no puede evaluarse el sesgo por acento, género, edad o dialecto.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución y aviso de cambios, pero no exime al integrador de validar la calidad y el cumplimiento normativo (por ejemplo, protección de datos en grabaciones).
-- Madurez del repositorio: cero descargas y cero likes en el momento de la consulta, creado y actualizado el mismo día; no hay historial de mantenimiento ni issues que permitan juzgar su estabilidad.
-- Sin pipeline declarado en Hugging Face: no se especifica la tarea (`automatic-speech-recognition` u otra), lo que complica el uso directo con `transformers` o `pipeline()` sin inspeccionar los archivos del repositorio.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse con datos de dominios concretos, puede presentar sesgos hacia vocabularios y acentos de esos corpus.
+- Riesgo de alucinacion: como todo modelo basado en LLM, puede generar transcripciones plausibles pero incorrectas en audio de baja calidad o con ruido extremo, especialmente en URGENT24 (WER 9,89).
+- Limitaciones de idioma: solo se declaran mandarin, ingles, cantonés y dialecto sichuanes; no se garantiza cobertura de otras lenguas o dialectos.
+- Limitaciones de contexto: no se especifica la duracion maxima de audio procesable por llamada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y desarrollo secundario, pero conviene revisar las obligaciones de atribucion y las dependencias de terceros (Qwen, WenetSpeech-Yue, WenetSpeech-Chuan).
+- Dependencia de hardware: requiere GPU NVIDIA Ampere/Ada/Hopper y compilacion de Flash Attention, lo que limita el despliegue en entornos sin CUDA o con GPUs mas antiguas.
+- No se documentan mecanismos de cuantizacion, lo que puede dificultar el despliegue en hardware con VRAM limitada.
+- Para integracion en produccion, el autor ofrece soporte comercial (integracion, desarrollo de voz personalizada y licencias enterprise) previa consulta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HojoAI/Hojo-ASR-V1.5
-- Paper M5-TTS (arXiv, mención del modelo ASR y del ecosistema HojoAI): https://arxiv.org/html/2611.10162v1
-- Repositorio GitHub citado en el paper (Hojo-TTS-Light): https://github.com/HojoAI/Hojo-TTS-Light
+- Modelo multi-idioma relacionado: https://huggingface.co/HojoAI/Hojo-ASR-Multi-V1
+- Qwen (organizacion en Hugging Face): https://huggingface.co/Qwen
+- WenetSpeech-Yue (repositorio): https://github.com/ASLP-lab/WenetSpeech-Yue
+- WenetSpeech-Chuan (repositorio): https://github.com/ASLP-lab/WenetSpeech-Chuan
+- Contacto comercial: developer@hojoai.com

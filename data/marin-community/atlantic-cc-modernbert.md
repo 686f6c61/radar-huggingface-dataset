@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Atlantic-CC ModernBERT es un clasificador de texto binario desarrollado por marin-community que estima la probabilidad de que una pagina web extraida de Common Crawl contenga contenido util (P(useful)). Es la ultima etapa de la cascada de clasificadores que construyo el corpus Atlantic-CC, un procesamiento de 17,1 billones de tokens de Common Crawl, y se encarga de decidir sobre las paginas que el clasificador anterior (un transformer con pooling) no pudo resolver con suficiente confianza.
+Atlantic-CC ModernBERT es un clasificador de texto afinado a partir del encoder Ettin-68M (arquitectura ModernBERT) que asigna a cada pagina web una probabilidad P(useful): la probabilidad de que su contenido merezca conservarse. Lo desarrolla la comunidad Marin y constituye la ultima etapa de la cascada de clasificadores que construyo Atlantic-CC, un corpus de Common Crawl procesado con modelos que suma 17,1 billones de tokens y que esta alojado en Common Crawl. Su funcion concreta es decidir sobre las paginas que el clasificador anterior (un transformer con pooling) no pudo resolver con suficiente confianza.
 
-El modelo es un fine-tuning del encoder Ettin-68M de jhu-clsp, que emplea la arquitectura ModernBERT. Con 68,4 millones de parametros, es un modelo encoder pequeno y eficiente, disenado especificamente para filtrado de datos a escala de web. Su funcion no es generar texto ni mantener conversaciones, sino puntuar paginas para decidir si se conservan o se descartan en un pipeline de construccion de datasets.
+El modelo es pequeno: 68.408.322 parametros, un fichero de pesos de 0,3 GB y una ventana de entrada de 2.048 tokens en produccion. Se entreno durante una epoca sobre 10 millones de paginas procedentes de 345 ficheros WARC de Common Crawl, etiquetadas segun si un pipeline de extraccion basado en un LLM conservaba o descartaba cada pagina. Alcanza un F1 de 0,8805 sobre 6.477 paginas de 89 WARC reservados para evaluacion, por encima del 0,8196 de fastText y del 0,8483 del transformer con pooling.
 
-Su relevancia actual radica en que forma parte de la infraestructura de curacion de datos para entrenamiento de modelos de lenguaje a gran escala. La cascada completa (fastText, transformer con pooling y este ModernBERT) permite filtrar Common Crawl con alta precision, y este modelo aporta la etapa final de decision con un F1 de 0,8805 sobre un conjunto de evaluacion de 6.477 paginas.
+Su relevancia actual es practica: demuestra como un encoder de 68 millones de parametros puede sustituir a un LLM como juez en la ultima fase de un filtro de datos a escala de web completa, con un coste de inferencia minimo y una fidelidad numerica del 99 % o superior respecto a la ejecucion original en TPU. Es, por tanto, una pieza reutilizable para quien construya pipelines propios de curacion de datos de preentrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) |
+| Arquitectura | ModernBERT (encoder transformer), afinado desde jhu-clsp/ettin-encoder-68m |
 | Parametros totales | 68.408.322 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens (truncacion en produccion) |
-| Tipos de cuantizacion | no disponible (produccion en bfloat16) |
-| Idiomas soportados | no disponible (no evaluado por idioma) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens en produccion (tokenizador ModernBERT-base; el ejemplo de uso trunca a 2.048) |
+| Tipos de cuantizacion | no disponible en la model card; produccion en bfloat16 |
+| Idiomas soportados | no disponibles (no se evaluo por idioma) |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Ettin-68M, un encoder de la familia ModernBERT que incorpora mejoras sobre el transformer clasico como rotary position embeddings (RoPE), atencion con alternancia entre local y global, y un diseno optimizado para eficiencia en secuencias largas. Sobre esta base se anadio una cabeza de clasificacion de secuencia para producir una distribucion sobre dos clases (util / no util), de la que se extrae P(useful) mediante softmax.
+El modelo es un encoder transformer de la familia ModernBERT, inicializado desde el encoder Ettin-68M de JHU CLSP y con el tokenizador de ModernBERT-base. La cabeza de clasificacion es de secuencia (AutoModelForSequenceClassification) con dos clases, y la salida relevante es la probabilidad de la clase 1, interpretada como P(useful). El texto de entrada sigue el contrato de la cascada: texto principal extraido con resiliparse-rs, normalizado colapsando espacios en blanco, en minusculas y truncado a 65.536 caracteres antes de la tokenizacion a 2.048 tokens.
 
-El entrenamiento consistio en un fine-tuning de una sola epoca sobre 10 millones de paginas procedentes de 345 archivos WARC de Common Crawl, etiquetadas segun si un pipeline de extraccion basado en LLM conservo la pagina (dataset interno "ettin68-10M"). La evaluacion se realizo sobre 6.477 paginas de 89 WARC reservados, alcanzando un F1 de 0,8805. En produccion el modelo se ejecuto en bfloat16 sobre TPUs, y se verifico que ejecuciones en bfloat16 en otro hardware toman la misma decision de conservacion en el 99% o mas de los casos, con todas las diferencias dentro de 0,0055 del umbral.
+El entrenamiento consistio en un ajuste fino de una epoca sobre 10 millones de paginas de 345 WARC de Common Crawl (conjunto interno "ettin68-10M"), con etiquetas derivadas de si un pipeline de extraccion con LLM conservaba la pagina. La evaluacion se hizo sobre 6.477 paginas de 89 WARC reservados, con un mejor F1 de 0,8805. En produccion el modelo se ejecuto en bfloat16 sobre TPU; sobre 1.629 documentos publicos puntuados por produccion, las ejecuciones en bfloat16 en otro hardware toman la misma decision de conservar en el 99 % o mas de los casos, y toda discrepancia cae dentro de 0,0055 del umbral. El repositorio incluye una implementacion en JAX que reproduce la ejecucion de produccion en TPU.
 
 ## Capacidades
 
-- Clasificacion binaria de texto: puntua la probabilidad de que una pagina web contenga contenido util.
-- Filtrado de datos a escala de web: disenado para procesar grandes volumenes de paginas de Common Crawl en pipelines de curacion.
-- Manejo de texto de contenido principal: espera texto extraido con resiliparse-rs (columna `text` de Atlantic-CC), con normalizacion especifica (espacios colapsados, minusculas, truncado a 65.536 caracteres).
-- Decision con umbral calibrado: punto de operacion definido (P(useful) >= 0,4378 sobre los primeros 2.048 tokens) para integrarse en una cascada con etapas previas.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio.
-- Capacidades multilingues: no evaluadas ni garantizadas.
+- Clasificacion binaria de texto web: devuelve P(useful), la probabilidad de que una pagina tenga contenido que merezca conservarse para preentrenamiento.
+- Filtrado de datos a gran escala: pensado para integrarse como etapa final de una cascada de clasificadores sobre Common Crawl.
+- Evaluacion de texto principal extraido: asume el formato de resiliparse-rs y la normalizacion concreta de la cascada (espacios colapsados, minusculas).
+- Procesamiento por lotes con padding y truncacion a 2.048 tokens.
+- Inferencia en bfloat16 con fidelidad alta respecto a la ejecucion original en TPU.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento: es exclusivamente un clasificador.
+- No ofrece capacidades multilingues verificadas: no se evaluo por idioma ni por dominio.
 
 ## Casos de uso
 
-- Construccion de datasets de preentrenamiento: el modelo actua como etapa final de filtrado en un pipeline que procesa Common Crawl, decidiendo que paginas conservar para entrenar modelos de lenguaje. Es adecuado porque su punto de operacion esta calibrado para integrarse con las etapas previas de la cascada.
-- Curacion de corpus web a gran escala: permite eliminar paginas de baja calidad (navegacion, plantillas, contenido vacio) de forma automatizada antes de indexar o entrenar, reduciendo el ruido en el dataset.
-- Filtrado de datos para investigacion en NLP: investigadores que necesitan corpus web limpios pueden usar el modelo para puntuar y seleccionar paginas con contenido sustantivo, con un F1 de 0,8805 en la tarea.
-- Reproduccion de Atlantic-CC: el modelo es pieza clave para replicar o extender el corpus Atlantic-CC de 17,1 billones de tokens, ya que implementa la ultima etapa de su cascada de clasificadores.
-- Auditoria de calidad de extracciones web: se puede usar para evaluar la calidad del texto extraido por distintos extractores, aunque el modelo solo fue entrenado con textos de resiliparse-rs.
-- Pipeline de limpieza en produccion con TPU: al disponer de una implementacion JAX que reproduce el comportamiento en TPUs, encaja en infraestructuras de procesamiento masivo en hardware especializado.
+- Curacion de corpus de preentrenamiento: usar el modelo como ultimo filtro de una cascada propia, conservando las paginas cuya P(useful) supere el umbral calibrado y descartando el resto, con un coste de inferencia de un encoder de 68M en lugar de un LLM juez.
+- Reproduccion del pipeline Atlantic-CC: aplicar el punto de operacion documentado (conservar si P(useful) >= 0,4378 sobre los primeros 2.048 tokens para paginas que el transformer con pooling puntuo en [0,079, 0,8883)) para regenerar o auditar el corpus.
+- Deduplicacion y limpieza de crawls propios: pasar texto principal extraido con resiliparse-rs por el clasificador para eliminar paginas de navegacion, logins o plantillas sin contenido sustantivo antes de indexar o entrenar.
+- Construccion de datasets de dominio especifico: filtrar un crawl vertical (por ejemplo, documentacion tecnica o articulos divulgativos) y revisar manualmente solo la banda de puntuaciones cercana al umbral, reduciendo el esfuerzo de anotacion.
+- Auditoria de calidad de un corpus existente: puntuar una muestra de documentos ya publicados y comparar la distribucion de P(useful) con la del corpus Atlantic-CC para detectar deriva o contaminacion.
+- Servicio de clasificacion en produccion: desplegar el modelo con Text Embeddings Inference o con transformers en un endpoint compatible, dado que la model card declara compatibilidad con endpoints y con text-embeddings-inference.
+- Investigacion sobre filtrado de datos: usar el modelo como linea base barata frente a jueces LLM al estudiar el efecto del filtrado en la calidad del preentrenamiento.
 
 ## Benchmarks y rendimiento
 
-| Modelo | F1 |
-|---|---|
-| Atlantic-CC ModernBERT (este modelo) | 0,8805 |
-| Atlantic-CC pooled transformer | 0,8483 |
-| fastText | 0,8196 |
+| Metrica | Atlantic-CC ModernBERT | fastText | Transformer con pooling |
+|---|---|---|---|
+| F1 (mejor) en 6.477 paginas de 89 WARC reservados | 0,8805 | 0,8196 | 0,8483 |
 
-Evaluacion sobre 6.477 paginas de 89 WARC reservados. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el modelo no esta disenado para esas tareas.
+En la ejecucion completa de Atlantic-CC v1.0, este modelo vio el 34,5 % de las paginas que pasaron fastText y conservo el 43,0 % de ellas. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad general, que no aplican a un clasificador de este tipo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (68,4 M de parametros, aproximadamente 137 MB de pesos); en float32 unos 274 MB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo cabe holgadamente en RTX 4090, A100, H100 y GPUs de consumo como RTX 3060 o superiores.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM.
-- Opciones de despliegue: transformers (referencia), text-embeddings-inference (tag `text-embeddings-inference`), endpoints compatibles; existe una implementacion JAX para TPUs en el repositorio de Atlantic-CC.
-- Latencia y throughput: no disponibles de forma explicita; en produccion se ejecuto en bfloat16 sobre TPUs procesando el 34,5% de las paginas que pasaron fastText.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 para los 68,4 M de parametros, mas el coste de activaciones de lotes de 2.048 tokens; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte de bfloat16 o float16, desde una RTX 3060 en adelante; tambien CPU para volumenes moderados. En produccion original se ejecuto en TPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas, e incluso en CPU.
+- Opciones de despliegue: transformers (referencia), Text Embeddings Inference (declarado compatible), endpoints compatibles; el repositorio ofrece ademas una implementacion en JAX para TPU.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; a modo de referencia cualitativa, el tamano del modelo y la ventana de 2.048 tokens lo situan en el rango de milisegundos por lote en GPU consumer, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 (tarea) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 en la evaluacion de Atlantic-CC | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Atlantic-CC ModernBERT | 68,4 M | 2.048 tokens | 0,8805 | OpenMDW-1.1 | Hugging Face |
+| Atlantic-CC ModernBERT | 68,4 M | 2.048 tokens (produccion) | 0,8805 | OpenMDW-1.1 | Hugging Face |
 | Atlantic-CC pooled transformer | no disponible | no disponible | 0,8483 | no disponible | Hugging Face (marin-community/atlantic-cc-pooled-transformer) |
-| fastText (clasificador) | no disponible | no aplica | 0,8196 | no disponible | no disponible |
+| fastText (clasificador de la cascada) | no disponible | no aplica | 0,8196 | no disponible | no disponible en la informacion |
 
-La comparativa se limita a las etapas de la misma cascada, ya que no se dispone de datos de otros clasificadores de calidad web comparables en la informacion proporcionada.
+No se dispone de datos para comparar con clasificadores de calidad web de terceros (por ejemplo, clasificadores basados en fastText o en LLM jueces de otros proyectos) dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Hereda la nocion de "contenido util" de un unico pipeline de extraccion basado en LLM; no fue evaluado por idioma ni por dominio, ni sobre texto de otros extractores.
-- No es un filtro de toxicidad, seguridad, informacion personal, valor educativo ni licencias.
-- Las puntuaciones cercanas al umbral 0,4378 dependen de detalles de punto flotante; otro hardware puede decidir de forma distinta una pequena fraccion de paginas.
-- El modelo es un artefacto de investigacion segun el autor: no ha sido probado ni evaluado adecuadamente y no es necesariamente seguro; uso en produccion bajo responsabilidad del usuario.
-- No soporta generacion de texto ni tareas conversacionales; su unico proposito es la clasificacion binaria.
-- La licencia OpenMDW-1.1 debe revisarse para uso comercial; el modelo base Ettin-68M es MIT y el tokenizador ModernBERT-base es Apache-2.0.
+- Hereda la nocion de "contenido util" de un unico pipeline de extraccion con LLM; no se evaluo por idioma ni por dominio, ni sobre texto procedente de otros extractores.
+- No es un filtro de toxicidad, seguridad, informacion personal, valor educativo ni licencias; no debe usarse para esos fines.
+- Las puntuaciones cercanas al umbral 0,4378 dependen de detalles de coma flotante; otro hardware decide de forma distinta para una fraccion pequena de esas paginas.
+- El modelo se declara artefacto de investigacion sin pruebas ni evaluaciones exhaustivas y sin garantia de seguridad; su uso en produccion es responsabilidad del usuario.
+- La licencia OpenMDW-1.1 conviene revisarse antes de uso comercial; el modelo base Ettin-68M es MIT y el tokenizador ModernBERT-base es Apache-2.0, con avisos de terceros en THIRD_PARTY_NOTICES.md.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea en dominios o idiomas alejados de la distribucion de entrenamiento.
+- No se documentan sesgos especificos; al derivarse de un unico juez LLM, puede reproducir sus preferencias y sesgos de seleccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/marin-community/atlantic-cc-modernbert
-- Repositorio Atlantic-CC (codigo e implementacion JAX): https://github.com/marin-community/atlantic-cc
+- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
+- Clasificador previo de la cascada: https://huggingface.co/marin-community/atlantic-cc-pooled-transformer
+- Paper: https://arxiv.org/abs/2612.02061
+- Repositorio del proyecto: https://github.com/marin-community/atlantic-cc
 - Documentacion de clasificadores: https://github.com/marin-community/atlantic-cc/blob/main/docs/classifiers.md
-- Modelo base Ettin-68M: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- Clasificador pooled transformer de la cascada: https://huggingface.co/marin-community/atlantic-cc-pooled-transformer
+- Comunidad en Discord: https://discord.gg/fFmDdZsQzV

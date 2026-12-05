@@ -1,79 +1,96 @@
 # matthew-sudo2/qwen3-1.7b-filbench-wsp-sonnet55extra
 
 ## Resumen
-qwen3-1.7b-filbench-wsp-sonnet55extra es un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3-1.7B-Base, publicado por el usuario matthew-sudo2 en Hugging Face. El modelo parte de la arquitectura Qwen3 densa de 1.700 millones de parametros y se ha especializado en dos idiomas filipinos: tagalo (tl) y cebuano (ceb). No se documenta en la model card el proceso de ajuste, el volumen de datos utilizados ni la metodologia de entrenamiento especifica del fine-tuning.
 
-El interes de este modelo reside en su enfoque en lenguas de bajos recursos del archipielago filipino, un ambito poco cubierto por los modelos generalistas. Al heredar la arquitectura Qwen3, conserva caracteristicas tecnicas como la ventana de contexto de 32.768 tokens, la atencion con GQA (16 cabezas de consulta y 8 de clave-valor) y 28 capas. La licencia MIT facilita su uso comercial, aunque el modelo se distribuye sin metricas de evaluacion propias publicadas.
+`matthew-sudo2/qwen3-1.7b-filbench-wsp-sonnet55extra` es un ajuste fino (fine-tuning) del modelo base Qwen3-1.7B-Base, publicado por el usuario matthew-sudo2 en Hugging Face. Se trata de un modelo causal de lenguaje de tipo transformer denso, con 1.720.574.976 parametros totales segun los pesos en safetensors, derivado directamente de la familia Qwen3 desarrollada por el equipo Qwen de Alibaba. El nombre del repositorio sugiere un entrenamiento orientado a tareas de "filbench" (probablemente un benchmark de filipino) con una variante de datos o metodologia identificada como "wsp-sonnet55extra", aunque la model card no documenta el proceso de ajuste.
 
-Se trata de un modelo de generacion de texto de tipo causal, con 1.700 millones de parametros totales (1.400 millones no de embedding), orientado a tareas de generacion en tagalo y cebuano. Su relevancia actual es limitada por la ausencia de benchmarks especificos del fine-tuning, pero resulta un punto de partida para desarrolladores que necesiten procesamiento de texto en estas lenguas con un modelo pequeno y desplegable en hardware modesto.
+El modelo hereda la arquitectura y el conocimiento del Qwen3-1.7B-Base, que fue preentrenado sobre 36 billones de tokens en 119 idiomas y con una ventana de contexto de 32.768 tokens. Sin embargo, el ajuste fino declara soporte unicamente para dos idiomas: tagalo (tl) y cebuano (ceb), lo que indica una especializacion en lenguas filipinas. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+
+Su relevancia actual radica en que es un ejemplo de modelo pequeno (1,7B) especializado en idiomas de bajos recursos, un caso de uso cada vez mas frecuente para despliegues en entornos con recursos limitados. No obstante, la documentacion disponible es escasa: no se detallan los datos de ajuste, los hiperparametros ni los resultados de evaluacion especificos del fine-tuning, por lo que su rendimiento real en tareas filipinas debe validarse empiricamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (transformer causal denso) |
-| Parametros totales | 1,7 B (1,4 B no-embedding) |
+| Arquitectura | Transformer causal denso (Qwen3) |
+| Parametros totales | 1.720.574.976 (1,7B); 1,4B sin embeddings |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | No disponible (la model card no especifica cuantizaciones publicadas) |
+| Tipos de cuantizacion | No disponible (el repo solo contiene safetensors en precision original; no se publican GGUF ni otras variantes) |
 | Idiomas soportados | Tagalo (tl), cebuano (ceb) |
-| Licencia | MIT |
-| Formato de pesos | No disponible (pesos en formato transformers; no se indica safetensors ni GGUF en la informacion) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
+| Capas | 28 |
+| Cabezas de atencion | 16 para Q, 8 para KV (GQA) |
+| Libreria | transformers (requiere >= 4.51.0) |
+| Tamano del repo | 3,4 GB |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura Qwen3 densa: 28 capas, 16 cabezas de consulta y 8 cabezas de clave-valor con Grouped Query Attention (GQA), y un contexto de 32.768 tokens. Segun la model card del autor, el Qwen3 base se preentreno sobre 36 billones de tokens en 119 idiomas, con un preentrenamiento en tres etapas (conocimiento general, razonamiento STEM/codigo y extension de contexto hasta 32K), e incorpora normalizacion QK por capa para mejorar la estabilidad del entrenamiento.
 
-Sin embargo, la informacion proporcionada no detalla el proceso de fine-tuning aplicado a este modelo concreto: no se especifica el numero de tokens de ajuste, la composicion del dataset en tagalo y cebuano, ni si se emplearon tecnicas como SFT, RLHF o DPO. Tampoco se documentan innovaciones adicionales mas alla de las heredadas del modelo base.
+El modelo se basa en la arquitectura Qwen3, un transformer causal denso con 28 capas y atencion con query-key normalization (qk layernorm), una innovacion introducida en Qwen3 para mejorar la estabilidad del entrenamiento. Utiliza Grouped Query Attention (GQA) con 16 cabezas de consulta y 8 de clave-valor, lo que reduce el coste de memoria en inferencia. El preentrenamiento del modelo base Qwen3-1.7B-Base se realizo en tres etapas sobre 36 billones de tokens en 119 idiomas, con una tercera etapa dedicada a extender la longitud de secuencia hasta 32k tokens para mejorar la comprension de contexto largo.
+
+Sobre el proceso de ajuste fino especifico de este repositorio no hay informacion en la model card: no se documentan el dataset utilizado, el numero de tokens de entrenamiento, si hubo RLHF/DPO, ni los hiperparametros. El nombre del repositorio ("filbench-wsp-sonnet55extra") sugiere un entrenamiento orientado a un benchmark de filipino, posiblemente con una mezcla de datos o una configuracion concreta, pero estos detalles no estan confirmados. Tampoco se indica si se aplicaron tecnicas como decodificacion especulativa o atencion lineal; al tratarse de un fine-tuning del base, se mantienen las caracteristicas arquitectonicas originales.
 
 ## Capacidades
-- Generacion de texto en tagalo (tl) y cebuano (ceb), los dos idiomas declarados en la model card.
-- Generacion de texto general y continuacion de secuencias, propia de un modelo causal preentrenado y ajustado.
-- Capacidades multilingues limitadas a los idiomas indicados; no se documenta soporte para otros idiomas.
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes ni razonamiento multi-paso en la informacion disponible.
-- No se documenta modo thinking, vision ni audio en la informacion disponible.
+
+- Generacion de texto en tagalo y cebuano, con conocimiento general heredado del preentrenamiento multilingue de Qwen3.
+- Razonamiento basico y respuesta a preguntas, limitado por el tamano de 1,7B parametros.
+- Generacion de codigo y matematicas a nivel basico, segun las capacidades del modelo base Qwen3-1.7B.
+- Soporte de conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Capacidad multilingue restringida a los idiomas declarados (tl, ceb); el resto de idiomas no estan garantizados tras el ajuste.
+- No se documenta soporte explicito de tool calling, function calling ni modo de razonamiento extendido (thinking mode) en este fine-tuning concreto.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
-- Generacion de contenido en tagalo: el modelo puede redactar textos, resumenes o respuestas en tagalo para aplicaciones editoriales o de comunicacion, apoyandose en su contexto de 32.768 tokens para mantener coherencia en documentos largos.
-- Procesamiento de texto en cebuano: util para digitalizar y generar contenido en cebuano, una lengua con escasa cobertura en modelos generalistas, en tareas de transcripcion asistida o redaccion.
-- Atencion al cliente localizada: puede gestionar conversaciones multi-turno en tagalo o cebuano gracias a su ventana de contexto, adecuado para empresas que operan en Filipinas.
-- Traduccion asistida y parafraseo: como modelo bilingue tl/ceb puede apoyar tareas de reformulacion o adaptacion de textos entre variantes filipinas, siempre con supervision humana.
-- Prototipado rapido en entornos con recursos limitados: al ser un modelo de 1,7 B, puede desplegarse en GPU de consumo para experimentacion e investigacion en procesamiento de lenguas filipinas.
-- Investigacion linguistica: sirve como base para estudiar el comportamiento de modelos pequenos en lenguas de bajos recursos y para comparar con modelos multilingues de mayor tamano.
+
+- Atencion al cliente en tagalo y cebuano: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32.768 tokens, adecuado para historiales de soporte largos en centros de contacto de Filipinas.
+- Traduccion y localizacion de contenido: util para adaptar documentacion, interfaces o campanas de marketing a tagalo y cebuano, idiomas con menos recursos en modelos comerciales.
+- Generacion de resumenes de documentos en filipino: con 32k de contexto puede resumir actas, articulos o correos extensos en estos idiomas.
+- Clasificacion y extraccion de informacion: integrable en pipelines de procesamiento de texto para moderacion o analisis de sentimiento en redes sociales filipinas.
+- Asistente educativo de bajo coste: al ser un modelo de 1,7B, puede desplegarse en hardware modesto para tutoria o practica de idiomas.
+- Prototipado rapido de aplicaciones NLP en filipino: sirve como base para experimentos de investigacion en lenguas de bajos recursos, con licencia Apache 2.0 que facilita la iteracion.
+- Chatbot embebido en dispositivos con GPU consumer: su tamano permite inferencia local en GPUs de gama media, util para aplicaciones offline en zonas con conectividad limitada.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite unicamente a los resultados del Qwen3 original en el blog tecnico de Qwen, sin aportar metricas propias del fine-tuning en tagalo o cebuano.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al blog y al informe tecnico de Qwen3 para las evaluaciones del modelo base, pero no se aportan metricas especificas del fine-tuning en tagalo o cebuano.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en precision completa (FP16/BF16): aproximadamente 3,4 GB solo para pesos, mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,7-2 GB; en 4 bits: alrededor de 1-1,5 GB (estimaciones teoricas, no publicadas por el autor).
-- GPU recomendadas: cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores; tambien en A100/H100 para despliegues de mayor throughput.
-- Opciones de despliegue: al ser compatible con transformers, puede servirse con vLLM, TGI o llama.cpp/Ollama si se generan pesos GGUF (no se confirma su disponibilidad).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,5 GB solo para pesos, mas overhead de activaciones y cache KV (con 32k de contexto, la cache KV puede anadir varios GB).
+- VRAM estimada en cuantizacion 8 bits: ~1,8 GB; en 4 bits: ~1 GB (aunque no se publican GGUF oficiales, es posible cuantizar con herramientas como llama.cpp o GPTQ/AWQ).
+- GPU recomendadas: NVIDIA RTX 3060 12 GB, RTX 4070, RTX 4090 para inferencia comoda; A100/H100 para despliegues de alta concurrencia.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 6 GB o mas en cuantizacion, y en 8 GB en fp16.
+- Opciones de despliegue: transformers (requiere >= 4.51.0), text-generation-inference (TGI), vLLM, llama.cpp/Ollama tras conversion a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada; para un modelo de 1,7B en una RTX 4090 se espera un throughput alto (cientos de tokens por segundo), pero no hay datos oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| qwen3-1.7b-filbench-wsp-sonnet55extra | 1,7 B | 32.768 | tl, ceb | MIT | Fine-tuning especifico para filipino; sin benchmarks publicados |
-| Qwen/Qwen3-1.7B-Base | 1,7 B | 32.768 | 119 idiomas | Apache 2.0 (segun el modelo base original) | Modelo base generalista; referencia de partida |
-| Modelos multilingues pequenos (p. ej. de la familia Qwen2.5-1.5B) | ~1,5 B | 32.768 (Qwen2.5) | Decenas de idiomas | Apache 2.0 | Alternativa generalista sin especializacion en tl/ceb |
+| qwen3-1.7b-filbench-wsp-sonnet55extra | 1,7B | 32.768 | tl, ceb | Apache 2.0 | Fine-tuning especializado en filipino |
+| Qwen/Qwen3-1.7B-Base | 1,7B | 32.768 | 119 idiomas | Apache 2.0 | Modelo base original, sin especializar |
+| Qwen/Qwen3-1.7B | 1,7B | 32.768 | 119 idiomas | Apache 2.0 | Version instruct/chat del base |
+| Modelos especializados en filipino de 1-2B | no disponible | no disponible | tl, ceb | variable | No se dispone de comparativas publicadas en la informacion |
 
-La comparativa con alternativas especificas para tagalo y cebuano no esta disponible en la informacion proporcionada.
+La comparativa con alternativas especializadas en filipino no esta disponible en la informacion proporcionada; se recomienda evaluar empiricamente contra el modelo base y contra modelos multilingues de tamano similar.
 
 ## Limitaciones y advertencias
-- No se han publicado benchmarks propios del fine-tuning, por lo que el rendimiento real en tagalo y cebuano es desconocido.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; mayor en lenguas de bajos recursos por menor volumen de datos de entrenamiento.
-- Cobertura linguistica limitada a tagalo y cebuano; el uso en otros idiomas no esta garantizado.
-- No se documenta el dataset de ajuste, lo que impide evaluar sesgos especificos o la calidad de los datos.
-- La licencia MIT permite uso comercial, pero el modelo base Qwen3-1.7B-Base original tiene su propia licencia (Apache 2.0 segun la informacion del modelo base); conviene verificar la compatibilidad en produccion.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria ni evidencia de uso en produccion.
-- Requiere transformers >= 4.51.0 para evitar el error `KeyError: 'qwen3'`.
+
+- Documentacion muy escasa: no se detallan datos de entrenamiento, hiperparametros ni evaluacion del fine-tuning, lo que dificulta reproducir o validar el modelo.
+- Riesgo de alucinacion inherente a modelos de 1,7B, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Cobertura linguistica limitada a tagalo y cebuano; el rendimiento en otros idiomas puede degradarse respecto al modelo base.
+- Posibles sesgos heredados del corpus de preentrenamiento de Qwen3, no evaluados en este fine-tuning.
+- Sin soporte documentado de tool calling ni modo de razonamiento extendido, lo que limita su uso en agentes autonomos.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene auditar el modelo antes de produccion.
+- El nombre del repositorio sugiere un entrenamiento experimental ("sonnet55extra"), sin evidencia de validacion formal.
+- No se publican versiones cuantizadas oficiales; la conversion a GGUF corre por cuenta del usuario.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/matthew-sudo2/qwen3-1.7b-filbench-wsp-sonnet55extra
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- Blog tecnico de Qwen3: https://qwenlm.github.io/blog/qwen3/
-- Repositorio GitHub de Qwen3: https://github.com/QwenLM/Qwen3
+- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- GitHub de Qwen3: https://github.com/QwenLM/Qwen3
 - Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
-- Paper Qwen3 (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
+- Informe tecnico (arXiv): https://arxiv.org/abs/2505.09388

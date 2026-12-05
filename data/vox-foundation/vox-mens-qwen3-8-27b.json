@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "vox-foundation/vox-mens-qwen3.8-27b",
+  "slug": "vox-foundation-vox-mens-qwen3-8-27b",
+  "author": "vox-foundation",
+  "url": "https://huggingface.co/vox-foundation/vox-mens-qwen3.8-27b",
+  "created_at": "2026-11-16T08:12:17.000Z",
+  "updated_at": "2026-12-03T19:08:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3_5",
+    "vox",
+    "vox-mens",
+    "qwen3-8",
+    "qlora",
+    "rslora",
+    "candle",
+    "code",
+    "conversational",
+    "spoke-vox-lang",
+    "gate-passed",
+    "text-generation",
+    "en",
+    "dataset:vox-foundation/vox-mens-eval-vox-lang-bench",
+    "dataset:vox-foundation/vox-mens-data-vox-lang",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:adapter:Qwen/Qwen3.8-27B",
+    "license:apache-2.0",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 268,
+  "trending_score": 0,
+  "parameters": 26895998464,
+  "parameters_human": "26.90B",
+  "storage_bytes": 55112873717,
+  "storage_human": "55.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-27B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Vox code generation",
+      "dataset": "Vox held-out bench (52 items)",
+      "metric": "pass@1 (qwen3_non_thinking_codegen_v1)",
+      "value": 0.8654
+    },
+    {
+      "task": "Reasoning regression check (thinking mode)",
+      "dataset": "gsm8k_think (128-item slice)",
+      "metric": "gsm8k_think accuracy",
+      "value": 0.8516
+    },
+    {
+      "task": "Reasoning regression check (thinking mode)",
+      "dataset": "math500_think (128-item slice)",
+      "metric": "math500_think accuracy",
+      "value": 0.6094
+    },
+    {
+      "task": "Reasoning regression check (thinking mode)",
+      "dataset": "vox_think (128-item slice)",
+      "metric": "vox_think accuracy",
+      "value": 0.9922
+    }
+  ],
+  "sources": []
+}

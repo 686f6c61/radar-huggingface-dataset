@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "whizzle-io/whizzle-command-check",
+  "slug": "whizzle-io-whizzle-command-check",
+  "author": "whizzle-io",
+  "url": "https://huggingface.co/whizzle-io/whizzle-command-check",
+  "created_at": "2026-12-05T19:26:23.000Z",
+  "updated_at": "2026-12-05T19:29:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "int8",
+    "shell",
+    "command-classification",
+    "agent-safety",
+    "text-classification",
+    "en",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:quantized:sentence-transformers/all-MiniLM-L6-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 60953736,
+  "storage_human": "61 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home Page - Whizzle",
+      "url": "https://whizzle.it/",
+      "snippet": "Head Office Whizzle Ltd Unit C, Three Pillars Business Park Sutton, nr Ely Cambridgeshire CB6 2RU Contact Details Email: …"
+    },
+    {
+      "title": "Whizzle AI",
+      "url": "http://www.whizzle.com/",
+      "snippet": "19 hours ago · Whizzle AI AI you train Your Email Address (required) Your Phone Number (required) Name to receive postcard * …"
+    },
+    {
+      "title": "WHIZZLE Definition & Meaning - Merriam-Webster",
+      "url": "https://www.merriam-webster.com/dictionary/whizzle",
+      "snippet": "“Whizzle.” Merriam-Webster.com Dictionary, Merriam-Webster, https://www.merriam-webster.com/dictionary/whizzle. Accessed 4 …"
+    },
+    {
+      "title": "whizzle - Definition",
+      "url": "https://www.dictai.org/w/whizzle",
+      "snippet": "Literary narrator: For a narrator seeking a more textured, sensory prose, \"whizzle\" is a rare gem. It provides a more nuanced sound …"
+    }
+  ]
+}

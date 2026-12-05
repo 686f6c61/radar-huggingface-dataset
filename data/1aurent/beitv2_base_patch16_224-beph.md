@@ -2,90 +2,87 @@
 
 ## Resumen
 
-BEiT v2 base patch16 224 (BEPH) es un backbone de extraccion de caracteristicas visuales derivado de BEiT v2, un transformer de vision (ViT-Base) preentrenado con modelado de imagenes enmascaradas (MIM) auto-supervisado. En esta variante concreta, el checkpoint ha sido adaptado por el autor Zhaochang Yang y su equipo como modelo fundacional para diagnostico de cancer y prediccion de supervivencia a partir de imagenes histopatologicas, publicado en Nature Communications en 2025. El repositorio de Hugging Face lo reempaqueta en formato timm manteniendo paridad numerica con el checkpoint original.
+BEPH (beitv2_base_patch16_224.beph) es un modelo de visión fundacional para histopatología desarrollado por el equipo de Yang et al. y adaptado al ecosistema timm por el usuario de Hugging Face 1aurent. Se trata de un Vision Transformer (ViT-Base/16) preentrenado con BEiT v2 (masked image modeling con tokenización semántica) sobre parches extraídos de láminas completas (whole-slide images) del dataset TCGA. Su propósito es servir como extractor de embeddings (backbone de features) para tareas de diagnóstico de cáncer y predicción de supervivencia a partir de imágenes histológicas.
 
-El modelo tiene 85,8 millones de parametros, procesa imagenes de 224x224x3 con parches de 16x16 y produce embeddings de 768 dimensiones. Su relevancia radica en que aplica un backbone de vision de proposito general al dominio biomedico de patologia computacional, un area donde los modelos especificos de dominio suelen requerir grandes volumenes de datos anotados.
+El modelo se publica como un foundation model de histopatología auto-supervisado, lo que permite transferir sus representaciones a múltiples tareas downstream (clasificación de subtipos tumorales, detección de metástasis, análisis de supervivencia) sin requerir etiquetado masivo. Su relevancia radica en la creciente demanda de modelos generalizables en patología digital, donde los datos etiquetados son escasos y costosos de obtener. El trabajo asociado fue publicado en Nature Communications en 2025, lo que respalda su rigor científico.
 
-La ficha tecnica se centra en su uso como extractor de caracteristicas para pipelines de analisis de imagenes de patologia de campo completo (WSI), no como modelo generativo ni conversacional. No dispone de capacidades de texto, razonamiento linguistico ni tool calling.
+Con 85,8 millones de parámetros, entradas de 224 x 224 píxeles y pesos en safetensors compatibles con timm, es suficientemente ligero para ejecutarse en hardware modesto y para integrarse en pipelines de análisis multi-instances (por ejemplo, MIL sobre miles de parches por lámina).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-Base (BEiT v2, MIM auto-supervisado), bias relativo de posicion compartido, sin pos-embed absoluto, sin registros |
-| Parametros totales | 85.761.984 |
+| Arquitectura | Vision Transformer (ViT-Base/16) preentrenado con BEiT v2, con relative position bias y layer scale 0.1 |
+| Parametros totales | 85.761.984 (85,8M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada 224x224x3, parche 16x16x3) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | no disponible (modelo de imagen, sin capacidades linguisticas) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de imagen 224 x 224, parches 16 x 16, 196 tokens espaciales) |
+| Tipos de cuantizacion | no disponible (pesos en precisión original, probablemente FP32) |
+| Idiomas soportados | no disponible (modelo de visión, no procesa texto) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | safetensors (formato timm); checkpoint original .pth en Google Drive |
+| Formato de pesos | safetensors (también disponible el checkpoint original BEPH_backbone.pth en el repo de GitHub) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer de vision con arquitectura ViT-Base: 12 bloques, dimension de embedding 768, atencion multi-cabeza y parches de 16x16 sobre entradas de 224x224. Usa bias relativo de posicion compartido (la tabla se despliega por bloque segun la convencion de timm), no emplea embeddings posicionales absolutos ni tokens de registro. La normalizacion final (`fc_norm`) se inicializa como identidad porque el preentrenamiento original usa `final_norm=False`.
+El modelo es un Vision Transformer de tamaño Base con parches de 16 x 16 píxeles y resolución de entrada de 224 x 224 x 3, lo que genera 196 tokens espaciales. Incorpora sesgo de posición relativa (relative position bias) y layer scale con factor 0.1, detalles característicos de las implementaciones BEiT en timm. El preentrenamiento utiliza BEiT v2, una variante de masked image modeling que emplea un tokenizador semántico (vector-quantized) para predecir tokens visuales discretos, produciendo representaciones más semánticas que el MIM clásico sobre píxeles o parches.
 
-El preentrenamiento es auto-supervisado mediante modelado de imagenes enmascaradas (MIM), la base de BEiT v2. El ajuste especifico para patologia (BEPH) se describe en el articulo de Yang et al. (Nature Communications, 2025), que entrena el backbone sobre imagenes histopatologicas para tareas de diagnostico de cancer y prediccion de supervivencia. El repositorio documenta una verificacion de paridad bit a bit con el checkpoint original: 183 de 184 tensores identicos y paridad capa a capa a 224x224 (diferencia maxima 0,0, coseno 1,0). No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion completa del dataset.
+Los datos de preentrenamiento son parches extraídos de láminas histopatológicas completas de TCGA (The Cancer Genome Atlas). El artículo asociado describe BEPH como base para diagnóstico de cáncer generalizable y predicción de supervivencia, con evaluaciones multi-centro. No se dispone en la información proporcionada de detalles sobre el número exacto de tokens de imagen vistos, la composición completa del corpus ni sobre fases de RLHF/DPO (no aplicables a un modelo de visión auto-supervisado). Como innovación destacable, la combinación de BEiT v2 con datos oncológicos de gran escala busca representaciones transferibles entre órganos y centros hospitalarios.
 
 ## Capacidades
 
-- Extraccion de caracteristicas visuales: genera embeddings de 768 dimensiones por imagen de 224x224.
-- Clasificacion de imagenes: etiquetado de imagenes histopatologicas (cancer, tejido, subtipos tumorales).
-- Analisis de imagenes de patologia de campo completo (WSI) mediante extraccion de caracteristicas por parche, tipicamente integrada en pipelines tipo CLAM.
-- Prediccion de supervivencia a partir de caracteristicas histopatologicas (segun el articulo asociado).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Sin capacidades multilingues (modelo puramente visual).
-- Sin modo thinking, vision generativa, audio ni generacion de texto.
+- Extracción de embeddings de imágenes histopatológicas (pipeline feature-extraction): salida de tensor (batch_size, num_features) a partir de parches de 224 x 224.
+- Backbone transferible para clasificación de tumores y subtipos cancerosos mediante fine-tuning o heads lineares.
+- Predicción de supervivencia a partir de representaciones histológicas, según el artículo original.
+- Compatibilidad total con timm (carga vía hf-hub, transforms automáticos con resolve_model_data_config).
+- Auto-supervisión: no requiere etiquetas para el preentrenamiento, lo que facilita el reuso en dominios con poca anotación.
+- Integrable en frameworks de multiple instance learning (MIL) para procesar láminas completas como conjuntos de parches.
+- No incluye capacidades de generación de texto, tool calling ni razonamiento: es un backbone de visión puro.
 
 ## Casos de uso
 
-- Extraccion de caracteristicas de WSI para diagnostico asistido: el modelo procesa cada parche de 224x224 de una laminilla y produce embeddings de 768 dimensiones que alimentan clasificadores posteriores de tejido tumoral. Adecuado por su preentrenamiento especifico en histologia.
-- Prediccion de supervivencia en cancer: los embeddings agregados por paciente sirven de entrada a modelos de supervivencia, aprovechando el ajuste del backbone sobre datos de patologia.
-- Clasificacion de subtipos tumorales: uso como extractor congelado y entrenamiento de una cabeza lineal o MLP ligera sobre las caracteristicas, reduciendo el coste de anotacion.
-- Recuperacion de imagenes similares (image retrieval): comparar embeddings de parches para buscar regiones morfologicamente parecidas en archivos histopatologicos.
-- Control de calidad y triaje de laminillas: detectar parches con tejido relevante frente a fondo o artefactos antes de pasarlos a un patologo o a un modelo mayor.
-- Investigacion traslacional: generacion de representaciones para estudios de asociacion entre morfologia y variables clinicas, con inferencia barata en GPU de consumo.
-- Preentrenamiento inicial para tareas de patologia con pocos datos: usar el backbone como inicializacion en lugar de entrenar desde cero.
+- Diagnóstico automatizado de cáncer: se usa como extractor de embeddings sobre parches de biopsias, entrenando después un clasificador ligero (head linear o MLP) para detectar presencia o tipo tumoral; es adecuado porque sus representaciones BEiT v2 sobre TCGA capturan morfología relevante sin necesidad de etiquetas masivas.
+- Predicción de supervivencia oncológica: los embeddings por parche se agregan con un modelo MIL (por ejemplo, attention-based MIL) para producir un score de riesgo por paciente, aprovechando la generalidad del backbone demostrada en el artículo de Nature Communications.
+- Clasificación de subtipos histológicos: fine-tuning del backbone sobre datasets como TCGA o cohortes privadas para distinguir subtipos tumorales con pocas imágenes etiquetadas.
+- Detección de metástasis ganglionares: generación de embeddings por parche y agregación por lámina en pipelines tipo Camelyon, donde el modelo sirve como encoder congelado para acelerar el entrenamiento.
+- Análisis de biobancos a gran escala: su tamaño contenido (85,8M parámetros) permite procesar millones de parches en GPU de gama media, generando embeddings reutilizables para múltiples estudios retrospectivos.
+- Transferencia a dominios con poca anotación (por ejemplo, tinciones especiales o tejidos poco representados): el preentrenado auto-supervisado permite fine-tuning eficiente con cientos o miles de ejemplos en lugar de decenas de miles.
+- Investigación en patología digital: uso como baseline reproducible en estudios comparativos de foundation models de histopatología, gracias a su disponibilidad en Hugging Face y GitHub.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El artículo original (Nature Communications 16:2366, 2025) reporta evaluaciones de diagnóstico y supervivencia, pero los datos concretos no están incluidos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,35 GB de pesos (85,8 M parametros), mas activaciones; en la practica cabe en cualquier GPU con 2 GB o mas.
-- En FP16/BF16 los pesos ocupan aproximadamente 0,17 GB.
-- GPU recomendadas: cualquier GPU moderna; desde RTX 3060/4090 hasta A100/H100. Para procesar WSI completas conviene una GPU con al menos 8-16 GB para lotes grandes de parches.
-- Cabe holgadamente en GPU de consumo (GTX 1650, RTX 3050 en adelante).
-- Opciones de despliegue: timm con PyTorch (ruta documentada), exportacion a ONNX/TorchScript no documentada pero viable; no se documentan integraciones con vLLM, llama.cpp ni Ollama (no aplica a un modelo de vision de este tipo).
-- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un ViT-Base de 224x224, el coste por imagen es bajo y permite procesar miles de parches por minuto en GPU moderna.
+- VRAM estimada para inferencia: aproximadamente 400-800 MB para el modelo en FP32 (85,8M parámetros), más el overhead de activaciones; un batch de 32-64 parches de 224 x 224 cabe cómodamente en GPUs con 4-8 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna de consumo (RTX 3060, RTX 4090) es suficiente para inferencia; para procesar láminas completas a escala, se recomiendan RTX 4090 o A100 para maximizar throughput de batches grandes.
+- Consumer GPU: sí, cabe sin problemas en GPUs de consumo desde 4 GB de VRAM, dado el tamaño reducido del modelo.
+- Opciones de despliegue: carga nativa con timm (hf-hub:1aurent/beitv2_base_patch16_224.beph) sobre PyTorch; no requiere vLLM, llama.cpp ni TGI al ser un modelo de visión para feature extraction. Puede integrarse en pipelines de MONAI o frameworks MIL.
+- Latencia: no disponible; al ser un ViT-Base de 224 x 224, la inferencia por parche es del orden de milisegundos en GPU moderna (estimación no confirmada por datos publicados).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Contexto/uso | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Preentrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| beitv2_base_patch16_224.beph | 85,8 M | 224x224, parche 16 | Extraccion de caracteristicas en histopatologia | GPL-3.0 | Hugging Face (timm) |
-| BEiT v2 base (original) | ~86 M | 224x224, parche 16 | Vision general (ImageNet) | MIT (upstream, segun repositorio original) | Hugging Face / timm |
-| ViT-Base (ImageNet) | ~86 M | 224x224, parche 16 | Vision general | Apache-2.0 / MIT segun variante | Amplia |
-| Otros backbones de patologia (p. ej. CTransPath, UNI) | no disponible | variable | Histopatologia | variable | Hugging Face / repos |
+| BEPH (este modelo) | 85,8M | 224 x 224 | BEiT v2 sobre TCGA (histopatología) | GPL-3.0 | Hugging Face (timm) y GitHub |
+| UNI (MahmoodLab) | ~86M (ViT-B/16) | 224 x 224 | DINOv2 sobre >100M parches histológicos | Licencia propia no comercial | Hugging Face (gated) |
+| CONCH (MahmoodLab) | ~86M (visión) | 224 x 224 | Vision-language contrastivo histológico | Licencia propia no comercial | Hugging Face (gated) |
+| Phikon (owkin) | ~86M (ViT-B/16) | 224 x 224 | iBOT sobre TCGA | GPL-3.0 | Hugging Face (timm) |
 
-La comparativa concreta de rendimiento frente a estos modelos no esta disponible en la informacion proporcionada; no se aportan numeros de benchmarks.
+BEPH es comparable en tamaño a UNI, CONCH y Phikon, todos basados en ViT-Base/16. A diferencia de UNI y CONCH, cuya licencia restringe el uso comercial, BEPH se distribuye bajo GPL-3.0, lo que permite uso comercial con condiciones de copyleft. Frente a Phikon (iBOT), BEPH emplea BEiT v2 y está respaldado por la publicación en Nature Communications.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente visual: no genera texto, no razona en lenguaje natural y no soporta conversacion ni tool calling.
-- Entrenado y ajustado para histopatologia; su uso fuera de ese dominio no esta validado y puede degradarse.
-- Riesgo de sesgo de dominio: el rendimiento puede variar segun el escaner, la tincion (H&E frente a otras) y la cohorte de origen de las imagenes.
-- Riesgo de falsos negativos y positivos en diagnostico: no debe usarse como sustituto del criterio medico; requiere validacion clinica.
-- Licencia GPL-3.0: impone obligaciones de copyleft que pueden ser incompatibles con productos propietarios; revisar antes de uso comercial.
-- El repositorio no documenta cuantizaciones ni formatos alternativos a safetensors/timm.
-- La fecha de creacion del repositorio (2026-11-25) y el escaso numero de descargas y likes indican baja adopcion y validacion externa limitada.
-- El checkpoint original se distribuye por Google Drive; el reempaquetado en timm requiere usar los argumentos de creacion documentados (`use_abs_pos_emb=False`, `use_rel_pos_bias=True`, `init_values=0.1`, `num_classes=0`).
+- Licencia GPL-3.0: cualquier producto derivado que distribuya el modelo (o código vinculado) debe publicarse bajo la misma licencia; esto puede ser un impedimento para productos cerrados de uso comercial.
+- Resolución de entrada limitada a 224 x 224 con parches de 16 x 16: puede perder detalle fino en estructuras histológicas de alta resolución; para análisis subcelular pueden necesitarse backbones de mayor resolución.
+- Generalidad no garantizada fuera del dominio oncológico: el preentrenamiento está centrado en TCGA, por lo que el rendimiento en tinciones no H&E, otras especies o tejidos no oncológicos no está documentado en la información disponible.
+- Posible sesgo de población: TCGA refleja cohorts y protocolos de tinción específicos; puede existir variación de rendimiento entre centros, tinciones y escáneres distintos (domain shift), un riesgo clásico en patología digital.
+- Riesgo de uso clínico indebido: es un modelo de investigación; no debe usarse para decisiones clínicas sin validación regulatoria independiente.
+- No es un modelo de lenguaje ni multimodal: no genera texto, no soporta tool calling ni razonamiento; se limita a extracción de features visuales.
+- Descargas aún muy bajas (119 en el momento de la ficha): comunidad y ecosistema de terceros limitados en comparación con alternativas más populares.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/1aurent/beitv2_base_patch16_224.beph
-- Articulo (Nature Communications): https://doi.org/10.1038/s41467-025-57587-y
-- Repositorio del proyecto BEPH: https://github.com/Zhcyoung/BEPH
-- Pesos originales (Google Drive): https://drive.google.com/file/d/19Fu3dw3G4i2gPXijzrxfaQ2D_xcqNdNz/view?usp=sharing
+- Model card en Hugging Face: https://huggingface.co/1aurent/beitv2_base_patch16_224.beph
+- Artículo original (Nature Communications 16:2366, 2025): https://doi.org/10.1038/s41467-025-57587-y
+- Repositorio original BEPH (GitHub): https://github.com/Zhcyoung/BEPH
+- Licencia GPL-3.0 del repositorio original: https://github.com/Zhcyoung/BEPH/blob/main/LICENSE

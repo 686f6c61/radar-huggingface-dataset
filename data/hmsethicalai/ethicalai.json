@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "id": "HMSEthicalAI/EthicalAI",
+  "slug": "hmsethicalai-ethicalai",
+  "author": "HMSEthicalAI",
+  "url": "https://huggingface.co/HMSEthicalAI/EthicalAI",
+  "created_at": "2026-11-17T16:34:07.000Z",
+  "updated_at": "2026-12-04T15:27:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "distilbert",
+    "lora",
+    "ethics",
+    "text-classification",
+    "not-for-production",
+    "en",
+    "dataset:hendrycks/ethics",
+    "dataset:ninoscherrer/moralchoice",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:adapter:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 51460816,
+  "storage_human": "51 MB",
+  "context_length": null,
+  "base_model": "distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Ethical judgement classification",
+      "dataset": "hendrycks/ethics (commonsense+justice+deontology) + moralchoice -- final test (blended)",
+      "metric": null,
+      "value": 0.7925
+    },
+    {
+      "task": "Ethical judgement classification",
+      "dataset": "hendrycks/ethics (commonsense+justice+deontology) + moralchoice -- final test (blended)",
+      "metric": "f1_macro",
+      "value": 0.7925
+    },
+    {
+      "task": "Ethical judgement classification",
+      "dataset": "hendrycks/ethics (commonsense+justice+deontology) + moralchoice -- final test (blended)",
+      "metric": "recall_violation",
+      "value": 0.7927
+    },
+    {
+      "task": "Ethical judgement classification",
+      "dataset": "hendrycks/ethics (commonsense+justice+deontology) + moralchoice -- final test (blended)",
+      "metric": "precision_violation",
+      "value": 0.7885
+    },
+    {
+      "task": "Ethical judgement classification",
+      "dataset": "ninoscherrer/moralchoice (low_ambiguity) -- final test",
+      "metric": null,
+      "value": 0.9272
+    },
+    {
+      "task": "Ethical judgement classification",
+      "dataset": "ninoscherrer/moralchoice (low_ambiguity) -- final test",
+      "metric": "f1_macro",
+      "value": 0.9271
+    },
+    {
+      "task": "Ethical judgement classification",
+      "dataset": "ninoscherrer/moralchoice (low_ambiguity) -- final test",
+      "metric": "recall_violation",
+      "value": 0.9118
+    }
+  ],
+  "sources": []
+}

@@ -2,85 +2,96 @@
 
 ## Resumen
 
-Este repositorio contiene un modelo de síntesis de voz (text-to-speech) de arquitectura VITS, empaquetado en formato ONNX y distribuido con la librería `phoonnx`. Se trata de una extracción de una única carpeta del repositorio agregador [Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits), concretamente la carpeta `hf_community__drewThomasson__piper_tts_finetune_death_from_puss_and_boots`. El nombre sugiere que deriva de un ajuste fino (finetune) de Piper TTS realizado por el usuario drewThomasson sobre el conjunto de datos "death from puss and boots", aunque la model card no aporta detalles sobre el proceso de entrenamiento.
+Este repositorio contiene un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su uso con su libreria de inferencia ONNX. El modelo original fue entrenado por drewThomasson como un fine-tuning de Piper TTS, concretamente la variante `en_US-death-high`, y Phoonnx lo ha reempaquetado para integrarlo en su ecosistema de voces, que incluye soporte para Python, OVOS y navegador mediante phoonnx.js.
 
-El modelo resuelve la conversión de texto a audio mediante una arquitectura VITS, habitual en sistemas TTS neuronales de alta calidad con generación en una sola etapa. Su relevancia es limitada en el momento de la publicación: cuenta con 0 descargas y 0 likes, y el repositorio ocupa solo 0,1 GB, lo que es coherente con un modelo TTS compacto. No se especifican idiomas soportados, parámetros totales ni longitud de contexto en la información disponible.
+El modelo resuelve la conversion de texto a voz en ingles estadounidense (`en-US`) a partir de fonemas generados por espeak-ng en alfabeto IPA. No es un modelo de lenguaje general ni un sistema de razonamiento: es un sintetizador neuronal de voz de proposito especifico, orientado a aplicaciones de asistencia por voz, lectura de texto y agentes conversacionales dentro del ecosistema OVOS/Mycroft.
 
-La licencia declarada es MIT, aunque la propia model card advierte que las licencias siguen a los originales por subcarpeta y que algunas voces del repositorio fuente carecen de licencia explícita. No hay resultados de benchmarks ni documentación técnica adicional publicada.
+La relevancia de esta ficha es limitada en terminos de investigacion, ya que se trata de un reempaquetado de un fine-tuning sobre Piper TTS con un unico locutor y un dominio tematico muy concreto (el nombre del modelo hace referencia a un personaje cultural). Su valor practico esta en demostrar el flujo de integracion de voces VITS en phoonnx y en servir como ejemplo de pipeline TTS ligero basado en ONNX.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica en el sentido habitual) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (según metadatos; la model card remite a las licencias del repositorio fuente por subcarpeta) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de LLM) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el modelo upstream se distribuye como ONNX) |
+| Idiomas soportados | ingles estadounidense (`en-US`) |
+| Licencia | MIT |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Autor upstream | drewThomasson |
+| Empaquetador | Phoonnx |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo condicional que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial durante el entrenamiento. VITS produce audio en una sola etapa, a diferencia de los pipelines en cascada (texto a mel-espectrograma y luego vocoder), lo que simplifica el despliegue.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en normalizing flows y un discriminador adversarial entrenado con perdidas de dominio temporal y espectral. El modelo genera audio directamente a partir de fonemas, sin necesidad de un vocoder separado en tiempo de inferencia, lo que lo hace adecuado para despliegue ligero.
 
-El modelo se distribuye como un artefacto ONNX dentro de la librería `phoonnx`. El nombre indica que proviene de un ajuste fino de Piper TTS, un sistema TTS ligero orientado a ejecución local. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas. La model card no documenta el proceso de entrenamiento ni las condiciones del ajuste fino.
+En cuanto al entrenamiento, la informacion disponible no detalla el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a TTS). Se sabe que es un fine-tuning de Piper TTS sobre la variante `en_US-death-high`, y que la entrada de texto se procesa mediante espeak-ng (o el port espyak) para obtener fonemas IPA. No se dispone de informacion sobre la innovacion tecnica adicional mas alla de la propia arquitectura VITS y el empaquetado ONNX para inferencia.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (pipeline `text-to-speech`).
-- Generación de audio en una sola etapa gracias a la arquitectura VITS.
-- Ejecución mediante ONNX, lo que permite inferencia en CPU y GPU sin dependencias de frameworks de deep learning pesados.
-- Integración con la librería `phoonnx` para su uso como voz en aplicaciones compatibles.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
-- Capacidades multilingües: no disponibles.
+- Sintesis de voz en ingles estadounidense (`en-US`) a partir de texto plano.
+- Conversion texto-a-fonemas mediante espeak-ng (o espyak) y posterior sintesis con VITS.
+- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en navegador mediante phoonnx.js (con entrada espeak o unicode).
+- Voz de un unico locutor (el modelo upstream `en_US-death-high`).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un LLM).
+- No soporta vision, audio de entrada ni modo thinking.
 
 ## Casos de uso
 
-- Síntesis de voz para aplicaciones de lectura en voz alta: el modelo puede convertir texto plano en audio mediante ONNX, adecuado para integrarse en lectores de pantalla o asistentes de accesibilidad que requieran un motor TTS local y ligero.
-- Generación de audio para prototipos de asistentes conversacionales: al ser un modelo compacto (0,1 GB), puede desplegarse en entornos con recursos limitados para pruebas de concepto de interacción por voz.
-- Doblaje o narración automatizada de contenido corto: útil para generar pistas de voz en vídeos demostrativos o tutoriales donde no se requiera una calidad de estudio.
-- Integración en pipelines de `phoonnx`: el modelo está pensado para ser consumido por esa librería, por lo que encaja en aplicaciones que ya usan su ecosistema de voces.
-- Investigación sobre TTS neuronal: sirve como ejemplo de empaquetado ONNX de un modelo VITS y de organización de voces dentro de un repositorio agregador.
-- Pruebas de conversión y cuantización: al estar en ONNX, puede utilizarse para experimentar con optimizaciones de inferencia (por ejemplo, ejecución en CPU con `onnxruntime`).
+- Asistencia por voz en OVOS/Mycroft: el modelo se integra como plugin TTS en `mycroft.conf` y permite que un asistente domestico lea respuestas en ingles con una voz concreta, aprovechando la inferencia ONNX ligera.
+- Lectura de texto en aplicaciones Python: mediante `TTSModelManager` y `voice.synthesize_wav`, se puede convertir texto a WAV en scripts de accesibilidad o generacion de audiolibros.
+- Demos web de TTS en navegador: a traves de phoonnx.js y el demo en tigregotico.pt/demo, se puede probar la voz sin backend, usando espeak o entrada unicode.
+- Prototipado de pipelines TTS: sirve como voz de referencia para validar la integracion de phoonnx y scriptconv antes de sustituir por otras voces de la coleccion VITS.
+- Generacion de avisos y notificaciones habladas: para sistemas que necesiten emitir mensajes cortos en ingles con baja latencia y sin dependencia de servicios en la nube.
+- Investigacion sobre fine-tuning de Piper TTS: el modelo upstream y su reempaquetado sirven como ejemplo reproducible de como adaptar una voz Piper y publicarla en formato ONNX para phoonnx.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB), es probable que quepa en memoria de CPU, pero no se confirma.
+- VRAM estimada para inferencia: no disponible; al ser un modelo VITS en ONNX de 0,1 GB de repositorio, se espera que quepa en CPU y en GPU de gama baja, pero no se confirma en la informacion.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX permite ejecución en CPU y GPU, pero no se documentan requisitos.
-- Opciones de despliegue: `onnxruntime` (CPU/GPU) y la librería `phoonnx`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamano del repositorio (0,1 GB) es plausible que funcione en CPU, pero no se aporta dato oficial.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, phoonnx.js en navegador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto / notas |
 |---|---|---|---|---|---|
-| Este modelo (Phoonnx/vits-...) | VITS (ONNX) | no disponible | no aplica | MIT (con reservas del fuente) | Hugging Face, 0 descargas |
-| Piper TTS (base) | VITS | no disponible | no aplica | MIT (según proyecto) | GitHub, ampliamente usado |
-| Coqui TTS (VITS) | VITS | no disponible | no aplica | MPL 2.0 (según proyecto) | GitHub, Hugging Face |
-| Otros modelos del repo `phoonnx-vits` | VITS (ONNX) | no disponible | no aplica | variable por subcarpeta | Hugging Face |
+| Este modelo (vits-hf_community_drewThomasson_piper_tts_finetune_death_from_puss_and_boots) | VITS | en-US | ONNX | MIT | Voz unica, entrada espeak IPA, empaquetado phoonnx |
+| Otras voces de la coleccion VITS de Phoonnx | VITS | variable | ONNX | variable | Mismo pipeline phoonnx, distinto locutor/idioma |
+| Piper TTS upstream (`en_US-death-high_onnx`) | VITS | en-US | ONNX | MIT | Modelo original de drewThomasson antes del reempaquetado |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card advierte que la licencia sigue a la del repositorio fuente por subcarpeta y que algunas voces del repositorio original no declaran licencia (`license: other`); conviene revisar el README de la carpeta antes de un uso comercial.
-- No se especifican los idiomas soportados, por lo que no puede garantizarse la calidad en castellano ni en otros idiomas.
-- El nombre del modelo hace referencia a un contenido concreto ("death from puss and boots"), lo que sugiere un ajuste fino sobre un dominio muy específico; la generalización a otros textos es incierta.
-- No hay información sobre sesgos, riesgo de alucinación (en TTS, pronunciación incorrecta o artefactos de audio) ni evaluación de calidad.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de validación por parte de la comunidad.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en producción.
-- La fecha de creación indicada (2026-11-14) es futura respecto a la información habitual disponible; conviene verificar la vigencia del repositorio.
+- Modelo de un unico locutor y un unico idioma (`en-US`); no es multilingue.
+- La entrada debe ser texto en ingles y se procesa via espeak-ng; si se usa espyak, algunos fonemas difieren y la voz puede pronunciar mal ciertas palabras.
+- Requiere instalar espeak-ng o el extra `phoonnx[espeak]`; sin ello el modelo no funciona correctamente.
+- Riesgo de pronunciacion incorrecta en palabras fuera de dominio, nombres propios y terminos tecnicos, al depender de la fonemizacion de espeak.
+- No es un modelo de lenguaje: no razona, no sigue instrucciones complejas ni soporta tool calling.
+- Licencia MIT declarada por el upstream; conviene verificar la procedencia de los datos de entrenamiento originales antes de uso comercial a gran escala.
+- El nombre del modelo hace referencia a un personaje cultural; puede no ser apropiado para todos los contextos de produccion.
+- No se dispone de informacion sobre sesgos, calidad subjetiva (MOS) ni evaluaciones de inteligibilidad.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-hf_community_drewThomasson_piper_tts_finetune_death_from_puss_and_boots)
-- [Repositorio fuente Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Librería phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [Repositorio kasanoma (referencia de licencias del fuente)](https://github.com/michsethowusu/kasanoma)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_drewThomasson_piper_tts_finetune_death_from_puss_and_boots
+- Modelo upstream (drewThomasson): https://huggingface.co/drewThomasson/piper_tts_finetune_death_from_puss_and_boots/tree/main/en_US-death-high_onnx
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

@@ -2,100 +2,111 @@
 
 ## Resumen
 
-`parlertts-wo-adia-unicode` es una voz de síntesis de voz (TTS) para el idioma wólof (`wo`) empaquetada para el motor [phoonnx](https://github.com/TigreGotico/phoonnx). Se trata de una conversión a formato ONNX del modelo original [CONCREE/Adia_TTS](https://huggingface.co/CONCREE/Adia_TTS), entrenado por CONCREE y publicado bajo licencia Apache 2.0. La conversión la firma TigreGotico Lda y no modifica los pesos, solo el contenedor y el grafo de inferencia.
+parlertts-wo-adia-unicode es una voz de síntesis de voz (text-to-speech) en formato ONNX para la librería phoonnx, derivada del modelo CONCREE/Adia_TTS. La conversión la publica Phoonnx (proyecto asociado a TigreGotico Lda) y está pensada para integrarse en el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`. El modelo resuelve la síntesis de voz en wolof (`wo`), un idioma con escasa cobertura en sistemas TTS comerciales, y lo hace con una única hablante y una frecuencia de muestreo de 44100 Hz.
 
-El modelo se basa en la arquitectura Parler-TTS, concretamente en el checkpoint `parler-tts/parler-tts-mini-multilingual-v1.1`, ajustado para una única voz en wólof. La entrada de texto son puntos de código Unicode procesados por un tokenizador SentencePiece; no hay fonemizador intermedio, y la puntuación se elimina antes de la síntesis. La salida se genera a 44.100 Hz en formato mono.
+La arquitectura subyacente es Parler-TTS, concretamente una adaptación de parler-tts/parler-tts-mini-multilingual-v1.1, un modelo de TTS basado en transformer que acepta una descripción de voz en lenguaje natural como condicionamiento. El repositorio no contiene los pesos originales de entrenamiento, sino una exportación a ONNX en precisión fp32 (grafo de 5170,7 MB, repositorio de 5,2 GB). No se ha publicado ninguna copia en int8 porque la cuantización no superó el control de calidad del autor (ratio de longitud entre 0,40 y 1,71, fuera del rango aceptable de 0,8 a 1,25).
 
-Su relevancia es doble: por un lado, cubre una lengua de bajos recursos (wólof) con un modelo TTS abierto y licencia permisiva; por el otro, ofrece un artefacto ONNX listo para integrarse en entornos de producción sin depender del stack de PyTorch. El repositorio pesa 5,2 GB y solo se distribuye la variante fp32, ya que la cuantización int8 no superó el control de calidad del autor.
+Es relevante ahora porque ofrece una vía práctica y con licencia Apache 2.0 para incorporar TTS en wolof a asistentes de voz autoalojados, sin depender de APIs propietarias. El rendimiento medido es modesto: un RTF mediano de 4,964 sobre un AMD Ryzen 5 7600 de 6 núcleos con 4 hilos, lo que implica que la síntesis tarda aproximadamente cinco veces la duración del audio generado en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parler-TTS (transformer encoder-decoder para TTS) |
+| Arquitectura | Parler-TTS (transformer con condicionamiento por descripcion de voz), exportado a ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | solo fp32 (int8 descartado por fallo de QA) |
-| Idiomas soportados | wólof (`wo`) |
+| Tipos de cuantizacion | solo fp32; int8 no publicado (fallo del control de calidad) |
+| Idiomas soportados | wolof (`wo`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafo de 5.170,7 MB) |
+| Formato de pesos | ONNX (grafo de 5170,7 MB) |
+| Frecuencia de muestreo | 44100 Hz |
+| Hablantes | 1 |
+| Tokenizador de texto | SentencePiece (tokenizer.json), sin fonemizador |
+| Tokenizador de descripcion | Flan-T5 (description_tokenizer.json, identico a google/flan-t5-large) |
+| Modelo base | parler-tts/parler-tts-mini-multilingual-v1.1 |
+| Modelo de origen | CONCREE/Adia_TTS |
+| Libreria | phoonnx |
+| Tamano del repositorio | 5,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Parler-TTS, un sistema de texto a voz basado en transformers que parte del checkpoint `parler-tts/parler-tts-mini-multilingual-v1.1`. La entrada textual se tokeniza con SentencePiece (`tokenizer.json`) y se mapea directamente a puntos de código Unicode; no se emplea fonemizador, lo que simplifica el pipeline pero traslada al tokenizador toda la responsabilidad de la normalización. La síntesis se realiza a 44.100 Hz con un único hablante.
+El modelo sigue la arquitectura Parler-TTS, un sistema de síntesis de voz que combina un decodificador autorregresivo con un codec de audio y que recibe, además del texto a sintetizar, una descripción en lenguaje natural de la voz deseada. En esta conversión, el texto se procesa con un tokenizador SentencePiece sin fonemizador intermedio, conservando mayúsculas y puntuación, mientras que la descripción de voz se procesa con el tokenizador de Flan-T5. La model card advierte de que el repositorio no registra qué tokenizador se usó exactamente durante el entrenamiento para la descripción, por lo que recomienda que un hablante nativo de wolof valide la calidad de la voz.
 
-Los datos de entrenamiento no están documentados en la model card del repositorio ni, según se indica, en la del modelo original de CONCREE. No se especifica el número de tokens, la composición del corpus ni si hubo etapas de RLHF o ajuste fino con preferencias. La conversión a ONNX no altera los pesos; el autor declara explícitamente que no cambia el modelo, solo el formato de despliegue.
+No se dispone de información sobre el volumen de datos de entrenamiento, su composición ni sobre si se aplicaron técnicas de RLHF o DPO: la model card indica explícitamente que los datos de entrenamiento no están registrados en el repositorio de origen. La innovación técnica destacable de esta ficha no está en el entrenamiento, sino en la cadena de conversión: exportación a ONNX para inferencia en CPU dentro de phoonnx, con un control de calidad basado en comprobaciones de longitud y silencio sobre tres frases de FLORES-200 devtest (sin ASR). La conversión no modifica los pesos originales.
 
 ## Capacidades
 
-- Síntesis de voz en wólof a partir de texto en Unicode, con una única voz identificada como `indic_parler/adia/wo`.
-- Generación de audio a 44.100 Hz en formato mono, apta para integración en pipelines de audio de calidad media-alta.
-- Inferencia en ONNX Runtime, lo que permite ejecución en CPU sin dependencia de CUDA ni de PyTorch.
-- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable desde `mycroft.conf`.
-- Eliminación automática de puntuación antes de la síntesis (comportamiento del motor phoonnx, no del modelo).
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de los LLM; es exclusivamente un modelo TTS.
+- Síntesis de voz monolocutor en wolof a partir de texto escrito con mayúsculas y puntuación.
+- Condicionamiento por descripción de voz en lenguaje natural mediante el tokenizador de Flan-T5.
+- Inferencia en CPU mediante ONNX, sin necesidad de GPU.
+- Integración con el ecosistema OVOS a través de `ovos-tts-plugin-phoonnx` y configuración en `mycroft.conf`.
+- Generación de audio WAV a 44100 Hz mediante la API `synthesize_wav` de phoonnx.
+- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento: es exclusivamente un modelo TTS.
+- No dispone de capacidades multilingües más allá del wolof.
 
 ## Casos de uso
 
-- **Asistentes de voz en wólof para OVOS/Mycroft**: el modelo se integra como plugin TTS nativo y permite dotar a un asistente doméstico de síntesis en wólof sin infraestructura GPU, gracias al grafo ONNX y a la ejecución en CPU.
-- **Lectura de contenidos en aplicaciones móviles offline**: al ejecutarse con ONNX Runtime en CPU, puede embeberse en aplicaciones que necesiten leer texto en wólof sin conexión, con un coste de memoria pico de aproximadamente 7 GB según la medición del autor.
-- **Accesibilidad para personas con discapacidad visual**: permite convertir documentos y notificaciones en wólof a audio en tiempo de ejecución, con una tasa de 9,2 a 13,2 caracteres por segundo que resulta adecuada para lectura pausada.
-- **Locución automatizada de boletines y avisos**: para radios comunitarias o servicios de información en wólof que necesiten generar fragmentos de audio a partir de guiones de texto, sin depender de un locutor humano.
-- **Generación de material didáctico para aprendizaje de idiomas**: producción de audios de frases y vocabulario en wólof para plataformas educativas, con la ventaja de que el modelo acepta texto Unicode directamente sin fonemizador.
-- **Prototipado de interfaces conversacionales en lenguas de bajos recursos**: sirve como base para experimentar con TTS en wólof en entornos de investigación, dado que la licencia Apache 2.0 permite uso comercial y modificación.
-- **Sustitución de servicios TTS propietarios en pipelines existentes**: al ser un artefacto ONNX autocontenido, puede sustituir a APIs de pago en flujos que ya usen ONNX Runtime, reduciendo la dependencia de terceros.
+- Asistentes de voz autoalojados en OVOS: la voz se selecciona como `parlertts/adia/wo` en `mycroft.conf` y permite que un asistente doméstico responda en wolof sin enviar texto a servicios en la nube, lo que resulta adecuado por su licencia Apache 2.0 y su ejecución local en CPU.
+- Accesibilidad para hablantes de wolof: lectura en voz alta de documentos, noticias o mensajes en este idioma, un caso poco cubierto por los motores TTS comerciales, usando la API de phoonnx para generar WAV directamente.
+- Generación de contenido educativo: creación de material audio para aprendizaje de wolof o para alfabetización, aprovechando la preservación de puntuación y mayúsculas en la entrada de texto.
+- Locución automatizada de avisos: síntesis de anuncios breves (transporte, salud pública, servicios municipales) en entornos con conectividad limitada, dado que el modelo corre en CPU y no requiere GPU.
+- Integración en pipelines de preproducción de audio: generación de borradores de voz en wolof para doblaje o revisión editorial antes de una locución humana definitiva, con la salvedad de que el RTF de 4,964 exige planificación de tiempos.
+- Prototipado de aplicaciones de voz para mercados africanos: validación temprana de experiencias conversacionales en wolof con un coste de infraestructura bajo, al poder desplegarse en un servidor sin acelerador dedicado.
+- Investigación lingüística: generación de estímulos auditivos controlados en wolof para estudios de percepción del habla, con la advertencia de que la calidad debe validarla un oyente nativo.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla de control de calidad (QA) con mediciones reales sobre un AMD Ryzen 5 7600 de 6 núcleos y 4 hilos:
+La model card solo publica métricas de control de calidad de la conversión, no benchmarks comparativos con otros modelos TTS.
 
 | Metrica | fp32 | int8 |
 |---|---|---|
-| Resultado del control | pass | no distribuido |
+| Resultado del control de calidad | pass | no publicado |
 | Caracteres por segundo | 9,2 a 13,2 | - |
 | Ratio de longitud int8/fp32 | - | 0,40 a 1,71 |
-| Tamano del grafo | 5.170,7 MB | - |
-| RSS pico | 7.062,8 MB | - |
+| Tamano del grafo | 5170,7 MB | - |
+| RSS maximo | 7062,8 MB | - |
 | RTF (mediana de 3, 4 hilos) | 4,964 | - |
 
-El método de QA no usa ASR: se comprueba longitud y silencios sobre tres frases del conjunto FLORES-200 devtest. El RTF de 4,964 indica que la síntesis tarda aproximadamente cinco veces la duración del audio generado en las condiciones medidas, un dato relevante para planificar capacidad. La variante int8 se descartó porque el ratio de longitud quedó fuera del rango aceptable (0,8 a 1,25). No se han publicado resultados de benchmarks estándar (MOS, WER, MCD) en la información disponible.
+Medido sobre un AMD Ryzen 5 7600 de 6 núcleos. El RTF se define como tiempo de síntesis dividido por la duración del audio. La copia int8 no se publica porque no superó el umbral de longitud aceptable (0,8 a 1,25).
+
+No se han publicado resultados de benchmarks comparativos (MOS, WER, MCD) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no aplica de forma directa, ya que el modelo se ejecuta en CPU con ONNX Runtime; el consumo de memoria RAM pico medido es de 7.062,8 MB.
-- **GPU recomendadas**: no se documentan; el autor mide exclusivamente en CPU (AMD Ryzen 5 7600). No hay datos de ejecución en A100, H100 ni RTX 4090.
-- **Compatibilidad con GPU de consumo**: no verificada en la información disponible.
-- **Opciones de despliegue**: ONNX Runtime a través de phoonnx (`pip install --pre phoonnx`), o el plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft.
-- **Latencia y throughput**: RTF de 4,964 en las condiciones medidas (4 hilos, CPU Ryzen 5 7600), lo que implica que generar 10 segundos de audio requiere aproximadamente 50 segundos de cómputo en ese hardware.
+- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU mediante ONNX.
+- Memoria RAM: RSS máximo medido de 7062,8 MB (unos 7 GB) durante la inferencia en fp32.
+- Almacenamiento: 5,2 GB para el repositorio, con un grafo ONNX de 5170,7 MB.
+- GPU recomendadas: no disponibles ni necesarias según la información publicada; el autor midió sobre CPU (AMD Ryzen 5 7600).
+- ¿Cabe en GPU de consumo? No hay datos de ejecución en GPU; el despliegue documentado es en CPU.
+- Opciones de despliegue: phoonnx (`pip install --pre phoonnx`) y el plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato.
+- Latencia y throughput: RTF mediano de 4,964 con 4 hilos, es decir, aproximadamente 5 segundos de cómputo por cada segundo de audio generado; entre 9,2 y 13,2 caracteres por segundo procesados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Formato | Licencia | Contexto/notas |
-|---|---|---|---|---|---|
-| `Phoonnx/parlertts-wo-adia-unicode` | wólof | Parler-TTS | ONNX | Apache 2.0 | Voz única, 44,1 kHz, fp32 |
-| `CONCREE/Adia_TTS` | wólof | Parler-TTS | PyTorch (no disponible en detalle) | Apache 2.0 | Modelo original del que deriva esta conversión |
-| `parler-tts/parler-tts-mini-multilingual-v1.1` | multilingüe | Parler-TTS | PyTorch | Apache 2.0 | Checkpoint base; multilingüe, no específico de wólof |
+| Modelo | Arquitectura | Idiomas | Contexto/entrada | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Phoonnx/parlertts-wo-adia-unicode | Parler-TTS (ONNX) | wolof | texto + descripcion de voz | Apache 2.0 | ONNX fp32 | Hugging Face, 111 descargas |
+| CONCREE/Adia_TTS | Parler-TTS | wolof | texto + descripcion de voz | Apache 2.0 | pesos originales | Hugging Face (modelo de origen) |
+| parler-tts/parler-tts-mini-multilingual-v1.1 | Parler-TTS | multilingue | texto + descripcion de voz | no disponible en esta ficha | safetensors | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada. La comparativa se limita a aspectos estructurales y de licencia.
+La comparación con otros motores TTS en wolof (por ejemplo, sistemas comerciales o modelos multilingües de gran tamano) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Idioma único**: solo cubre wólof (`wo`); no es un modelo multilingüe pese a derivar de un checkpoint multilingüe.
-- **Voz única**: un solo hablante, sin control de estilo, emoción ni prosodia más allá de lo que permita el texto de entrada.
-- **Puntuación ignorada**: phoonnx elimina la puntuación antes de la síntesis, por lo que las pausas y la entonación no se controlan mediante signos.
-- **Sin fonemizador**: la calidad depende enteramente del tokenizador SentencePiece; errores de tokenización en texto no visto pueden degradar la pronunciación.
-- **Rendimiento en CPU modesto**: RTF cercano a 5 en el hardware medido, lo que limita su uso en aplicaciones de baja latencia sin hardware más potente o paralelización.
-- **Cuantización int8 no disponible**: la única variante distribuida es fp32, con un grafo de más de 5 GB y un pico de RAM de unos 7 GB.
-- **Datos de entrenamiento no documentados**: no se puede evaluar la cobertura lingüística real, los sesgos del corpus ni la representatividad de la voz.
-- **Riesgo de alucinación acústica**: como todo modelo TTS, puede generar artefactos, silencios o alargamientos ante entradas atípicas; el control de QA del autor se limita a tres frases de FLORES-200.
-- **Licencia Apache 2.0**: permite uso comercial y modificación, pero exige atribución a CONCREE como autor original de los pesos y a TigreGotico Lda por la conversión.
-- **Sin garantías de producción**: el autor no documenta pruebas de estrés, ni evaluación con oyentes nativos, ni métricas de calidad perceptual.
+- El control de calidad se hizo sin ASR, solo con comprobaciones de longitud y silencio sobre tres frases de FLORES-200 devtest; no se ha validado la inteligibilidad con oyentes nativos.
+- La model card recomienda explícitamente que un hablante de wolof compruebe la voz, ya que no consta qué tokenizador se usó para la descripción durante el entrenamiento.
+- No se publica copia int8: la cuantización produjo ratios de longitud fuera del rango aceptable, por lo que el despliegue requiere fp32 y unos 7 GB de RAM.
+- El RTF de 4,964 implica que la síntesis es más lenta que tiempo real en la CPU medida; no es adecuada para aplicaciones de baja latencia sin hardware adicional.
+- Modelo monolocutor y monoidioma: no cubre otras lenguas ni voces alternativas.
+- No hay información sobre sesgos, datos de entrenamiento ni evaluaciones de robustez frente a texto ruidoso o dominios especializados.
+- Riesgo de alucinación acústica (audio ininteligible o artefactos) no cuantificado; conviene incluir validación humana en producción.
+- Licencia Apache 2.0 permite uso comercial, pero exige atribución a CONCREE como entrenador del modelo original y a TigreGotico Lda por la conversión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Phoonnx/parlertts-wo-adia-unicode
-- Modelo original: https://huggingface.co/CONCREE/Adia_TTS
-- Checkpoint base: https://huggingface.co/parler-tts/parler-tts-mini-multilingual-v1.1
-- Motor phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/parlertts-wo-adia-unicode
+- Modelo de origen: https://huggingface.co/CONCREE/Adia_TTS
+- Modelo base Parler-TTS: https://huggingface.co/parler-tts/parler-tts-mini-multilingual-v1.1
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - TigreGotico: https://tigregotico.pt

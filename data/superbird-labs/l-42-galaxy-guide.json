@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "superbird-labs/l-42-galaxy-guide",
+  "slug": "superbird-labs-l-42-galaxy-guide",
+  "author": "superbird-labs",
+  "url": "https://huggingface.co/superbird-labs/l-42-galaxy-guide",
+  "created_at": "2026-12-04T13:14:37.000Z",
+  "updated_at": "2026-12-04T17:55:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "gguf",
+    "qwen3_5",
+    "superbird-labs",
+    "qwen3",
+    "qwen",
+    "unsloth",
+    "lora",
+    "fine-tuned",
+    "edge-ai",
+    "explainer",
+    "apple-silicon",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:cetusian/atlas-pages",
+    "base_model:unsloth/Qwen3.5-0.8B",
+    "base_model:adapter:unsloth/Qwen3.5-0.8B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1702,
+  "trending_score": 0,
+  "parameters": 873438784,
+  "parameters_human": "873.4M",
+  "storage_bytes": 4628728838,
+  "storage_human": "4.6 GB",
+  "context_length": 262144,
+  "base_model": "unsloth/Qwen3.5-0.8B",
+  "formats": [
+    "gguf",
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "What Is Crypto Bridging? A Guide for Beginners - Changelly",
+      "url": "https://changelly.com/blog/what-is-crypto-bridging/",
+      "snippet": "Oct 31, 2025 · New to crypto? Learn what bridging is, how it connects blockchains, and how to safely move tokens between …Read more"
+    }
+  ]
+}

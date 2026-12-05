@@ -2,49 +2,57 @@
 
 ## Resumen
 
-Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1 es un ajuste fino (fine-tune) de un modelo derivado de la familia Qwen3, en concreto sobre la variante `3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated`, que a su vez parte del modelo base Qwen3-0.6B de Alibaba. Lo desarrolla el usuario independiente 3MPER0RR y su propósito declarado es el entrenamiento sobre un conjunto de datos de red team ofensivo (`WNT3D/Ultimate-Offensive-Red-Team`), orientado a escenarios de evaluación de seguridad y pruebas de penetración.
+Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1 es un ajuste fino de tipo abliterated sobre el modelo Qwen3-0.6B de Alibaba, desarrollado por el usuario 3MPER0RR. El modelo parte de una variante intermedia ya abliterated del mismo autor y se entrena sobre el dataset WNT3D/Ultimate-Offensive-Red-Team, orientado a tareas de ciberseguridad ofensiva y red teaming. Se distribuye con licencia Apache 2.0 y arquitectura transformer de 596 millones de parametros.
 
-El modelo es de tamaño muy reducido: 596.049.920 parámetros totales (aproximadamente 0,6 mil millones), lo que lo sitúa en la categoría de modelos pequeños ejecutables en hardware de consumo. La arquitectura subyacente es la de Qwen3, un transformer denso con soporte de modo de razonamiento (thinking mode) y plantilla de chat, aunque la model card no detalla la longitud de contexto efectiva tras el ajuste.
+El modelo se presenta explicitamente como una version de prueba destinada a investigacion y experimentacion, no a produccion. Su interes actual radica en explorar tecnicas de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) combinadas con ajuste fino especializado en dominios de seguridad, sobre una base pequena y eficiente que puede ejecutarse en hardware de consumo.
 
-Su relevancia es limitada y muy específica: se trata de una versión experimental, con cero descargas y cero likes en el momento de la consulta, publicada como prueba de concepto para investigación en seguridad ofensiva. El autor lo marca explícitamente como versión de test destinada únicamente a investigación y experimentación, no a producción.
+La ficha se basa en la informacion disponible en Hugging Face y la model card del autor. No se han publicado resultados de benchmarks ni detalles completos del proceso de entrenamiento, por lo que varios apartados tecnicos quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3) |
+| Arquitectura | Transformer decoder-only (base Qwen3-0.6B) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-0.6B) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF/AWQ no publicada por el autor) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repo | 1,2 GB |
+| Modelo base | Qwen/Qwen3-0.6B (via 3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated) |
+| Dataset de ajuste | WNT3D/Ultimate-Offensive-Red-Team (MIT) |
+| Libreria | transformers |
+| Descargas | 116 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune sobre `3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated`, que a su vez es una variante "abliterated" del Qwen3-0.6B. La técnica de abliteration consiste en eliminar o atenuar las direcciones de activación asociadas al rechazo de contenido, de modo que el modelo deja de negarse a responder a determinadas peticiones. Sobre esa base se ha realizado un ajuste adicional con el dataset `WNT3D/Ultimate-Offensive-Red-Team`, orientado a contenido de seguridad ofensiva.
+El modelo hereda la arquitectura del Qwen3-0.6B original: un transformer decoder-only denso de aproximadamente 596 millones de parametros. Sobre esa base, el autor aplica primero una tecnica de abliteration (que elimina las direcciones de activacion asociadas al rechazo de peticiones) y despues un ajuste fino supervisado con el dataset WNT3D/Ultimate-Offensive-Red-Team, orientado a escenarios de evaluacion de seguridad y red teaming. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-La model card no proporciona información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF, DPO o SFT. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El ejemplo de uso incluido emplea `enable_thinking=False`, lo que sugiere que el modelo conserva la plantilla de chat de Qwen3 con soporte para modo de razonamiento, aunque no se detalla su comportamiento tras el ajuste.
+La unica innovacion tecnica documentada es la combinacion de abliteration con ajuste fino de dominio, y el uso de la plantilla de chat de Qwen3 con el parametro `enable_thinking=False` en el ejemplo de uso, lo que sugiere que el modelo puede operar sin el modo de razonamiento extendido de la familia Qwen3. No se documentan detalles sobre decodificacion especulativa, atencion lineal ni otras optimizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional mediante plantilla de chat compatible con Qwen3 (`apply_chat_template`).
-- Soporte de modo de razonamiento (thinking mode) heredado de Qwen3, desactivable con `enable_thinking=False`.
-- Contenido orientado a seguridad ofensiva: análisis de escenarios de evaluación de seguridad y pruebas de penetración, según el dataset de entrenamiento.
-- Comportamiento "abliterated": menor tendencia a rechazar peticiones que el modelo base original.
-- Capacidades multilingües: no disponibles (no documentadas).
-- Tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Generacion de texto conversacional en formato chat.
+- Soporte de tool calling y function calling (etiquetas del repo: tool-call, agentic).
+- Salida estructurada en JSON (etiqueta json).
+- Razonamiento multi-paso orientado a agentes (etiqueta agentic).
+- Especializacion en escenarios de ciberseguridad ofensiva y red teaming por el dataset de ajuste.
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Investigación en seguridad ofensiva: el modelo puede emplearse para generar y analizar escenarios de red team en entornos controlados, aprovechando su ajuste sobre el dataset Ultimate-Offensive-Red-Team.
-- Pruebas de robustez de filtros de seguridad: sirve como modelo de referencia para evaluar si los sistemas de moderación detectan contenido ofensivo generado por un modelo abliterated.
-- Experimentación académica sobre abliteration: permite estudiar el efecto de eliminar direcciones de rechazo en un modelo pequeño y comparar su comportamiento con el base.
-- Prototipado rápido en hardware limitado: con 0,6 mil millones de parámetros cabe en GPU de consumo, lo que facilita experimentos iterativos sin infraestructura dedicada.
-- Generación de texto general en entornos de prueba: puede usarse como modelo de chat ligero para validar pipelines de inferencia con la API de Transformers.
-- Docencia y demostraciones: adecuado para ilustrar en clase el funcionamiento de fine-tunes sobre modelos pequeños y las implicaciones éticas de la abliteration.
+- Investigacion en seguridad ofensiva: el modelo puede generar hipotesis de ataque, analisis de superficies y escenarios de red teaming gracias a su ajuste sobre el dataset Ultimate-Offensive-Red-Team, en entornos controlados y con supervision humana.
+- Evaluacion de robustez de sistemas defensivos: se puede usar como generador adversarial para probar clasificadores, filtros o detectores de contenido malicioso en pipelines de seguridad.
+- Prototipado de agentes con tool calling: su soporte de function calling y salida JSON permite integrarlo en flujos de agente ligeros para tareas de automatizacion de bajo coste.
+- Educacion y formacion en ciberseguridad: sirve como modelo de practica para ejercicios de analisis de escenarios, siempre en entornos aislados y con aviso de que es una version de prueba.
+- Experimentacion con tecnicas de abliteration: util para investigadores que quieran estudiar el efecto de la eliminacion de direcciones de rechazo sobre el comportamiento del modelo y su alineacion.
+- Despliegue en hardware de consumo: con 596 millones de parametros cabe en GPU de gama media y permite experimentar con inferencia local sin infraestructura dedicada.
+- Generacion de JSON estructurado en prototipos: util para pruebas de extraccion de informacion o validacion de esquemas en aplicaciones pequenas.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +60,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 1,2 GB solo para pesos (596 M de parámetros × 2 bytes); en cuantización de 4 bits, en torno a 0,4-0,5 GB. No se han publicado cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para FP16; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores son más que suficientes. En entornos de servidor, A100 o H100 no son necesarias por el tamaño del modelo.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para inferencia lenta.
-- Opciones de despliegue: Transformers (según el ejemplo de la model card); vLLM, llama.cpp, Ollama y TGI son compatibles en principio con modelos Qwen3, pero no se han publicado artefactos GGUF ni configuraciones específicas para este fine-tune.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en fp16 aproximadamente 1,2 GB de pesos mas overhead de activaciones y cache KV; en cuantizacion de 8 bits alrededor de 0,6-0,8 GB; en 4 bits por debajo de 0,5 GB (estimaciones basadas en el tamano de parametros, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobredimensionadas para este tamano y permitirian mayor paralelismo o lotes grandes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo (GTX 1660, RTX 2060 en adelante) e incluso en CPU con llama.cpp u Ollama si se generan cuantizaciones.
+- Opciones de despliegue: transformers (soporte oficial), text-generation-inference (etiqueta del repo), endpoints compatibles; llama.cpp, Ollama o vLLM requeririan conversion o cuantizacion no publicada por el autor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1 | 596 M | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| Qwen3-0.6B (base original) | ~0,6 B | no disponible en esta ficha | apache-2.0 | Hugging Face (ampliamente usado) |
-| 3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated (modelo base del fine-tune) | ~0,6 B | no disponible | no disponible en esta ficha | Hugging Face |
+| Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1 | 596 M | no disponible | Apache 2.0 | Ajuste ofensivo sobre base abliterated |
+| Qwen/Qwen3-0.6B | 596 M | no disponible | Apache 2.0 | Modelo base original, alineado y sin abliteration |
+| 3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated | 596 M | no disponible | Apache 2.0 | Variante intermedia abliterated sin ajuste ofensivo |
+| Otros modelos abliterated de 0,5-1 B | variable | variable | variable | Existen multiples variantes comunitarias; no se dispone de comparativa de rendimiento publicada |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado por el autor como versión de test, destinado exclusivamente a investigación y experimentación; no apto para producción.
-- La abliteration reduce los rechazos del modelo, lo que incrementa el riesgo de generar contenido dañino, ofensivo o inseguro sin filtros.
-- Riesgo elevado de alucinación: modelos de 0,6 B de parámetros tienen capacidad limitada de razonamiento y factualidad.
-- El ajuste sobre un dataset de red team ofensivo puede producir contenido que viole políticas de uso en plataformas comerciales.
-- Sin información sobre sesgos, idiomas soportados ni longitud de contexto efectiva tras el fine-tune.
-- Cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad.
-- Aunque la licencia es apache-2.0, el uso comercial de un modelo abliterated orientado a contenido ofensivo conlleva riesgos legales y reputacionales que el usuario debe evaluar.
-- La model card incluye un aviso de investigación (`Disclaimer.md`) que conviene revisar antes de cualquier uso.
+- Version de prueba: el autor indica explicitamente que el modelo es solo para investigacion y experimentacion, no para produccion.
+- Contenido sensible: el ajuste sobre un dataset de red teaming ofensivo puede generar contenido danino, ilegal o peligroso; requiere supervision humana y uso en entornos controlados.
+- Abliteration: la eliminacion de direcciones de rechazo reduce las salvaguardas de seguridad del modelo base, lo que aumenta el riesgo de respuestas inapropiadas.
+- Alucinacion: como modelo pequeno de 0,6 B, la tasa de alucinacion es probablemente alta; no se han publicado metricas.
+- Sesgos: no documentados por el autor; se heredan los del modelo base y los del dataset de ajuste.
+- Idiomas: no se especifican los idiomas soportados; probablemente herede el multilingueismo de Qwen3, pero no esta confirmado.
+- Contexto: la longitud de contexto no se detalla en la informacion disponible.
+- Licencia: Apache 2.0 permite uso comercial, pero el propio autor desaconseja produccion y el contenido ofensivo puede incumplir politicas de plataformas o legislacion segun jurisdiccion.
+- Dataset: el dataset de ajuste tiene licencia MIT, lo que facilita su reutilizacion, pero su contenido ofensivo debe tratarse con cautela.
+- Sin benchmarks: no hay evidencia publicada de calidad o rendimiento frente al modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1
-- Modelo base del fine-tune: https://huggingface.co/3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated
-- Dataset de entrenamiento: https://huggingface.co/datasets/WNT3D/Ultimate-Offensive-Red-Team
-- Aviso de investigación: https://huggingface.co/3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1/blob/main/Disclaimer.md
+- Modelo base intermedio: https://huggingface.co/3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated
+- Modelo base original: https://huggingface.co/Qwen/Qwen3-0.6B
+- Dataset de ajuste: https://huggingface.co/datasets/WNT3D/Ultimate-Offensive-Red-Team
+- Aviso legal del autor: https://huggingface.co/3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1/blob/main/Disclaimer.md

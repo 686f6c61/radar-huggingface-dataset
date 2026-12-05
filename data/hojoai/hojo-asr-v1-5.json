@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "M5-TTS: A Mini-Scale Multilingual and Multi-Dialect Text-to-Speech ...",
-      "url": "https://arxiv.org/html/2611.10162v1",
-      "snippet": "06.11.2026 ... Yue uses MER and Chuan uses CER; both are reported in percent. Dialect TTS Model ASR Model ... URL https://github.com/HojoAI/Hojo-TTS-Light."
-    }
-  ]
+  "sources": []
 }

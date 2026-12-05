@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Home | Discord Developer Portal",
-      "url": "https://discord.com/developers/home",
-      "snippet": "Sep 21, 2026 · Build games, experiences, and integrations for millions of users on Discord."
-    },
-    {
-      "title": "My Applications | Discord Developer Portal",
-      "url": "https://discord.com/developers/applications",
-      "snippet": "Build games, experiences, and integrations for millions of users on Discord."
-    },
-    {
-      "title": "Discord Support – Discord",
-      "url": "https://support.discord.com/hc/en-us/sections/24453860938135-Discord-Support",
-      "snippet": "How to Submit a Support Ticket to Discord Discord X Support Account (@discord_support) FAQ Where can I submit Feature …"
-    },
-    {
-      "title": "Discord",
-      "url": "https://support.discord.com/hc/pt-br",
-      "snippet": "Precisa de ajuda? Nós damos todo o suporte. De Configurações de conta a Permissões, encontre ajuda para tudo no Discord Se …"
-    },
-    {
-      "title": "Discord Developer Platform - Documentation - Discord",
-      "url": "https://docs.discord.com/developers/intro",
-      "snippet": "Build bots and integrations on Discord, or connect your game with rich presence, voice chat, and more."
-    }
-  ]
+  "sources": []
 }

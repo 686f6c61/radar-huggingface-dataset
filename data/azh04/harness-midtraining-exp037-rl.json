@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "AZH04/harness-midtraining-exp037-rl",
+  "slug": "azh04-harness-midtraining-exp037-rl",
+  "author": "AZH04",
+  "url": "https://huggingface.co/AZH04/harness-midtraining-exp037-rl",
+  "created_at": "2026-12-05T15:28:15.000Z",
+  "updated_at": "2026-12-05T15:40:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 176468853130,
+  "storage_human": "176.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

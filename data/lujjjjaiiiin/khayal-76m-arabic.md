@@ -2,106 +2,109 @@
 
 ## Resumen
 
-Khayal 76M Arabic es un modelo de lenguaje de 76.242.432 parámetros entrenado desde cero con arquitectura estilo Llama, diseñado por el autor Lujjjjaiiiin para continuación de texto literario en árabe. No es un asistente de instrucciones ni un modelo conversacional: se trata de un experimento educativo cuyo objetivo declarado es servir como banco de pruebas de arquitectura y pipeline de entrenamiento a pequeña escala, no como herramienta de producción. El modelo emplea 23 capas, tamaño oculto de 512, 8 cabezas de atención con 4 cabezas KV (GQA) y un vocabulario de 16.384 tokens, con embeddings de entrada y salida compartidos.
+Khayal es un modelo de lenguaje base de 76,24 millones de parametros entrenado desde cero para continuacion de texto literario en arabe. Lo desarrolla Lujain Alrushoud como proyecto educativo, adaptando el laboratorio de scaling laws de un curso, y no es un asistente que siga instrucciones: su unico objetivo es continuar prosa literaria. La arquitectura es de estilo Llama con 23 capas, hidden size 512, GQA con 8 cabezas de query y 4 de KV, SwiGLU y embeddings de entrada y salida compartidos, con un vocabulario propio de 16.384 tokens entrenado con BPE a nivel de byte sobre libros arabes.
 
-El entrenamiento se realizó sobre el corpus Arabic E-Book Corpus (libros literarios árabes, incluidas traducciones), con un total de 7.435.776 tokens empaquetados en bloques de 256 tokens y un contexto de entrenamiento de 256 posiciones (máximo configurado: 512). El proceso completo se ejecutó en una única Tesla T4 durante 48,18 minutos, con 2000 actualizaciones y un objetivo de tokens que solo se cubrió en un 0,537 % (8.192.000 tokens reales frente a 1.524.848.640 planificados). Esta cobertura tan baja es el dato más relevante para interpretar sus resultados: el modelo está drásticamente infraentrenado respecto a lo que sugiere su tamaño.
+El modelo se entrena sobre un subconjunto de 200 libros del Arabic E-Book Corpus (literatura, novela, relatos infantiles, ciencia ficcion y novela negra) y se publica como artefacto didactico para ilustrar el proceso completo: tokenizador propio, calculo de scaling laws, entrenamiento en una Tesla T4 y evaluacion con perdida y perplejidad. Su relevancia es formativa mas que practica: documenta con transparencia un ciclo de entrenamiento de principio a fin, incluidos los fallos (repeticiones, errores gramaticales y continuidad narrativa debil) y el hecho de que solo proceso 8,19 millones de tokens frente a los 1.525 millones que exigiria su objetivo teorico de scaling.
 
-La relevancia de esta ficha es, por tanto, documental y metodológica: muestra cómo se planifica un entrenamiento con una aproximación de scaling law (D = 20N, C ≈ 6ND), cómo se estructura un pipeline de datos con separación por libro y cómo se reportan pérdidas y perplejidades con transparencia. No compite con modelos de producción y sus propios resultados (perplejidad de validación de 612,76) lo sitúan en un régimen de texto apenas coherente.
+El contexto de entrenamiento es de solo 256 tokens (512 posiciones configuradas), lo que limita severamente cualquier uso mas alla de continuaciones cortas. No hay datos publicados de benchmarks estandar (MMLU, HumanEval, GSM8K) y el autor advierte explicitamente de que esta ejecucion no establece una scaling law. La licencia declarada en el repositorio es CC, aunque el propio autor aclara que la licencia CC BY 4.0 corresponde al corpus de origen y no constituye una declaracion de licencia separada para los pesos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama (GQA, embeddings de entrada/salida compartidos) |
-| Parámetros totales | 76.242.432 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens de entrenamiento; 512 posiciones máximas configuradas |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | Árabe (ar) |
-| Licencia | CC (Creative Commons; la model card no especifica la variante concreta) |
-| Formato de pesos | safetensors |
-| Capas | 23 |
-| Tamaño oculto | 512 |
-| Cabezas de atención | 8 (4 cabezas KV, GQA) |
-| Tamaño intermedio FFN | 1408 |
-| Vocabulario | 16.384 tokens |
-| Librería | transformers (probado con 4.46.3 y tokenizers 0.20.3) |
-| Tamaño del repo | 0,3 GB |
+| Arquitectura | Transformer decoder-only estilo Llama (GQA, SwiGLU, embeddings compartidos) |
+| Parametros totales | 76.242.432 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens en entrenamiento; 512 posiciones maximas configuradas |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors en FP16/BF16 segun entrenamiento) |
+| Idiomas soportados | arabe (ar) |
+| Licencia | CC (el autor aclara que la CC BY 4.0 citada corresponde al corpus, no a los pesos) |
+| Formato de pesos | safetensors (libreria transformers) |
+
+Detalles adicionales de arquitectura: 23 capas, hidden size 512, 8 cabezas de query, 4 cabezas KV (GQA), head width 64, intermediate size 1.408, vocabulario 16.384, SwiGLU con 49.741.824 parametros.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de estilo Llama con 23 capas, dimensión oculta 512 y FFN de 1408. Usa Grouped Query Attention con 8 cabezas de consulta y 4 cabezas KV, lo que reduce los parámetros de proyección KV respecto a MHA, y comparte los embeddings de entrada y salida. El vocabulario de 16.384 tokens se eligió para cubrir mejor los subwords del árabe, y la profundidad se ajustó para mantenerse en el rango de 60–100 millones de parámetros. El contexto de entrenamiento es de 256 tokens, con 512 posiciones máximas configuradas.
+El modelo es un transformer decoder-only de estilo Llama con atención de multiples cabezas con consultas agrupadas (GQA) para reducir los parametros de KV frente a MHA, activacion SwiGLU (el componente mas grande, con casi 50 millones de parametros) y embeddings de entrada y salida compartidos. El autor calculo la profundidad tras incluir los parametros de embedding para mantenerse en el rango de 60 a 100 millones, y advierte que estas decisiones practicas no constituyen un optimo demostrado. El tokenizador es un BPE a nivel de byte entrenado solo con los documentos de entrenamiento, con un vocabulario de 16.384 tokens pensado para dar mas capacidad de subpalabras al arabe.
 
-Los datos provienen del Arabic E-Book Corpus (mohres/The_Arabic-E-Book_Corpus, licencia CC BY 4.0), con literatura, novelas, cuentos infantiles, ciencia ficción y novela detectivesca. Se seleccionaron los primeros 200 libros que cumplían los criterios y se dividieron por libro antes de segmentar: 180 de entrenamiento, 10 de validación y 10 de test, con 12.415 / 579 / 634 segmentos respectivamente (fragmentos de hasta 400 palabras, descartando los finales de menos de 50). El preprocesado incluyó normalización Unicode NFC, eliminación de diacríticos y tatweel, normalización de espacios, deduplicación exacta por libro normalizado y eliminación de contenido entre corchetes. El tokenizador se entrenó solo con documentos de entrenamiento y cada split se empaquetó de forma independiente con separadores EOS en bloques de 256 tokens.
+Los datos provienen del Arabic E-Book Corpus: se seleccionaron los primeros 200 libros que cumplian criterios en el orden de la fuente, de generos literarios, novela, relatos infantiles, ciencia ficcion y novela negra. El preprocesado incluye normalizacion Unicode NFC, eliminacion de diacriticos arabes y tatweel, correccion de espacios, deduplicacion exacta de libros normalizados y eliminacion de artefactos entre corchetes. La division se hace por libros completos antes de segmentar: 180 libros de entrenamiento (12.415 segmentos, 29.046 bloques de 256 tokens), 10 de validacion (579 segmentos, 1.364 bloques) y 10 de test (634 segmentos, 1.515 bloques). Los segmentos contienen hasta 400 palabras y se descartan fragmentos finales de menos de 50 palabras; EOS separa segmentos y cada split se empaqueta por separado.
 
-El entrenamiento usó AdamW (betas 0.9/0.95, weight decay 0.1, clipping de gradiente 1.0), microbatch 4 con acumulación de gradiente 4 (lote efectivo de 16 secuencias / 4096 tokens de entrada), precisión mixta y gradient checkpointing. Se hicieron 2000 actualizaciones en dos etapas: 300 con LR pico 3e-4 (20 de warmup, decaimiento coseno) y 1700 adicionales conservando el estado del optimizador con LR pico 1.5e-4 (50 de warmup, decaimiento coseno). No se documenta RLHF, DPO ni ninguna fase de alineación: es un modelo de preentrenamiento puro sobre texto literario.
+El entrenamiento se ejecuto en una Tesla T4 con PyTorch, Transformers 4.46.3, Tokenizers 0.20.3 y Datasets 3.1.0, usando AdamW (betas 0,9/0,95, weight decay 0,1, clipping de gradiente 1,0), microbatch 4 con acumulacion 4 (lote efectivo de 16 secuencias o 4.096 tokens de entrada), FP16 con gradient scaling y gradient checkpointing. Hubo dos etapas: 300 actualizaciones con LR pico 3e-4 y 20 pasos de warmup, seguidas de 1.700 actualizaciones adicionales conservando el estado del optimizador con LR pico 1,5e-4 y 50 pasos de warmup, ambas con decaimiento coseno. En total 2.000 actualizaciones en 2.697,7 segundos (44,96 minutos), excluyendo evaluacion y guardado. El calculo de scaling laws planificaba N=75.000.000 y D=1.500.000.000 tokens; el procesamiento real fue de 8.192.000 tokens de entrada (0,537% del objetivo), por lo que el autor concluye que esta ejecucion no establece una scaling law. No se menciona RLHF ni DPO: es un modelo base sin ajuste por instrucciones.
 
 ## Capacidades
 
-- Generación de texto en árabe con continuación de estilo literario, limitada a un contexto de 256 tokens.
-- Modelado de lenguaje autorregresivo con vocabulario específico para subwords árabes.
+- Generacion de texto en arabe orientada a continuacion literaria de prosa y narrativa breve.
+- Continuacion de escenas y dialogos a partir de un prompt en arabe, con salidas de hasta unas decenas de tokens utiles.
+- Tokenizacion especifica para arabe con vocabulario de 16.384 tokens, que cubre mejor las subpalabras del idioma que un tokenizador generico.
 - No soporta tool calling ni function calling.
-- No soporta uso como agente ni razonamiento multi-paso.
-- No es un modelo de instrucciones: no sigue instrucciones de forma fiable (declarado explícitamente por el autor).
-- No dispone de modo thinking, visión, audio ni capacidades multimodales.
-- Multilingüismo limitado al árabe; no se documenta soporte de otros idiomas.
-- Generación con muestreo (temperature, top-p, top-k, repetition penalty, no-repeat-ngram) según el ejemplo de la model card.
+- No soporta agentes ni razonamiento multi-paso; el modelo no esta ajustado para seguir instrucciones.
+- Capacidad multilingue limitada al arabe; el corpus incluye traducciones al arabe pero el modelo no esta entrenado para otros idiomas.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad de generar dialogos cortos y fragmentos narrativos, aunque con repeticiones y errores gramaticales frecuentes.
 
 ## Casos de uso
 
-- Docencia sobre pipelines de entrenamiento: sirve para ilustrar de principio a fin cómo se planifica un modelo con una aproximación de scaling law, se tokeniza un corpus árabe, se separan splits por libro y se reportan pérdidas y perplejidades con transparencia.
-- Reproducción de experimentos de tokenización árabe: su vocabulario de 16.384 tokens entrenado solo con el split de entrenamiento permite estudiar el efecto de la normalización (NFC, eliminación de diacríticos y tatweel) en la segmentación de texto literario árabe.
-- Pruebas de infraestructura de inferencia a pequeña escala: con 76 millones de parámetros y 0,3 GB de pesos, es útil para validar pipelines de transformers, text-generation-inference o endpoints compatibles antes de pasar a modelos mayores.
-- Experimentos controlados de infraentrenamiento: con una cobertura del 0,537 % del objetivo de tokens, es un caso de estudio para medir el impacto del infraentrenamiento en la coherencia y la repetición, comparando curvas de pérdida y muestras generadas.
-- Generación de texto literario exploratoria con revisión humana: puede producir continuaciones de estilo árabe con muestreo ajustado (temperature 0.8, top-p 0.9, top-k 40, repetition penalty 1.2, no-repeat-ngram 3), siempre que un humano corrija gramática, palabras inventadas y repeticiones.
-- Benchmark de referencia negativa: útil como línea base de un modelo de 76M parámetros entrenado en 48 minutos en una T4 para comparar con modelos árabes más grandes y determinar a partir de qué escala mejora la coherencia narrativa.
-- Estudio de sesgos y lenguaje desactualizado en corpus literarios: al provenir de libros con posible lenguaje anticuado, permite analizar qué sesgos y registros arrastra un modelo pequeño entrenado con literatura traducida.
+- Docencia y divulgacion de entrenamiento de LLM: el modelo sirve como ejemplo completo y reproducible de un pipeline desde cero (tokenizador, datos, scaling laws, entrenamiento y evaluacion) para cursos y laboratorios.
+- Investigacion sobre tokenizacion del arabe: permite estudiar el efecto de un vocabulario BPE de 16.384 tokens entrenado solo con documentos de entrenamiento en la calidad de las subpalabras.
+- Experimentos de scaling laws a pequeña escala: util para comparar el objetivo teorico (1.525 millones de tokens) con el procesamiento real (8,19 millones) y analizar el impacto en la perplejidad.
+- Generacion de continuaciones literarias cortas en arabe: util para prototipos de escritura asistida o generacion de microrelatos donde no se requiere coherencia larga.
+- Estudio de fallos de repeticion y gramatica: el modelo esta documentado con ejemplos antes/despues y trials de decodificacion, lo que lo hace util para investigar tecnicas de post-procesado y decodificacion.
+- Base para fine-tuning educativo: al ser un modelo pequeño (76 millones de parametros) y con arquitectura Llama, se puede ajustar en una sola GPU consumer para experimentos de dominio.
+- Evaluacion de sesgos y calidad en corpus literarios arabes: permite analizar que tipo de prosa y vocabulario aprende un modelo entrenado con un subconjunto sesgado por orden de fuente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor reporta únicamente pérdida y perplejidad:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La evaluacion publicada es de perdida y perplejidad sobre validacion y test:
 
-| Split / etapa | Pérdida | Perplejidad | Objetivos puntuados |
+| Evaluacion | Perdida | Perplejidad | Objetivos puntuados |
 |---|---:|---:|---:|
-| Subconjunto de validación inicial registrado | 7,6352 | 2069,75 | — |
-| Mismo subconjunto de validación, final | 6,3518 | 573,55 | 20.400 |
-| Validación completa final | 6,4180 | 612,76 | 347.820 |
-| Test completo final | 6,3801 | 590,00 | 386.325 |
+| Subconjunto fijo de validacion inicial | 9,8098 | 18.210,79 | 20.400 |
+| Mismo subconjunto de validacion final | 6,4676 | 643,94 | 20.400 |
+| Validacion completa final | 6,5266 | 683,10 | 347.820 |
+| Test completo final | 6,4875 | 656,89 | 386.325 |
+
+La perdida es la entropia cruzada media del siguiente token y la perplejidad es exp(perdida). El autor advierte que los puntos de entrenamiento muestran el ultimo lote efectivo, no medias por epoca, y que los datos de test estan separados del entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan aproximadamente 0,3 GB en safetensors (76,24 M de parámetros en fp32 ≈ 0,3 GB; en fp16 ≈ 0,15 GB), por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1–2 GB de VRAM; el autor entrenó en una Tesla T4 y el modelo se ejecuta sin problema en RTX 3060, RTX 4090 o incluso CPU.
-- Cabe en GPU consumer: sí, en todas las GPU consumer modernas e integradas con suficiente memoria compartida; también en CPU.
-- Opciones de despliegue: transformers (versión probada 4.46.3 con tokenizers 0.20.3), text-generation-inference y endpoints compatibles (según los tags del repo). No se documentan pesos GGUF, por lo que llama.cpp u Ollama requerirían conversión previa.
-- Latencia y throughput estimados: no disponible. El contexto de 256 tokens y el tamaño reducido implican latencias muy bajas, pero no se publican cifras.
+- VRAM estimada para inferencia: al tratarse de 76,24 millones de parametros, los pesos en FP16 ocupan aproximadamente 153 MB; en FP32, unos 305 MB. El repositorio completo pesa 0,9 GB, incluyendo tokenizador y artefactos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el autor entreno en una Tesla T4. Tambien cabe en GPUs consumer como RTX 3060, RTX 4060, RTX 4090 o incluso en CPU para inferencia de baja latencia.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna, e incluso en hardware integrado para generacion corta.
+- Opciones de despliegue: transformers (libreria nativa), text-generation-inference (el repo incluye la etiqueta text-generation-inference y endpoints_compatible). No se ha publicado soporte especifico para vLLM, llama.cpp u Ollama, y no hay pesos GGUF en el repositorio.
+- Latencia y throughput estimados: no disponible. El autor no publica metricas de latencia ni throughput de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de este modelo frente a alternativas, y la información proporcionada no incluye comparaciones directas. La siguiente tabla recoge solo los datos verificables del propio modelo y deja constancia de la ausencia de datos comparativos:
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas. A continuacion se comparan caracteristicas estructurales con modelos pequeños de la misma categoria (base, no instruidos), usando solo datos conocidos publicamente de esos modelos; los datos de Khayal provienen de su model card.
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Datos de rendimiento |
-|---|---|---|---|---|---|
-| Khayal 76M Arabic | 76,24 M | 256 (entrenamiento) / 512 (máx.) | CC | Árabe | Perplejidad de test 590,00 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---:|---:|---|---|
+| Khayal 76M Arabic | 76,24 M | 256 (512 posiciones) | CC (con caveat del autor) | Base literario en arabe, entrenado desde cero |
+| TinyLlama 1.1B | 1.100 M | 2.048 | Apache 2.0 | Base/chat generalista, multilingue |
+| Qwen2.5 0.5B | 494 M | 32.768 | Apache 2.0 | Base/instruido, multilingue con soporte de arabe |
+| SmolLM2 135M | 135 M | 8.192 | Apache 2.0 | Base/instruido, principalmente ingles |
 
-No se han identificado en la información disponible modelos comparables de la misma categoría (modelos árabes de ~76M parámetros entrenados desde cero) con datos públicos que permitan una comparación rigurosa.
+La comparacion de rendimiento no esta disponible porque Khayal no publica benchmarks estandar y los modelos alternativos no se evaluaron sobre el mismo corpus arabe. Cualquier afirmacion de superioridad o inferioridad careceria de base empirica.
 
 ## Limitaciones y advertencias
 
-- Modelo drásticamente infraentrenado: solo procesó 8.192.000 tokens frente a un objetivo de 1.524.848.640 (cobertura del 0,537 %). El autor declara explícitamente que el experimento no establece ninguna scaling law.
-- Calidad de generación baja: la propia model card documenta errores gramaticales, palabras inventadas, repeticiones y continuidad narrativa débil. En decodificación greedy se observaron bucles como «كان أن كان أن».
-- No sigue instrucciones de forma fiable y no debe usarse como asistente conversacional.
-- Riesgo alto de alucinación: las salidas no son información factual fiable.
-- Posible memorización de los textos de entrenamiento, dado el corpus literario relativamente pequeño.
-- Sesgos y lenguaje desactualizado heredados de los libros de origen; la separación por ID de libro no garantiza la separación de obras relacionadas, autores o ediciones alternativas.
-- Contexto muy corto (256 tokens de entrenamiento, 512 máximas posiciones), insuficiente para tareas que requieran contexto largo.
-- Licencia CC sin variante especificada en la model card: conviene verificar los términos exactos antes de cualquier uso comercial. El corpus de origen es CC BY 4.0 y requiere atribución a Andreas Hallberg, Hindawi Foundation y los autores, traductores y editores correspondientes.
-- Sin datos publicados de benchmarks estándar, latencia ni throughput; no apto para producción sin una evaluación previa propia.
+- Repeticion: el autor documenta repeticiones de fragmentos como "قد كان" y "من أي شيء" en la comparacion antes/despues con decodificacion greedy.
+- Errores gramaticales e invencion de palabras: la model card los reconoce explicitamente como limitaciones del modelo.
+- Continuidad de trama debil: los ejemplos de beam search muestran dialogos cortos pero sin continuacion significativa de la escena.
+- Contexto muy limitado: 256 tokens de entrenamiento y 512 posiciones configuradas impiden conversaciones multi-turno o documentos largos.
+- Sesgo de seleccion: los 200 libros se eligieron en orden de fuente, lo que introduce sesgo de seleccion; quedan restos de front matter y fragmentos en otros idiomas.
+- Validacion y test pequeños: solo 10 libros por split, lo que limita la fiabilidad estadistica de las metricas.
+- Cobertura incompleta del dataset: la etapa 2 reinicia un iterador reordenado, por lo que los tokens procesados pueden repetir segmentos anteriores y no garantizan cobertura completa.
+- Checkpoints incompletos: no contienen todo el estado necesario para reanudar el entrenamiento exactamente.
+- Licencia ambigua para uso comercial: el repositorio declara CC, pero el autor aclara que la CC BY 4.0 citada es la del corpus de origen y no una declaracion de licencia separada para los pesos. Antes de un uso comercial hay que aclarar la licencia con el autor.
+- No es un asistente: no sigue instrucciones ni soporta tool calling, agentes o razonamiento multi-paso.
+- Riesgo de alucinacion: inherente a un modelo base pequeno con entrenamiento limitado; el autor no publica evaluaciones de factualidad.
+- El post-procesado para eliminar palabras repetidas puede dañar la gramatica y no demuestra que el modelo haya aprendido a evitar repeticiones.
+- El propio autor advierte que cero trigramas de palabras repetidas en una muestra pequeña no prueba buena calidad del lenguaje.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lujjjjaiiiin/khayal-76m-arabic
-- Dataset de entrenamiento: https://huggingface.co/datasets/mohres/The_Arabic_E-Book_Corpus
-- Registro original del corpus (Researchdata.se): https://researchdata.se/en/catalogue/dataset/doi-10-23695-xwz6-jv19
-- Paper, blog, repositorio o demo adicionales: no disponible
+- Dataset de origen (Arabic E-Book Corpus): https://huggingface.co/datasets/mohres/The_Arabic_E-Book_Corpus
+- Catalogo y licencia del dataset original: https://researchdata.se/en/catalogue/dataset/doi-10-23695-xwz6-jv19
+- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios de codigo ni demos adicionales.

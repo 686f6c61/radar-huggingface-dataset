@@ -2,104 +2,128 @@
 
 ## Resumen
 
-Nemotron 3.5 ASR Streaming 0.6B — Polish es un ajuste fino (fine-tune) en polaco del modelo `nvidia/nemotron-3.5-asr-streaming-0.6b`, publicado por el usuario shefowl en Hugging Face. Se trata de un sistema de reconocimiento automático del habla (ASR) en streaming basado en una arquitectura FastConformer con decodificador RNNT (Recurrent Neural Network Transducer) y atención cacheada, lo que permite transcribir audio en fragmentos de 560 ms con contexto de atención `[56, 6]`. El modelo cuenta con 648.268.960 parámetros totales (aproximadamente 0,6 mil millones) y está especializado en polaco, con un énfasis particular en dictado médico y discurso formal.
+Nemotron 3.5 ASR Streaming 0.6B — Polish es un ajuste fino (fine-tune) del modelo base `nvidia/nemotron-3.5-asr-streaming-0.6b` para reconocimiento automatico del habla (ASR) en polaco. Lo publica el usuario `shefowl` y esta pensado especificamente para transcripcion en streaming de baja latencia, con un tamano de chunk de 560 ms. El modelo resuelve el problema de transcribir polaco en tiempo real con una calidad notablemente superior a la del modelo base multilingue, especialmente en dominios formales y medicos.
 
-El problema que resuelve es la baja precisión del modelo base en polaco para dominios específicos: según la model card, el fine-tune elimina entre el 18 % y el 68 % de los errores del modelo base dependiendo del conjunto de evaluación, con mejoras especialmente marcadas en discurso parlamentario (de 17,5 % a 5,5 % de WER) y dictado médico en consultas (de 45,6 % a 16,4 %). Se entrenó con aproximadamente 1.500 horas de audio en polaco sobre una única GPU de consumo AMD, lo que resulta relevante por la eficiencia del proceso de entrenamiento.
+Arquitectura: FastConformer cache-aware con decodificador RNNT (transducer). Cuenta con 648.268.960 parametros totales (0,65 B) y esta entrenado sobre aproximadamente 1.500 horas de habla polaca en una unica GPU de consumo AMD. Es relevante ahora porque demuestra que es posible obtener mejoras sustanciales en un idioma concreto con recursos modestos, y porque en dictado medico supera incluso a su modelo profesor offline.
 
-Es relevante ahora porque demuestra que es posible adaptar un modelo ASR streaming multilingüe de tamaño reducido a un idioma y dominio concretos con recursos de hardware limitados, y porque en dictado médico supera a su propio profesor offline (`parakeet-tdt-0.6b-v3`). No obstante, el autor lo etiqueta explícitamente como una versión experimental de investigación.
+El autor lo publica como version experimental de investigacion. En habla parlamentaria y medica reduce los errores del modelo base entre un 52% y un 68%, mientras que en habla leida, conversacional y de campo lejano la mejora es de entre un 18% y un 40%. Sigue por detras de los mejores modelos offline en esos dominios mas dificiles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador RNNT y atención cacheada (cache-aware streaming) |
-| Parametros totales | 648.268.960 |
+| Arquitectura | FastConformer cache-aware + RNNT (transducer) |
+| Parametros totales | 648.268.960 (0,65 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Contexto de atención de streaming `[56, 6]` (fragmentos de 560 ms); no se especifica una ventana máxima en tokens |
-| Tipos de cuantizacion | GGUF (etiqueta del repositorio); no se detallan variantes concretas |
-| Idiomas soportados | Polaco (pl) |
-| Licencia | OpenMDW-1.1 (etiqueta `license: other` en Hugging Face) |
-| Formato de pesos | `.nemo` (NeMo), GGUF; repositorio de 5,1 GB |
+| Longitud de contexto | no disponible (contexto de atencion de streaming [56, 6], chunk de 560 ms) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | polaco (pl) |
+| Licencia | OpenMDW-1.1 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | `.nemo` (NeMo); repo de 5,1 GB |
+| Libreria | NeMo |
+| Modelo base | nvidia/nemotron-3.5-asr-streaming-0.6b |
+| Relacion con el modelo base | fine-tune |
+| Latencia de chunk | 560 ms |
+| Tamano del repo | 5,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint `nvidia/nemotron-3.5-asr-streaming-0.6b`, que emplea una arquitectura FastConformer (variante de Conformer optimizada para eficiencia) con decodificador RNNT y atención cacheada para inferencia en streaming. La atención cacheada permite mantener un contexto limitado (`[56, 6]`) y procesar el audio en fragmentos de 560 ms sin recalcular todo el historial, lo que habilita transcripción palabra por palabra con baja latencia.
+El modelo es un FastConformer con atencion cache-aware, disenado para inferencia en streaming con un contexto de atencion de `[56, 6]` y chunks de 560 ms. El decodificador es un RNNT (transducer), lo que permite emitir tokens de forma incremental conforme llega el audio sin necesidad de reprocesar la secuencia completa. El vocabulario multilingue del modelo base (unas 13.000 unidades) fragmenta las palabras polacas en una media de 3,8 tokens, frente a 2,8 del modelo offline de referencia, lo que el autor identifica como una de las causas de la brecha de precision en algunos dominios.
 
-El entrenamiento se realizó con aproximadamente 1.500 horas de audio en polaco sobre una única GPU de consumo AMD. Según la model card, el proceso se organizó en etapas: las etapas 2 y 3 añadieron unas 580 horas de audio nuevo, aunque solo mejoraron entre 1 y 2 puntos los conjuntos de lectura, conversación y campo lejano. Las etiquetas de entrenamiento incorporaron las salidas del modelo offline `parakeet-tdt-0.6b-v3` como profesor (destilación). El autor señala que parte de la brecha frente a modelos offline se atribuye al tokenizador: el vocabulario multilingüe de 13k del modelo base divide las palabras polacas en 3,8 tokens de media, frente a 2,8 en parakeet. No se detalla en la información disponible si hubo RLHF o DPO (no aplica habitualmente a ASR).
+El entrenamiento se realizo sobre aproximadamente 1.500 horas de habla polaca en una unica GPU de consumo AMD, en varias etapas. Las etiquetas de entrenamiento incorporaron las salidas del modelo offline `parakeet-tdt-0.6b-v3` como profesor (destilacion). El autor indica que las etapas 2 y 3 anadieron unas 580 horas de habla nueva y solo movieron los resultados de habla leida y conversacional entre 1 y 2 puntos, lo que sugiere rendimientos decrecientes con mas datos en esos dominios. No se detalla la composicion exacta del dataset ni si hubo RLHF o DPO (no aplica en un modelo ASR). La innovacion principal es la combinacion de streaming cache-aware de baja latencia con un ajuste fino por dominio que supera al profesor offline en dictado medico.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en polaco en modo streaming, con latencia de fragmento de 560 ms.
-- Transcripción palabra por palabra a medida que se habla (adecuado para subtitulado en vivo y dictado).
-- Buen rendimiento en discurso parlamentario y formal (WER de 5,5 % en el conjunto de evaluación de comisiones del Sejm).
-- Rendimiento destacado en dictado médico: supera a su profesor offline en consultas médicas (16,4 % frente a 23,9 % de WER).
-- Manejo de audio de campo lejano (far-field) con degradación controlada (por ejemplo, 30,8 % de WER en dictado médico simulado en campo lejano).
-- Manejo de audio telefónico de 8 kHz (57,1 % de WER en el conjunto DiaBiz de call center).
-- Escribe los números como dígitos y elimina muletillas ("yy", "no") y falsos comienzos, según la model card.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Reconocimiento automatico del habla en polaco en modo streaming, con emision incremental de palabras.
+- Transcripcion de habla parlamentaria y formal con alta precision (5,5% WER en el conjunto de validacion de sesiones del Sejm).
+- Dictado medico en consulta y en portal online, con rendimiento superior al modelo offline profesor en hablantes no vistos.
+- Manejo de audio telefonico de 8 kHz y de dialogos telefonicos.
+- Robustez razonable en escenarios de campo lejano simulado (far-field).
+- Escritura de numeros en digitos en la salida.
+- Eliminacion de muletillas ("yy", "no") y falsos comienzos en la transcripcion.
+- No se documenta soporte de tool calling, function calling, agentes ni capacidades multimodales (vision o audio mas alla del ASR).
 
 ## Casos de uso
 
-- Subtitulado en vivo de sesiones parlamentarias o reuniones formales: el modelo logra un 5,5 % de WER en comisiones del Sejm y procesa fragmentos de 560 ms, lo que permite mostrar texto casi en tiempo real con alta fidelidad en registros formales.
-- Dictado médico en consulta: con un 16,4 % de WER en consultas y un 18,4 % en portal online (ADMEDVOICE), es adecuado para transcribir notas clínicas dictadas por profesionales, superando incluso al modelo offline de referencia en este dominio.
-- Primera pasada en streaming con rescoring offline: el autor propone usarlo como pasada rápida en streaming y dejar que un modelo offline revalore cada enunciado al final, combinando baja latencia con la precisión del modelo offline.
-- Transcripción de conversaciones y entrevistas: con WER de 29,0 % en SpokesBiz y 21,8 % en SpokesMix, sirve para generar borradores de transcripción de entrevistas o reuniones que luego se revisan manualmente.
-- Atención al cliente y call centers: aunque el WER en audio telefónico de 8 kHz es alto (57,1 % en DiaBiz), puede emplearse para enrutamiento por palabras clave o generación de borradores en entornos con audio de banda ancha.
-- Subtitulado de contenido multimedia en polaco: para vídeos, pódcasts o clases grabadas donde se requiere transcripción con baja latencia y el audio es relativamente limpio (FLEURS pl: 14,5 % de WER).
-- Sistemas de accesibilidad para personas con discapacidad auditiva: la transcripción en streaming palabra por palabra facilita la lectura en tiempo real de conversaciones presenciales o en línea.
+- Subtitulado en directo y dictado en tiempo real: el modelo emite palabras a medida que se pronuncian con chunks de 560 ms, adecuado para captions en vivo donde la latencia importa mas que la precision maxima.
+- Dictado medico en consulta: con un WER del 16,4% en hablantes no vistos de ADMEDVOICE en salas de clinica, es apto para transcribir notas dictadas por personal sanitario, superando al modelo offline profesor en ese dominio.
+- Dictado medico via portal online: con un 18,4% de WER, sirve para transcripcion de informes medicos enviados por profesionales desde un portal web.
+- Transcripcion de sesiones parlamentarias y reuniones formales: el 5,5% de WER en sesiones de comisiones del Sejm lo hace util para actas y transcripciones de organos legislativos o juntas.
+- Primera pasada en streaming con rescoring offline: el autor propone usarlo como transcripcion rapida en streaming y despues rescoring con un modelo offline al final de cada enunciado, combinando latencia baja con precision final.
+- Atencion telefónica y call centers: con un 57,1% de WER en audio de 8 kHz de DiaBiz, puede emplearse para transcripcion de llamadas y analitica de conversaciones, aunque con precision limitada en ese dominio.
+- Transcripcion de entrevistas y conversaciones: con un 21,8% de WER en entrevistas (SpokesMix) y un 29,0% en conversaciones (SpokesBiz), resulta util para generar borradores de transcripcion que luego se revisan manualmente.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card comparan el modelo con el base (ambos en streaming a 560 ms) y con el modelo offline `parakeet-tdt-0.6b-v3`. Las métricas son WER en porcentaje (menor es mejor), con texto en minúsculas y sin puntuación.
+Resultados en WER (%, menor es mejor), texto en minusculas y sin puntuacion, ambos modelos en streaming a 560 ms de chunk:
 
-| Conjunto de prueba | Modelo base | Este modelo | parakeet-tdt-0.6b-v3 (offline) |
+| Conjunto de test | Modelo base | Este modelo | Errores eliminados |
 |---|---|---|---|
-| Parliament (Sejm, retenido) | 17,5 | 5,5 | no disponible |
-| Dictado médico, consultas (ADMEDVOICE) | 45,6 | 16,4 | 23,9 |
-| Dictado médico, portal online (ADMEDVOICE) | 38,4 | 18,4 | 22,4 |
-| Dictado médico, campo lejano simulado | 63,1 | 30,8 | 31,9 |
-| CLARIN-PL Mobile, campo lejano simulado | 53,3 | 31,9 | 18,5 |
-| Conversaciones (PELCRA SpokesBiz) | 45,5 | 29,0 | 22,2 |
-| Conversaciones, campo lejano simulado | 65,4 | 42,2 | 32,2 |
-| FLEURS, campo lejano simulado | 46,6 | 30,3 | 18,6 |
-| CLARIN-PL Mobile (lectura, teléfono) | 25,6 | 17,0 | 8,9 |
-| FLEURS pl (lectura) | 21,1 | 14,5 | 7,3 |
-| Diálogos telefónicos (LUNA) | 49,1 | 34,4 | 27,5 |
-| Call center, 8 kHz (DiaBiz) | 74,4 | 57,1 | 45,9 |
-| Entrevistas (PELCRA SpokesMix) | 27,7 | 21,8 | 14,9 |
-| PWr AZON (lectura) | 10,6 | 8,7 | no disponible |
+| Parliament (sesiones del Sejm) | 17,5 | 5,5 | −68% |
+| Dictado medico, salas de clinica (ADMEDVOICE, 6 hablantes) | 45,6 | 16,4 | −64% |
+| Dictado medico, portal online (ADMEDVOICE, 7 hablantes) | 38,4 | 18,4 | −52% |
+| Dictado medico, campo lejano simulado | 63,1 | 30,8 | −51% |
+| CLARIN-PL Mobile, campo lejano simulado | 53,3 | 31,9 | −40% |
+| Conversaciones (PELCRA SpokesBiz) | 45,5 | 29,0 | −36% |
+| Conversaciones, campo lejano simulado | 65,4 | 42,2 | −36% |
+| FLEURS, campo lejano simulado | 46,6 | 30,3 | −35% |
+| CLARIN-PL Mobile (leido, telefono) | 25,6 | 17,0 | −33% |
+| FLEURS pl (leido) | 21,1 | 14,5 | −31% |
+| Dialogos telefonicos (LUNA) | 49,1 | 34,4 | −30% |
+| Call center, 8 kHz (DiaBiz) | 74,4 | 57,1 | −23% |
+| Entrevistas (PELCRA SpokesMix) | 27,7 | 21,8 | −21% |
+| PWr AZON (leido) | 10,6 | 8,7 | −18% |
 
-No se han publicado resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K, ya que no aplican a un modelo ASR.
+Comparacion con el modelo offline profesor `parakeet-tdt-0.6b-v3`:
+
+| Conjunto de test | Este modelo (streaming) | parakeet-tdt-0.6b-v3 (offline) |
+|---|---|---|
+| Dictado medico, salas de clinica | 16,4 | 23,9 |
+| Dictado medico, portal online | 18,4 | 22,4 |
+| Dictado medico, campo lejano simulado | 30,8 | 31,9 |
+| FLEURS pl | 14,5 | 7,3 |
+| CLARIN-PL Mobile | 17,0 | 8,9 |
+| Conversaciones (SpokesBiz) | 29,0 | 22,2 |
+| Entrevistas (SpokesMix) | 21,8 | 14,9 |
+| Dialogos telefonicos (LUNA) | 34,4 | 27,5 |
+| Call center, 8 kHz (DiaBiz) | 57,1 | 45,9 |
+| FLEURS, campo lejano simulado | 30,3 | 18,6 |
+| CLARIN-PL Mobile, campo lejano simulado | 31,9 | 18,5 |
+| Conversaciones, campo lejano simulado | 42,2 | 32,2 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 648 millones de parámetros, en FP16 se requieren aproximadamente 1,3 GB solo para pesos; en la práctica, el uso total con buffers y decodificador RNNT se sitúa en torno a 2-4 GB. En cuantización GGUF de 8 bits o inferior, el modelo puede ocupar menos de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; una RTX 3060, RTX 4060 o superior es suficiente. El autor entrenó el modelo en una única GPU de consumo AMD, lo que indica que el entrenamiento y la inferencia caben en hardware de consumo.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o equivalentes AMD.
-- Opciones de despliegue: NeMo (script `speech_to_text_cache_aware_streaming_infer.py` y API de Python con `ASRModel.restore_from`), y formato GGUF para su uso con runtimes compatibles (no se detalla cuáles en la información disponible). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables directamente a este tipo de modelo ASR.
-- Latencia y throughput: latencia de fragmento de 560 ms según la configuración de atención `[56, 6]`; no se publican cifras de throughput (RTF) en la información disponible.
+- VRAM estimada para inferencia: con 648 millones de parametros, el modelo en precision completa ocupa aproximadamente 2,6 GB de pesos (calculado como 648 M x 4 bytes); en fp16 unos 1,3 GB. El repo completo ocupa 5,1 GB.
+- GPU recomendadas: no se especifican en la model card. Por tamano, cabe en cualquier GPU de consumo con al menos 4-6 GB de VRAM.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores.
+- El autor lo entreno en una unica GPU de consumo AMD, lo que confirma que el modelo es manejable en hardware modesto.
+- Opciones de despliegue: NeMo (script `speech_to_text_cache_aware_streaming_infer.py` y API Python `ASRModel.restore_from`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ASR de este tipo.
+- Latencia: chunk de 560 ms con contexto de atencion `[56, 6]`.
+- Throughput estimado: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / latencia | Idioma | Licencia | Streaming | WER destacado |
-|---|---|---|---|---|---|---|
-| Este modelo (nemotron-3.5-asr-streaming-0.6b-pl) | 648 M | Fragmentos de 560 ms | Polaco | OpenMDW-1.1 | Sí | 5,5 % (parlamento), 16,4 % (médico) |
-| nvidia/nemotron-3.5-asr-streaming-0.6b (base) | ~600 M | Fragmentos de 560 ms | Multilingüe | no disponible | Sí | 17,5 % (parlamento), 45,6 % (médico) |
-| nvidia/parakeet-tdt-0.6b-v3 | ~600 M | Offline (enunciado completo) | Multilingüe | no disponible | No | 23,9 % (médico), 7,3 % (FLEURS pl) |
+| Modelo | Parametros | Modo | Contexto/latencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (Nemotron 3.5 ASR Streaming 0.6B — Polish) | 0,65 B | Streaming (FastConformer-RNNT) | chunk 560 ms | OpenMDW-1.1 | Hugging Face, NeMo |
+| nvidia/nemotron-3.5-asr-streaming-0.6b (base) | 0,6 B | Streaming | chunk 560 ms | no disponible en la informacion | Hugging Face |
+| nvidia/parakeet-tdt-0.6b-v3 | 0,6 B | Offline | utterance completa | no disponible en la informacion | Hugging Face |
 
-El modelo se sitúa como una alternativa streaming especializada en polaco que supera a su base en todos los conjuntos evaluados y que, en dominios médicos, supera al modelo offline parakeet-tdt-0.6b-v3. Sin embargo, en lectura, conversación y campo lejano sigue por detrás de los modelos offline, con brechas de 5-12 puntos de WER.
+Frente al modelo base, este fine-tune mejora en todos los conjuntos evaluados (entre un 18% y un 68% de errores eliminados). Frente a `parakeet-tdt-0.6b-v3`, pierde en habla leida, conversacional, telefonica y de campo lejano, pero gana en dictado medico (16,4 frente a 23,9 en clinica; 18,4 frente a 22,4 en portal) y en campo lejano medico (30,8 frente a 31,9), ademas de ofrecer streaming con baja latencia que el modelo offline no proporciona.
 
 ## Limitaciones y advertencias
 
-- Es una versión experimental de investigación, según el propio autor; no está pensada para producción sin validación adicional.
-- En lectura, conversación y campo lejano comete aproximadamente el doble de errores que los mejores modelos offline abiertos (por ejemplo, 14,5 % frente a 7,3 % en FLEURS pl).
-- El WER en audio telefónico de 8 kHz es alto (57,1 % en DiaBiz), lo que limita su uso en call centers con audio de baja calidad.
-- El tokenizador del modelo base (vocabulario multilingüe de 13k) fragmenta las palabras polacas en 3,8 tokens de media, lo que penaliza la precisión frente a modelos con tokenizador más eficiente para polaco.
-- Escribe números como dígitos y elimina muletillas y falsos comienzos, lo que puede generar discrepancias con referencias que escriben números con letras o conservan muletillas.
-- Solo soporta polaco; no se ha validado para otros idiomas.
-- Riesgo de sesgos y alucinaciones: no se documentan evaluaciones de sesgo en la información disponible; como todo modelo ASR, puede producir transcripciones incorrectas en audio con ruido, acentos no representados o vocabulario técnico no visto.
-- Licencia OpenMDW-1.1: es necesario revisar los términos concretos en el enlace de la licencia para uso comercial, ya que la etiqueta de Hugging Face indica `license: other`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido ampliamente validado por la comunidad.
+- Version experimental de investigacion: el propio autor la califica como tal y advierte de que un modelo offline sera mas preciso si no se necesita streaming palabra a palabra.
+- En habla leida y de campo lejano comete aproximadamente el doble de errores que los mejores modelos offline abiertos.
+- El vocabulario multilingue del modelo base fragmenta el polaco en 3,8 tokens por palabra (frente a 2,8 del profesor), lo que limita la precision en algunos dominios.
+- El modelo escribe numeros en digitos mientras algunas referencias los escriben con letras, lo que infla el WER medido.
+- Elimina muletillas y falsos comienzos, lo que puede diferir de transcripciones literales esperadas.
+- Solo soporta polaco; no hay capacidades multilingues.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no documentado especificamente para ASR en la informacion disponible.
+- Licencia OpenMDW-1.1: conviene revisar los terminos en el enlace oficial antes de uso comercial.
+- El rendimiento en audio de 8 kHz de call center es bajo (57,1% WER), por lo que no es recomendable para produccion en ese dominio sin revision.
+- No se documentan cuantizaciones ni formatos alternativos a `.nemo`.
 
 ## Enlaces
 
@@ -107,4 +131,3 @@ El modelo se sitúa como una alternativa streaming especializada en polaco que s
 - Modelo base: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
 - Modelo profesor offline: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Repositorio NeMo (scripts de streaming): https://github.com/NVIDIA/NeMo

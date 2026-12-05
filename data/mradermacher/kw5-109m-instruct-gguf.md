@@ -1,89 +1,93 @@
 # mradermacher/kw5-109M-instruct-GGUF
 
 ## Resumen
-El modelo `mradermacher/kw5-109M-instruct-GGUF` es una coleccion de cuantizaciones en formato GGUF del modelo `regnant-io/kw5-109M-instruct`, un modelo de lenguaje de 109,5 millones de parametros especializado en suajili (kiswahili) y ajustado por instrucciones mediante LoRA. El repositorio lo publica mradermacher, un conocido cuantizador de la comunidad de Hugging Face, y no introduce cambios en los pesos mas alla de la cuantizacion: es decir, es una redistribucion optimizada del modelo original para su uso con llama.cpp y derivados.
 
-El problema que resuelve es doble. Por un lado, cubre la escasez de modelos conversacionales en lenguas africanas de bajo recurso, en este caso el suajili, hablado por mas de 200 millones de personas en Africa Oriental. Por otro, al ofrecer variantes desde Q2_K hasta f16, permite desplegar un modelo de instrucciones en hardware muy modesto: el modelo completo en f16 ocupa aproximadamente 0,3 GB en disco y las variantes de 4 bits en torno a 0,2 GB, lo que lo hace viable en CPU, en dispositivos de borde e incluso en moviles.
+kw5-109M-instruct es un modelo de lenguaje de pequeno tamano (109,5 millones de parametros) especializado en swahili (kiswahili), desarrollado originalmente por regnant-io y publicado en esta ficha como una coleccion de cuantizaciones GGUF por mradermacher. El modelo parte de una base preentrenada y se ha ajustado con instrucciones mediante LoRA, usando los conjuntos de datos regnant-io/swahili-instruction-22k y Benjamin-png/swahili-instruction-mix, lo que lo orienta a tareas conversacionales y de generacion de texto en swahili.
 
-La relevancia actual del modelo reside en su tamano reducido y su licencia Apache 2.0, que permite uso comercial sin restricciones declaradas. Se trata de un modelo de nicho: no compite en capacidades generales con modelos de miles de millones de parametros, sino que ofrece una base ligera y abierta para tareas de generacion de texto y dialogo en suajili, y como punto de partida para ajustes adicionales.
+Su relevancia actual reside en la escasez de modelos ligeros y abiertos para lenguas africanas de bajos recursos: con licencia Apache 2.0, pesos en GGUF listos para llama.cpp y un tamano que cabe en cualquier dispositivo, permite desplegar asistentes en swahili en entornos con hardware modesto, incluso en el borde (edge) o en movil. No es un modelo de proposito general ni compite en razonamiento o codigo con modelos multilingues grandes; su valor es la especializacion linguistica y la eficiencia.
+
+La ficha cubre la version cuantizada; el modelo base original esta disponible en regnant-io/kw5-109M-instruct. La informacion publica sobre arquitectura detallada, contexto y datos de entrenamiento es limitada, por lo que varios campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el pipeline text-generation y la libreria transformers apuntan a una arquitectura transformer, sin que la model card detalle la variante) |
-| Parametros totales | 109.529.856 (109,5 millones, dato real de safetensors del modelo base) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Arquitectura | Transformer decoder-only (no se detalla la configuracion exacta en la informacion disponible) |
+| Parametros totales | 109.529.856 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | suajili (sw / kiswahili); no hay informacion publicada sobre otros idiomas |
+| Idiomas soportados | swahili (sw) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (12 variantes). El modelo base usa safetensors |
-
-Datos adicionales: el repositorio ocupa 1,0 GB en total, el modelo fue creado el 15 de septiembre de 2026 y no tiene descargas ni likes registrados en la informacion proporcionada. La cuantizacion se realizo en modo estatico (`quantize_version: 2`, `convert_type: hf`, `output_tensor_quantised: 1`); no se han publicado cuantizaciones ponderadas ni con matriz de importancia (imatrix) en el momento de la consulta.
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
-La informacion disponible no detalla la arquitectura interna del modelo mas alla de que se sirve a traves de la libreria `transformers` con pipeline de `text-generation`, lo que es compatible con una arquitectura transformer de tipo decoder-only, habitual en modelos de este tamano. Se desconoce el numero de capas, la dimension del modelo, el numero de cabezas de atencion, el tamano del vocabulario y la longitud de contexto maxima soportada, ya que la model card del repositorio cuantizado no reproduce estos datos del modelo original.
 
-En cuanto al entrenamiento, las etiquetas del modelo indican que se aplico un ajuste por instrucciones mediante LoRA sobre el modelo base, lo que da lugar a un modelo de tipo conversacional (`instruction-tuning`, `lora`, `conversational`). No se especifican el numero de tokens de entrenamiento, la composicion del dataset, si hubo fases de RLHF o DPO, ni los hiperparametros del ajuste LoRA. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal u otras optimizaciones. El unico proceso tecnico documentado con detalle es la propia cuantizacion: conversion desde el formato de Hugging Face a GGUF y generacion de 12 variantes de cuantizacion estatica.
+El modelo base es un transformer decoder-only de 109,5 millones de parametros. Segun los metadatos de la model card, el ajuste instruccional se realizo mediante LoRA sobre una base preentrenada, con dos conjuntos de datos en swahili: regnant-io/swahili-instruction-22k y Benjamin-png/swahili-instruction-mix. No se especifican en la informacion disponible el numero de tokens de preentrenamiento, la composicion exacta del corpus, ni si hubo etapas de RLHF o DPO.
+
+Esta ficha corresponde a las cuantizaciones estaticas generadas por mradermacher a partir de los pesos en formato Hugging Face, con conversion a GGUF y sin cuantizaciones ponderadas por imatrix en el momento de la publicacion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generacion de texto en suajili, orientada a un formato conversacional de instrucciones y respuestas.
-- Dialogo multi-turno basico, segun la etiqueta `conversational` del repositorio.
-- Ajuste por instrucciones: el modelo esta entrenado para seguir indicaciones del usuario, no solo para continuar texto.
-- Capacidad de operar en hardware limitado por su tamano reducido (109,5 millones de parametros).
-- Soporte de tool calling o function calling: no declarado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no declarado en la informacion disponible.
-- Capacidades multilingues: unicamente se declara suajili (`sw`); no hay evidencia de soporte de castellano, ingles u otros idiomas.
-- Capacidades especiales (modo de razonamiento explicito, vision, audio): no declaradas. El repositorio no incluye ficheros `mmproj`, por lo que no hay componente multimodal.
+
+- Generacion de texto conversacional en swahili, orientada por ajuste de instrucciones.
+- Respuesta a instrucciones y dialogos multi-turno basicos en kiswahili.
+- Generacion de texto general (resumenes, redaccion breve, reformulaciones) dentro de las limitaciones de un modelo de 109M.
+- Capacidad multilingue limitada al swahili; no se documenta soporte funcional de otros idiomas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No dispone de vision, audio ni modo de razonamiento extendido (thinking).
+- Ejecutable en CPU y en hardware de bajos recursos gracias a su tamano y a los formatos GGUF.
 
 ## Casos de uso
-- Atencion al cliente en suajili para banca movil o telefonia: el modelo puede generar respuestas conversacionales en kiswahili sobre un servidor sin GPU, lo que abarata el coste por consulta en mercados de Africa Oriental donde el despliegue con GPU es inviable economicamente.
-- Asistentes offline en zonas con conectividad limitada: gracias a que las variantes Q4_K_M o Q5_K_M caben en menos de 0,3 GB, el modelo puede ejecutarse integramente en un portatil o en una Raspberry Pi y prestar servicio sin conexion a Internet.
-- Aplicaciones moviles Android mediante llama.cpp: un modelo de 109 millones de parametros en 4 bits se puede empaquetar en el APK o descargar en el primer arranque, ofreciendo un chatbot de suajili completamente local y sin coste de API.
-- Prototipado rapido y validacion de producto: al ser tan ligero, permite montar demos de asistentes conversacionales en suajili en minutos y validar la experiencia de usuario antes de invertir en modelos mayores.
-- Investigacion en procesamiento de lenguas africanas de bajo recurso: sirve como linea base reproducible para estudiar tecnicas de ajuste por instrucciones con LoRA en suajili, comparar variantes de cuantizacion y medir el impacto de la cuantizacion en la calidad del texto generado.
-- Generacion sintetica de datos de instrucciones en suajili: el modelo puede emplearse para producir pares pregunta-respuesta en kiswahili que despues se filtran y se usan para ampliar corpus de entrenamiento de modelos mayores.
-- Herramientas educativas locales: despliegue en escuelas u ONG con equipos de bajas prestaciones para generar ejercicios, explicaciones breves o materiales de practica del idioma.
-- Preprocesado y reformulacion de texto en pipelines de datos: normalizacion de frases, reescritura de titulares o generacion de resumenes cortos en suajili dentro de un flujo de procesamiento de documentos.
+
+- Asistentes conversacionales en swahili para movil o web: el modelo puede gestionar dialogos sencillos y respuestas a preguntas frecuentes con un coste computacional minimo, adecuado para despliegues en servidores pequenos o en el dispositivo.
+- Atencion al cliente de bajo coste en kiswahili: respuestas automatizadas a consultas rutinarias (horarios, tramites, preguntas frecuentes) en un chatbot que corre en CPU.
+- Procesamiento de texto en swahili en pipelines locales: clasificacion, extraccion de entidades o reformulacion de textos breves en entornos con recursos limitados.
+- Educacion y aprendizaje de idiomas: generacion de ejercicios, ejemplos de frases y respuestas guiadas en swahili para aplicaciones educativas offline.
+- Prototipado rapido de aplicaciones NLP para lenguas africanas: base ligera para experimentar con ajuste fino adicional o para evaluar tecnicas de despliegue en GGUF sin grandes inversiones en GPU.
+- Investigacion en modelos pequenos y multilingues: punto de comparacion reproducible (Apache 2.0) para estudiar el rendimiento de modelos de ~100M en lenguas de bajos recursos.
+- Despliegue en el borde (edge): integracion en dispositivos con poca memoria (Raspberry Pi, moviles) para funciones de texto en swahili sin conexion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye valores de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y la busqueda web realizada no ha devuelto ningun resultado relacionado con el modelo (los resultados obtenidos correspondian a paginas de acceso a banca online y no guardan relacion con esta ficha). Tampoco se han publicado mediciones de perplejidad especificas para las variantes cuantizadas; el autor remite a un grafico generico de comparacion de perplejidad entre tipos de cuantizacion.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para los pesos, calculada a partir de 109,5 millones de parametros: aproximadamente 0,22 GB en f16, 0,11 GB en Q8_0, 0,08 GB en Q6_K y 0,07 GB en Q4_K_M. Los tamanos de fichero publicados por el autor son de 0,3 GB para f16 y 0,2 GB para el resto de variantes (cifras redondeadas).
-- Memoria adicional para la cache KV: no disponible, ya que se desconoce la longitud de contexto soportada.
-- GPU recomendadas: no se requiere GPU. Cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090) sirve sobradamente; tambien es funcional en CPU, e incluso en arquitecturas ARM.
-- Cabe en cualquier GPU consumer, incluso en las de gama mas baja y en GPUs integradas. El cuello de botella no sera la memoria, sino el ancho de banda y la latencia de carga.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp, text-generation-webui y cualquier runtime compatible con GGUF. Para servir el modelo base en safetensors con mayor throughput se podria usar vLLM o TGI, aunque en ese caso se pierde la ventaja del formato GGUF.
-- Latencia y throughput estimados: no disponible. No se han publicado mediciones de tokens por segundo para ninguna de las variantes.
+
+- VRAM estimada para inferencia: inferior a 1 GB en todas las cuantizaciones; aproximadamente 0,2 GB para Q2_K a Q8_0 y 0,3 GB para f16, segun los tamanos de archivo publicados.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el modelo esta pensado para CPU y no requiere GPU dedicada. Funciona en A100, H100, RTX 4090 y en GPUs de gama baja.
+- Cabe en cualquier GPU de consumo, incluida la gama integrada, y en CPU convencional.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, llama-cpp-python), asi como servidores compatibles con GGUF. El modelo base puede cargarse con transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano, se espera inferencia muy rapida en CPU, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
-La informacion proporcionada no incluye datos de rendimiento de este modelo ni de alternativas comparables, por lo que la comparacion se limita a caracteristicas objetivas.
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Benchmarks |
-|---|---|---|---|---|---|---|
-| mradermacher/kw5-109M-instruct-GGUF | 109,5 M | no disponible | suajili | Apache 2.0 | GGUF (12 cuantizaciones) | no disponible |
-| regnant-io/kw5-109M-instruct | 109,5 M (modelo base) | no disponible | suajili | Apache 2.0 | safetensors | no disponible |
-| Otras alternativas de suajili o de lenguas africanas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| kw5-109M-instruct (esta ficha) | 109,5M | no disponible | sw | Apache 2.0 | GGUF, safetensors |
+| Modelos multilingues pequenos tipo Qwen2.5-0.5B | ~500M | 32K (segun version) | multilingue | Apache 2.0 | safetensors, GGUF |
+| Modelos especializados en lenguas africanas de ~100M-1B | variable | no disponible | variable | variable | variable |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (modelos de instrucciones en suajili de aproximadamente 100 millones de parametros) en el material consultado, por lo que no es posible establecer una comparacion cuantitativa de rendimiento.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas; la comparativa anterior es orientativa por categoria y tamano, no por rendimiento medido.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados. Al entrenarse sobre un corpus no especificado, es previsible que herede sesgos presentes en los datos de suajili utilizados, pero no hay informacion publicada al respecto.
-- Riesgo de alucinacion: elevado esperable por el tamano del modelo (109,5 millones de parametros) y por la ausencia de datos de evaluacion. No se ha publicado ninguna medicion de fidelidad factual ni de tasa de alucinacion.
-- Limitaciones de contexto: se desconoce la longitud de contexto soportada, lo que impide planificar aplicaciones que requieran manejar documentos largos o conversaciones extensas. En modelos de este tamano es habitual que la ventana sea reducida.
-- Limitaciones de idioma: el modelo solo declara suajili. No hay evidencia de que funcione correctamente en castellano, ingles u otras lenguas, y no se ha documentado su comportamiento en variantes dialectales del kiswahili.
-- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y se indique los cambios realizados. No se han declarado restricciones adicionales.
-- Caveats para produccion: el repositorio no tiene descargas ni likes registrados en la informacion disponible, lo que sugiere una validacion comunitaria nula hasta la fecha. Se trata de cuantizaciones estaticas sin variantes ponderadas ni imatrix, por lo que las versiones de 2 y 3 bits pueden degradar notablemente la calidad. Ademas, el modelo base no esta documentado en detalle en este repositorio, de modo que cualquier decision de produccion deberia partir de una evaluacion propia sobre datos en suajili.
-- Fechas: el repositorio figura como creado el 15 de septiembre de 2026, fecha posterior a la de consulta habitual de este tipo de fichas; conviene verificar la vigencia del dato en la pagina de Hugging Face.
+
+- Modelo de 109M parametros: capacidad limitada de razonamiento, conocimiento factual y coherencia en respuestas largas; no apto para tareas complejas.
+- Riesgo alto de alucinacion en preguntas factuales, especialmente fuera del dominio de entrenamiento.
+- Cobertura linguistica restringida al swahili; el rendimiento en otros idiomas no esta garantizado.
+- Longitud de contexto no documentada; puede truncar conversaciones largas.
+- Posibles sesgos derivados de los conjuntos de datos de instrucciones utilizados, no auditados en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datasets de entrenamiento del modelo base.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para produccion.
+- No se documentan medidas de seguridad, filtrado de contenido ni alineacion adicional.
 
 ## Enlaces
-- Repositorio Hugging Face del modelo cuantizado: https://huggingface.co/mradermacher/kw5-109M-instruct-GGUF
+
+- Repositorio GGUF: https://huggingface.co/mradermacher/kw5-109M-instruct-GGUF
 - Modelo base: https://huggingface.co/regnant-io/kw5-109M-instruct
-- Pagina de resumen y descargas del autor: https://hf.tst.eu/model#kw5-109M-instruct-GGUF
-- README de referencia sobre el uso de ficheros GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de perplejidad entre tipos de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Pagina de peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Nota sobre la busqueda web: los resultados obtenidos en la busqueda no guardan relacion con el modelo (correspondian a paginas de acceso a servicios bancarios), por lo que no se han podido incorporar enlaces adicionales como papers, blogs o demos.
+- Dataset de instrucciones: https://huggingface.co/datasets/regnant-io/swahili-instruction-22k
+- Dataset de instrucciones (mezcla): https://huggingface.co/datasets/Benjamin-png/swahili-instruction-mix
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#kw5-109M-instruct-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Amartya Sai Andra · Portfolio",
-      "url": "https://andralabs.org/",
-      "snippet": "Retrieval · AI · 2026 Agastya RAG Inspired by IBM's STAIR pipeline, Agastya RAG uses a single thinking process for fast, high-efficiency gold-leaf retrieval on one 8GB GPU."
-    }
-  ]
+  "sources": []
 }

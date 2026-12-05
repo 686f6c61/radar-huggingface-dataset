@@ -2,105 +2,107 @@
 
 ## Resumen
 
-Turaco-nano-tts-wes es un modelo de síntesis de voz (text-to-speech) de 109,5 millones de parámetros desarrollado por el usuario fotiecodes como parte de la iniciativa Turaco, orientada a modelos de lenguaje y voz para lenguas africanas de bajos recursos. Se trata de un ajuste fino del modelo Pocket TTS de Kyutai, adaptado para generar habla en pidgin inglés de Camerún (código ISO `wes`), una variedad lingüística con escasísima representación en tecnologías del habla comerciales.
+Turaco-nano-tts-wes es un modelo de síntesis de voz (text-to-speech) de tipo ligero desarrollado por el usuario fotiecodes dentro de la iniciativa Turaco, orientada a lenguas africanas de bajos recursos. Convierte texto escrito en Camerún Pidgin English (código ISO `wes`) en audio hablado, partiendo del modelo base kyutai/pocket-tts. Su arquitectura es compacta: 109.502.146 parámetros en total, incluido el códec de voz, con un fichero de pesos de 438.033.312 bytes en FP32.
 
-El modelo se presenta como un piloto de investigación experimental, de un solo hablante y entrenado sobre aproximadamente 59 minutos de audio de Common Voice 27.0. Su interés principal reside en el tamaño: con 109,5 millones de parámetros y un archivo de pesos de 438 MB en FP32 (incluyendo el códec), es unas 14,9 veces más pequeño que la release anterior de la familia (Turaco CSM, 1.632 millones de parámetros), lo que lo sitúa como candidato a inferencia en CPU y, potencialmente, en dispositivos móviles o navegador, aunque estas conversiones aún no se han validado.
+El modelo se presenta como un piloto de investigación de un solo hablante y con un objetivo de despliegue claro: inferencia en CPU y una ruta hacia dispositivos de borde, aplicaciones móviles y síntesis de voz en navegador. Frente a la anterior entrega Turaco CSM (1.632.100.161 parámetros en FP16), Nano reduce el número de parámetros unas 14,9 veces y el tamaño del fichero de pesos aproximadamente 7,5 veces, lo que facilita su ejecución local sin GPU dedicada.
 
-La relevancia actual del modelo es doble: por un lado, explora la viabilidad de adaptar arquitecturas TTS compactas a lenguas de bajos recursos con presupuestos de entrenamiento mínimos (200 pasos de optimizador); por otro, publica de forma transparente la receta, las métricas objetivas y las limitaciones de evaluación, incluyendo la advertencia explícita de que no se han realizado pruebas de escucha con hablantes nativos.
+Es relevante ahora porque demuestra que es viable adaptar un modelo TTS preentrenado a una lengua de bajos recursos con un corpus pequeño (998 clips, unos 59 minutos, un único hablante anónimo) y un coste de entrenamiento reducido (200 pasos de optimizador en una Tesla T4). La licencia CC-BY-4.0 permite uso comercial con atribución, aunque la calidad de pronunciación y acento aún requiere validación por hablantes nativos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pocket TTS (Kyutai), ajuste fino; incluye códec de voz y sampler acústico congelado |
-| Parametros totales | 109.501.826 (códec incluido) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | TTS neuronal basada en kyutai/pocket-tts (tokenizador y sampler acústico preentrenados, sampler congelado) |
+| Parámetros totales | 109.502.146 (incluye códec de voz) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP32; no se documentan cuantizaciones) |
-| Idiomas soportados | Pidgin inglés de Camerún (`wes`) |
+| Tipos de cuantización | FP32 (pesos publicados); conversión Q8 WebAssembly para navegador; GGUF disponible en el repo |
+| Idiomas soportados | Camerún Pidgin English (`wes`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (438.033.312 bytes, FP32, códec incluido); voz piloto en `voice.safetensors` |
+| Formato de pesos | safetensors (modelo y `voice.safetensors`), GGUF |
+| Tamaño del fichero de pesos | 438.033.312 bytes (FP32, incluye códec) |
+| Muestreo de audio | mono, 24 kHz |
+| Modelo base | kyutai/pocket-tts (revisión `a4a6054db281f0f34f3d44d626a972a44560dc83`) |
+| Librería | pocket-tts |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Kyutai Pocket TTS, una arquitectura compacta de generación de habla que combina un tokenizador preentrenado con un sampler acústico. En este ajuste se conservan tanto el tokenizador como el sampler preentrenado, y los pesos del sampler permanecen congelados; el ajuste se aplica sobre el resto del modelo. El checkpoint publicado corresponde a `checkpoint_00000200.pt`, derivado de la revisión upstream `a4a6054db281f0f34f3d44d626a972a44560dc83`.
+El modelo parte de kyutai/pocket-tts y conserva su tokenizador y su sampler acústico preentrenados, con los pesos del sampler congelados durante la adaptación. La adaptación se realiza directamente sobre un estudiante ya publicado, como alternativa experimental a la adaptación del profesor upstream seguida de destilación por profundidad. El entrenamiento emplea AdamW con tasa de aprendizaje 1e-5, batch de 1 con acumulación de 8, precisión FP32 en una Tesla T4 y decaimiento EMA de 0,95. El checkpoint publicado corresponde a `checkpoint_00000200.pt` tras 200 pasos de optimizador.
 
-El entrenamiento se realizó sobre Common Voice Scripted Speech 27.0 — Cameroon Pidgin: 998 clips seleccionados (unos 59 minutos de audio) de un único hablante anónimo, con audio mono a 24 kHz. Los splits agrupados por transcripción quedaron en 897 clips de entrenamiento, 50 de validación y 51 de test. Se usó AdamW con learning rate 1e-5, batch size 1 con acumulación de 8, FP32 sobre una Tesla T4 y EMA con decay 0,95, durante 200 pasos de optimizador. El alineamiento forzado se hizo con un modelo CTC de inglés como aproximación al pidgin, lo que el autor advierte que puede introducir errores de frontera. La adaptación directa del estudiante publicado se plantea como alternativa experimental al pipeline habitual de adaptación del profesor seguido de destilación por profundidad.
+Los datos provienen de Common Voice Scripted Speech 27.0 — Camerún Pidgin (Mozilla Data Collective): 998 clips seleccionados, aproximadamente 59 minutos de audio mono a 24 kHz, de un único hablante anónimo. Los splits agrupan por transcripción: 897 de entrenamiento, 50 de validación y 51 de test. La alineación forzada CTC en inglés se usa como aproximación para el Pidgin, lo que puede introducir errores de frontera. Se mantiene la ortografía original del Pidgin. El corpus fuente declara CC0.
+
+Los resultados medidos son objetivos con semilla fija y teacher forcing, no puntuaciones de calidad perceptual. La función de pérdida de validación pasó de 0,527815 (baseline) a 0,341064 (final), una reducción relativa del 35,38 %. Por componentes: `flow_loss` de 0,439705 a 0,330442 y `eos_loss` de 0,881103 a 0,106222.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en pidgin inglés de Camerún, con un hablante piloto precomputado incluido en el repositorio.
-- Inferencia en CPU verificada en Python mediante la librería `pocket-tts`.
-- Carga del modelo vía identificador de Hugging Face (`hf://fotiecodes/turaco-nano-tts-wes/wes.yaml`) y del estado de voz desde `voice.safetensors`.
-- Recomputación del estado de voz a partir de un audio de referencia, ya que el estado incluido se calculó con estos pesos exactos y debe regenerarse si cambian.
-- Generación de muestras pareadas base/ajustado con el mismo texto, voz de referencia, temperatura y semillas para comparación objetiva.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente un modelo TTS.
+- Síntesis de voz a partir de texto en Camerún Pidgin English (`wes`), con un timbre de voz piloto precalculado (`voice.safetensors`).
+- Inferencia en CPU verificada en Python, pensada para entornos sin GPU.
+- Conversión a Q8 WebAssembly para ejecución en navegador.
+- Empaquetado con tokenizador, configuración del modelo, receta de entrenamiento y resultados medidos en el repositorio.
+- Voz piloto precomputada a partir de una grabación CC0 de entrenamiento, de modo que el usuario puede probar el modelo sin disponer del corpus original.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente TTS.
 
 ## Casos de uso
 
-- **Accesibilidad y lectura en voz alta para hablantes de pidgin camerunés**: el modelo permite convertir texto en habla inteligible en una variedad que los sistemas TTS comerciales no cubren, con un peso de 438 MB que puede ejecutarse en CPU sin GPU dedicada.
-- **Prototipado de asistentes de voz locales**: al verificar inferencia en CPU con la librería `pocket-tts`, sirve para construir demos de asistentes conversacionales en entornos sin acelerador hardware, aceptando la latencia variable según dispositivo.
-- **Investigación en TTS para lenguas de bajos recursos**: la receta completa (200 pasos, AdamW, LR 1e-5, EMA 0,95) y las métricas objetivas publicadas permiten replicar y comparar estrategias de ajuste fino con presupuestos mínimos sobre otras variedades lingüísticas.
-- **Generación de material audio para aplicaciones educativas o comunitarias**: con la licencia CC-BY-4.0, se pueden producir locuciones en pidgin para contenidos formativos o informativos, citando la autoría y manteniendo la atribución exigida.
-- **Evaluación comparativa de arquitecturas TTS compactas**: el par base/ajustado con muestras pareadas en `samples/baseline/` y `samples/finetuned/` facilita estudios de degradación o mejora perceptual entre el modelo original y la adaptación.
-- **Base para futuras adaptaciones a otras lenguas africanas**: al ser un ajuste directo sobre un estudiante publicado, el flujo sirve como plantilla para adaptar Pocket TTS a otras variedades con corpus pequeños, sin pasar por el pipeline de destilación completo.
-- **Integración en pipelines de investigación con evaluación controlada**: los archivos `metrics/alignment_counts.json` y `results.json` permiten auditar recuentos, alineamientos y resultados generados de forma reproducible.
+- Lectura de texto en Camerún Pidgin en aplicaciones locales: el modelo convierte frases escritas en Pidgin a audio a 24 kHz, adecuado para interfaces de lectura o avisos en comunidades donde esta lengua es de uso cotidiano.
+- Síntesis de voz en navegador sin servidor: gracias a la conversión Q8 WebAssembly incluida, se puede integrar en una web para generar audio en el cliente, reduciendo la dependencia de infraestructura backend.
+- Asistentes de voz en dispositivos de borde: con 109,5 M de parámetros y pesos FP32 de 438 MB, es viable en hardware con recursos limitados, como placas embebidas o móviles de gama media, previa medición de latencia en el dispositivo.
+- Accesibilidad para lectores de pantalla en Pidgin: permite que personas con discapacidad visual escuchen contenido escrito en esta lengua, con la salvedad de que la calidad de pronunciación está pendiente de validación nativa.
+- Investigación en TTS para lenguas de bajos recursos: sirve como referencia reproducible de adaptación de un modelo preentrenado con un corpus pequeño y una receta documentada (200 pasos, T4, FP32), útil para replicar el proceso en otras lenguas africanas.
+- Generación de material de audio educativo: lectura de frases y vocabulario en Pidgin para recursos didácticos, con la voz piloto incluida y sin necesidad de grabar un hablante para cada contenido.
+- Pruebas de concepto en pipelines de CI: el modelo puede integrarse en scripts de validación que generen audio de referencia y comprueben que la inferencia en CPU funciona tras cambios en los pesos, usando la receta y los ficheros de muestra del repositorio.
 
 ## Benchmarks y rendimiento
+
+No se han publicado resultados de benchmarks estándar (MOS, WER, MMLU u otros) en la información disponible. Los únicos datos medidos son objetivos de entrenamiento y validación:
 
 | Medición | Resultado |
 |---|---:|
 | GPU de entrenamiento | Tesla T4 |
 | Pasos de optimizador | 200 |
-| Clips entrenamiento / validación / test | 897 / 50 / 51 |
-| Objetivo de validación base | 0,527815 |
+| Clips train / validation / test | 897 / 50 / 51 |
+| Objetivo de validación baseline | 0,527815 |
 | Objetivo de validación final | 0,341064 |
 | Reducción relativa del objetivo | 35,38 % |
-| Parámetros (códec incluido) | 109.501.826 |
-| Bytes del archivo de pesos | 438.033.312 |
+| `flow_loss` antes / después | 0,439705 / 0,330442 |
+| `eos_loss` antes / después | 0,881103 / 0,106222 |
+| Parámetros (con códec) | 109.501.826 |
+| Bytes del fichero de pesos | 438.033.312 |
 
-| Objetivo (pesos crudos) | Antes de adaptación | Último checkpoint |
-|---|---:|---:|
-| flow_loss | 0,439705 | 0,330442 |
-| eos_loss | 0,881103 | 0,106222 |
-| loss | 0,527815 | 0,341064 |
-
-Estas cifras son mediciones del objetivo con semilla fija y teacher forcing, no puntuaciones de precisión de pronunciación ni de calidad perceptual. No se presentan resultados de MMLU, HumanEval, GSM8K ni WER de ASR inglés como métrica de precisión en pidgin. No hay benchmarks perceptuales (MOS) ni comparativas publicadas frente a otros modelos TTS en la información disponible.
+El autor advierte explícitamente que estas cifras son mediciones de objetivo con teacher forcing y semilla fija, no puntuaciones de precisión de pronunciación ni de calidad perceptual. No se presenta ningún WER de ASR en inglés como precisión en Pidgin.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 109,5 millones de parámetros en FP32 y 438 MB de pesos, el modelo está diseñado para ejecutarse en CPU, por lo que la VRAM no es el factor limitante.
-- GPU recomendadas: el entrenamiento se realizó en una Tesla T4; no se documentan requisitos de GPU para inferencia más allá de la verificación en CPU.
-- ¿Cabe en GPU consumer? Sí, por tamaño (438 MB de pesos), aunque el objetivo declarado es CPU y edge.
-- Opciones de despliegue: librería `pocket-tts` en Python (verificada); conversión a navegador y móvil pendiente de validación según el autor; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica que la velocidad en CPU varía según el dispositivo y que no se han realizado benchmarks de latencia en móvil ni navegador.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 109,5 M de parámetros en FP32, los pesos ocupan unos 438 MB, por lo que la huella de memoria es reducida y compatible con CPU.
+- GPU recomendadas: el autor verificó inferencia en CPU y entrenó en una Tesla T4; no se documentan requisitos de GPU para producción.
+- Cabe en GPU de consumo: sí, por el tamaño de los pesos; cabe igualmente en CPU y en entornos de borde.
+- Opciones de despliegue: librería `pocket-tts` en Python (ejemplo oficial con `TTSModel.load_model`), conversión Q8 WebAssembly para navegador y pesos en formato GGUF en el repositorio.
+- Latencia y throughput: no disponibles; el autor indica que la velocidad en CPU varía según el dispositivo y que las mediciones de latencia en móvil y la calidad con hablantes nativos están pendientes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Archivo de pesos | Precisión | Licencia | Estado |
+| Modelo | Parámetros | Fichero de pesos | Precisión publicada | Idioma | Licencia |
 |---|---:|---:|---|---|---|
-| **Turaco Nano (este modelo)** | 109.501.826 | 438.033.312 bytes | FP32 | CC-BY-4.0 | Publicado, piloto experimental |
-| Turaco CSM (fotiecodes/turaco-csm-tts-wes-1b) | 1.632.100.161 | 3.297.957.042 bytes | FP16 | no disponible en la información | Publicado previamente |
-| kyutai/pocket-tts (modelo base) | no disponible | no disponible | no disponible | no disponible en la información | Modelo upstream |
+| Turaco Nano (este modelo) | 109.501.826 | 438.033.312 bytes | FP32 | Camerún Pidgin (`wes`) | CC-BY-4.0 |
+| Turaco CSM | 1.632.100.161 | 3.297.957.042 bytes | FP16 | Camerún Pidgin (`wes`) | no disponible en la información |
+| kyutai/pocket-tts | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente a Turaco CSM, Nano tiene aproximadamente 14,9 veces menos parámetros y un archivo de pesos unas 7,5 veces menor, pero el propio autor advierte que un peso menor no implica paridad de latencia, memoria ni calidad de habla. No se dispone de comparativas con otros modelos TTS de pidgin camerunés ni con sistemas comerciales en la información proporcionada.
+Nano tiene aproximadamente 14,9 veces menos parámetros que Turaco CSM y un fichero de pesos unas 7,5 veces menor. El autor advierte que la comparación de tamaño usa los ficheros reales publicados y sus precisiones declaradas, y que un menor tamaño de pesos no demuestra por sí solo paridad de latencia móvil, uso de memoria ni calidad de voz con CSM.
 
 ## Limitaciones y advertencias
 
-- Modelo de un solo hablante entrenado con frases leídas: no se ha demostrado rendimiento con hablantes no vistos, formato largo ni conversación.
-- No se han realizado evaluaciones de escucha con hablantes nativos; la pronunciación, el acento y la entonación requieren validación perceptual.
-- Las métricas publicadas son objetivos con teacher forcing y semilla fija, no precisión de pronunciación ni MOS; el éxito de exportación no implica calidad.
-- El alineamiento CTC se realizó con un modelo de inglés como aproximación al pidgin, lo que puede introducir errores de frontera en los datos de entrenamiento.
-- La validación usa recortes aleatorios de prefijo y el registro de validación emplea pesos crudos mientras la exportación usa EMA, lo que puede generar discrepancias entre métricas y comportamiento desplegado.
-- El estado de voz incluido se calculó con estos pesos exactos; si se modifican los pesos, debe recomputarse.
-- Riesgo de alucinación o artefactos acústicos no cuantificado; no se documentan sesgos específicos más allá de la limitación a un único hablante anónimo.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero el carácter experimental y la falta de validación perceptual desaconsejan su uso en producción sin evaluación adicional.
-- El corpus fuente declara CC0, pero el modelo derivado queda bajo CC-BY-4.0; conviene revisar las condiciones de atribución en despliegues.
-- No hay soporte documentado de cuantización, despliegue en navegador o móvil, ni benchmarks de latencia en esos entornos.
+- Es un piloto de investigación de un solo hablante con frases leídas; no demuestra rendimiento con hablantes no vistos, formato largo ni conversación.
+- La calidad de pronunciación, acento y entonación no está validada por hablantes nativos; las pérdidas de validación no equivalen a precisión de pronunciación ni a MOS.
+- La alineación forzada CTC en inglés se usa como aproximación para el Pidgin y puede introducir errores de frontera en el entrenamiento.
+- La validación usa recortes aleatorios de prefijo y la exportación emplea EMA mientras que la validación registrada usa pesos en crudo, lo que puede generar discrepancias entre métricas y comportamiento real.
+- El estado de voz piloto (`voice.safetensors`) se calculó con estos pesos exactos; debe recalcularse si se modifican los pesos del modelo.
+- El despliegue en navegador o móvil requiere una conversión compatible, cuantización si procede y comprobaciones medidas de calidad y tiempo de ejecución; el éxito de la exportación no implica una conclusión de calidad.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero conviene revisar las condiciones del modelo base kyutai/pocket-tts y del corpus fuente antes de producción.
+- Riesgo de alucinación acústica o pronunciación incorrecta en palabras fuera del vocabulario del corpus de entrenamiento; no se documentan sesgos específicos más allá de la limitación a un único hablante y a una variedad concreta de Pidgin.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fotiecodes/turaco-nano-tts-wes
-- Modelo base (Kyutai Pocket TTS): https://huggingface.co/kyutai/pocket-tts
-- Release anterior de la familia (Turaco CSM): https://huggingface.co/fotiecodes/turaco-csm-tts-wes-1b
+- Modelo base kyutai/pocket-tts: https://huggingface.co/kyutai/pocket-tts
+- Turaco CSM (entrega anterior): https://huggingface.co/turaco-research/turaco-csm-tts-wes-1b
 - Dataset Common Voice Scripted Speech 27.0 — Cameroon Pidgin: https://mozilladatacollective.com/datasets/cmu61lm5800kco107ohj0e507

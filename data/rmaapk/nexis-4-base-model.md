@@ -2,48 +2,51 @@
 
 ## Resumen
 
-NEXIS-4-Base-Model es un modelo publicado en Hugging Face por el usuario rmaapk (identificado en su perfil como Muhammad Ali) bajo licencia MIT. Se trata de un modelo base, es decir, sin ajuste fino posterior publicado ni instrucciones de uso documentadas, con fecha de creacion y ultima actualizacion del 7 de noviembre de 2026. En el momento de redactar esta ficha no registra descargas ni likes, lo que indica una distribucion practicamente nula y una validacion comunitaria inexistente.
+NEXIS-4-Base-Model es un repositorio publicado por el usuario rmaapk que, pese a su nombre, no contiene un modelo de lenguaje entrenado desde cero, sino un conjunto de materiales del proyecto musical NEXIS-4 junto con una copia cuantizada del modelo Qwen2.5-0.5B-Instruct en formato GGUF (concretamente la variante Q2_K). El componente de texto se utiliza para planificación de letras, secciones de canción y composición, y es exclusivamente textual: no genera audio cantado.
 
-La informacion disponible es extremadamente limitada: la model card unicamente contiene la declaracion de licencia MIT, sin descripcion de arquitectura, tamano, datos de entrenamiento, tokenizador ni capacidades. El repositorio no declara pipeline, idiomas soportados ni formato de pesos. Por tanto, no es posible confirmar si se trata de un transformer denso, un modelo de mezcla de expertos o cualquier otra arquitectura, ni su numero de parametros o longitud de contexto.
+El repositorio declara 630.167.424 parámetros en safetensors, cifra que no coincide con los aproximadamente 494 millones de parámetros del Qwen2.5-0.5B, por lo que probablemente corresponda a algún artefacto auxiliar o a los pesos empaquetados del proyecto. El tamaño total del repositorio es de 57,8 GB, muy superior al de un modelo de 0,5B, lo que sugiere que la mayor parte del espacio la ocupan datos del corpus vectorial y materiales del proyecto (voicebanks, planificación, etc.).
 
-Su relevancia actual es marginal desde el punto de vista tecnico, ya que no hay evidencia publica de benchmarks, demos ni adopcion. La ficha se limita a documentar lo verificable y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado, advirtiendo de que cualquier evaluacion de produccion requeriria una inspeccion directa de los pesos y del tokenizador del repositorio.
+La relevancia de este repositorio es limitada para la comunidad de IA: no aporta un modelo nuevo ni innovaciones arquitectónicas, sino un caso de empaquetado de un modelo pequeño existente dentro de un proyecto creativo. Su interés práctico reside en el uso de un LLM compacto para tareas de planificación creativa y en la política de datos sintéticos para la construcción de voicebanks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) |
+| Parametros totales | 630.167.424 (safetensors declarados); el modelo base Qwen2.5-0.5B tiene ~494M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (Qwen2.5-0.5B-Instruct soporta 32.768 tokens en su version original) |
+| Tipos de cuantizacion | Q2_K (GGUF); no se documentan otras variantes |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Licencia | BSL 1.1 para materiales originales de RMAA; Apache-2.0 para el GGUF de Qwen |
+| Formato de pesos | GGUF (qwen2.5-0.5b-instruct-q2_k.gguf); safetensors declarados en el repo |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida con componentes de espacio de estados o cualquier otra variante. Tampoco se indica el numero de parametros, la dimension de las capas, el numero de cabezas de atencion ni la longitud de contexto nativa.
+El componente de lenguaje es una copia cuantizada a Q2_K del modelo Qwen2.5-0.5B-Instruct, un transformer decoder-only de aproximadamente 494 millones de parámetros entrenado por Alibaba Qwen. No se ha realizado ningún entrenamiento adicional documentado sobre este modelo: el repositorio lo distribuye tal cual, únicamente en formato GGUF cuantizado a 2 bits. La model card no describe datasets de entrenamiento, procesos de RLHF/DPO ni innovaciones técnicas propias.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato verificable es la licencia MIT declarada en el campo `license` del README y en los tags del repositorio. Cualquier afirmacion adicional sobre el proceso de entrenamiento seria especulativa y no debe asumirse.
+El resto del repositorio corresponde a materiales del proyecto NEXIS-4: un corpus vectorial almacenado en `vector/parquet`, políticas de voicebank y planificación de estructura de canciones. La política de voicebank establece que las cuatro identidades de cantante (SOLA, VEXA, LUMEN, KAIYA) deben construirse exclusivamente con datos sintéticos, sin grabaciones humanas ni presets de terceros. La estructura objetivo de canción es Intro → Verse 1 → Chorus 1 → Rap Verse → Chorus 2 → Verse 3 → Chorus 3 → Bridge → Outro, con guitarra excluida del arreglo por defecto.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte declarado de tool calling o function calling.
-- No consta soporte declarado de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues ni sobre el tokenizador empleado.
-- No consta la existencia de modos especiales como thinking mode, vision o audio.
-- Al tratarse de un modelo etiquetado como "Base", es previsible que no incluya ajuste de instrucciones, pero esto no esta confirmado por el autor.
+- Generación de texto para planificación de letras y secciones de canción.
+- Planificación de composición musical (estructura, secciones, orden).
+- Razonamiento básico y generación de texto conversacional heredados de Qwen2.5-0.5B-Instruct.
+- Soporte de tool calling y function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generación de audio cantado: no soportada explícitamente; el modelo es solo texto.
 
 ## Casos de uso
 
-- Evaluacion interna de pesos: descargar el repositorio y ejecutar una inspeccion de los archivos para determinar arquitectura, parametros y tokenizador antes de considerar cualquier uso.
-- Experimentacion academica con modelos base: si se confirma que es un modelo base preentrenado, podria servir como punto de partida para ajuste fino supervisado en tareas concretas, siempre tras validar su calidad con un corpus de evaluacion propio.
-- Pruebas de infraestructura de despliegue: util para validar pipelines de carga de pesos, tokenizacion y servido en herramientas como vLLM o TGI una vez identificado el formato real de los archivos.
-- Comparacion de tokenizadores: si el repositorio incluye tokenizador, podria emplearse para estudiar diferencias de segmentacion frente a modelos conocidos, aunque no hay garantia de que este incluido.
-- Docencia sobre ciclo de vida de modelos open source: como ejemplo de publicacion minima en Hugging Face, sirve para ilustrar que una licencia permisiva no equivale a documentacion suficiente para produccion.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, analisis documental ni ninguna aplicacion critica, dada la ausencia total de datos de rendimiento, idiomas y contexto.
+- Planificación de letras de canciones: el modelo puede generar borradores de letras organizados por secciones (verso, estribillo, puente) siguiendo la estructura objetivo del proyecto, gracias a su naturaleza textual y a su tamaño reducido que permite iteración rápida.
+- Composición de estructura musical: útil para generar esquemas de secciones y transiciones entre partes de una canción, integrándose en un pipeline creativo donde un humano revisa y ajusta.
+- Generación de contenido para proyectos creativos pequeños: al ser un modelo de 0,5B cuantizado a Q2_K, puede ejecutarse en hardware muy modesto, lo que lo hace adecuado para prototipado local sin GPU dedicada.
+- Asistencia en la documentación del proyecto: el modelo puede redactar descripciones de secciones, notas de producción o metadatos para el corpus vectorial.
+- Clasificación y etiquetado de fragmentos del corpus: con su ventana de contexto (heredada de Qwen2.5) puede procesar fragmentos de texto y asignarles etiquetas de sección o temática.
+- Experimentación educativa con cuantización extrema: sirve como ejemplo práctico de cómo un modelo de 0,5B se comporta en Q2_K, útil para estudiar la degradación de calidad en cuantizaciones agresivas.
+- Prototipado de pipelines de generación musical asistida por texto: el modelo actúa como planificador textual dentro de un sistema mayor que incluye renderizado de voz y síntesis.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible por la misma razon.
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI hasta inspeccionar los archivos del repositorio y verificar si los pesos estan en safetensors, GGUF u otro formato.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el GGUF Q2_K de un modelo de 0,5B ocupa aproximadamente 0,3-0,4 GB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe en GPU consumer: sí, en prácticamente todas, incluidas GTX 1050 o iGPU con suficiente memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversión.
+- Latencia y throughput estimados: no disponibles; para un modelo de este tamaño en Q2_K se espera decodificación de decenas a cientos de tokens por segundo en CPU moderna, aunque no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen parametros, contexto y rendimiento del modelo. A modo de referencia estructural, se incluyen modelos base de proposito general con documentacion publica, sin que ello implique equivalencia tecnica:
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| NEXIS-4-Base-Model (Qwen2.5-0.5B Q2_K) | ~494M (630M declarados) | no disponible | BSL 1.1 + Apache-2.0 | GGUF | Hugging Face |
+| Qwen2.5-0.5B-Instruct | ~494M | 32.768 tokens | Apache-2.0 | safetensors, GGUF | Hugging Face, Ollama |
+| SmolLM2-360M-Instruct | ~360M | 8.192 tokens | Apache-2.0 | safetensors, GGUF | Hugging Face |
+| Llama-3.2-1B-Instruct | ~1.2B | 128.000 tokens | Llama 3.2 Community | safetensors, GGUF | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion publica |
-|---|---|---|---|---|
-| NEXIS-4-Base-Model | no disponible | no disponible | MIT | solo licencia |
-| Llama 3.1 8B Base | 8B | 128k | Llama 3.1 Community License | model card completa y benchmarks |
-| Mistral 7B Base | 7,3B | 32k | Apache 2.0 | model card completa y benchmarks |
-| Qwen2.5 7B Base | 7,6B | 131k | Apache 2.0 (mayoria de variantes) | model card completa y benchmarks |
-
-La comparacion con estos modelos solo es valida en terminos de disponibilidad de informacion: los tres alternativos publican arquitectura, datos de entrenamiento y evaluaciones, mientras que NEXIS-4-Base-Model no ofrece ninguno de esos elementos.
+La comparativa se limita a modelos de tamaño similar; no se dispone de datos de rendimiento comparativo para NEXIS-4-Base-Model porque no publica benchmarks.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay arquitectura, parametros, contexto ni tokenizador documentados, lo que impide planificar recursos de inferencia.
-- Riesgo elevado de alucinacion y comportamiento impredecible: sin datos de entrenamiento ni evaluaciones, no se puede acotar la calidad de las respuestas.
-- Idiomas desconocidos: no se declara cobertura linguistica, por lo que el rendimiento en castellano es indeterminado.
-- Sesgos desconocidos: al no documentarse la composicion del corpus, no es posible evaluar sesgos de genero, etnicos o culturales.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con aviso de copyright, pero la licencia no garantiza calidad tecnica ni ausencia de material problematico en los pesos.
-- Sin validacion comunitaria: cero descargas y cero likes implican ausencia de revision por terceros, lo que aumenta el riesgo de artefactos, pesos corruptos o contenido no deseado.
-- No apto para produccion sin auditoria previa de pesos, tokenizador y comportamiento en un conjunto de pruebas propio.
+- El repositorio no contiene un modelo entrenado por el autor: es una copia cuantizada de Qwen2.5-0.5B-Instruct, por lo que hereda todas sus limitaciones y sesgos.
+- La cuantización Q2_K es extremadamente agresiva y degrada notablemente la calidad de generación frente a Q4_K_M o Q8_0; no se recomienda para producción.
+- Riesgo elevado de alucinación y de incoherencias en textos largos debido al tamaño reducido del modelo y a la cuantización a 2 bits.
+- La licencia BSL 1.1 cubre solo los materiales originales de RMAA; el GGUF de Qwen queda bajo Apache-2.0, lo que genera una mezcla de licencias que requiere revisión legal antes de uso comercial.
+- No se documentan idiomas soportados ni evaluación multilingüe.
+- El modelo es solo texto: no genera audio cantado ni voz, pese a la temática del proyecto.
+- El tamaño del repositorio (57,8 GB) es desproporcionado para el modelo; la mayor parte corresponde a datos auxiliares que pueden no ser necesarios para usar el componente de texto.
+- No hay información sobre el pipeline de inferencia ni sobre el proceso de construcción del corpus vectorial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rmaapk/NEXIS-4-Base-Model
-- Perfil del autor en Hugging Face: https://huggingface.co/rmaapk
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados al modelo en la busqueda web disponible.
+- Repositorio en Hugging Face: https://huggingface.co/rmaapk/NEXIS-4-Base-Model
+- Corpus vectorial: https://huggingface.co/rmaapk/nexis4/tree/main/vector/parquet
+- DOI oficial del corpus: https://doi.org/10.57967/hf/11502
+- DOI del modelo: https://doi.org/10.57967/hf/11621
+- Modelo base Qwen2.5-0.5B-Instruct-GGUF: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF

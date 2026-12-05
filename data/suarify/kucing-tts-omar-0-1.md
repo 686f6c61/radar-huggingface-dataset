@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Kucing TTS — Omar es un modelo de síntesis de voz (text-to-speech) en malayo que reproduce una voz masculina clonada a partir de la voz de referencia Otis de Kitten TTS 2. Lo desarrolla Suarify como modelo independiente y no está afiliado ni respaldado por los autores de Kitten TTS. El único elemento tomado de Kitten TTS es un audio de referencia sintetizado a partir de su vector de voz pico-en Otis (licencia Apache 2.0); no se incluyen pesos, código ni vectores de voz de Kitten.
+Kucing TTS — Omar es un modelo de síntesis de voz (text-to-speech) en malayo que reproduce una voz masculina clonada a partir de la voz Otis de Kitten TTS 2. Lo desarrolla Suarify como modelo independiente y no está afiliado ni respaldado por los autores de Kitten TTS. El único material tomado de Kitten TTS es un audio de referencia sintetizado a partir de su vector de voz pico-en Otis (licencia Apache-2.0); no se incluyen pesos, código ni vectores de voz de Kitten.
 
-El modelo se distribuye en formato ONNX (con una variante cuantizada) y se consume mediante la librería `kucing`, lo que facilita su integración en aplicaciones Python sin depender de frameworks de deep learning completos. Su ámbito lingüístico es exclusivamente el malayo (`ms`), y su licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+El modelo se distribuye en formato ONNX cuantizado y se consume mediante la librería `kucing`, con una API mínima de una sola llamada que devuelve audio a partir de texto. Está orientado a un único idioma (malayo, código `ms`) y a una única voz (Omar), por lo que su alcance es deliberadamente estrecho: no es un modelo multilingüe ni multi-hablante.
 
-La relevancia de este modelo reside en su nicho: TTS en malayo con una voz concreta y un formato ligero y portable. No obstante, la información pública disponible es muy escasa (sin pipeline declarado, sin métricas, sin detalles de arquitectura ni de entrenamiento), por lo que debe evaluarse con cautela antes de usarlo en producción.
+Su relevancia es acotada pero concreta: cubre la síntesis de voz en malayo, un idioma con poca cobertura en el ecosistema TTS abierto, con licencia Apache-2.0 y un formato de despliegue ligero. El repositorio ocupa 0.0 GB según Hugging Face, lo que sugiere un artefacto de tamaño reducido, aunque el dato exacto de parámetros no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (etiquetado como `style_text_to_speech_2` en Hugging Face) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | cuantizada (archivo `onnx/model_quantized.onnx`); no se detallan los esquemas exactos |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | ONNX cuantizado (`onnx/model_quantized.onnx`) |
 | Idiomas soportados | malayo (`ms`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (incluye variante cuantizada) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (variante cuantizada) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo (no se especifica si es un transformer, un modelo difusor, un VITS o una arquitectura híbrida). La model card únicamente indica que se trata de un clon de voz masculina en malayo orientado a la voz Otis de Kitten TTS 2, y que el único material derivado de Kitten TTS es un audio de referencia sintetizado a partir de su vector de voz pico-en Otis.
+No se dispone de detalles sobre la arquitectura interna del modelo más allá de la etiqueta `style_text_to_speech_2` que aparece en Hugging Face, que sugiere una arquitectura de TTS con control de estilo. Tampoco se documentan el número de parámetros, la composición del dataset de entrenamiento, el volumen de datos ni si hubo etapas de ajuste fino con preferencias humanas.
 
-Tampoco se detallan los datos de entrenamiento (número de horas de audio, composición del corpus, hablantes, técnicas de alineación o fine-tuning), ni si se emplearon métodos de optimización como RLHF o DPO, que en TTS no son habituales. El repositorio figura con un tamaño de 0.0 GB, lo que sugiere que los pesos podrían no estar efectivamente alojados o que el contenido es mínimo; conviene verificarlo antes de la descarga.
+Lo que sí se explicita es el proceso de construcción de la voz: Omar es una clonación de voz masculina en malayo orientada hacia la voz Otis de Kitten TTS 2, usando como referencia un audio sintetizado a partir del vector de voz pico-en Otis. La model card insiste en que no se han incluido pesos, código ni vectores de voz de Kitten TTS, lo que acota las implicaciones de licencia derivadas de esa referencia.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en malayo.
-- Voz masculina clonada con timbre orientado a la referencia Otis de Kitten TTS 2.
-- Inferencia mediante ONNX, con variante cuantizada para reducir requisitos de cómputo y memoria.
-- Integración vía la librería Python `kucing` con una API mínima (`Kucing(...)` y llamada directa sobre texto).
+- Síntesis de voz a partir de texto en malayo, con una voz masculina concreta (Omar).
+- Control de estilo implícito en la familia `style_text_to_speech_2` (no se detallan los parámetros de estilo disponibles).
+- Ejecución en ONNX cuantizado, apta para inferencia en CPU y entornos sin GPU dedicada.
+- Integración mediante la librería `kucing` con una API de una sola función.
 - Demo en navegador disponible en un Space de Hugging Face.
-- No se documentan capacidades de clonación zero-shot con audio de usuario, control de emoción, cambios de velocidad, tool calling ni razonamiento multi-paso (no aplicables a un modelo TTS).
+- No se documentan capacidades de clonación de voz arbitraria, multihablante, multilingüe, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Lectura de contenidos en malayo: convertir artículos, noticias o documentación a audio para consumo pasivo o accesibilidad, aprovechando que el modelo está especializado en ese idioma.
-- Asistentes de voz para aplicaciones locales: integrar la síntesis en apps de escritorio o móvil mediante ONNX, sin necesidad de un servidor de inferencia pesado.
-- Audiolibros y pódcasts automatizados: generar narraciones con una voz masculina consistente para contenido en malayo, siempre que la calidad del clon resulte aceptable en pruebas previas.
-- Sistemas de anuncios y avisos: mensajes pregrabados dinámicamente (transporte, comercio, telefonía) donde el coste de grabar cada frase es alto.
-- Prototipado de interfaces conversacionales: validar flujos de voz en malayo antes de invertir en una voz comercial o en un modelo mayor.
-- Accesibilidad y lectura de pantalla: síntesis para usuarios con discapacidad visual que consuman contenido en malayo, con despliegue local por privacidad.
-- Pruebas A/B de voces: comparar esta voz clonada con otras alternativas en un mismo pipeline TTS para decidir la voz final de un producto.
+- Lectura de contenido en malayo: convertir artículos, avisos o documentación a audio con una voz masculina consistente, aprovechando el formato ONNX cuantizado para desplegar en servidores modestos.
+- Asistentes de voz para aplicaciones locales: integrar la síntesis en apps de escritorio o móviles que necesiten respuestas habladas en malayo sin depender de servicios en la nube.
+- Accesibilidad: generar versiones en audio de interfaces y textos para usuarios con discapacidad visual en entornos de habla malaya.
+- Pruebas de concepto de TTS en malayo: usar el modelo como base para evaluar la calidad de síntesis antes de invertir en un sistema propietario, con la ventaja de la licencia Apache-2.0.
+- Generación de avisos pregrabados: producir mensajes de voz para sistemas de megafonía, atención telefónica básica o notificaciones internas donde la variedad de voces no es crítica.
+- Investigación en clonación de voz: servir como ejemplo reproducible de clonación de una voz de referencia con licencia permisiva, útil para estudiar metodologías de TTS con control de estilo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta una evaluación con Whisper large-v3 sobre 40 frases reservadas:
+
+| Metrica | Omar | Objetivo (teacher) |
+|---|---|---|
+| CER medio | 16.78% | 12.01% |
+| CER mediana | 12.60% | 4.13% |
+
+El autor advierte que ASR transcribe con menos fiabilidad tonos masculinos graves y recomienda la escucha humana como criterio principal de calidad. No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al tratarse de un modelo ONNX con variante cuantizada, es probable que quepa en CPU, pero no hay cifras publicadas.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; no hay datos sobre si cabe en RTX 4090, RTX 3060 u otras.
-- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio) y la librería `kucing`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a TTS).
+- VRAM estimada: no disponible con precisión; al tratarse de un artefacto ONNX cuantizado y un repositorio de 0.0 GB, se espera un consumo muy bajo, apto para CPU.
+- GPU recomendadas: no se especifican; por el tamaño del artefacto, no requiere GPU dedicada.
+- GPU de consumo: previsiblemente cabe en cualquier GPU de consumo e incluso en inferencia solo CPU, aunque no hay cifras oficiales.
+- Opciones de despliegue: ONNX Runtime a través de la librería `kucing`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Idioma | Voces | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kucing TTS — Omar | TTS (clon de voz) | Malayo | ONNX | Apache 2.0 | Hugging Face (Suarify) |
-| Kitten TTS 2 (Otis, pico-en) | TTS | Inglés | no disponible | Apache 2.0 | Referenciado por el autor |
-| Alternativas TTS multilingües (p. ej. Coqui XTTS, Piper) | TTS | Multilingüe / varios | ONNX, otros | Varía (MPL, MIT, etc.) | no verificado en esta ficha |
+| Kucing TTS — Omar | Malayo (`ms`) | 1 (Omar) | ONNX cuantizado | Apache-2.0 | Voz clonada hacia Otis de Kitten TTS 2 |
+| Kitten TTS 2 (pico-en Otis) | Inglés | 1 (Otis) | no disponible en esta ficha | Apache-2.0 | Fuente del vector de voz de referencia |
+| Alternativas TTS multilingües abiertas | Múltiples | Múltiples | variable | variable | No se dispone de datos concretos en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparación se limita a aspectos de formato, licencia e idioma.
+La comparación con alternativas de la misma categoría (TTS abierto en malayo) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: sin arquitectura, parámetros, datos de entrenamiento ni métricas, lo que impide evaluar su calidad de forma objetiva.
-- El repositorio figura con 0.0 GB y 0 descargas; verificar que los pesos estén realmente disponibles antes de integrarlo.
-- Ámbito lingüístico limitado al malayo; no se garantiza un comportamiento correcto con texto en otros idiomas o con mezcla de lenguas.
-- Riesgo de artefactos y pronunciación incorrecta en palabras poco frecuentes, siglas o nombres propios, habitual en modelos TTS pequeños.
-- Posible similitud con la voz de referencia Otis: aunque el autor declara no incluir pesos ni vectores de Kitten, la voz clonada puede parecerse a la original; conviene revisar implicaciones de derechos de imagen y voz.
-- No se documentan sesgos de género, acento o registro; la voz es masculina y podría no representar la diversidad lingüística del malayo (variantes de Malasia, Indonesia, Brunéi).
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; no hay compromiso de mantenimiento.
-- Ausencia de pipeline declarado en Hugging Face: las herramientas automáticas de la plataforma no podrán cargarlo directamente como tarea `text-to-speech` estándar.
+- Una sola voz y un solo idioma: no admite cambio de hablante ni síntesis en otras lenguas.
+- Calidad medida por CER claramente por debajo del objetivo teacher (16.78% frente a 12.01% de media), lo que indica margen de mejora en inteligibilidad.
+- La evaluación con ASR puede penalizar tonos masculinos graves; conviene validar con escucha humana antes de producción.
+- Riesgo de alucinación acústica: como todo modelo generativo de audio, puede producir pronunciaciones incorrectas o artefactos en textos atípicos, nombres propios o préstamos léxicos.
+- Posicionamiento independiente: no es un producto oficial de Kitten TTS y no cuenta con su respaldo; la referencia a Otis es solo un audio sintetizado.
+- Licencia Apache-2.0 permite uso comercial, pero el usuario debe verificar que la voz clonada no vulnere derechos de terceros en su jurisdicción.
+- Sin datos publicados sobre sesgos demográficos, robustez ante ruido en la entrada o comportamiento con textos largos.
+- No se documentan límites de longitud de texto de entrada ni estrategias de chunking.
 
 ## Enlaces
 

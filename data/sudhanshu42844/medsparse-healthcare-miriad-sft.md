@@ -2,50 +2,53 @@
 
 ## Resumen
 
-MedSparse Healthcare — MIRIAD Full-Parameter SFT es un modelo de lenguaje de 38.779.008 parámetros con arquitectura de mezcla de expertos dispersa (sparse MoE), inspirada en Mixtral pero desarrollada desde cero por el autor sudhanshu42844. No se trata de pesos oficiales de Mistral ni Mixtral, y tampoco es un checkpoint compatible con `AutoModelForCausalLM` de Transformers, lo que condiciona su integración en ecosistemas estándar. El modelo se ha entrenado específicamente para responder preguntas médicas de carácter educativo.
+MedSparse Healthcare — MIRIAD Full-Parameter SFT es un modelo de lenguaje de tipo Mixture-of-Experts disperso (sparse MoE) de 38.779.008 parámetros, desarrollado por el usuario sudhanshu42844 como parte del proyecto AI Lab — MedSparse Healthcare. No se trata de un checkpoint oficial de Mistral o Mixtral, sino de una arquitectura propia inspirada en Mixtral, entrenada desde cero sobre texto de dominio sanitario y posteriormente ajustada con supervisión completa (full-parameter SFT) sobre el conjunto de datos médico MIRIAD 5.8M.
 
-El modelo es el resultado de un linaje de tres etapas: preentrenamiento desde inicialización aleatoria sobre texto de dominio sanitario, un ajuste supervisado (SFT) médico sobre FreedomIntelligence/medical-o1-reasoning-SFT, y un ajuste fino final de todos los parámetros sobre el conjunto MIRIAD 5.8M (5.821.948 pares pregunta-respuesta). Esta última etapa se ejecutó en una única GPU de consumo, con precisión FP32 y 1.507.000 pasos de optimizador.
+El modelo se presenta como un ejercicio de investigación: demuestra que es posible preentrenar y ajustar un MoE disperso completo en una única GPU de consumo. Su linaje incluye un preentrenamiento desde inicialización aleatoria, un primer SFT médico sobre FreedomIntelligence/medical-o1-reasoning-SFT y este segundo SFT completo sobre MIRIAD, donde se actualizan todos los pesos con un optimizador AdamW nuevo.
 
-Su relevancia es fundamentalmente metodológica y de investigación: demuestra un pipeline completo de entrenamiento MoE desde cero en hardware asequible, pero el propio autor lo restringe a uso de investigación y advierte que su corrección médica y seguridad no están establecidas. Con 4 capas, tamaño oculto de 384 y ventana de 2.048 posiciones configuradas (entrenado a 192 tokens), es un modelo de escala muy reducida cuyas salidas tienden a ser breves y con errores factuales frecuentes.
+Es relevante ahora por su carácter didáctico y reproducible, no por su calidad clínica: el propio autor lo etiqueta como "research only" y advierte que su corrección y seguridad médicas no están establecidas. Con 4 capas, tamaño oculto de 384 y ventana de 2.048 posiciones configuradas (entrenado a 192 tokens), es un modelo de juguete para estudiar arquitecturas MoE y pipelines de ajuste supervisado, no para producción sanitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con mezcla de expertos dispersa (sparse MoE), inspirada en Mixtral; atención con grouped-query attention (6 cabezas de query, 2 de KV) |
+| Arquitectura | Transformer Mixture-of-Experts disperso (inspirado en Mixtral), no oficial de Mistral/Mixtral |
 | Parametros totales | 38.779.008 |
-| Parametros activos | no disponible (4 expertos por bloque, enrutamiento top-2) |
-| Longitud de contexto | 2.048 posiciones configuradas; entrenado a 192 tokens (entradas más largas no probadas) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, entrenamiento en FP32; no se documentan cuantizaciones publicadas) |
+| Parametros activos | 4 expertos por bloque con enrutamiento top-2 (no se especifica el recuento exacto de parámetros activos) |
+| Longitud de contexto | 2.048 posiciones configuradas; entrenado a 192 tokens, entradas más largas no probadas |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, entrenamiento en FP32) |
 | Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 (pesos y código del repositorio) |
-| Formato de pesos | safetensors (librería pytorch) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, PyTorch; no es un checkpoint AutoModelForCausalLM de Transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con 4 capas, tamaño oculto de 384, vocabulario de 30.001 tokens y atención con grouped-query attention (6 cabezas de query frente a 2 de clave-valor). Cada bloque incorpora 4 expertos con enrutamiento top-2 y tamaño intermedio de experto de 768, con una pérdida de balanceo de carga de MoE añadida a la pérdida principal. El modelo no es compatible con las clases estándar de Transformers y requiere cargar sus pesos mediante el código del proyecto.
+La arquitectura es un transformer MoE disperso con 4 capas, tamaño oculto de 384, 6 cabezas de consulta y 2 cabezas KV (grouped-query attention), 4 expertos por bloque con enrutamiento top-2, tamaño intermedio de experto de 768 y vocabulario de 30.001 tokens. No es compatible con la carga estándar de Transformers; requiere el código propio del repositorio (load_model.py).
 
-El entrenamiento consta de tres fases: preentrenamiento desde cero sobre texto sanitario, SFT médico sobre medical-o1-reasoning-SFT y un ajuste fino final de todos los parámetros sobre MIRIAD 5.8M con un optimizador AdamW nuevo. En esta última fase se usó pérdida de entropía cruzada solo sobre la respuesta (prompt enmascarado), longitud de secuencia de 192 tokens, batch de 1 con acumulación de gradiente de 4, learning rate 2e-05, weight decay 0.01 y 100 pasos de calentamiento, en FP32. Se procesaron 6.031.000 ejemplos y se truncaron 398.337 respuestas (6,6 %) para ajustarlas a 192 tokens. La mejor entropía cruzada de validación (64 ejemplos retenidos, solo respuesta) fue de 2,1897. El autor advierte que el reanudamiento con `skip()` sobre un flujo barajado provocó solapamiento: el contador de la época 0 llegó a 6.150.107 filas frente a las 5.821.948 de MIRIAD, por lo que no está verificado que se cubriera el conjunto completo, aunque el filtro de retención a nivel de artículo se aplicó a todas las filas.
+El entrenamiento consta de tres etapas: preentrenamiento desde cero sobre texto sanitario, SFT médico sobre FreedomIntelligence/medical-o1-reasoning-SFT y este SFT de parámetros completos sobre MIRIAD 5.8M (5.821.948 pares pregunta-respuesta). Se usó pérdida de entropía cruzada solo sobre la respuesta (prompt enmascarado) más una pérdida de equilibrio de carga MoE, longitud de secuencia de 192 tokens, batch 1 con acumulación de gradiente 4, AdamW con lr 2e-05, weight decay 0.01 y 100 pasos de warmup, en precisión FP32. El checkpoint corresponde al de menor pérdida de validación (2,1897 de entropía cruzada sobre 64 ejemplos retenidos) tras 1.507.000 pasos de optimizador y 6.031.000 ejemplos procesados.
+
+El autor advierte que la cobertura de datos no está verificada: el lector en streaming con skip() no se alineó con el flujo barajado, por lo que algunas filas se entrenaron más de una vez y otras podrían no haberse visto nunca. El filtro de retención a nivel de artículo (2,0 % de papers, semilla 42) sí se aplicó a todas las filas. El 6,6 % de las respuestas de entrenamiento (398.337) se truncaron para caber en 192 tokens.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a preguntas y respuestas de temática médica educativa.
-- Respuestas concisas y en formato de completado tras una plantilla de prompt con secciones `### System:`, `### User:` y `### Assistant:`.
-- Razonamiento médico básico a nivel de dominio, limitado por el tamaño del modelo y la ventana de 192 tokens de entrenamiento.
-- Enrutamiento disperso mediante MoE top-2 sobre 4 expertos por bloque.
+- Generación de texto en inglés con formato de prompt específico (### System / ### User / ### Assistant).
+- Respuestas a preguntas médicas de carácter educativo, con estilo conversacional y cierta tendencia a reconocer incertidumbre.
+- Razonamiento básico de dominio sanitario, limitado por el tamaño del modelo y la ventana de 192 tokens de entrenamiento.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe más allá del inglés.
-- No dispone de modo de razonamiento explícito (thinking mode), visión ni audio.
+- Capacidad multilingüe limitada al inglés.
+- No dispone de modo thinking, visión ni audio.
+- No es un checkpoint AutoModelForCausalLM; requiere el script de carga propio del proyecto.
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento MoE desde cero: el modelo sirve como referencia reproducible de un pipeline completo (preentrenamiento, SFT y ajuste fino total) ejecutado en una GPU de consumo, útil para estudiar dinámicas de enrutamiento y balanceo de carga en modelos pequeños.
-- Experimentos académicos de ajuste supervisado en dominio médico: permite analizar cómo el SFT sobre MIRIAD transforma un modelo que daba respuestas plantilla en uno que responde de forma temática, con métricas de perplejidad y solapamiento léxico documentadas.
-- Generación de preguntas y respuestas sintéticas para preprocesamiento de datos: puede producir borradores de pares pregunta-respuesta sobre temas médicos que después se filtran y validan manualmente antes de usarse en otros pipelines.
-- Docencia y demostraciones de arquitecturas MoE: su tamaño reducido (38,8 M de parámetros) permite desplegarlo en entornos docentes y visualizar el comportamiento de los expertos sin infraestructura dedicada.
-- Pruebas de robustez y evaluación de alucinaciones: las respuestas erróneas documentadas por el autor (confusión de "stroke rate" con la enfermedad, tratamientos inventados, errores geográficos) lo convierten en un caso de estudio para diseñar detectores de alucinación en dominio sanitario.
-- Prototipado de interfaces de pregunta-respuesta médica en entornos de investigación: con la plantilla de prompt documentada y decodificación greedy con penalización de repetición de 1,2, se puede integrar en cuadernos y scripts de experimentación, siempre con revisión humana de cada salida.
+- Investigación sobre arquitecturas MoE dispersas: sirve para estudiar enrutamiento top-2, pérdida de equilibrio de carga y comportamiento de expertos en un modelo pequeño y reproducible en una sola GPU de consumo.
+- Reproducción de pipelines de SFT completo: el repositorio y el script de entrenamiento permiten replicar el flujo preentrenamiento → SFT médico → SFT sobre MIRIAD con fines docentes.
+- Experimentos de ajuste con datos médicos: útil para comparar estrategias de enmascarado de prompt, truncado a 192 tokens y filtrado por artículo en conjuntos como MIRIAD.
+- Generación de borradores educativos de baja fidelidad: puede producir respuestas fluidas sobre conceptos médicos básicos, siempre sujetas a revisión humana y nunca para decisiones clínicas.
+- Pruebas de evaluación de alucinación: su tasa de error documentada (7 de 15 respuestas incorrectas en la muestra informal) lo convierte en un caso de estudio para medir fluidez frente a corrección factual.
+- Docencia sobre limitaciones de modelos pequeños: ilustra por qué un modelo de 38,8M de parámetros no es apto para triaje, dosificación ni diagnóstico, y sirve para formar criterio sobre cuándo escalar a modelos mayores.
+- Base para experimentos de destilación o comparación: puede usarse como línea base de bajo coste frente a modelos médicos de mayor tamaño en tareas de solapamiento léxico.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +57,37 @@ El entrenamiento consta de tres fases: preentrenamiento desde cero sobre texto s
 | MedSparse (MIRIAD SFT) | 9,50 | 0,346 |
 | Antes de MIRIAD (etapa 2) | 383,49 | 0,185 |
 
-La evaluación se realizó sobre 15 preguntas de 15 artículos retenidos distintos (una por pregunta), con decodificación greedy y penalización de repetición de 1,2. La perplejidad se mide sobre las respuestas de referencia de MIRIAD y el solapamiento de palabras es una métrica léxica aproximada, no una medida de corrección médica; el autor las describe como comprobaciones de desarrollo, no como un benchmark clínico. En la lectura informal de las 15 respuestas, aproximadamente 3 fueron correctas o mayoritariamente correctas, 5 fueron pertinentes pero vagas o incompletas y 7 fueron erróneas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Evaluación sobre 15 preguntas de 15 artículos retenidos distintos, decodificación greedy con penalización de repetición 1,2. La perplejidad se mide sobre las respuestas de referencia de MIRIAD y el solapamiento de palabras es una métrica léxica aproximada, no una medida de corrección médica. Son comprobaciones de desarrollo, no un benchmark clínico. En la lectura informal de las 15 respuestas, aproximadamente 3 fueron correctas o mayoritariamente correctas, 5 fueron pertinentes pero vagas o incompletas y 7 fueron erróneas (confusión de "stroke rate" con ictus, invención de tratamientos cardíacos para metilnicotinato, descripción errónea de isoxsuprina, ubicación de Irán en el Magreb, repetición de una palabra en lugar de una lista).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 38,8 M de parámetros en FP32 los pesos ocupan aproximadamente 155 MB, y en FP16 alrededor de 78 MB, por lo que el modelo cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: no se especifican; el entrenamiento se realizó en una única GPU de consumo. Cualquier GPU con al menos 1-2 GB de VRAM libre debería bastar para inferencia.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para pruebas.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el modelo no es un checkpoint de `AutoModelForCausalLM` y requiere el código del proyecto (`load_model.py`) con torch, safetensors, tokenizers y huggingface_hub.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja; con 38,8M de parámetros en FP32 los pesos ocupan aproximadamente 155 MB, y en FP16 unos 78 MB, más el estado del tokenizador y activaciones.
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4090, etc.) es suficiente; también cabe en CPU.
+- Cabe en GPU de consumo: sí, holgadamente, en cualquier GPU con al menos 1 GB de VRAM.
+- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI de forma directa, ya que no es un checkpoint AutoModelForCausalLM; requiere el script load_model.py del repositorio y PyTorch más safetensors y tokenizers.
+- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MedSparse Healthcare — MIRIAD SFT | 38,8 M | 2.048 configurados (192 entrenados) | Apache 2.0 | Hugging Face, código en GitHub | MoE sparse custom, no compatible con Transformers estándar |
-| Modelos médicos pequeños basados en transformers (p. ej. variantes de <100 M) | no disponible | no disponible | variable | Hugging Face | No se dispone de datos verificados en la información proporcionada para una comparación numérica |
-| Alternativas MoE de referencia (Mixtral) | no disponible en esta ficha | no disponible | no disponible | no disponible | El autor indica explícitamente que no son pesos oficiales de Mistral/Mixtral |
+| MedSparse Healthcare — MIRIAD SFT | 38,8M | 2.048 configurados (192 entrenados) | Apache 2.0 | Hugging Face (118 descargas) | MoE disperso propio, solo inglés, no compatible con Transformers estándar |
+| Modelos médicos de mayor tamaño (p. ej. Meditron, BioMistral) | Miles de millones | Miles de tokens | Varía (a menudo restrictiva) | Hugging Face | No comparables en escala ni en evaluación; requieren hardware muy superior |
+| Modelos base pequeños tipo GPT-2 small | 124M | 1.024 | MIT / Apache | Hugging Face | Arquitectura densa estándar, compatible con Transformers, no especializado en medicina |
 
-No se dispone de datos verificados de modelos comparables de la misma categoría en la información proporcionada; la comparación numérica de rendimiento, contexto y disponibilidad con alternativas concretas queda como no disponible.
+No se dispone de comparaciones directas publicadas con alternativas de la misma categoría (MoE médico de ~40M de parámetros); la comparativa anterior es orientativa y basada en características generales, no en resultados de benchmarks comunes.
 
 ## Limitaciones y advertencias
 
-- Modelo de 38,8 M de parámetros: se esperan errores factuales, omisiones y alucinaciones con alta confianza.
-- Entrenado con ventanas de 192 tokens y respuestas truncadas en el 6,6 % de los casos, por lo que las salidas tienden a ser cortas.
+- Modelo muy pequeño (38,8M de parámetros): se esperan errores factuales, omisiones y alucinaciones confiadas.
+- Entrenado con ventanas de 192 tokens y respuestas truncadas, por lo que las salidas tienden a ser cortas.
 - Las respuestas de MIRIAD fueron generadas por modelos de lenguaje a partir de artículos de investigación y pueden contener errores propios.
 - No se ha realizado ninguna evaluación de seguridad clínica, equidad, robustez, privacidad ni seguridad de medicación.
-- El autor lo restringe a uso de investigación: no debe emplearse para diagnóstico, tratamiento, triaje, dosificación de medicamentos ni ninguna decisión sobre personas reales.
-- Cobertura de datos no verificada: el solapamiento por reanudación con `skip()` implica que algunas filas de MIRIAD pueden no haberse visto nunca y otras repetirse.
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- No es un checkpoint de `AutoModelForCausalLM`: requiere el código del proyecto para cargar y ejecutar.
-- La licencia Apache 2.0 cubre pesos y código del repositorio, pero los datos de entrenamiento (MIRIAD) tienen su propia atribución y condiciones.
+- Uso exclusivamente de investigación: no apto para diagnóstico, tratamiento, triaje, dosificación ni ninguna decisión sobre una persona real.
+- Solo inglés; sin capacidades multilingües documentadas.
+- La cobertura completa de MIRIAD no está verificada y algunas filas podrían no haberse entrenado nunca.
+- No es un checkpoint AutoModelForCausalLM: las herramientas estándar de Transformers, vLLM o llama.cpp no lo cargan directamente.
+- Licencia Apache 2.0 para pesos y código, pero los datos de entrenamiento (MIRIAD) tienen sus propias condiciones de atribución que deben respetarse.
 
 ## Enlaces
 
@@ -92,5 +95,5 @@ No se dispone de datos verificados de modelos comparables de la misma categoría
 - Modelo base (etapa 2): https://huggingface.co/sudhanshu42844/medsparse-healthcare-medical-sft
 - Dataset MIRIAD: https://huggingface.co/datasets/miriad/miriad-5.8M
 - Paper de MIRIAD: https://arxiv.org/abs/2506.06091
-- Proyecto (página del laboratorio): https://su394611-del.github.io/MedSparse-Healthcare-LLM-From-Scratch/
+- Proyecto AI Lab — MedSparse Healthcare: https://su394611-del.github.io/MedSparse-Healthcare-LLM-From-Scratch/
 - Código fuente: https://github.com/su394611-del/MedSparse-Healthcare-LLM-From-Scratch

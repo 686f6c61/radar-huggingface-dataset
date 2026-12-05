@@ -2,84 +2,92 @@
 
 ## Resumen
 
-`vits-fr_FR-siwis-medium` es un modelo de síntesis de voz (text-to-speech) en formato ONNX, publicado por el usuario Phoonnx como espejo de una voz Piper del repositorio `rhasspy/piper-voices`. Se trata de una conversión de la voz francesa `fr_FR-siwis-medium`, originalmente entrenada con la arquitectura VITS y pensada para su uso en el motor de inferencia phoonnx, una implementación ligera orientada a despliegue local y en dispositivos con recursos limitados.
+vits-fr_FR-siwis-medium es un modelo de sintesis de voz (text-to-speech) de la familia VITS, empaquetado por Phoonnx para su uso con la libreria ONNX homonima. El modelo original procede de Rhasspy, concretamente de la voz `fr_FR/siwis/medium` del repositorio piper-voices, y ha sido reconvertido al formato ONNX para su ejecucion en Python, en OVOS y en el navegador mediante phoonnx.js. La voz sintetiza habla en frances de Francia (fr-FR) a partir de texto.
 
-El modelo no aporta entrenamiento nuevo: es un artefacto de distribución que reproduce fielmente la estructura de ficheros del repositorio agregador `Phoonnx/phoonnx-vits`, manteniendo las rutas originales. Su relevancia es práctica: permite a los usuarios de phoonnx disponer de una voz francesa de calidad media sin depender del repositorio completo de Piper, con un tamaño de repositorio de 0,1 GB y licencia MIT.
+El modelo resuelve el problema de la sintesis de voz local y ligera: al estar en formato ONNX y tener un tamano de repositorio de aproximadamente 0,1 GB, puede ejecutarse en CPU sin necesidad de GPU, lo que lo hace adecuado para asistentes de voz embebidos, sistemas domoticos y aplicaciones de escritorio. La entrada de texto se convierte en fonemas mediante espeak-ng (o su port espyak) y el front-end de normalizacion de scriptconv.
 
-La ficha se basa exclusivamente en la información pública disponible en Hugging Face, que es escasa: no se documentan parámetros, contexto, benchmarks ni detalles de entrenamiento más allá de la procedencia Piper/espeak.
+Es relevante ahora porque forma parte del ecosistema phoonnx, una libreria de TTS basada en ONNX que busca ofrecer voces Piper en multiples plataformas. Conviene senalar que el propio autor indica que este repositorio ha sido reemplazado por una version retrainada sobre los modelos base de Piper 1.5 (`Phoonnx/vits-fr_fr-siwis-medium-espeak-v2`).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantización | no disponible (pesos distribuidos en ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | francés (fr_FR, según el identificador de la voz); no se documenta lista oficial |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | frances de Francia (fr-FR) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak (alfabeto IPA) |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un sistema end-to-end de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial multiperiodo durante el entrenamiento. VITS genera波形 de audio directamente a partir de fonemas, sin necesidad de un vocoder separado en inferencia, lo que reduce la latencia y simplifica el despliegue.
+El modelo emplea la arquitectura VITS, un sistema de sintesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta. VITS produce audio de forma directa a partir de fonemas sin necesidad de un vocoder separado en la inferencia, lo que reduce la latencia y simplifica el despliegue.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o fine-tuning posteriores. La model card indica que la voz proviene de Piper (con fonemización espeak) y que el artefacto es un espejo de `rhasspy/piper-voices`; por tanto, los detalles de entrenamiento corresponden al modelo original de Piper, no documentados en esta ficha. La innovación técnica destacable es la exportación a ONNX para inferencia portable, aunque no se especifican optimizaciones adicionales (cuantización, decodificación especulativa, etc.).
+Los datos concretos de entrenamiento (numero de horas de audio, composicion del dataset, uso de RLHF o fine-tuning) no estan disponibles en la informacion proporcionada. La model card indica que la voz fue reentrenada por el upstream sobre los modelos base de Piper 1.5, y que esa version retrainada es la que reemplaza a este repositorio. La innovacion principal del empaquetado es la conversion a ONNX y la integracion con el front-end de scriptconv, que normaliza el texto y lo convierte a fonemas espeak antes de la sintesis.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en francés (fr_FR) con calidad "medium" según la nomenclatura Piper.
-- Generación de audio waveform directamente desde fonemas, sin vocoder externo.
-- Fonemización basada en espeak, lo que permite cubrir el inventario fonético del francés.
-- Inferencia mediante el motor phoonnx (librería `phoonnx`), orientado a ejecución local y ligera.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-step ni procesamiento multimodal.
-- No se documentan capacidades multilingües más allá del francés.
-- No se documenta modo "thinking", visión ni audio de entrada.
+- Sintesis de voz a partir de texto en frances de Francia (fr-FR).
+- Generacion de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
+- Entrada basada en fonemas espeak (IPA), con normalizacion de texto delegada a scriptconv.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en navegador a traves de phoonnx.js (con entrada espeak o unicode).
+- Ejecucion en CPU sin GPU, gracias al formato ONNX y al reducido tamano del modelo.
+- No soporta tool calling, agentes, vision ni razonamiento multi-paso: es un modelo exclusivamente de sintesis de voz.
 
 ## Casos de uso
 
-- **Lectura de textos en francés en aplicaciones de accesibilidad**: el modelo puede convertir artículos, documentos o notificaciones a voz para usuarios con discapacidad visual, gracias a su formato ONNX ligero y su licencia MIT que permite integración en productos comerciales.
-- **Asistentes de voz embebidos en dispositivos de bajo consumo**: al ser un modelo VITS de tamaño medio (repo de 0,1 GB) y exportado a ONNX, puede ejecutarse en Raspberry Pi o dispositivos similares para respuestas habladas en francés sin conexión a la nube.
-- **Generación de audiolibros o podcasts automatizados**: se puede usar para sintetizar largos textos en francés por lotes, con la ventaja de que la fonemización espeak maneja nombres propios y siglas de forma razonable.
-- **Sistemas de anuncios públicos o interfaces de kiosco en francés**: integración en aplicaciones de mostrador o transporte para emitir mensajes pregrabados dinámicamente, con latencia baja al no requerir vocoder separado.
-- **Prototipado rápido de aplicaciones TTS en investigación**: investigadores que necesiten una voz francesa de referencia para experimentos de prosodia o evaluación de inteligibilidad pueden usar este modelo como baseline reproducible con licencia permisiva.
-- **Integración en pipelines de doblaje o postproducción**: generación de pistas de voz temporales en francés para maquetas de vídeo o animáticas, sustituibles posteriormente por grabaciones humanas.
+- Asistentes de voz locales: el modelo puede integrarse en OVOS para responder oralmente en frances con baja latencia, al ejecutarse en CPU y no requerir GPU.
+- Domotica y dispositivos embebidos: su tamano de ~0,1 GB y su formato ONNX permiten desplegarlo en Raspberry Pi u otros dispositivos de recursos limitados para anuncios de voz.
+- Lectura de textos en frances: sintesis de articulos, notificaciones o contenido accesible para usuarios con discapacidad visual, usando la API de phoonnx en Python.
+- Aplicaciones web de TTS: mediante phoonnx.js, se puede ofrecer sintesis de voz en el navegador sin enviar texto a servidores externos, preservando la privacidad.
+- Prototipado de interfaces conversacionales: util para probar flujos de dialogo en frances antes de invertir en voces comerciales, gracias a su licencia MIT.
+- Generacion de audio para contenido multimedia: narracion de videos o audiolibros en frances con un modelo ligero y de licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y la arquitectura VITS medium, se estima un consumo de memoria en el rango de cientos de MB, pero no se confirma en la documentación.
-- **GPU recomendadas**: no disponible; al ser un modelo ONNX ligero, puede ejecutarse en CPU y en GPUs de gama baja, pero no se especifican modelos concretos.
-- **¿Cabe en GPU consumer?**: sí, previsiblemente en cualquier GPU consumer moderna e incluso en CPU, dado el tamaño reducido del artefacto, aunque no se aportan cifras oficiales.
-- **Opciones de despliegue**: motor phoonnx (librería `phoonnx`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- **Latencia y throughput estimados**: no disponibles.
+- VRAM estimada: no aplica; el modelo esta pensado para ejecucion en CPU mediante ONNX.
+- GPU recomendadas: no necesarias; opcionalmente cualquier GPU compatible con ONNX Runtime para acelerar la inferencia.
+- Cabe en GPU consumer: si, aunque su uso previsto es en CPU.
+- Opciones de despliegue: phoonnx (Python), OVOS (`ovos-tts-plugin-phoonnx`), phoonnx.js (navegador), ONNX Runtime.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Dependencias: espeak-ng instalado en el sistema (o el extra `phoonnx[espeak]` con el port espyak).
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `vits-fr_FR-siwis-medium` (este) | VITS | no disponible | no aplica | MIT | ONNX | Hugging Face (Phoonnx) |
-| `rhasspy/piper-voices` (voz fr_FR-siwis-medium) | VITS | no disponible | no aplica | MIT | ONNX (Piper) | Hugging Face (rhasspy) |
-| `Phoonnx/phoonnx-vits` (repo agregador) | VITS | no disponible | no aplica | MIT (según voces) | ONNX | Hugging Face (Phoonnx) |
-
-No se dispone de datos de rendimiento (MOS, latencia) para establecer una comparación cuantitativa con alternativas.
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Phoonnx/vits-fr_FR-siwis-medium | VITS | fr-FR | MIT | ONNX | Version empaquetada; reemplazada por v2 |
+| Phoonnx/vits-fr_fr-siwis-medium-espeak-v2 | VITS | fr-FR | MIT (upstream) | ONNX | Version retrainada sobre Piper 1.5; sustituye a este repositorio |
+| rhasspy/piper-voices (fr_FR/siwis/medium) | VITS | fr-FR | MIT | Piper/ONNX | Fuente upstream original de la voz |
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: no documentados; al derivar de Piper/espeak, puede heredar sesgos de pronunciación o prosodia del corpus original, no especificados.
-- **Riesgo de alucinación**: en TTS el riesgo se traduce en pronunciaciones incorrectas o prosodia anómala en palabras fuera del vocabulario o nombres propios; no se documenta una evaluación al respecto.
-- **Limitaciones de contexto o idioma**: el modelo está orientado exclusivamente al francés (fr_FR); no se garantiza un comportamiento correcto en otros idiomas o acentos.
-- **Restricciones de licencia**: licencia MIT, que permite uso comercial y modificación, pero se recomienda verificar la procedencia original en `rhasspy/piper-voices` para cumplir con las atribuciones correspondientes.
-- **Caveats para producción**: la model card no documenta parámetros, benchmarks ni latencia; el repositorio tiene 0 descargas y 0 likes, lo que sugiere un artefacto reciente o poco validado. Se recomienda probar la inteligibilidad y estabilidad antes de desplegarlo en entornos críticos.
-- **Dependencia del motor phoonnx**: el uso previsto es a través de la librería `phoonnx`; no se garantiza compatibilidad con otros runners ONNX sin adaptación.
+- Repositorio obsoleto: el autor indica que la version v2 (`Phoonnx/vits-fr_fr-siwis-medium-espeak-v2`) reemplaza a este modelo; se recomienda usar la v2 en nuevos desarrollos.
+- Solo soporta frances de Francia (fr-FR); no es multilingue.
+- Dependencia de espeak-ng: sin el instalado, la calidad puede degradarse; el port espyak puede pronunciar mal algunas palabras por diferencias en los fonemas.
+- Riesgo de errores de pronunciacion en palabras extranjeras, siglas o nombres propios, al depender de la fonemizacion espeak.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- No se dispone de datos sobre sesgos, calidad subjetiva (MOS) ni evaluaciones objetivas de rendimiento.
+- Licencia MIT permisiva, incluido uso comercial, segun la declaracion del upstream; conviene verificar la licencia de la voz original en rhasspy/piper-voices.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-fr_FR-siwis-medium](https://huggingface.co/Phoonnx/vits-fr_FR-siwis-medium)
-- [Repositorio agregador: Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Repositorio de voces Piper: rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)
-- [Motor phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
+- Hugging Face: https://huggingface.co/Phoonnx/vits-fr_FR-siwis-medium
+- Version retrainada (v2): https://huggingface.co/Phoonnx/vits-fr_fr-siwis-medium-espeak-v2
+- Upstream (Piper voices): https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en vivo: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

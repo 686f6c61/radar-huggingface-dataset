@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "96kevinli29/DeepSeek-Math-7B-Long-CoT-SFT",
+  "slug": "96kevinli29-deepseek-math-7b-long-cot-sft",
+  "author": "96kevinli29",
+  "url": "https://huggingface.co/96kevinli29/DeepSeek-Math-7B-Long-CoT-SFT",
+  "created_at": "2026-11-13T15:41:53.000Z",
+  "updated_at": "2026-11-29T20:01:44.000Z",
+  "license": "deepseek",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "deepseek-math",
+    "causal-lm",
+    "supervised-fine-tuning",
+    "math",
+    "reasoning",
+    "chain-of-thought",
+    "conversational",
+    "en",
+    "dataset:open-r1/OpenR1-Math-220k",
+    "dataset:AI-MO/NuminaMath-CoT",
+    "base_model:deepseek-ai/deepseek-math-7b-base",
+    "base_model:finetune:deepseek-ai/deepseek-math-7b-base",
+    "license:other",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 124,
+  "trending_score": 0,
+  "parameters": 6910365696,
+  "parameters_human": "6.91B",
+  "storage_bytes": 13820763160,
+  "storage_human": "13.8 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/deepseek-math-7b-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DeepSeek-Math-7B-Long-CoT-SFT - friendli.ai",
+      "url": "https://friendli.ai/models/96kevinli29/DeepSeek-Math-7B-Long-CoT-SFT",
+      "snippet": "Deploy DeepSeek-Math-7B-Long-CoT-SFT with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and …Read more"
+    },
+    {
+      "title": "DeepSeek-Math - a deepseek-ai Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/deepseek-ai/deepseek-math",
+      "snippet": "Feb 6, 2024 · deepseek-ai/DeepSeek-Math-V2 ... deepseek-ai/deepseek-math-7b-instruct ... deepseek-ai/deepseek-math-7b-rl ...Read more"
+    },
+    {
+      "title": "GitHub - deepseek-ai/DeepSeek-Math: DeepSeekMath: Pushing the …",
+      "url": "https://github.com/deepseek-ai/DeepSeek-Math",
+      "snippet": ""
+    },
+    {
+      "title": "deepseek-ai/deepseek-math-7b-base · Hugging Face",
+      "url": "https://huggingface.co/deepseek-ai/deepseek-math-7b-base",
+      "snippet": "Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Base Model | deepseek-ai/DeepSeek-Math | DeepWiki",
+      "url": "https://deepwiki.com/deepseek-ai/DeepSeek-Math/2.2-base-model",
+      "snippet": "Apr 20, 2025 · This document provides detailed information about the DeepSeekMath-Base 7B model, a foundation language model …Read more"
+    }
+  ]
+}

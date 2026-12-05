@@ -2,112 +2,108 @@
 
 ## Resumen
 
-DaisyRose-27B-LayerFit-MLX-4bit es una cuantizacion en 4 bits del modelo multimodal RadixArk/DaisyRose-27B, publicada por NetProjects para su ejecucion en Apple Silicon mediante la libreria MLX. El modelo base es un ajuste por aprendizaje por refuerzo orientado a agentes (agentic RL) sobre Qwen3.8-27B, segun indica el autor de la model card, y conserva la torre de vision en bf16, por lo que mantiene la capacidad de procesar imagen y texto de entrada (pipeline image-text-to-text).
+DaisyRose-27B-LayerFit-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo RadixArk/DaisyRose-27B, un ajuste por RL agentico del Qwen3.8-27B publicado por RadixArk. La build la firma NetProjects (Paris Michalas) y esta pensada especificamente para Apple Silicon: ocupa 16,5 GB en disco y esta dirigida a Macs con 32 GB de memoria unificada. El modelo conserva la torre de vision en bf16 y el pipeline image-text-to-text del original, por lo que acepta entradas de imagen y texto.
 
-La innovacion principal de esta publicacion es el metodo LayerFit, una busqueda de precision por capa que asigna mas bits a las partes del modelo mas sensibles a la cuantizacion (bloques MLP, atencion, atencion lineal, embeddings y cabeza de salida) dentro de un presupuesto de tamano fijo. El resultado ocupa 16,5 GB en disco y esta pensado para Macs de 32 GB de memoria unificada. Incluye ademas la cabeza de prediccion multi-token (MTP) del modelo base en 8 bits para acelerar la decodificacion especulativa.
+La innovacion principal de esta build es LayerFit, una busqueda de precision mixta por capa que asigna mas bits a las partes del modelo que mas sufren con cuantizacion baja (MLP, atencion, bloques de atencion lineal, embeddings y cabeza de salida) manteniendo el mismo presupuesto de tamano. Segun la model card, esto mejora la concordancia top-1 con bf16 del 93,0% al 94,0% y reduce el error KL un 34% frente a una cuantizacion estandar de 4 bits del mismo tamano.
 
-El modelo es relevante para desarrolladores que quieran ejecutar un modelo de aproximadamente 28.200 millones de parametros con vision, tool calling y modo de razonamiento en hardware de consumo Apple, sin depender de GPU dedicadas. La licencia es Apache-2.0, lo que facilita su uso comercial, aunque el modelo tiene cero descargas y cero likes en el momento de la consulta, por lo que su validacion practica por terceros es practicamente inexistente.
+Es relevante para desarrolladores que quieren ejecutar un modelo de ~28.000 millones de parametros con vision y tool calling en un Mac de gama alta sin GPU dedicada, usando herramientas estandar del ecosistema MLX (mlx-lm, mlx-vlm, LM Studio). El modelo base es un tune agentico con soporte de modo thinking, llamadas a herramientas y prediccion multi-token (MTP).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5, tag qwen3_5) con atencion lineal y cabeza de prediccion multi-token (MTP); torre de vision en bf16 |
-| Parametros totales | 28.206.101.232 (dato real de safetensors) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso basado en Qwen3.8-27B (con torre de vision y cabeza MTP); pesos en MLX |
+| Parametros totales | 28.206.101.232 (~28,2 mil millones) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits con receta LayerFit por capa; cabeza MTP en 8 bits; torre de vision en bf16 |
+| Tipos de cuantizacion | 4 bits con precision mixta por capa (LayerFit); torre de vision en bf16; cabeza MTP en 8 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato MLX), libreria mlx / mlx-vlm |
+| Formato de pesos | safetensors en formato MLX (libreria mlx; compatible con mlx-lm, mlx-vlm y LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a la familia Qwen3.5 (tag `qwen3_5`), un transformer multimodal con modulos de atencion lineal ademas de atencion estandar, segun se deduce de la descripcion de LayerFit, que menciona explicitamente "every layer's MLP, attention and linear-attention blocks". El modelo base, RadixArk/DaisyRose-27B, es descrito por el autor como un ajuste de Qwen3.8-27B mediante aprendizaje por refuerzo orientado a agentes (agentic RL). No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni los detalles del proceso de RLHF o DPO en la informacion proporcionada.
+El modelo base, RadixArk/DaisyRose-27B, es un ajuste por aprendizaje por refuerzo (RL) orientado a uso agentico del Qwen3.8-27B, que a su vez es un transformer denso de la familia Qwen3 con soporte de atencion lineal en algunos bloques, torre de vision y una cabeza de prediccion multi-token (MTP) para decodificacion especulativa. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni la metodologia exacta de RLHF/DPO del modelo original.
 
-Sobre esta base, NetProjects aplica una cuantizacion selectiva por capas: mide la degradacion de cada bloque a baja precision y distribuye el presupuesto de bits donde mas reduce el error. Segun la model card, con el mismo tamano que una cuantizacion estandar de 4 bits, LayerFit alcanza un 94,0% de acuerdo top-1 con el modelo bf16 frente al 93,0% del 4 bits estandar, y reduce la divergencia KL de 0,0358 a 0,0236 (un 34% menos). La receta exacta de bits esta en el archivo `layerfit-recipe.json` del repositorio. Se conserva la cabeza MTP en 8 bits para habilitar decodificacion especulativa.
+Esta build concreta no reentrena el modelo: aplica una receta de cuantizacion LayerFit encontrada para la base Qwen3.8-27B y revalidada sobre DaisyRose-27B. La receta asigna bits por capa midiendo la degradacion de cada bloque (MLP, atencion, atencion lineal, embeddings y cabeza de salida) y distribuyendo el presupuesto de tamano donde mas ayuda. La receta exacta esta en `layerfit-recipe.json` del repositorio. Se conserva la cabeza MTP a 8 bits para acelerar la decodificacion mediante decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Razonamiento en modo "thinking" (la model card reporta 2/2 pruebas superadas).
-- Capacidad de vision: procesamiento de imagen y texto de entrada (image-text-to-text); la torre de vision se mantiene en bf16.
-- Generacion de codigo (la model card reporta 3/3 en pruebas de codigo).
-- Tool calling / function calling (la model card reporta "pass").
-- Comportamiento orientado a agentes, heredado del ajuste agentic RL del modelo base.
-- Razonamiento matematico basico: 44/50 en GSM8K-50 con el modo thinking desactivado.
-- Decodificacion especulativa mediante cabeza MTP integrada.
-- Capacidades multilingues: no disponible en detalle; las pruebas de LayerFit mencionan pasajes en ingles y otros idiomas sin especificar cuales.
+- Generacion de texto conversacional y razonamiento, con modo thinking disponible (etiquetas think).
+- Entrada de imagen y texto (pipeline image-text-to-text); la torre de vision se mantiene en bf16.
+- Llamadas a herramientas (tool calling / function calling); la model card reporta "tool call: pass" en su prueba.
+- Razonamiento multi-paso y uso agentico, heredado del ajuste RL del modelo base.
+- Generacion de codigo y matematicas (la build reporta Coding 3/3 y GSM8K-50 con thinking desactivado en 44/50).
+- Decodificacion especulativa mediante la cabeza MTP incluida a 8 bits.
+- Capacidades multilingues: no disponible (la model card menciona pruebas con pasajes en ingles, otros idiomas, codigo, tool calls y matematicas, pero no enumera idiomas).
 
 ## Casos de uso
 
-- Asistente de desarrollo local en Mac: con tool calling y generacion de codigo verificados en las pruebas del autor, puede integrarse en flujos de edicion y refactorizacion asistida ejecutados enteramente en un Mac de 32 GB, sin enviar codigo a servicios externos.
-- Analisis de capturas y documentos escaneados: la torre de vision en bf16 permite pasar imagenes junto con instrucciones de texto para extraer informacion estructurada de facturas, formularios o diagramas.
-- Agentes multi-paso en local: el ajuste agentic RL del modelo base y el soporte de function calling lo hacen adecuado para orquestar llamadas a herramientas en entornos de escritorio o prototipos de automatizacion.
-- Razonamiento matematico y verificacion: el modo thinking permite abordar problemas de varios pasos; el resultado de GSM8K-50 (44/50 sin thinking) da una referencia de su fiabilidad en aritmetica basica.
-- Prototipado de aplicaciones multimodales con MLX: al cargarse con mlx-lm y mlx-vlm estandar y funcionar en LM Studio, sirve para validar pipelines de vision-lenguaje antes de migrar a despliegues mayores.
-- Generacion acelerada con decodificacion especulativa: la cabeza MTP en 8 bits permite usar el mismo modelo como draft model para reducir la latencia en generacion de texto largo, util en asistentes interactivos.
-- Procesamiento por lotes en estaciones de trabajo Apple: al ocupar 16,5 GB, deja margen en Macs de 32 GB para prompts largos y procesos concurrentes, adecuado para tareas de clasificacion o resumen de documentos.
+- Asistente local en Mac: ejecutar un modelo de ~28B con vision y razonamiento en un Mac de 32 GB mediante mlx-vlm o LM Studio, sin GPU dedicada ni conexion a la nube.
+- Descripcion y analisis de imagenes: usar el pipeline image-text-to-text para generar descripciones, extraer texto o responder preguntas sobre capturas y fotografias.
+- Agentes con herramientas en local: integrar el tool calling en flujos que consulten APIs o ejecuten funciones, aprovechando el ajuste agentico del modelo base.
+- Generacion de codigo en el editor: usar el modelo con mlx-lm para autocompletado y generacion de funciones, con decodificacion MTP para reducir latencia.
+- Razonamiento matematico asistido: activar el modo thinking para problemas de varios pasos y desactivarlo para respuestas rapidas, segun la tarea.
+- Prototipado y evaluacion sin infraestructura: probar prompts, recetas de cuantizacion y flujos agenticos en un portatil antes de desplegar en servidores.
+- Procesamiento por lotes de documentos con imagenes: extraer y resumir informacion de PDFs escaneados o capturas usando la entrada multimodal.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del autor (no verificados de forma independiente):
+Datos publicados en la model card de esta build (no son benchmarks completos del modelo base):
 
 | Prueba | Resultado |
 |---|---|
 | GSM8K-50, thinking off | 44/50 |
-| Codigo (3 pruebas) | 3/3 |
+| Coding | 3/3 |
 | Tool call | pass |
-| Thinking (2 pruebas) | 2/2 |
-| Entrada de imagen | pass |
-| Acuerdo top-1 con bf16 (LayerFit 4-bit) | 94,0% |
-| Acuerdo top-1 con bf16 (4-bit estandar) | 93,0% |
-| Divergencia KL (LayerFit 4-bit) | 0,0236 |
-| Divergencia KL (4-bit estandar) | 0,0358 |
+| Thinking | 2/2 |
+| Image input | pass |
+| Concordancia top-1 con bf16 (solo pesos de lenguaje) | 94,0% (LayerFit 4-bit) frente a 93,0% (4-bit estandar) |
+| Error KL frente a bf16 | 0,0236 (LayerFit) frente a 0,0358 (4-bit estandar), 34% menor |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible. El autor remite a la model card de RadixArk/DaisyRose-27B para los resultados del modelo base.
+Para los resultados de benchmarks del publicador original, la model card remite a la ficha de RadixArk/DaisyRose-27B, que no se incluye en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: 16,5 GB en disco; pensado para Macs con 32 GB de memoria unificada, dejando margen para macOS y prompts largos (la descarga es como maximo el 60% de la memoria del sistema, segun el autor).
-- Variantes alternativas del mismo autor: 2,5 bits (11,5 GB) para Macs de 16 GB en modo ajustado, 3 bits (13,1 GB) para 24 GB, y builds estandar de 6 y 8 bits para 48 GB o mas.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el formato es MLX para Apple Silicon y no se indica compatibilidad con CUDA.
-- Ajuste de memoria en Macs de 16 GB: el autor sugiere `sudo sysctl iogpu.wired_limit_mb=12800` para ampliar el limite de memoria cableada de la GPU.
-- Despliegue: mlx-lm (texto), mlx-vlm (multimodal) y LM Studio; formato MLX estandar.
-- Decodificacion especulativa: se usa el propio modelo como draft model con `--draft-kind mtp`.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada: 16,5 GB en disco; pensado para Macs con 32 GB de memoria unificada, dejando margen para macOS y prompts largos.
+- Builds alternativas del mismo modelo: 2,5 bits (11,5 GB) para 16 GB en modo ajustado, 3 bits (13,1 GB) para 24 GB, y builds de 6 y 8 bits para 48 GB o mas.
+- GPU: no aplica a GPU dedicadas; esta disenado para Apple Silicon (memoria unificada). No se indica compatibilidad con A100, H100 ni RTX.
+- Cabe en consumer GPU: no es el objetivo; el formato MLX esta orientado a Mac. En Mac de 16 GB solo la build de 2,5 bits en modo ajustado.
+- Despliegue: mlx-vlm (multimodal), mlx-lm (texto) y LM Studio; tambien formato MLX estandar cargable por herramientas compatibles.
+- Ajuste de memoria en Mac: la model card sugiere `sudo sysctl iogpu.wired_limit_mb=12800` para builds ajustadas (vigente hasta reiniciar).
+- Latencia y throughput: no disponible; la model card solo indica que la cabeza MTP a 8 bits acelera la decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Notas |
-|---|---|---|---|---|---|
-| DaisyRose-27B-LayerFit-MLX-4bit | 28,2 B | no disponible | MLX 4-bit, Apple Silicon | Apache-2.0 | Vision, MTP, tool calling |
-| RadixArk/DaisyRose-27B (base) | 27 B (nominal) | no disponible | Pesos completos | Apache-2.0 | Modelo de referencia sin cuantizar |
-| DaisyRose-27B-LayerFit-MLX-3bit (mismo autor) | 28,2 B | no disponible | MLX 3-bit (13,1 GB) | Apache-2.0 | Menor huella, mayor perdida de precision |
-| DaisyRose-27B-MLX-6bit / 8bit (mismo autor) | 28,2 B | no disponible | MLX 6/8-bit | Apache-2.0 | Recomendados para 48 GB o mas |
+| Modelo | Parametros | Contexto | Formato / destino | Licencia |
+|---|---|---|---|---|
+| DaisyRose-27B-LayerFit-MLX-4bit (esta build) | ~28,2B | no disponible | MLX, Apple Silicon, 16,5 GB | Apache-2.0 |
+| DaisyRose-27B-LayerFit-MLX-3bit | ~28,2B | no disponible | MLX, Apple Silicon, 13,1 GB | Apache-2.0 |
+| DaisyRose-27B-MLX-6bit / 8bit | ~28,2B | no disponible | MLX, Apple Silicon | Apache-2.0 |
+| RadixArk/DaisyRose-27B (original) | ~28B | no disponible | safetensors, bf16 | Apache-2.0 |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo con cero descargas y cero likes en el momento de la consulta: no hay validacion independiente de los resultados reportados por el autor.
-- Los benchmarks de la model card son pruebas reducidas (GSM8K-50, 3 pruebas de codigo, 2 de thinking) y no equivalen a evaluaciones estandar completas.
-- La cuantizacion a 4 bits introduce degradacion respecto al bf16: el propio autor reporta un 94,0% de acuerdo top-1, es decir, un 6% de discrepancias en la siguiente token.
-- Solo funciona en Apple Silicon mediante MLX; no es desplegable en GPU NVIDIA/AMD con vLLM, TGI o llama.cpp en formato nativo.
-- En Macs de 16 GB el uso es "stretch" y requiere cerrar aplicaciones y limitar la longitud de los prompts.
-- Idiomas soportados no documentados; el comportamiento multilingue puede degradarse respecto al modelo base, especialmente en lenguas de bajos recursos.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no mitigado por la cuantizacion; conviene verificar salidas en contextos criticos.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el autor declara no estar afiliado al publicador del modelo base; conviene revisar LICENSE y NOTICE del repositorio.
-- LayerFit es una marca registrada de NetProjects; la receta de bits esta en `layerfit-recipe.json`, pero no se detalla la metodologia completa de busqueda.
+- La cuantizacion a 4 bits introduce degradacion respecto a bf16: la concordancia top-1 medida es del 94,0%, no del 100%.
+- Las pruebas de la build son de muestra pequena (GSM8K-50, Coding 3/3, Thinking 2/2), por lo que no constituyen una evaluacion robusta.
+- Sesgos conocidos: no disponible; no se documentan en la model card.
+- Riesgo de alucinacion: inherente al modelo base; no se cuantifica en la informacion disponible.
+- Longitud de contexto e idiomas soportados: no disponibles; conviene verificar en la ficha del modelo base antes de usarlo en produccion.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben respetarse LICENSE y NOTICE del repositorio.
+- Solo para Apple Silicon: el formato MLX no es portable a CUDA ni a CPU convencional sin conversion.
+- En Macs de 32 GB hay que vigilar el uso de memoria con prompts largos; la build de 4 bits deja poco margen si se abren otras aplicaciones.
+- LayerFit es una marca registrada de NetProjects; esta build no esta afiliada al publicador del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/netprojects/DaisyRose-27B-LayerFit-MLX-4bit
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
-- Variante 2,5 bits: https://huggingface.co/netprojects/DaisyRose-27B-LayerFit-MLX-2.5bit
-- Variante 3 bits: https://huggingface.co/netprojects/DaisyRose-27B-LayerFit-MLX-3bit
-- Variante 6 bits: https://huggingface.co/netprojects/DaisyRose-27B-MLX-6bit
-- Variante 8 bits: https://huggingface.co/netprojects/DaisyRose-27B-MLX-8bit
-- Perfil del autor en Hugging Face: https://huggingface.co/netprojects
-- Sitio del autor: https://netprojects.com
+- Build de 2,5 bits: https://huggingface.co/netprojects/DaisyRose-27B-LayerFit-MLX-2.5bit
+- Build de 3 bits: https://huggingface.co/netprojects/DaisyRose-27B-LayerFit-MLX-3bit
+- Build de 6 bits: https://huggingface.co/netprojects/DaisyRose-27B-MLX-6bit
+- Build de 8 bits: https://huggingface.co/netprojects/DaisyRose-27B-MLX-8bit
+- Coleccion LayerFit MLX builds: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Perfil del autor: https://huggingface.co/netprojects
+- Web del autor: https://netprojects.com

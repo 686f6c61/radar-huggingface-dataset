@@ -68,11 +68,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "--- license: other license_name: cc-by-4.0-and-iitm-indictts",
-      "url": "http://go/v1/AXmphwvDSAnPawMkfAGSAe_p_5V2sxgEXc2jk90qgyVoq6E22NcPr0JrewdVDtIeGI4CFo1bzlDWJpN5wbRJuWZ8cKLXY_kBKa_L7O74hK2DWS4NF-8Wqto93NsETfvVwk1fXwKTfSCtIQtHsFKt44BxzB1YL4K4w7RPD1CG5dwbJSvp6ZO1qSZf92UUY4RyilOIGqe1MeUjdnho-7NeKH6VDBg1XiQ5l8OTfjchGoEMAl63FdaDI9iA7L-lFRVT58zbItHT9MWajIo3-5MeHo8u_QougfF_KG_r_HFPJZl2bp4Jx4Z3sMGZOZ4Kvxn1O3hNh9YVhVIamOWHdjIEjjB5Uj6KN19OVlvEgOLWQWQhHAI73u3bRZMMhPsTRikhGKsKC2xJFBjgP8-A7Trv_YT5EYDjQw0SxA0",
-      "snippet": "Audio is mono 16-bit FLAC at 24 ... TTS models. It is derived from [`sulabhkatiyar/indic-tts-multilingual-prepared`](https://huggingface.co/datasets/sulabhkatiyar/indic-tts-multilingual-prepared) (revision `49411a11f55a9c64888c4c0bcae4a804f62b34ac`) and extended with five voices from the LIMMITS 2024 / SYSPIN corpus. **This repository versus `indic-tts-multilingual-prepared`.** The multilingual-prepared dataset is the full-resolution source: all accepted AI4Bharat Rasa rows ..."
-    }
-  ]
+  "sources": []
 }

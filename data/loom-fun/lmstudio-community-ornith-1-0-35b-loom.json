@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Log into Loom | Loom",
-      "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
-    },
-    {
-      "title": "lmstudio-community/Ornith-1.0-35B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/lmstudio-community/Ornith-1.0-35B-GGUF",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Free screen recorder for Mac and PC | Loom",
-      "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
-    },
-    {
-      "title": "lmstudio-community/Ornith-1.0-35B-GGUF — Downloads, Growth & Stats",
-      "url": "https://openmodelstats.com/models/lmstudio-community/ornith-1.0-35b-gguf",
-      "snippet": "Ornith-1.0-35B-GGUF is an AI model published by lmstudio-community. OpenModelStats has tracked the model since Sep 3, 2026, most recently observing it Oct 3, 2026."
-    },
-    {
-      "title": "Moins mais mieux · Loom",
-      "url": "https://www.loom.fr/",
-      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
-    }
-  ]
+  "sources": []
 }

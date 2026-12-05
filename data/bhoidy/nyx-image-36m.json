@@ -53,12 +53,6 @@
       "dataset": "azyg0s/pixelart-172k",
       "metric": "Parameters",
       "value": 35989840
-    },
-    {
-      "task": "16x16 Pixel Art Generation",
-      "dataset": "Angais/pixel-art-atlas-1.4m",
-      "metric": "Parameters",
-      "value": 26335232
     }
   ],
   "sources": []

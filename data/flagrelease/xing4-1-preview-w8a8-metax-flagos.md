@@ -2,98 +2,97 @@
 
 ## Resumen
 
-Xing4.1-Preview es un modelo de lenguaje de arquitectura MoE (Mixture of Experts) perteneciente a la familia Xingchen Semantic Large Model, disenado especificamente para programacion de agentes y tareas complejas de horizonte largo. Desarrollado sobre plataformas de computo domesticas, cuenta con 285B parametros totales y aproximadamente 17B parametros activos por token, con soporte nativo para una ventana de contexto de 1M tokens. Emplea MLA (Multi-head Latent Attention) para representacion comprimida de KV y DSA (sparse attention) para atencion dispersa.
+Xing4.1-Preview es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el equipo de Xingchen (familia Xingchen Semantic Large Model) y orientado a programación de agentes y tareas complejas de horizonte largo. Cuenta con 285.000 millones de parametros totales, de los cuales se activan aproximadamente 17.000 millones por token, y soporta de forma nativa una ventana de contexto de 1 millon de tokens. La version aqui descrita es una adaptacion cuantizada a 8 bits (W8A8) realizada por FlagRelease sobre el stack FlagOS, empaquetada especificamente para aceleradores MetaX C550.
 
-La version aqui documentada es una adaptacion de FlagRelease para el stack FlagOS sobre hardware MetaX C550 (8 tarjetas), cuantizada en W8A8 (8 bits) mediante compressed-tensors. Esta orientada a despliegue en infraestructura no-NVIDIA, ampliando las opciones de inferencia del modelo original. El modelo base esta pensado para flujos de trabajo de oficina multi-paso, investigacion profunda, generacion de codigo y escenarios empresariales intensivos en documentos.
+El interes de esta ficha reside en que no es el checkpoint original del modelo, sino una distribucion lista para produccion sobre hardware no NVIDIA. FlagRelease utiliza el stack FlagOS (FlagGems, FlagTree, FlagCX, FlagScale y vllm-plugin-fl) para portar y validar el modelo sobre chips domesticos, con una imagen Docker preconfigurada que permite el despliegue en minutos. El repositorio ocupa 294,8 GB y contiene pesos en formato safetensors cuantizados con compressed-tensors.
 
-La relevancia actual radica en su combinacion de contexto extremadamente largo (1M tokens), activacion eficiente de expertos (17B de 285B) y soporte para tool calling y modo de razonamiento conmutables, lo que lo posiciona como candidato para agentes autonomos en produccion sobre acceleradores alternativos.
+La relevancia actual es doble: por un lado, un modelo MoE de 285B con contexto de 1M tokens y modo de razonamiento conmutables; por otro, una demostracion de portabilidad de inferencia a aceleradores alternativos con validacion de consistencia frente al stack nativo NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA y DSA (sparse attention), 45 capas (42 MoE) |
-| Parametros totales | 279.902.121.728 (~285B) |
-| Parametros activos | ~17B por token (8 de 256 expertos enrutados + 1 compartido) |
-| Longitud de contexto | 1M tokens (nativo); configuracion de servidor en la model card: 65.536 |
-| Tipos de cuantizacion | W8A8 (8 bits, compressed-tensors) |
-| Idiomas soportados | zh, en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code, deepseek_v32) |
+| Arquitectura | Transformer MoE con MLA (compressed KV) y DSA (sparse attention); 45 capas, 42 de ellas MoE |
+| Parametros totales | 286.548.019.456 (~285B) |
+| Parametros activos | ~17B por token (8 de 256 expertos enrutados + 1 experto compartido) |
+| Longitud de contexto | 1M tokens nativo (el ejemplo de despliegue limita `--max-model-len` a 65536) |
+| Tipos de cuantizacion | W8A8 (8-bit pesos y activaciones) via compressed-tensors |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (custom_code, compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una columna vertebral Transformer de 45 capas, de las cuales 42 son capas MoE. Para cada token selecciona 8 expertos enrutados de un total de 256, mas 1 experto compartido, resultando en aproximadamente 17B parametros activos sobre 285B totales. Incorpora MLA para compresion de la representacion KV, lo que reduce el coste de memoria en contextos largos, y DSA (sparse attention) para atencion dispersa, habilitando la ventana de 1M tokens de forma nativa.
+Xing4.1-Preview emplea un backbone Transformer de 45 capas, de las cuales 42 son capas MoE. Cada token activa 8 expertos enrutados de un total de 256, ademas de un experto compartido, lo que resulta en aproximadamente 17B parametros activos sobre 285B totales. Para la atencion utiliza MLA (Multi-head Latent Attention) con representacion KV comprimida, lo que reduce el coste de memoria del cache KV, y DSA (sparse attention) para manejar eficientemente el contexto de 1M tokens.
 
-El entrenamiento se realizo sobre plataformas de computo completamente domesticas segun la model card. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La variante documentada es una adaptacion de FlagOS que integra FlagGems (libreria de operadores en Triton), FlagTree (compilador unificado), FlagCX (comunicacion) y FlagScale para despliegue automatizado sobre chips MetaX.
+El modelo fue entrenado sobre plataformas de computo totalmente domesticas, segun la model card. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO, mas alla de que el checkpoint referenciado en el ejemplo de despliegue lleva el sufijo "RL", lo que sugiere una etapa de refuerzo. La version de este repositorio aplica cuantizacion W8A8 mediante compressed-tensors, preservando el grafo custom_code del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en chino e ingles.
-- Modo de razonamiento conmutable (thinking mode) mediante `enable_thinking` en el chat template.
-- Tool calling y function calling.
+- Generacion de texto en chino e ingles.
+- Razonamiento con modo de pensamiento conmutable (thinking mode), activable via `enable_thinking` en el chat template.
+- Tool calling y function calling para integracion con herramientas externas.
 - Salida estructurada (structured output).
-- Razonamiento multi-paso y soporte para agentes autonomos.
+- Razonamiento multi-paso y flujos de agente de horizonte largo.
 - Generacion de codigo.
-- Capacidades matematicas (Math_500 reportado en 95.20 para la variante NVIDIA original).
-- Procesamiento de escenarios intensivos en documentos y flujos de oficina multi-paso.
-- Capacidades multilingues limitadas a zh y en.
+- Procesamiento de tareas intensivas en documentos gracias al contexto de 1M tokens.
+- Tareas matematicas y de razonamiento cientifico (segun benchmarks reportados).
 
 ## Casos de uso
 
-- Agentes autonomos de horizonte largo: el modelo puede mantener estado y planificar a lo largo de tareas multi-paso gracias a su ventana nativa de 1M tokens y al soporte de tool calling, reduciendo la perdida de contexto en cadenas de acciones extensas.
-- Atencion al cliente automatizada: gestion de conversaciones multi-turno con historial largo y salida estructurada para integracion con sistemas CRM, aprovechando el modo thinking para respuestas que requieren razonamiento.
-- Generacion de codigo en produccion: integracion en pipelines de CI/CD mediante function calling y salida estructurada para generar parches, tests o documentacion tecnica.
-- Investigacion profunda y sintesis documental: procesamiento de corpus extensos (informes, expedientes) dentro de una sola ventana de contexto, con extraccion estructurada de conclusiones.
-- Automatizacion de flujos de oficina: orquestacion de tareas administrativas multi-paso (redaccion, revision, clasificacion) sobre documentos de gran extension.
-- Despliegue sobre acceleradores no-NVIDIA: la adaptacion FlagOS-Metax permite ejecutar el modelo en clusters MetaX C550 x8, util en entornos con requisitos de soberania tecnologica o donde no hay disponibilidad de GPUs NVIDIA.
-- Servicio de inferencia compatible con OpenAI API: el servidor vLLM expuesto en `/v1/chat/completions` permite integrar el modelo en herramientas como AnythingLLM o cualquier cliente compatible.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto muy largo (hasta 1M tokens nativos), lo que permite adjuntar historiales completos o bases de conocimiento extensas sin truncamiento.
+- Investigacion profunda (deep research): con 1M tokens de contexto y razonamiento multi-paso, puede ingerir corpus documentales amplios y sintetizar respuestas con trazabilidad de fuentes.
+- Generacion de codigo en produccion: soporta tool calling y salida estructurada, lo que facilita su integracion en pipelines de CI/CD y asistentes de codigo que invocan compiladores, linters o APIs.
+- Flujos de oficina multi-paso: agentes que encadenan lectura de documentos, extraccion de datos, redaccion y envio, apoyados en el modo de pensamiento y en el contexto largo.
+- Analisis de documentacion empresarial: procesamiento de contratos, informes o expedientes extensos en una sola pasada de contexto.
+- Despliegue sobre aceleradores MetaX: la imagen FlagOS-Metax permite servir el modelo en infraestructura no NVIDIA, util para entornos con requisitos de soberania tecnologica o coste.
+- Backend de agentes con AnythingLLM: la model card documenta la integracion con AnythingLLM para construir asistentes sobre documentos.
 
 ## Benchmarks y rendimiento
 
+La model card reporta dos benchmarks comparando el stack nativo NVIDIA con la adaptacion MetaX-FlagOS:
+
 | Metrica | Xing4.1-Preview-Nvidia-Origin | Xing4.1-Preview-Metax-FlagOS |
 |---|---|---|
-| Math_500 | 95.20 | En evaluacion |
-| GPQA_Diamond | En evaluacion | 87.37 |
+| Math-500 | 94.19 | 95.40 |
+| GPQA_Diamond | 89.58 | 86.87 |
 
-No se han publicado en la informacion disponible resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K, etc.) ni comparativas con modelos similares.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar, ni datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 281.5 GB en pesos W8A8; en inferencia con tensor-parallel-size 4 y data-parallel-size 2 se reparte entre 8 GPUs MetaX C550, con `gpu-memory-utilization` de 0.90.
-- GPU recomendadas: 8x MetaX C550 (configuracion validada en la model card). Para la variante NVIDIA original no se detalla hardware en la informacion disponible.
-- Cabe en consumer GPU: no, el tamano del modelo (~280 GB en W8A8) excede la VRAM de GPUs de consumo.
-- Opciones de despliegue: vLLM 0.32.0 dentro del contenedor FlagOS-Metax (`harbor.baai.ac.cn/flagrelease-public/xing4.1-preview-metax001-gems5.5.0-tree0.7.0-cxnone-plugin0.3.0-vllm0.32.0-sglangnone-sglangflnone-cp312-pt210-maca39-x64-3.8.1`); descarga de pesos via ModelScope.
-- Parametros de servicio relevantes: `--tensor-parallel-size 4`, `--data-parallel-size 2`, `--enable-expert-parallel`, `--max-model-len 65536`, `--max-num-seqs 64`, `--block-size 64`, `--enable-prefix-caching`.
+- VRAM estimada: con pesos W8A8, el modelo ocupa aproximadamente 286,5 GB en memoria solo para pesos, mas cache KV y overhead del runtime. El repo completo pesa 294,8 GB.
+- GPU recomendadas: el ejemplo oficial usa 8 x MetaX C550 con tensor-parallel-size 4 y data-parallel-size 2. En NVIDIA, un modelo de este tamano requiere multiples aceleradores de alta gama (A100/H100 80GB en configuracion multi-GPU).
+- No cabe en GPU de consumo (RTX 4090, etc.) ni en una unica GPU profesional de 80 GB.
+- Opciones de despliegue: vLLM (0.32.0 en la imagen FlagOS) con expert-parallel, all2all backend allgather_reducescatter, prefix caching y CUDA graphs en modo FULL_DECODE_ONLY. La imagen Docker `harbor.baai.ac.cn/flagrelease-public/xing4.1-preview-metax001-...` incluye el stack completo (MACA 3.8.1.3, driver 3.8.1, Ubuntu 22.04.5).
+- La configuracion de referencia limita `--max-model-len` a 65536 y `--max-num-seqs` a 64, con `--gpu-memory-utilization 0.90`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni especificaciones de modelos alternativos comparables (por ejemplo, otros MoE de ~285B con contexto de 1M). La comparativa cuantitativa no esta disponible.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Xing4.1-Preview (esta ficha) | ~285B / ~17B | 1M | Apache-2.0 | MoE con MLA + DSA, adaptado a MetaX |
+| DeepSeek-V3 (referencia de categoria MoE) | 671B / 37B | 128K | MIT (modelo base) | MoE con MLA; datos no verificados en esta busqueda |
+| Qwen2.5-72B | 72B denso | 128K | Apache-2.0 | Denso, sin MoE; datos no verificados en esta busqueda |
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xing4.1-Preview (W8A8 Metax FlagOS) | ~285B | ~17B | 1M nativo | Apache 2.0 | Hugging Face / ModelScope |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de comparativas directas de rendimiento frente a estos modelos; los datos de la tabla de benchmarks solo comparan el stack NVIDIA original con la adaptacion MetaX.
 
 ## Limitaciones y advertencias
 
-- Idiomas soportados limitados a chino e ingles; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Riesgo de alucinacion inherente a modelos de gran escala; no se han publicado evaluaciones de factualidad en la informacion disponible.
-- Sesgos conocidos: no documentados en la model card.
-- La configuracion de servidor de referencia limita `max-model-len` a 65.536 tokens pese al soporte nativo de 1M; usar el contexto completo requiere ajustar memoria y configuracion.
-- La cuantizacion W8A8 puede degradar ligeramente la calidad respecto a los pesos originales en bf16; no se han publicado comparativas de fidelidad numerica.
-- Dependencia de hardware MetaX C550 y del stack FlagOS/MACA 3.8.1; el despliegue fuera de ese entorno no esta validado.
-- Estado de evaluacion incompleto: Math_500 y GPQA_Diamond solo tienen resultado en una de las dos variantes.
-- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene verificar las condiciones del modelo base Xing4.1-Preview y de las dependencias del stack FlagOS.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; ecosistema y soporte comunitario practicamente inexistentes.
+- Idiomas: solo chino e ingles declarados; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: inherente a los modelos generativos; el modo de pensamiento no elimina este riesgo.
+- El contexto nativo es de 1M tokens, pero la configuracion de despliegue de referencia lo limita a 65536; ampliarlo exige mas memoria para cache KV.
+- La cuantizacion W8A8 puede introducir degradacion frente al checkpoint en bfloat16; los benchmarks reportados muestran diferencias de hasta ~2,7 puntos en GPQA_Diamond respecto al stack NVIDIA.
+- Esta distribucion esta empaquetada especificamente para MetaX C550 con el stack FlagOS; no es un checkpoint generico para cualquier acelerador.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la procedencia y terminos del modelo base Xing4.1-Preview.
+- No se documentan sesgos conocidos en la informacion disponible.
+- El repo tiene pocas descargas (117) y 0 likes en el momento de la consulta; madurez de la comunidad limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlagRelease/Xing4.1-Preview-W8A8-metax-FlagOS
-- FlagOS (stack de sistema): no disponible enlace directo en la informacion proporcionada
-- FlagGems (libreria de operadores en Triton): https://github.com/openai/triton (referencia citada en la model card)
 - AnythingLLM: https://anythingllm.com/
-- Contenedor FlagOS-Metax: `harbor.baai.ac.cn/flagrelease-public/xing4.1-preview-metax001-gems5.5.0-tree0.7.0-cxnone-plugin0.3.0-vllm0.32.0-sglangnone-sglangflnone-cp312-pt210-maca39-x64-3.8.1:202611231025`
-- Descarga de pesos via ModelScope: `modelscope download --model FlagRelease/Xing4.1-Preview-W8A8-metax-FlagOS`
-- Paper, blog o demo oficiales: no disponibles en la informacion proporcionada
+- Triton (base de FlagGems): https://github.com/openai/triton
+- Imagen Docker FlagOS-Metax: `harbor.baai.ac.cn/flagrelease-public/xing4.1-preview-metax001-gems5.5.0-tree0.7.0-cxnone-plugin0.3.0-vllm0.32.0-sglangnone-sglangflnone-cp312-pt210-maca39-x64-3.8.1:202611260907`
+- Paper, blog o demo oficiales: no disponibles en la informacion proporcionada.

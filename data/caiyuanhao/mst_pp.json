@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - caiyuanhao1998/MST: A toolbox for spectral compressive imaging ...",
-      "url": "https://github.com/caiyuanhao1998/MST",
-      "snippet": "The training log, trained model, and reconstrcuted HSI will be available in MST/real/train_code/exp/ Note: you can use train_s.py for other methods except BiSRNet if you cannot access the mask data or you have limited GPU resources. In this case, you need to replace the --method paramter in the above commands and make some modifications."
-    },
-    {
-      "title": "caiyuanhao1998.github.io",
-      "url": "https://caiyuanhao1998.github.io/bibtex/mst_pp.txt",
-      "snippet": "@inproceedings{mst_pp, title={MST++: Multi-stage Spectral-wise Transformer for Efficient Spectral Reconstruction}, author={Yuanhao Cai and Jing Lin and Zudi Lin and Haoqian Wang and Yulun Zhang and Hanspeter Pfister and Radu Timofte and Luc Van Gool}, booktitle={CVPRW}, year={2022} }"
-    }
-  ]
+  "sources": []
 }

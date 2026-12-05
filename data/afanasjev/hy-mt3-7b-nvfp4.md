@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Hy-MT3-7B-NVFP4 es una versión cuantizada del modelo de traducción tencent/Hy-MT3-7B, publicada por el usuario afanasjev. Se trata de un checkpoint calibrado en formato NVFP4 (W4A4: pesos y activaciones en E2M1 con escalas de microbloque E4M3), generado con llm-compressor y empaquetado en el formato compressed-tensors. Su propósito es reducir el coste de memoria y aumentar el rendimiento de inferencia del modelo base en GPUs NVIDIA Blackwell (DGX Spark GB10, RTX 5090, B200) sin reentrenar los pesos originales.
+Hy-MT3-7B-NVFP4 es un checkpoint cuantizado del modelo de traducción multilingüe tencent/Hy-MT3-7B, desarrollado originalmente por Tencent como tercera generación de su familia Hy de traducción. El autor de la cuantización es el usuario de Hugging Face afanasjev, que aplica una compresión NVFP4 (W4A4, pesos y activaciones en E2M1 con escalas de micro-bloque E4M3) sobre el modelo denso de 7.504.568.320 parámetros.
 
-El modelo hereda la arquitectura hunyuan_v1_dense del modelo base, con 7.504.568.320 parámetros totales (aproximadamente 7,5 mil millones) y una tarea declarada de traducción automática. La cuantización a 4 bits en pesos y activaciones permite desplegarlo con una huella de memoria notablemente inferior a la de un checkpoint en bf16, lo que resulta relevante para escenarios de traducción en producción sobre hardware consumer de gama alta o nodos compactos como el DGX Spark.
+El modelo resuelve el problema de desplegar un sistema de traducción neuronal de 7B con requisitos de memoria notablemente reducidos en hardware NVIDIA Blackwell, manteniendo la precisión del original mediante calibración con pares de frases paralelas. La cuantización está pensada específicamente para GPUs con soporte nativo de FP4: DGX Spark GB10, RTX 5090 y B200.
 
-La relevancia actual del checkpoint radica en que combina un modelo especializado en traducción con un esquema de cuantización de precisión muy baja diseñado específicamente para la generación Blackwell, un formato que vLLM soporta de forma nativa a través de compressed-tensors. No obstante, la información publicada por el autor es mínima: no se detallan idiomas soportados, composición del dataset de calibración ni resultados de evaluación tras la cuantización.
+Es relevante ahora porque permite servir traducción en 102 idiomas en un solo dispositivo consumer de gama alta (RTX 5090) o en un nodo compacto como la DGX Spark, con un formato compatible con vLLM y `compressed-tensors`. La arquitectura subyacente es `hunyuan_v1_dense`, un transformer denso, y la licencia heredada es Apache 2.0, lo que facilita su uso comercial.
 
 ## Especificaciones técnicas
 
@@ -15,37 +15,37 @@ La relevancia actual del checkpoint radica en que combina un modelo especializad
 | Arquitectura | hunyuan_v1_dense (transformer denso) |
 | Parámetros totales | 7.504.568.320 |
 | Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de despliegue con vLLM) |
-| Tipos de cuantización | NVFP4 (W4A4: pesos y activaciones E2M1, escalas de microbloque E4M3) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de despliegue con `--max-model-len=32768`) |
+| Tipos de cuantización | NVFP4 (W4A4, E2M1 en pesos y activaciones, escalas de micro-bloque E4M3, group size 16); `lm_head` en precisión original |
+| Idiomas soportados | 102 idiomas (según la model card del modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en formato `compressed-tensors` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización post-entrenamiento del modelo tencent/Hy-MT3-7B, que emplea la arquitectura hunyuan_v1_dense, un transformer denso de aproximadamente 7,5 mil millones de parámetros. La cuantización se realizó con llm-compressor en el esquema NVFP4, que cuantiza tanto pesos como activaciones a 4 bits (formato E2M1) con escalas de microbloque en E4M3. Este esquema requiere calibración con datos representativos para determinar las escalas, aunque el autor no especifica qué dataset de calibración se utilizó ni el número de muestras.
+El modelo base es un transformer denso de la familia `hunyuan_v1_dense` con 7.500 millones de parámetros, orientado a traducción automática multilingüe. Esta versión no reentrena el modelo: aplica cuantización post-entrenamiento NVFP4 con `llm-compressor` en formato `compressed-tensors`, manteniendo `lm_head` en precisión original para preservar la calidad de la distribución de salida sobre el vocabulario.
 
-No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del corpus, técnicas de alineación como RLHF o DPO) en la documentación proporcionada. Tampoco se documentan innovaciones técnicas adicionales del modelo base ni del proceso de cuantización más allá del esquema NVFP4 y su integración con compressed-tensors para vLLM.
+La calibración se realizó con 6.144 pares de frases multilingües extraídos de Helsinki-NLP/opus-100 (conjunto de entrenamiento), cubriendo 12 pares de idiomas y 24 direcciones, con `max_seq_length=2048` y empaquetado. Cada muestra se renderiza como un intercambio completo en el formato de chat del modelo (instrucción de traducción seguida de la traducción de referencia como turno del asistente), de modo que las estadísticas de activación cubren tanto la lectura de la petición como la escritura de la traducción en lenguas germánicas, románicas, eslavas, túrquicas, CJK, árabe, devanagari, tailandés y vietnamita. Al ser una cuantización calibrada, el checkpoint no es libre de datos.
 
 ## Capacidades
 
-- Traducción automática: el pipeline declarado es translation, por lo que su función principal es la traducción entre idiomas.
-- Generación de texto: el tag text-generation indica soporte de generación condicionada por prompt.
-- Inferencia en GPUs Blackwell: el checkpoint está calibrado para ejecutarse con NVFP4 en hardware sm_121a (DGX Spark GB10) y otras GPUs Blackwell.
-- Compatibilidad con vLLM: incluye configuración de despliegue con quantization=compressed-tensors, kv-cache-dtype=fp8, prefix caching, chunked prefill y async scheduling.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling, function calling, agentes y razonamiento multi-paso: no disponibles en la información proporcionada.
-- Modo thinking, visión o audio: no disponibles en la información proporcionada.
+- Traducción automática multilingüe en 102 idiomas, con cobertura de escrituras latina, cirílica, CJK, árabe, devanagari, tailandesa y vietnamita.
+- Traducción bidireccional entre pares de idiomas en 24 direcciones calibradas explícitamente.
+- Generación de texto instructiva en formato de chat (la calibración usa el propio chat template del modelo).
+- Ejecución en GPUs NVIDIA Blackwell con aceleración FP4 nativa mediante vLLM.
+- Compatibilidad con `compressed-tensors` y `transformers>=5.6.0`, que incluye soporte nativo para `hunyuan_v1_dense`.
+- Soporte de `kv-cache-dtype=fp8` y `--enable-prefix-caching` en el despliegue de referencia, útil para traducción por lotes con prefijos repetidos.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Traducción de documentación técnica: el modelo puede traducir manuales y guías manteniendo terminología especializada, aprovechando su ventana de contexto de hasta 32.768 tokens para procesar secciones extensas sin truncamiento.
-- Localización de sitios web y aplicaciones: integrado en un pipeline de CI/CD que envíe cadenas de recursos a un endpoint vLLM, el modelo traduce lotes de textos cortos con bajo coste de memoria gracias a la cuantización NVFP4.
-- Traducción de subtítulos y transcripciones: con contexto largo y generación de texto, puede procesar segmentos de diálogo manteniendo coherencia entre turnos, desplegado en un DGX Spark GB10 con gpu-memory-utilization=0.25.
-- Servicio de traducción en tiempo real de bajo coste: al ocupar una fracción de la VRAM de un modelo en bf16, permite atender múltiples secuencias concurrentes (max-num-seqs=64 en el ejemplo del autor) en una sola GPU consumer Blackwell como la RTX 5090.
-- Traducción de correos y comunicaciones internas: el modelo puede integrarse en herramientas de mensajería corporativa para traducir hilos de conversación multi-turno, con prefix caching para reutilizar contexto repetido.
-- Investigación en cuantización de precisión ultra-baja: sirve como referencia para estudiar la degradación de calidad de un modelo de traducción al pasar a W4A4, comparando salidas frente al checkpoint original en bf16.
-- Preprocesado multilingüe de datasets: puede traducir grandes volúmenes de texto para construir corpus paralelos, beneficiándose del throughput de vLLM con chunked prefill y async scheduling.
+- Traducción de documentación técnica en producción: el modelo puede procesar bloques largos de texto hasta 32.768 tokens, lo que permite traducir secciones completas de manuales manteniendo coherencia terminológica dentro de cada bloque.
+- Localización de interfaces y catálogos de producto: con 102 idiomas y licencia Apache 2.0, se puede integrar en pipelines de localización continua sin restricciones de uso comercial, generando traducciones por idioma desde un único checkpoint.
+- Servicio de traducción en tiempo real en un nodo compacto: desplegado en DGX Spark GB10 con `--gpu-memory-utilization=0.25`, deja margen para otros servicios en el mismo dispositivo, lo que lo hace adecuado para traducción interactiva de baja concurrencia.
+- Traducción por lotes con caché de prefijos: la combinación de `--enable-prefix-caching` y `--enable-chunked-prefill` en vLLM permite reutilizar el prompt de instrucción común entre peticiones, reduciendo el coste de prefill en volúmenes altos.
+- Atención al cliente multilingüe: el modelo puede traducir mensajes entrantes y salientes en conversaciones multi-turno, usando el chat template nativo para mantener el rol de cada turno.
+- Investigación en cuantización de bajo bit: el checkpoint y el recetario `vllm-quant` permiten reproducir la receta NVFP4 y comparar calidad frente al modelo base en tareas de traducción, sirviendo como referencia para estudiar el impacto de W4A4 en modelos densos de 7B.
+- Traducción en entornos con restricciones de memoria: al reducir el peso de 7B a FP4, cabe en GPUs consumer Blackwell (RTX 5090) donde el modelo en bf16 no cabría con contexto largo.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 5,0 GB en safetensors; con overhead de activaciones, KV cache en fp8 y contexto de 32.768 tokens, se estima un consumo de varios GB adicionales, aunque no se proporcionan cifras exactas.
-- GPU recomendadas: NVIDIA Blackwell, incluyendo DGX Spark GB10, RTX 5090 y B200, según el autor.
-- Compatibilidad con consumer GPU: sí, en GPUs Blackwell consumer como la RTX 5090; el ejemplo del autor usa gpu-memory-utilization=0.25 en un GB10.
-- Opciones de despliegue: vLLM con --quantization=compressed-tensors; no se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; el autor solo indica parámetros de servicio (max-num-seqs=64, max-num-batched-tokens=32768, chunked prefill, prefix caching, async scheduling).
+- VRAM estimada: el repo ocupa 31,2 GB en safetensors; en inferencia con NVFP4 los pesos rondan los 4 GB efectivos, pero el ejemplo de despliegue reserva `--gpu-memory-utilization=0.25` en DGX Spark GB10, lo que sugiere un consumo moderado y margen para caché KV en fp8.
+- GPUs recomendadas: NVIDIA Blackwell con soporte FP4 nativo, es decir, DGX Spark GB10, RTX 5090 y B200, tal como indica la model card.
+- Cabe en GPU consumer: sí, en RTX 5090 (Blackwell) gracias al soporte NVFP4; no está pensado para arquitecturas anteriores sin FP4 nativo.
+- Opciones de despliegue: vLLM con `--quantization=compressed-tensors` y `transformers>=5.6.0`; el ejemplo oficial usa `CUTE_DSL_ARCH=sm_121a`, `--tensor-parallel-size=1`, `--dtype=bfloat16`, `--kv-cache-dtype=fp8`, `--max-num-seqs=64`, `--max-num-batched-tokens=32768` y `--safetensors-load-strategy=prefetch`. No se documenta soporte para llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy-MT3-7B-NVFP4 (este) | 7,5 B | 32.768 tokens (config. vLLM) | NVFP4 W4A4 | Apache-2.0 | Hugging Face |
-| tencent/Hy-MT3-7B | 7,5 B | no disponible | bf16 (original) | Apache-2.0 | Hugging Face |
-| Alternativas de traducción de ~7B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| afanasjev/Hy-MT3-7B-NVFP4 | 7,50B | 32.768 | NVFP4 (W4A4) | Apache 2.0 | Hugging Face, vLLM |
+| tencent/Hy-MT3-7B (base) | 7B | no disponible | bf16/fp16 | Apache 2.0 | Hugging Face |
+| Alternativas de traducción de 7B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación documentada es con el modelo base tencent/Hy-MT3-7B, del que este checkpoint es una cuantización directa. No se dispone de datos de rendimiento comparado con otros modelos de traducción de tamaño similar.
+No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos alternativos comparables, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantización W4A4 puede degradar la calidad de traducción respecto al modelo base en bf16; el autor no publica evaluaciones que cuantifiquen esa pérdida.
-- El checkpoint está diseñado para GPUs NVIDIA Blackwell (sm_121a); no funcionará en arquitecturas anteriores sin soporte de NVFP4.
-- No se especifican los idiomas soportados ni la calidad por par de idiomas, lo que impide garantizar cobertura multilingüe.
-- No se documenta el dataset de calibración, por lo que se desconoce si la cuantización está sesgada hacia dominios o idiomas concretos.
-- Riesgo de alucinación y sesgos del modelo base: no disponible en la información proporcionada.
-- Licencia Apache-2.0: permite uso comercial, pero se heredan las condiciones del modelo base tencent/Hy-MT3-7B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria conocida.
-- El despliegue requiere --trust-remote-code, lo que implica ejecutar código del repositorio.
+- Al ser una cuantización W4A4, existe una pérdida de precisión respecto al modelo base en bf16; no se han publicado evaluaciones que cuantifiquen esa degradación.
+- La calibración cubre 12 pares de idiomas y 24 direcciones; el rendimiento en idiomas fuera de ese conjunto puede diferir del observado en los calibrados.
+- Requiere `transformers>=5.6.0` para el soporte nativo de `hunyuan_v1_dense`; versiones anteriores no cargarán el modelo.
+- El despliegue de referencia depende de hardware Blackwell con FP4 nativo; en GPUs sin soporte FP4 el checkpoint no es utilizable de forma eficiente.
+- `lm_head` se mantiene en precisión original, por lo que el ahorro de memoria no es uniforme en todas las capas.
+- Riesgo de alucinación inherente a los modelos generativos: en traducción puede producir contenido no presente en el original, especialmente en segmentos ambiguos o con terminología especializada.
+- Sesgos: no se documentan análisis de sesgo en la información disponible; al heredar del modelo base, arrastra los sesgos de sus datos de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base tencent/Hy-MT3-7B antes de redistribuir.
+- El checkpoint tiene 109 descargas y 0 likes en el momento de la consulta, lo que indica validación comunitaria limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/afanasjev/Hy-MT3-7B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/afanasjev/Hy-MT3-7B-NVFP4
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-7B
 - llm-compressor: https://github.com/vllm-project/llm-compressor
+- Recetario de cuantización vllm-quant: https://github.com/afanasjev82/vllm-quant
+- Dataset de calibración: Helsinki-NLP/opus-100

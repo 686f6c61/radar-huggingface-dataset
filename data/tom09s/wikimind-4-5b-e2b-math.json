@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "Tom09S/WikiMind-4-5B-E2B-Math",
+  "slug": "tom09s-wikimind-4-5b-e2b-math",
+  "author": "Tom09S",
+  "url": "https://huggingface.co/Tom09S/WikiMind-4-5B-E2B-Math",
+  "created_at": "2026-12-04T23:32:17.000Z",
+  "updated_at": "2026-12-05T03:03:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "fr",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "wikimind",
+    "wikimind-4",
+    "math",
+    "reasoning",
+    "sft",
+    "lora-merged",
+    "text-generation",
+    "conversational",
+    "fr",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 168,
+  "trending_score": 0,
+  "parameters": 5123178051,
+  "parameters_human": "5.12B",
+  "storage_bytes": 10279478923,
+  "storage_human": "10.3 GB",
+  "context_length": null,
+  "base_model": "Tom09S/WikiMind-4-5B-E2B-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "GSM8K (250 problèmes du test)",
+      "metric": "accuracy",
+      "value": 72.4
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MATH-500 (160 problèmes)",
+      "metric": "accuracy (correction tolérante)",
+      "value": 49.4
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MATH-500 (160 problèmes)",
+      "metric": "accuracy (strict, réponse dans boxed)",
+      "value": 48.8
+    }
+  ],
+  "sources": []
+}

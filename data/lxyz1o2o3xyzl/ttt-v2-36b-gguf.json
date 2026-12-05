@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "LXYZ1o2o3XYZL/TTT-v2-36b.gguf",
+  "slug": "lxyz1o2o3xyzl-ttt-v2-36b-gguf",
+  "author": "LXYZ1o2o3XYZL",
+  "url": "https://huggingface.co/LXYZ1o2o3XYZL/TTT-v2-36b.gguf",
+  "created_at": "2026-12-05T14:42:10.000Z",
+  "updated_at": "2026-12-05T14:43:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "from-scratch",
+    "tiny-llm",
+    "text-generation",
+    "en",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 41038336,
+  "parameters_human": "41.0M",
+  "storage_bytes": 82381024,
+  "storage_human": "82 MB",
+  "context_length": 512,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

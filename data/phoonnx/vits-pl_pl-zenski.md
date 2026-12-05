@@ -2,94 +2,91 @@
 
 ## Resumen
 
-`Phoonnx/vits-pl_pl-zenski` es un modelo de síntesis de voz (text-to-speech) en polaco basado en la arquitectura VITS, desarrollado originalmente por WitoldG dentro del proyecto `WitoldG/polish_piper_models` y empaquetado por Phoonnx para su librería ONNX de TTS. El modelo convierte texto en polaco (`pl-PL`) en audio, tomando como entrada fonemas espeak en alfabeto IPA.
+vits-pl_pl-zenski es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por WitoldG dentro del repositorio WitoldG/polish_piper_models y empaquetado por Phoonnx para su libreria ONNX de TTS llamada phoonnx. El modelo genera audio a partir de texto en polaco (pl-PL) y se distribuye en formato ONNX, lo que permite su ejecucion en entornos Python y en el asistente OVOS sin necesidad de frameworks de deep learning pesados.
 
-Se trata de un modelo ligero (repositorio de 0,1 GB en formato ONNX) orientado a inferencia local y despliegue en entornos con recursos limitados, como asistentes de voz embebidos o sistemas domésticos. Su integración principal es a través de la librería `phoonnx` (Python) y del plugin `ovos-tts-plugin-phoonnx` para el ecosistema OVOS/Mycroft.
+La relevancia de este modelo radica en su caracter practico: es una voz concreta (zenski, es decir, voz masculina en polaco) lista para integrarse en pipelines de sintesis mediante la API de phoonnx, con un tamano de repositorio de 0,1 GB que lo hace ligero y desplegable en CPU. No se trata de un modelo de lenguaje generativo, sino de un sistema acustico especializado en una unica tarea y un unico idioma.
 
-Su relevancia radica en que amplía la cobertura de voces polacas disponibles en formato ONNX para pipelines de TTS reproducibles, con licencia MIT y sin dependencia de servicios en la nube. No obstante, la información pública disponible es muy escasa: no se detallan datos de entrenamiento, número de parámetros ni métricas de calidad.
+La informacion disponible sobre el modelo es limitada: la model card se centra en instrucciones de uso y no aporta detalles sobre datos de entrenamiento, numero de parametros ni resultados de benchmarks. Esta ficha refleja exclusivamente lo que el autor y el empaquetador han publicado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | polaco (`pl-PL`) |
+| Arquitectura | VITS (variational inference text-to-speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | polaco (pl-PL) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak en alfabeto IPA |
-| Tamaño del repositorio | 0,1 GB |
-| Librería de inferencia | phoonnx |
+| Entrada de texto | fonemas espeak (alfabeto IPA) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de inferencia | phoonnx |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un sistema de síntesis neuronal extremo a extremo que combina un codificador de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. VITS produce audio de forma directa desde fonemas, sin necesidad de un vocoder separado en tiempo de inferencia.
+El modelo emplea la arquitectura VITS, un sistema de sintesis de voz de extremo a extremo que combina un encoder de texto, un prior variacional y un decoder generativo basado en flujos normalizadores y un discriminador adversarial durante el entrenamiento. VITS produce audio de forma directa desde fonemas, sin necesidad de un vocoder externo separado, lo que simplifica el despliegue.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de horas de audio, la composición del dataset, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables habitualmente en TTS). El modelo procede del repositorio `WitoldG/polish_piper_models`, pero la model card no detalla el proceso de entrenamiento original. La entrada se realiza mediante fonemización con espeak-ng (o su port espyak), lo que implica que la calidad de la síntesis depende de la correcta fonemización previa del texto polaco.
+El front-end de texto no forma parte del modelo: phoonnx delega la normalizacion y la conversion a fonemas en la libreria scriptconv, concretamente en el componente EspeakPhonemizer del modulo scriptconv_copyleft.phonemizers.mul, que requiere espeak-ng instalado en el sistema (o el puerto espyak incluido en el extra phoonnx[espeak]). No se han publicado en la informacion disponible datos sobre el corpus de entrenamiento, el numero de horas de audio, el numero de tokens ni si se aplicaron tecnicas de RLHF o fine-tuning especificas.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en polaco (`pl-PL`) a partir de texto plano.
-- Conversión de texto a fonemas IPA mediante espeak-ng o espyak antes de la inferencia.
-- Generación de audio en formato WAV a través de la API `synthesize_wav` de phoonnx.
-- Integración como plugin de TTS en el ecosistema OVOS/Mycroft mediante `ovos-tts-plugin-phoonnx`.
-- Ejecución en navegador a través de `phoonnx.js` (con entrada espeak o unicode).
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje; es exclusivamente un modelo de voz.
-- No dispone de modo thinking, visión ni audio de entrada.
+- Sintesis de voz a partir de texto en polaco (pl-PL) con salida en formato WAV.
+- Generacion de audio basada en fonemas espeak en alfabeto IPA.
+- Integracion como plugin de TTS en OVOS mediante ovos-tts-plugin-phoonnx.
+- Ejecucion en Python a traves de la API TTSModelManager de phoonnx.
+- Ejecucion en navegador mediante phoonnx.js (voces VITS con entrada espeak o unicode).
+- No dispone de tool calling, razonamiento multi-paso, vision, audio de entrada ni modo thinking: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistentes de voz locales en polaco: el modelo puede integrarse en OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx` para dotar de voz a un asistente doméstico sin conexión a internet, gracias a su formato ONNX ligero (0,1 GB).
-- Lectura de textos en aplicaciones de accesibilidad: conversión de documentos o notificaciones en polaco a audio para usuarios con discapacidad visual, ejecutándose en local con phoonnx.
-- Síntesis de voz en dispositivos embebidos: su reducido tamaño permite desplegarlo en Raspberry Pi u otros dispositivos de bajos recursos con la librería phoonnx.
-- Generación de audio para contenido educativo: creación de narraciones en polaco para cursos, audiolibros o materiales formativos, con procesamiento por lotes mediante la API de Python.
-- Integración en pipelines de CI/CD para pruebas de audio: generación automatizada de muestras de voz en polaco para validar sistemas de reconocimiento de voz o de diálogo.
-- Síntesis en el navegador: uso de `phoonnx.js` para generar voz polaca en aplicaciones web sin backend, con la demo disponible en `tigregotico.pt/demo`.
-- Prototipado de interfaces conversacionales: pruebas rápidas de flujos de voz en polaco antes de invertir en modelos comerciales, dado que la licencia MIT permite uso comercial sin restricciones.
+- Asistentes de voz en polaco: el modelo se integra en OVOS como plugin de TTS configurando la voz piper_community/WitoldG/pl-PL_zenski en mycroft.conf, lo que permite respuestas habladas en un asistente domestico sin depender de servicios en la nube.
+- Lectura de articulos y notificaciones: dado su bajo peso (0,1 GB) y su ejecucion en CPU, puede sintetizar textos cortos en aplicaciones de accesibilidad o lectores de pantalla para usuarios polacos.
+- Generacion de audiolibros o contenido narrado: la voz masculina zenski es adecuada para narracion de documentos largos procesados por fragmentos, encadenando llamadas a synthesize_wav.
+- Pruebas de integracion en pipelines de CI: al ser un modelo ONNX ligero, se puede incluir en tests automatizados que verifiquen la generacion de audio sin requerir GPU.
+- Prototipado de interfaces conversacionales: desarrolladores que construyen chatbots de voz en polaco pueden usar esta voz para validar el flujo completo (texto a fonemas a audio) antes de invertir en voces comerciales.
+- Demos web de TTS: mediante phoonnx.js y la demo de tigregotico.pt, el modelo puede ejecutarse en el navegador para demostraciones de sintesis en polaco sin backend.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB en ONNX), es previsible que quepa en GPUs con 2 GB o menos, e incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime es suficiente. Para despliegues de bajos recursos, CPU es viable.
-- ¿Cabe en GPU consumer? Sí, con alta probabilidad en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en iGPU, dado el tamaño del modelo.
-- Opciones de despliegue: phoonnx (Python), `ovos-tts-plugin-phoonnx` (OVOS/Mycroft), `phoonnx.js` (navegador). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible; al ser un modelo ONNX de 0,1 GB, es previsible que la inferencia se realice en CPU sin GPU dedicada, aunque el autor no lo especifica.
+- GPU recomendadas: no disponible; no se requiere GPU para el formato ONNX segun la informacion publicada.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), phoonnx.js (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Tamaño |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto / notas |
 |---|---|---|---|---|---|
-| `Phoonnx/vits-pl_pl-zenski` | VITS | pl-PL | ONNX | MIT | 0,1 GB |
-| `WitoldG/polish_piper_models` (upstream) | VITS (Piper) | pl-PL | Piper/ONNX | no disponible | no disponible |
-| Otros modelos VITS de la colección Phoonnx | VITS | varios | ONNX | MIT (según colección) | variable |
+| vits-pl_pl-zenski (este modelo) | VITS | pl-PL | ONNX | MIT | Voz masculina polaca empaquetada para phoonnx |
+| Otras voces de WitoldG/polish_piper_models | VITS | pl-PL | Piper/ONNX | segun upstream | Mismo origen; voces adicionales del mismo autor |
+| Voces de la coleccion VITS de Phoonnx | VITS | varios | ONNX | MIT (segun coleccion) | Empaquetado comun para phoonnx |
 
-La información disponible no permite comparar rendimiento (MOS, latencia, WER) con alternativas. El modelo upstream de WitoldG es la referencia directa, pero no se detallan sus especificaciones en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta polaco (`pl-PL`); no es multilingüe.
-- La calidad de la síntesis depende de la fonemización con espeak-ng; el uso de espyak puede producir errores de pronunciación en algunas palabras, según advierte la model card.
-- No se han publicado métricas de calidad (MOS, inteligibilidad) ni datos de entrenamiento, lo que dificulta evaluar su robustez en producción.
-- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí puede haber artefactos acústicos o pronunciaciones incorrectas en textos con nombres propios, siglas o números.
-- Licencia MIT: permite uso comercial, pero la model card remite a los términos del release upstream; conviene verificar la licencia del modelo original de WitoldG.
-- Dependencia de espeak-ng instalado en el sistema o del extra `phoonnx[espeak]`; sin él, el modelo no puede fonemizar la entrada.
-- Ecosistema limitado: la integración principal es phoonnx/OVOS; no hay soporte documentado para frameworks de TTS más extendidos.
-- Sin datos de sesgos: no se dispone de información sobre sesgos de género, edad o acento en la voz generada.
+- Modelo monoidioma: solo sintetiza polaco (pl-PL); no soporta otros idiomas.
+- Dependencia de espeak-ng: sin espeak-ng instalado, phoonnx usa el puerto espyak, cuyos fonemas difieren y pueden provocar pronunciaciones incorrectas de algunas palabras.
+- Sin datos de entrenamiento publicados: no es posible evaluar la cobertura del corpus, los sesgos de la voz ni la calidad en dominios especificos (nombres propios, siglas, numeros).
+- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar pronunciaciones erroneas o artefactos en texto fuera de dominio; no hay benchmarks publicados que lo cuantifiquen.
+- Licencia MIT: permite uso comercial segun los terminos del upstream, pero la model card remite a las condiciones del release original de WitoldG, que conviene revisar.
+- Sin soporte de tool calling, agentes ni razonamiento: no debe emplearse como modelo de lenguaje.
+- Popularidad muy baja (118 descargas, 0 likes): menor validacion comunitaria y soporte limitado ante incidencias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-pl_pl-zenski
-- Upstream (WitoldG): https://huggingface.co/WitoldG/polish_piper_models
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- scriptconv (normalización y fonemizadores): https://github.com/TigreGotico/scriptconv
-- phoonnx.js (navegador): https://github.com/TigreGotico/phoonnx.js
-- Demo en vivo: https://tigregotico.pt/demo
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Repositorio upstream: https://huggingface.co/WitoldG/polish_piper_models
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo

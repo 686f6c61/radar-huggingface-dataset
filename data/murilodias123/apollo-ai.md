@@ -2,118 +2,94 @@
 
 ## Resumen
 
-Apollo AI (identificador `murilodias123/apollo-ai`) es un modelo de generación de texto publicado en Hugging Face por el usuario murilodias123. Se trata de un modelo conversacional de aproximadamente 494 millones de parámetros (494.032.768 según el recuento real de los pesos en safetensors), construido sobre la arquitectura qwen2 según las etiquetas del repositorio, y afinado mediante SFT (supervised fine-tuning) con la librería TRL, tal como indican las etiquetas `trl` y `sft`. El repositorio ocupa 4,0 GB, un tamano coherente con pesos en precision completa mas posibles optimizadores, aunque no se especifica la composicion exacta de los ficheros.
+Apollo AI es un modelo de generación de texto publicado en Hugging Face por el usuario murilodias123 bajo el identificador `murilodias123/apollo-ai`. Se trata de un ajuste fino (fine-tuning) sobre la arquitectura Qwen2, según indica la etiqueta `qwen2` del repositorio, con un total de 3.085.938.688 parámetros (aproximadamente 3,09 mil millones). El modelo se distribuye en formato safetensors y es compatible con la librería transformers y con text-generation-inference.
 
-La relevancia del modelo es limitada y de caracter practico: se enmarca en la categoria de modelos pequenos (sub-1000 M) que pueden ejecutarse en hardware de consumo, CPU o GPUs modestas, y que resultan utiles como base para fine-tuning especifico, prototipado rapido o despliegue en entornos con restricciones de memoria. No obstante, la model card es la plantilla autogenerada de Hugging Face y no contiene ningun dato sustantivo: no se documentan datos de entrenamiento, hiperparametros, licencia, idiomas soportados ni resultados de evaluacion.
+El modelo ha sido entrenado mediante técnicas de aprendizaje supervisado (SFT) y optimización de preferencias ORPO, según las etiquetas `sft` y `orpo` del repositorio. Está orientado a generación de texto conversacional y su pipeline declarado es `text-generation`. El repositorio ocupa 12,8 GB, un tamaño coherente con pesos en precisión completa o media para un modelo de ~3B parámetros.
 
-Es importante advertir de una confusion de nombres: los resultados de busqueda web recuperados corresponden a otro proyecto distinto llamado Apollo, un modelo fundacional de griego antiguo desarrollado por la Academia Austriaca de Ciencias junto con Mistral, orientado a reconstruir pasajes perdidos en papiros y inscripciones. Ese proyecto no guarda relacion alguna con este repositorio, pese a compartir nombre. Toda la informacion tecnica disponible aqui procede de los metadatos del Hub y de la composicion del propio repositorio.
+La relevancia de este modelo es limitada en el ecosistema actual: cuenta con 121 descargas y ningún "like", y la model card es la plantilla automática de Hugging Face sin información rellenada. No se dispone de datos sobre licencia, idiomas, composición del dataset de entrenamiento ni resultados de evaluación. Esta ficha se limita a documentar los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen2 (segun etiqueta del repositorio); detalles de capas, atencion y dimensiones no disponibles |
-| Parametros totales | 494.032.768 (aprox. 494 M, dato real de safetensors) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; la etiqueta qwen2 y el recuento de parametros son compatibles con la familia Qwen2-0.5B, pero no se confirma |
-| Tipos de cuantizacion | no disponible; el repositorio solo contiene safetensors, sin variantes GGUF, AWQ o GPTQ publicadas |
+| Arquitectura | Transformer decoder-only, familia Qwen2 (según etiqueta del repositorio) |
+| Parametros totales | 3.085.938.688 (~3,09B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en el repositorio (no se publican pesos GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (no se declara licencia en el Hub) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 4,0 GB |
-| Libreria de inferencia | transformers |
-| Pipeline declarado | text-generation |
-| Etiquetas adicionales | conversational, trl, sft, text-generation-inference, endpoints_compatible, region:us, arxiv:1910.09700 |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Tecnicas de entrenamiento | SFT y ORPO (según etiquetas) |
+| Tamano del repositorio | 12,8 GB |
+| Descargas / likes | 121 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna. Las etiquetas del repositorio indican `qwen2`, lo que apunta a una implementacion de transformer decoder-only con normalizacion RMSNorm, atencion por consultas agrupadas (GQA) y activacion SwiGLU, caracteristica de la familia Qwen2, aunque el autor no publica el fichero de configuracion ni describie las dimensiones del modelo (numero de capas, cabezas de atencion, dimension oculta o tipo de tokenizador). El recuento de parametros de 494 M y el contexto declarado en la ficha no permiten confirmar de forma inequivoca la variante base.
+La etiqueta `qwen2` del repositorio sitúa la arquitectura base en la familia Qwen2 de Alibaba, un transformer decoder-only con atención causal estándar. Con 3.085.938.688 parámetros, el tamaño corresponde a una variante de aproximadamente 3B, aunque el autor no especifica la configuración exacta de capas, dimensiones ocultas ni cabezas de atención. Tampoco se documenta la longitud de contexto nativa.
 
-En cuanto al entrenamiento, las etiquetas `trl` y `sft` indican que el modelo fue afinado mediante aprendizaje supervisado con la libreria TRL de Hugging Face, presumiblemente sobre un modelo base de la familia Qwen2 y con un conjunto de datos conversacional, dado el tag `conversational`. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni los hiperparametros empleados (precision, tasa de aprendizaje, regimen de entrenamiento). La model card incluye la referencia `arxiv:1910.09700`, que corresponde al articulo de Lacoste et al. (2019) sobre estimacion de emisiones de carbono y que aparece en la plantilla estandar de Hugging Face; no es una referencia al modelo en si. Tampoco se documenta ninguna innovacion tecnica en decodificacion, atencion o eficiencia.
+En cuanto al entrenamiento, las etiquetas `sft` y `orpo` indican que el modelo pasó por una fase de ajuste supervisado seguida de optimización de preferencias con ORPO (Odds Ratio Preference Optimization), una técnica que combina el ajuste por instrucciones y la alineación de preferencias en una sola etapa sin necesidad de un modelo de referencia separado. No se publican datos sobre el número de tokens de entrenamiento, la composición del dataset, el modelo base exacto del que se parte ni los hiperparámetros utilizados. La model card es la plantilla automática generada por Hugging Face y no aporta ninguna información técnica adicional.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en formato conversacional, segun el pipeline `text-generation` y la etiqueta `conversational`.
-- Ajuste para dialogo multiturno mediante supervised fine-tuning, segun la etiqueta `sft`.
-- Compatibilidad declarada con text-generation-inference (TGI) y con endpoints gestionados del Hub (etiqueta `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto conversacional: el pipeline declarado es `text-generation` y las etiquetas incluyen `conversational`, lo que sugiere un ajuste orientado a diálogo multi-turno.
+- Instrucciones y alineación de preferencias: el entrenamiento con SFT y ORPO apunta a un modelo ajustado para seguir instrucciones y producir respuestas alineadas con preferencias humanas.
+- Generación de texto general: no se documentan capacidades específicas de código, matemáticas o razonamiento avanzado.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo de razonamiento explicito, vision, audio, decodificacion especulativa): no disponible.
-- Capacidades de codigo, matematicas o vision: no verificadas y no documentadas.
-
-Nota: al no existir evaluacion publicada, estas capacidades se derivan exclusivamente de los metadatos del repositorio y no han sido verificadas de forma independiente.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: con menos de 500 M de parametros, el modelo puede cargarse en una GPU de gama de entrada o incluso en CPU, lo que permite iterar sobre prompts y plantillas de dialogo antes de comprometerse con un modelo mayor.
-- Base para fine-tuning de dominio especifico: al estar ya ajustado con SFT y ser pequeno, sirve como punto de partida economico para adaptar tono, vocabulario o formato de respuesta a un vertical concreto (legal, sanitario, soporte interno) con presupuestos de computo reducidos.
-- Despliegue en entornos con memoria limitada: cabe en tarjetas consumer de 4-8 GB e incluso en equipos sin GPU, lo que habilita asistentes locales en portatiles, mini-PC o gateways perimetrales.
-- Generacion de respuestas cortas en atencion al cliente: puede gestionar turnos acotados de conversacion y plantillas de respuesta para consultas frecuentes, siempre que se valide su calidad con evaluacion propia, dado que no hay benchmarks publicados.
-- Clasificacion y etiquetado asistido: uso como generador de etiquetas o resumenes muy breves en pipelines de enriquecimiento de datos, donde el coste por inferencia es critico.
-- Generacion de datos sinteticos para aumentar datasets de entrenamiento: al ser barato de ejecutar, permite producir grandes volumenes de ejemplos conversacionales que despues se filtran y se usan para entrenar modelos mayores.
-- Evaluacion comparativa de pipelines de entrenamiento: util como linea base de referencia en experimentos de SFT con TRL, ya que su recuento exacto de parametros (494.032.768) esta publicado y es reproducible.
-- Moderacion o filtrado de primera pasada: con una capa de validacion posterior, puede usarse para descartar contenido claramente inadecuado en flujos de alto volumen donde un modelo grande resultaria demasiado caro.
-
-Debe tenerse en cuenta que ninguno de estos casos esta respaldado por evaluaciones publicadas del modelo; se plantean como usos plausibles segun su tamano y configuracion, no como rendimiento demostrado.
+- Prototipado de asistentes conversacionales: al ser un modelo de ~3B parámetros con ajuste conversacional, puede desplegarse en entornos de desarrollo para validar flujos de diálogo multi-turno antes de invertir en modelos mayores. Su tamaño reducido permite iterar rápidamente en una sola GPU.
+- Generación de texto en aplicaciones de bajo tráfico: con 121 descargas y sin benchmarks publicados, su uso realista es en proyectos internos o experimentales donde el volumen de peticiones es moderado y no se exige un SLA estricto.
+- Experimentación con técnicas de alineación: investigadores interesados en ORPO pueden usar el repositorio como referencia de un ajuste SFT + ORPO sobre Qwen2, aunque la ausencia de documentación limita su valor como caso de estudio reproducible.
+- Fine-tuning posterior en dominios específicos: al ser un modelo pequeño en formato safetensors y compatible con transformers, sirve como punto de partida para ajustes adicionales en dominios verticales (atención al cliente, documentación técnica) con recursos de cómputo modestos.
+- Evaluación comparativa de modelos pequeños: puede incluirse en baterías de pruebas internas para comparar respuestas de modelos de ~3B en tareas de instrucción, siempre que se asuma la falta de datos de rendimiento publicados.
+- Despliegue en infraestructura con TGI: la etiqueta `text-generation-inference` y `endpoints_compatible` indica compatibilidad con Text Generation Inference de Hugging Face, lo que facilita su servicio como API HTTP en un entorno de pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada y no se han encontrado articulos, informes tecnicos ni tablas comparativas asociadas a este repositorio.
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-| Cualquier otra metrica | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir del recuento real de parametros, sin datos oficiales del autor):
-  - FP32: aproximadamente 2,0 GB solo de pesos, mas activaciones y cache KV.
-  - FP16 / BF16: aproximadamente 1,0 GB de pesos.
-  - Cuantizacion de 8 bits: aproximadamente 0,5-0,6 GB de pesos.
-  - Cuantizacion de 4 bits: aproximadamente 0,3-0,4 GB de pesos.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente en FP16; ejemplos razonables son RTX 3050, RTX 3060, RTX 4060, T4, L4. No se requiere A100 ni H100 para inferencia.
-- Cabe en GPU de consumo: si. Practicamente cualquier GPU consumer de los ultimos ocho anos (GTX 1050 Ti en adelante con cuantizacion, RTX 2060 o superior en FP16) puede ejecutarlo, y es viable en CPU con llama.cpp si se convierte a GGUF.
-- Opciones de despliegue: transformers (formato nativo del repositorio), text-generation-inference (declarado mediante etiqueta), endpoints gestionados de Hugging Face (etiqueta `endpoints_compatible`). vLLM, Ollama y llama.cpp no estan confirmados por el autor; requeririan conversion previa a GGUF o AWQ, que no se publica en el repositorio.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de tokens por segundo, tiempo hasta el primer token ni comportamiento bajo batching.
+- VRAM estimada para inferencia: los pesos en safetensors suman aproximadamente 12,8 GB en el repositorio, lo que corresponde a precisión fp32 (3,09B × 4 bytes ≈ 12,3 GB). En fp16/bf16 la VRAM necesaria ronda los 6,2 GB solo para pesos; en cuantización de 8 bits, unos 3,1 GB; en 4 bits, unos 1,6 GB. A ello hay que sumar la memoria para el contexto KV cache, que depende de la longitud de contexto no documentada.
+- GPU recomendadas: para fp16, una GPU con 8-12 GB de VRAM es suficiente (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, L4, A10). Para fp32 se recomienda una A100 40 GB o H100.
+- Cabe en GPU de consumo: sí, en fp16 en GPUs con al menos 8 GB de VRAM; en cuantización 4 bits cabría en GPUs de 4-6 GB, aunque no se publican pesos cuantizados en el repositorio.
+- Opciones de despliegue: transformers (nativo), Text Generation Inference (etiqueta `endpoints_compatible`). No se publican pesos GGUF, por lo que llama.cpp u Ollama requerirían conversión manual.
+- Latencia y throughput estimados: no disponible (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-La comparativa se establece con modelos de la misma franja de parametros. Los datos de los modelos alternativos proceden de sus fichas publicas y se incluyen como referencia; los de Apollo AI son mayoritariamente desconocidos.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Apollo AI (murilodias123/apollo-ai) | 494 M | no disponible | no disponible | safetensors en Hugging Face | Sin benchmarks, sin model card sustantiva |
-| Qwen2-0.5B | aprox. 0,5 B | 32 768 tokens (segun su ficha) | Apache 2.0 | safetensors, GGUF, multiples cuantizaciones | Modelo base de referencia de la misma familia |
-| Qwen2.5-0.5B | aprox. 0,5 B | 32 768 tokens (segun su ficha) | Apache 2.0 | safetensors, GGUF, AWQ | Version posterior con mejor soporte multilingue declarado |
-| SmolLM2-360M | 362 M | 8192 tokens (segun su ficha) | Apache 2.0 | safetensors, GGUF | Alternativa centrada en despliegue en dispositivo |
-| TinyLlama-1.1B | 1,1 B | 2048 tokens (segun su ficha) | Apache 2.0 | safetensors, GGUF | Mayor numero de parametros, contexto mas corto |
+| Apollo AI (murilodias123) | ~3,09B | no disponible | no disponible | safetensors | Hugging Face, 121 descargas |
+| Qwen2.5-3B-Instruct (Alibaba) | ~3,09B | 32.768 tokens (declarado por el autor original) | Apache 2.0 (Qwen2.5-3B) | safetensors, GGUF | Hugging Face, ampliamente usado |
+| Llama-3.2-3B-Instruct (Meta) | ~3,21B | 128.000 tokens (declarado por el autor original) | Llama 3.2 Community License | safetensors, GGUF | Hugging Face, ampliamente usado |
+| Phi-3.5-mini-instruct (Microsoft) | ~3,82B | 128.000 tokens (declarado por el autor original) | MIT | safetensors, GGUF | Hugging Face, ampliamente usado |
 
-Ventaja diferencial de Apollo AI: ninguna verificable. Su principal caracteristica es el recuento exacto de parametros y su compatibilidad declarada con TGI y endpoints. Frente a las alternativas, carece de licencia declarada, de cuantizaciones publicadas y de cualquier evaluacion, lo que dificulta su adopcion en produccion.
+La comparación se basa en el tamaño de parámetros; los datos de contexto y licencia de los modelos alternativos provienen de sus respectivas model cards públicas, no de la información proporcionada para Apollo AI. No se dispone de benchmarks de Apollo AI para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla autogenerada de Hugging Face con todos los campos marcados como "[More Information Needed]". No hay informacion sobre datos de entrenamiento, hiperparametros ni limitaciones conocidas.
-- Licencia no declarada: al no especificarse licencia en el Hub, no puede asumirse permiso de uso comercial. Cualquier uso en produccion deberia aclararse previamente con el autor.
-- Riesgo de alucinacion: no cuantificado. En modelos de menos de 1000 M de parametros la tasa de afirmaciones incorrectas suele ser elevada, especialmente en tareas de conocimiento factual, pero no existen mediciones para este modelo concreto.
-- Sesgos conocidos: no documentados. Al desconocerse el dataset de SFT, no puede evaluarse la presencia de sesgos de genero, etnia, idioma o ideologia.
-- Limitaciones de contexto e idioma: se desconocen la longitud de contexto efectiva y los idiomas soportados. No se debe asumir un rendimiento correcto en castellano sin validacion previa.
-- Cobertura de benchmarks nula: no hay resultados de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, por lo que no es posible comparar su calidad con alternativas de forma objetiva.
-- Repositorio sin traccion: cero descargas y cero "likes" en el momento de la consulta, sin comunidad ni issues que permitan contrastar experiencias de uso.
-- Riesgo de confusion de identidad: el nombre "Apollo" coincide con un modelo fundacional de griego antiguo desarrollado por la Academia Austriaca de Ciencias y Mistral, sin ninguna relacion con este repositorio. No deben atribuirse a este modelo las capacidades de aquel.
-- Formato unico: solo safetensors. La ausencia de GGUF o cuantizaciones limita el despliegue directo en herramientas como llama.cpp u Ollama sin trabajo de conversion adicional.
-- Fecha de publicacion inusual (septiembre de 2026 segun los metadatos del Hub): conviene verificar la integridad y procedencia del repositorio antes de utilizarlo.
+- Ausencia total de documentación: la model card es la plantilla automática de Hugging Face sin rellenar; no hay información sobre dataset, hiperparámetros, evaluación ni uso previsto.
+- Licencia no disponible: sin licencia declarada, no se puede asumir permiso para uso comercial. Cualquier despliegue en producción requiere contactar con el autor o abstenerse.
+- Idiomas no declarados: se desconoce si el modelo está entrenado principalmente en inglés, español u otros idiomas, lo que impide garantizar calidad multilingüe.
+- Contexto no documentado: se desconoce la ventana de contexto nativa, lo que complica dimensionar el KV cache y planificar aplicaciones con documentos largos.
+- Riesgo de alucinación: sin datos de evaluación ni de alineación verificada, el riesgo de respuestas inventadas es desconocido y probablemente alto en dominios especializados.
+- Sesgos: no se documenta ningún análisis de sesgos; al derivar de un ajuste sobre Qwen2, hereda los sesgos del modelo base y del dataset de ajuste, ambos desconocidos.
+- Trazabilidad limitada: el autor no indica el checkpoint base exacto de Qwen2, lo que dificulta reproducir el entrenamiento o auditar el linaje del modelo.
+- Adopción mínima: 121 descargas y 0 likes indican ausencia de validación por parte de la comunidad; no hay evidencia de uso en producción.
+- Formato único: solo se publican pesos safetensors; no hay GGUF ni cuantizaciones listas, lo que añade fricción para despliegues en CPU o GPUs de gama baja.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/murilodias123/apollo-ai
-- Articulo referenciado en las etiquetas (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental de Machine Learning: https://mlco2.github.io/impact
-- Resultados de busqueda no relacionados con este modelo, correspondientes al proyecto homonimo de griego antiguo:
-  - https://www.wired.com/story/apollo-ai-model-ancient-greek-secrets-papyrus/
-  - https://www.heritagedaily.com/2026/09/ai-reconstructs-missing-passages-in-2000-year-old-texts/159388
-  - https://www.oeaw.ac.at/en/news/ai-speaks-ancient-greek-apollo-restores-2000-year-old-texts-1
-  - https://greekreporter.com/2026/09/24/ai-reconstruct-ancient-greek-texts-herculaneum/
+- Paper de referencia citado en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
+- Repositorio de TRL (técnicas SFT y ORPO): https://github.com/huggingface/trl
+- Documentación de Text Generation Inference: https://huggingface.co/docs/text-generation-inference

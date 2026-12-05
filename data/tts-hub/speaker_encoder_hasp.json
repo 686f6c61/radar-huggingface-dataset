@@ -41,11 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TTS engine",
-      "url": "https://huggingface.co/spaces/haydenbanz/Speechstylis-AI/commit/cae21cc75166eab7f69eed57ff8f58b6191b5cf2.diff",
-      "snippet": "+ + + {% endif %} + + + + \\ No newline at end of file diff --git a/TTS/server/templates/index.html b/TTS/server/templates/index.html new file mode 100644 index 0000000000000000000000000000000000000000..6354d3919d9a1e9c1e22e9866c84c4eb8284bc13 --- /dev/null +++ b/TTS/server/templates/index.html @@ -0,0 +1,154 @@ + + ... + + + {%if use_gst%} + + {%endif%} + + + Speak + + {%if use_multi_speaker%} + Choose a speaker: + + {% for speaker_id in speaker_ids %} +"
-    }
-  ]
+  "sources": []
 }

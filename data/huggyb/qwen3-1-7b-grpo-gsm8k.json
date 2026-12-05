@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "Huggyb/qwen3-1.7b-grpo-gsm8k",
+  "slug": "huggyb-qwen3-1-7b-grpo-gsm8k",
+  "author": "Huggyb",
+  "url": "https://huggingface.co/Huggyb/qwen3-1.7b-grpo-gsm8k",
+  "created_at": "2026-11-22T22:06:49.000Z",
+  "updated_at": "2026-11-28T13:40:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "grpo",
+    "trl",
+    "reinforcement-learning",
+    "math",
+    "reasoning",
+    "gsm8k",
+    "conversational",
+    "en",
+    "dataset:openai/gsm8k",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:finetune:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 60,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 6893765675,
+  "storage_human": "6.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Math Reasoning",
+      "dataset": "GSM8K",
+      "metric": "Accuracy (greedy, 1024 tokens)",
+      "value": 79.9
+    }
+  ],
+  "sources": []
+}

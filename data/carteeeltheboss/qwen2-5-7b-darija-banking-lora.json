@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "carteeeltheboss/qwen2.5-7b-darija-banking-lora",
+  "slug": "carteeeltheboss-qwen2-5-7b-darija-banking-lora",
+  "author": "carteeeltheboss",
+  "url": "https://huggingface.co/carteeeltheboss/qwen2.5-7b-darija-banking-lora",
+  "created_at": "2026-12-05T15:12:02.000Z",
+  "updated_at": "2026-12-05T15:12:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ar",
+    "fr"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "darija",
+    "information-extraction",
+    "text-generation",
+    "ar",
+    "fr",
+    "base_model:Qwen/Qwen2.5-7B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-7B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 161533192,
+  "storage_human": "162 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

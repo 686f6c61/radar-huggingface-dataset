@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "butler-compute/Cicero · Hugging Face",
-      "url": "https://huggingface.co/butler-compute/Cicero",
-      "snippet": "Text Classification model. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

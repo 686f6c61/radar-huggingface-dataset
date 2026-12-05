@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "supmine/gemma-4-e2b-it-en-zh-distilled-full",
+  "slug": "supmine-gemma-4-e2b-it-en-zh-distilled-full",
+  "author": "supmine",
+  "url": "https://huggingface.co/supmine/gemma-4-e2b-it-en-zh-distilled-full",
+  "created_at": "2026-12-04T07:15:13.000Z",
+  "updated_at": "2026-12-05T14:30:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gemma4",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 5123178051,
+  "parameters_human": "5.12B",
+  "storage_bytes": 46683733206,
+  "storage_human": "46.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

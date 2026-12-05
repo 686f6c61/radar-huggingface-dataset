@@ -2,98 +2,117 @@
 
 ## Resumen
 
-CanViT-B COCO detector es un modelo de detección de objetos construido sobre CanViT (Canvas Vision Transformer), un modelo fundacional de visión activa presentado en NeurIPS 2026 por Yohaï-Eliel Berreby, Sabrina Du, Audrey Durand y B. Suresh Krishna. A diferencia de los detectores estándar que procesan la imagen completa en un solo pase, CanViT observa la escena mediante una secuencia de "glimpses" (recortes de 128 px) y acumula la información en un canvas de escena de 32 × 32 celdas, emitiendo predicciones de cajas después de cada glimpse.
+CanViT-B COCO detector es un modelo de deteccion de objetos basado en CanViT (Canvas Vision Transformer), un modelo de vision activa que observa una escena mediante una secuencia de vistas parciales (glimpses) y acumula la informacion en un canvas de escena. Lo desarrolla el grupo de investigacion de Yohai-Eliel Berreby, Sabrina Du, Audrey Durand y B. Suresh Krishna, presentado en NeurIPS 2026. Este checkpoint concreto anade una cabeza CenterNet sobre el canvas y se ha entrenado de extremo a extremo para deteccion de objetos en COCO 2017, prediciendo cajas despues de cada glimpse.
 
-Este checkpoint concreto es un fine-tuning supervisado sobre COCO 2017 del modelo base preentrenado por destilación desde DINOv3 sobre ImageNet-21k. La arquitectura combina un backbone ViT-B/16 con un cabezal CenterNet anclado al canvas, y el entrenamiento se realizó de extremo a extremo con 1024 escenas COCO train2017 por paso y 10 glimpses por rollout. El resultado es un detector que mejora su precisión de forma monótona con cada glimpse adicional, lo que lo hace interesante para escenarios de robótica, inspección o percepción con presupuesto computacional controlable.
+El modelo resuelve el problema de la deteccion en regimen de vision activa: en lugar de procesar una imagen completa de alta resolucion de una sola pasada, recibe recortes de 128 px muestreados sobre escenas de 512 px y actualiza un canvas de 32 x 32. Esto permite un compromiso entre coste computacional por paso y precision acumulada, con la particularidad de que la calidad de deteccion mejora de forma monotona con el numero de glimpses (AP de 0,1931 en el paso 0 hasta 0,3242 en el paso 20 sobre COCO val2017).
 
-El modelo se distribuye en formato NNX (JAX/Flax) con pesos safetensors, tiene 97.545.684 parámetros y una licencia MIT, lo que facilita su uso comercial. Su relevancia actual radica en que explora un paradigma de visión activa poco común en detección: en lugar de escalar resolución de entrada, el modelo decide qué mirar y cuándo, manteniendo un estado de escena persistente.
+Es relevante ahora porque representa una implementacion funcional y abierta (MIT) de un paradigma de vision activa aplicado a una tarea downstream clasica, con pesos en formato NNX para JAX/Flax, 97,5 millones de parametros y un pipeline de evaluacion reproducible incluido en el paquete `canvit-nnx`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer B/16 con canvas de escena y cabezal CenterNet (visión activa) |
-| Parámetros totales | 97.545.684 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión); canvas de 32 × 32 celdas y escenas de 512 px con glimpses de 128 px |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
-| Licencia | MIT (preentrenamiento por destilación desde DINOv3, sujeto a DINOv3 License) |
-| Formato de pesos | safetensors (backend JAX/Flax NNX, librería `canvit-nnx`) |
+| Arquitectura | Vision Transformer con canvas de escena y cabeza CenterNet (CanViT-B) |
+| Parametros totales | 97.545.684 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; canvas de 32 x 32, escenas de 512 px y glimpses de 128 px |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (backend JAX / Flax NNX), repositorio de 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-CanViT es un transformer de visión con un mecanismo de percepción secuencial. El modelo recibe glimpses de 128 px muestreados en posiciones (viewpoints) sobre una escena de 512 px y actualiza un canvas latente de 32 × 32 celdas que actúa como memoria espacial de la escena completa. Sobre ese canvas se aplica un cabezal CenterNet que produce mapas de calor, offsets y dimensiones de cajas para 80 clases COCO. La política de muestreo empleada en evaluación es `coarse_to_fine` (C2F), que va refinando la cobertura de la escena a lo largo de 21 glimpses.
+CanViT-B es un transformer de vision con un mecanismo de memoria espacial denominado canvas. En cada paso, el modelo recibe un glimpse de 128 x 128 px muestreado en un viewpoint concreto sobre una escena de 512 x 512 px, lo codifica con un backbone ViT-B/16 y actualiza un canvas de 32 x 32 posiciones. Sobre ese canvas se aplica una cabeza CenterNet que produce mapas de calor, offsets y dimensiones de caja, decodificados a cajas normalizadas (ymin, xmin, ymax, xmax) con sus puntuaciones y las 80 clases de COCO. La politica de muestreo empleada en la evaluacion es `coarse_to_fine` (C2F), que genera 21 viewpoints por rollout.
 
-El checkpoint parte del modelo base `canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16`, preentrenado sobre ImageNet-21k mediante destilación desde DINOv3 (ViT-B/16). El fine-tuning para detección se ejecutó durante 16.172 pasos completos, con 1024 escenas COCO train2017 por paso y rollouts de 10 glimpses; la receta completa está documentada en `provenance.json` del repositorio. La innovación principal es la decodificación incremental: el modelo puede emitir detecciones tras cada glimpse, permitiendo un compromiso explícito entre coste computacional y precisión (AP 0,1931 con 0 glimpses frente a 0,3242 con 20).
+El checkpoint parte del modelo preentrenado `canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16` (preentrenado en ImageNet-21k por destilacion desde DINOv3) y se afina para deteccion durante 16.172 pasos completos, con 1.024 escenas de COCO train2017 por paso y 10 glimpses por rollout. La receta exacta esta en el fichero `provenance.json` del repositorio. La innovacion principal es el propio esquema de vision activa: el modelo no ve la imagen completa, sino una secuencia de recortes, y la prediccion se refina a medida que se acumulan observaciones en el canvas.
 
 ## Capacidades
 
-- Detección de objetos en 80 clases COCO con cajas normalizadas (ymin, xmin, ymax, xmax), scores y índices de clase.
-- Predicción incremental tras cada glimpse, con estado de escena persistente entre pasos.
-- Percepción activa: el consumidor controla la política de viewpoints (por ejemplo, `coarse_to_fine`) y el número de glimpses.
-- Memoria de escena a través del canvas de 32 × 32, que integra información de múltiples recortes.
-- Integración con JAX/Flax NNX mediante `CanViTForObjectDetection` y utilidades `sample_at_viewpoint`, `normalize` y `decode`.
-- No soporta tool calling, agentes, texto, audio ni capacidades multilingües; es un modelo puramente visual.
+- Deteccion de objetos en 80 clases de COCO sobre escenas de 512 px, con prediccion de cajas despues de cada glimpse.
+- Refinamiento iterativo: la calidad de deteccion aumenta con el numero de glimpses (AP 0,1931 en el paso 0 frente a 0,3242 en el paso 20).
+- Procesamiento de secuencias de vistas con estado persistente (canvas de 32 x 32) gestionado explicitamente mediante `init_state` y actualizaciones por paso.
+- Decodificacion de salidas a cajas normalizadas con puntuaciones y clases COCO mediante la funcion `decode`.
+- Integracion con el ecosistema JAX / Flax NNX y carga de pesos con `from_pretrained`.
+- Evaluacion reproducible sobre COCO val2017 mediante `python -m canvit_nnx.detect.evaluate` (requiere el extra `canvit-nnx[train]`).
+- No soporta tool calling, agentes, texto, audio ni capacidades multilingues: es un modelo puramente visual de deteccion.
 
 ## Casos de uso
 
-- Inspección industrial con presupuesto variable: el operador puede fijar el número de glimpses según el tiempo disponible por pieza; con 5 glimpses se obtiene AP ≈ 0,287 y con 20 se alcanza AP ≈ 0,324, lo que permite degradar graciosamente en líneas de producción rápidas.
-- Robótica móvil con fóvea: un brazo o dron puede dirigir los glimpses a regiones de interés seleccionadas por la política C2F, reduciendo el coste de captura frente a procesar la escena completa a alta resolución.
-- Detección en imágenes de gran tamaño: al trabajar con escenas de 512 px y recortes de 128 px, el modelo es adecuado para dividir imágenes de alta resolución en regiones y agregar detecciones en el canvas sin reencuadrar toda la imagen.
-- Análisis progresivo en streaming: la naturaleza incremental permite emitir detecciones preliminares con pocos glimpses y refinarlas conforme llegan nuevos recortes, útil en vigilancia o monitorización.
-- Investigación en visión activa: sirve como baseline reproducible para comparar políticas de muestreo (C2F frente a alternativas) sobre COCO val2017 con el script `python -m canvit_nnx.detect.evaluate`.
-- Prototipado en ecosistema JAX: equipos que ya usan Flax NNX pueden integrar el detector directamente sin convertir pesos a PyTorch, aprovechando `jax.jit` y el entrenamiento diferenciable del rollout.
-- Evaluación de destilación desde DINOv3: el checkpoint permite estudiar cómo se transfiere el conocimiento de un ViT-B/16 autosupervisado a una tarea densa de detección con percepción secuencial.
+- Deteccion en robots con presupuesto de percepcion limitado: el modelo puede procesar glimpses de 128 px en lugar de frames completos, lo que reduce el coste por paso y permite decidir dinamicamente cuantos glimpses dedicar a cada escena segun la confianza de las detecciones acumuladas.
+- Analisis de imagenes de satelite o microscopia de gran tamano: la escena de 512 px con canvas de 32 x 32 permite recorrer regiones mediante la politica C2F y refinar detecciones de objetos pequenos a medida que se acumulan observaciones.
+- Sistemas de videovigilancia con memoria de escena: el canvas actua como estado persistente entre pasos, de modo que el modelo puede actualizar detecciones a partir de recortes sucesivos sin reprocesar el frame completo.
+- Investigacion en vision activa: el checkpoint sirve como linea base reproducible para comparar politicas de muestreo (C2F frente a otras) sobre una tarea estandar como COCO, con intervalos de confianza publicados sobre 5 sorteos independientes de viewpoints.
+- Prototipado de pipelines de deteccion en JAX: al estar implementado en Flax NNX y con evaluacion incluida, es adecuado para experimentar con cabezas alternativas o funciones de perdida sobre el mismo backbone preentrenado.
+- Docencia y divulgacion: el ejemplo de uso completo (carga, bucle de glimpses, decodificacion) permite ilustrar en pocas lineas el funcionamiento de un detector con estado y politica de muestreo.
 
 ## Benchmarks y rendimiento
 
-COCO val2017 (5000 imágenes), política C2F, medias sobre 5 muestreos independientes de viewpoints (intervalos bootstrap del 95 % entre corchetes):
+Resultados sobre COCO val2017 (5.000 imagenes) con viewpoints C2F, media de 5 sorteos independientes e intervalos bootstrap del 95 %.
 
 | Glimpse | AP | AP50 | AP75 |
 |---|---|---|---|
 | 0 | 0,1931 | 0,3517 | 0,1881 |
-| 1 | 0,2208 [0,2204; 0,2212] | 0,3868 [0,3861; 0,3874] | 0,2185 [0,2172; 0,2201] |
-| 2 | 0,2437 [0,2430; 0,2446] | 0,4197 [0,4183; 0,4210] | 0,2434 [0,2412; 0,2448] |
-| 3 | 0,2643 [0,2637; 0,2648] | 0,4489 [0,4483; 0,4496] | 0,2653 [0,2633; 0,2672] |
-| 4 | 0,2839 [0,2837; 0,2842] | 0,4753 [0,4747; 0,4759] | 0,2875 [0,2872; 0,2878] |
-| 5 | 0,2870 [0,2866; 0,2873] | 0,4788 [0,4782; 0,4793] | 0,2914 [0,2910; 0,2917] |
-| 9 | 0,2978 [0,2974; 0,2982] | 0,4943 [0,4937; 0,4950] | 0,3027 [0,3015; 0,3038] |
-| 20 | 0,3242 [0,3241; 0,3244] | 0,5334 [0,5329; 0,5339] | 0,3337 [0,3330; 0,3344] |
+| 1 | 0,2208 [0,2204, 0,2212] | 0,3868 [0,3861, 0,3874] | 0,2185 [0,2172, 0,2201] |
+| 2 | 0,2437 [0,2430, 0,2446] | 0,4197 [0,4183, 0,4210] | 0,2434 [0,2412, 0,2448] |
+| 3 | 0,2643 [0,2637, 0,2648] | 0,4489 [0,4483, 0,4496] | 0,2653 [0,2633, 0,2672] |
+| 4 | 0,2839 [0,2837, 0,2842] | 0,4753 [0,4747, 0,4759] | 0,2875 [0,2872, 0,2878] |
+| 5 | 0,2870 [0,2866, 0,2873] | 0,4788 [0,4782, 0,4793] | 0,2914 [0,2910, 0,2917] |
+| 6 | 0,2895 [0,2892, 0,2899] | 0,4822 [0,4814, 0,4830] | 0,2939 [0,2933, 0,2946] |
+| 7 | 0,2929 [0,2924, 0,2934] | 0,4870 [0,4861, 0,4880] | 0,2974 [0,2964, 0,2987] |
+| 8 | 0,2951 [0,2946, 0,2955] | 0,4901 [0,4894, 0,4907] | 0,2999 [0,2992, 0,3007] |
+| 9 | 0,2978 [0,2974, 0,2982] | 0,4943 [0,4937, 0,4950] | 0,3027 [0,3015, 0,3038] |
+| 10 | 0,3005 [0,3003, 0,3009] | 0,4979 [0,4968, 0,4991] | 0,3061 [0,3050, 0,3073] |
+| 11 | 0,3029 [0,3024, 0,3034] | 0,5015 [0,5007, 0,5024] | 0,3087 [0,3072, 0,3105] |
+| 12 | 0,3053 [0,3051, 0,3056] | 0,5058 [0,5050, 0,5071] | 0,3115 [0,3108, 0,3121] |
+| 13 | 0,3076 [0,3073, 0,3080] | 0,5092 [0,5082, 0,5106] | 0,3145 [0,3136, 0,3154] |
+| 14 | 0,3100 [0,3094, 0,3106] | 0,5128 [0,5115, 0,5144] | 0,3171 [0,3161, 0,3181] |
+| 15 | 0,3126 [0,3117, 0,3135] | 0,5165 [0,5150, 0,5180] | 0,3200 [0,3183, 0,3217] |
+| 16 | 0,3146 [0,3138, 0,3154] | 0,5198 [0,5181, 0,5215] | 0,3228 [0,3218, 0,3240] |
+| 17 | 0,3170 [0,3163, 0,3175] | 0,5233 [0,5223, 0,5245] | 0,3254 [0,3247, 0,3262] |
+| 18 | 0,3194 [0,3190, 0,3197] | 0,5263 [0,5250, 0,5276] | 0,3281 [0,3272, 0,3289] |
+| 19 | 0,3216 [0,3213, 0,3219] | 0,5297 [0,5288, 0,5307] | 0,3304 [0,3297, 0,3310] |
+| 20 | 0,3242 [0,3241, 0,3244] | 0,5334 [0,5329, 0,5339] | 0,3337 [0,3330, 0,3344] |
 
-No se han publicado en la información disponible resultados comparativos con otros detectores (por ejemplo, Faster R-CNN o DETR) ni métricas de latencia o throughput.
+El paper imprime este AP, en porcentaje, en los glimpses 0, 1, 2, 3, 4, 9 y 20, en la fila "CanViT-B (flagship)" de su tabla "COCO val2017 AP by timestep, C2F policy" (apendice "COCO object detection").
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; con 97,5 M de parámetros en fp32 los pesos ocupan aproximadamente 0,39 GB, pero el consumo real depende del tamaño de lote, del canvas y de la compilación JIT.
-- GPU recomendadas: no disponibles explícitamente; al ser JAX/Flax, cualquier GPU compatible con CUDA y XLA (A100, H100, RTX 4090, etc.) puede ejecutar el modelo.
-- GPU de consumo: por el tamaño del checkpoint (0,4 GB de repositorio) es probable que quepa en GPUs consumer, aunque no se confirma en la información disponible.
-- Opciones de despliegue: `canvit-nnx` sobre JAX/Flax NNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 97,5 millones de parametros en precision completa (fp32) el modelo ocupa aproximadamente 0,4 GB; en bf16/fp16 se reduce a unos 0,2 GB. El estado del canvas y los buffers intermedios anaden una cantidad pequena y dependiente del tamano de batch.
+- GPU recomendadas: cualquier GPU con soporte JAX/CUDA, incluidas RTX 3060, RTX 4090, A100 y H100. El modelo es lo bastante pequeno como para no requerir aceleradores de gama alta.
+- Cabe en GPU de consumo: si, con amplio margen, en cualquier GPU consumer con al menos 2 GB de VRAM efectiva.
+- Opciones de despliegue: el paquete oficial `canvit-nnx` sobre JAX/Flax NNX. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El coste por escena depende del numero de glimpses (hasta 21 en la configuracion C2F evaluada).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros detectores (DETR, Faster R-CNN, YOLO) ni con otros checkpoints CanViT más allá del modelo base de preentrenamiento.
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. Como referencia estructural, se puede contrastar con detectores clasicos de una sola pasada sobre imagen completa (por ejemplo, familias YOLO o DETR), pero no se han facilitado cifras de estos modelos en la misma configuracion experimental, por lo que la comparacion cuantitativa queda como no disponible.
+
+| Modelo | Parametros | Contexto / entrada | AP COCO val2017 | Licencia |
+|---|---|---|---|---|
+| CanViT-B COCO detector | 97,5 M | escena 512 px, glimpses 128 px, canvas 32 x 32 | 0,3242 (glimpse 20, C2F) | MIT |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El rendimiento en COCO es modesto en términos absolutos (AP 0,3242 con 20 glimpses), muy por debajo de detectores modernos de una sola pasada; está pensado como modelo de investigación en visión activa, no como detector de producción de alta precisión.
-- Requiere un bucle de inferencia con política de viewpoints; no es un detector de un solo pase y exige gestionar estado entre llamadas.
-- Depende de la política C2F para los resultados reportados; otras políticas pueden degradar la precisión.
-- El preentrenamiento por destilación desde DINOv3 implica que el uso comercial puede estar sujeto adicionalmente a la DINOv3 License, aunque el checkpoint se distribuya como MIT.
-- No dispone de información sobre sesgos por clase, rendimiento en dominios distintos de COCO ni robustez ante condiciones adversas.
-- No soporta texto, audio ni interacción multimodal; cualquier caso de uso lingüístico queda fuera de su alcance.
-- El backend JAX/Flax NNX limita la integración con ecosistemas PyTorch dominantes sin conversión adicional.
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de falsos positivos y cajas mal calibradas, especialmente con pocos glimpses.
+- El AP absoluto es modesto (0,3242 como maximo en el paso 20), muy por debajo de detectores clasicos de imagen completa sobre COCO; el interes del modelo es el paradigma de vision activa, no el estado del arte en precision.
+- La evaluacion depende de la politica de muestreo: los resultados publicados corresponden a C2F con 5 sorteos de viewpoints; otras politicas o un unico sorteo pueden dar valores distintos.
+- El modelo solo detecta las 80 clases de COCO; no generaliza a categorias fuera de ese conjunto sin reentrenamiento.
+- No procesa lenguaje, audio ni texto; no dispone de tool calling ni capacidades de agente.
+- Riesgo de alucinacion en el sentido de detecciones falsas positivas en regiones poco observadas del canvas, especialmente con pocos glimpses.
+- La licencia del checkpoint es MIT, pero el preentrenamiento se realizo por destilacion desde DINOv3, que se distribuye bajo la DINOv3 License; conviene revisar esa licencia antes de un uso comercial del modelo derivado.
+- No se documentan sesgos especificos, pero al entrenarse sobre COCO hereda los sesgos de composicion y anotacion de ese dataset.
+- Requiere el stack JAX/Flax NNX y el paquete `canvit-nnx`; no hay pesos en formatos alternativos (GGUF, ONNX, etc.) en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/canvit/canvitb16-add-vpe-detect-g128px-s512px-coco-2026-08-01-nnx
-- Modelo base de preentrenamiento: https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-nnx
-- Paper (NeurIPS 2026): https://arxiv.org/abs/2603.22570
-- Código: https://github.com/m2b3/CanViT
-- Página del proyecto: https://m2b3.github.io/CanViT/
-- Checkpoints CanViT: https://huggingface.co/canvit
-- Documentación del módulo de detección: https://github.com/m2b3/CanViT/blob/main/canvit-nnx/canvit_nnx/detect/README.md
-- DINOv3 (origen del preentrenamiento): https://github.com/facebookresearch/dinov3
-- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
+- [Modelo en Hugging Face](https://huggingface.co/canvit/canvitb16-add-vpe-detect-g128px-s512px-coco-2026-08-01-nnx)
+- [Checkpoint preentrenado base (NNX)](https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-nnx)
+- [Paper en OpenReview (NeurIPS 2026)](https://openreview.net/forum?id=cnV9GA4pKU)
+- [arXiv 2603.22570](https://arxiv.org/abs/2603.22570)
+- [Codigo en GitHub](https://github.com/m2b3/CanViT)
+- [Documentacion de canvit_nnx.detect](https://github.com/m2b3/CanViT/blob/main/canvit-nnx/canvit_nnx/detect/README.md)
+- [Pagina del proyecto](https://m2b3.github.io/CanViT/)
+- [Todos los checkpoints de CanViT](https://huggingface.co/canvit)
+- [Licencia de DINOv3](https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md)
+- [Repositorio de DINOv3](https://github.com/facebookresearch/dinov3)

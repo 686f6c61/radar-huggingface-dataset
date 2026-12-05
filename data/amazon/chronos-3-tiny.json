@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "amazon/chronos-3-tiny",
+  "slug": "amazon-chronos-3-tiny",
+  "author": "amazon",
+  "url": "https://huggingface.co/amazon/chronos-3-tiny",
+  "created_at": "2026-11-27T15:33:49.000Z",
+  "updated_at": "2026-12-04T23:14:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "time-series-forecasting",
+  "library": "chronos-forecasting",
+  "languages": [],
+  "tags": [
+    "chronos-forecasting",
+    "safetensors",
+    "chronos3",
+    "time series",
+    "forecasting",
+    "foundation models",
+    "pretrained models",
+    "time-series-forecasting",
+    "dataset:autogluon/chronos_datasets",
+    "dataset:Salesforce/GiftEvalPretrain",
+    "dataset:Datadog/BOOM",
+    "dataset:Dingdong-Inc/FreshRetailNet-50K",
+    "dataset:hq-bench/quito-corpus",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 65,
+  "trending_score": 0,
+  "parameters": 24742254,
+  "parameters_human": "24.7M",
+  "storage_bytes": 49500804,
+  "storage_human": "50 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Amazon.fr : livres, DVD, jeux vidéo, musique, high-tech, informatique ...",
+      "url": "https://account-status.amazon.fr/",
+      "snippet": "Achat et vente en ligne parmi des millions de produits en stock. Livraison gratuite à partir de 25€. Vos articles à petits prix : culture, …Read more"
+    },
+    {
+      "title": "Amazon.fr : : Toutes les catégories",
+      "url": "https://www.amazon.fr/b?node=14864804031",
+      "snippet": "Expédié par Amazon Livrer à Amazon Vendez dans le monde entier avec Amazon Faites la promotion de vos produits Auto-publiez …Read more"
+    },
+    {
+      "title": "Amazon.fr",
+      "url": "https://www.amazon.fr/gp/css/your-account-access",
+      "snippet": "Accédez à votre compte Amazon.fr pour gérer vos commandes, paramètres et abonnements facilement."
+    },
+    {
+      "title": "Amazon.com. Spend less. Smile more.",
+      "url": "https://www.amazon.com/",
+      "snippet": "Groceries Beauty & Personal Care New Releases Amazon Haul Fashion Best Sellers Automotive"
+    },
+    {
+      "title": "Amazon.fr Les meilleures ventes: Les articles les plus populaires sur ...",
+      "url": "https://www.cdn.amazon.fr/gp/bestsellers",
+      "snippet": "Amazon.fr Les meilleures ventes: Les articles les plus populaires sur Amazon DJI Mic Mini (2 TX + 1 RX + Boîtier de recharge), ultra …Read more"
+    }
+  ]
+}

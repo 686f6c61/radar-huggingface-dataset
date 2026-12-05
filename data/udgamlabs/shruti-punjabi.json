@@ -59,16 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shruti | Udgam Labs",
-      "url": "https://udgamlabs.com/models/shruti",
-      "snippet": "A 29.5 MB speech-to-text model for Hindi, English and Hinglish by Udgam Labs, built on Cactus Whistle. It runs offline on a budget phone and in the browser. Open weights under Apache-2.0."
-    },
-    {
-      "title": "Research - Udgam Labs",
-      "url": "https://udgamlabs.com/research",
-      "snippet": "Technical report for Lilavati, a 95M-parameter model trained from scratch that solves maths word problems by writing Python, and Lilavati-Checker: architecture, inference, evaluation with every setting stated, robustness, contamination audit and limitations."
-    }
-  ]
+  "sources": []
 }

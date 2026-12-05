@@ -1,89 +1,85 @@
 # Phoonnx/vits-hf_community_paolapersico1_Piper-TTS-Italian
 
 ## Resumen
+El modelo `Phoonnx/vits-hf_community_paolapersico1_Piper-TTS-Italian` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por el proyecto Phoonnx para su ejecucion en ONNX. La voz original, denominada `paola`, fue entrenada por paolapersico1 a partir del repositorio Piper-TTS-Italian, y este repositorio la redistribuye en un formato listo para consumir desde la libreria phoonnx. El modelo esta orientado exclusivamente al idioma italiano (`it-IT`) y toma como entrada texto convertido a fonemas mediante espeak-ng en alfabeto IPA.
 
-`vits-hf_community_paolapersico1_Piper-TTS-Italian` es un modelo de síntesis de voz (text-to-speech) en formato ONNX, publicado por el usuario Phoonnx dentro de su colección `phoonnx-vits`. Se trata de un checkpoint VITS procedente del ecosistema Piper, concretamente de la carpeta `hf_community__paolapersico1__Piper-TTS-Italian` del repositorio original, reempaquetado para su uso con la librería `phoonnx`. El modelo está pensado para convertir texto en audio en italiano mediante inferencia ONNX.
+La relevancia de este modelo radica en su integracion con el ecosistema OVOS (Open Voice OS), un stack de asistentes de voz de codigo abierto, y en su licencia CC0-1.0, que permite uso comercial sin restricciones. El repositorio ocupa aproximadamente 0,1 GB y se distribuye en formato ONNX, lo que facilita su despliegue en entornos con recursos limitados, incluidos dispositivos de borde y navegadores mediante phoonnx.js.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card propia más allá de una nota de procedencia, no declara idiomas en los metadatos de Hugging Face, no registra descargas ni interacciones y no publica benchmarks, muestras de audio ni especificaciones de arquitectura más allá de la etiqueta `vits`. El tamaño del repositorio es de aproximadamente 0,1 GB, coherente con un modelo TTS ligero de tipo VITS en formato ONNX.
+Es importante senalar que la propia model card indica que este repositorio ha sido reemplazado por una version posterior (`Phoonnx/vits-it_it-paola-espeak-v2`), reentrenada sobre los modelos base de Piper 1.5. Por tanto, se trata de una version legacy que se mantiene por compatibilidad, pero que no representa la ultima iteracion de la voz.
 
-Se debe interpretar este modelo como un artefacto derivado y no como un lanzamiento independiente: su valor depende enteramente del repositorio fuente `Phoonnx/phoonnx-vits` y del proyecto `phoonnx`. Cualquier evaluación rigurosa debería remitirse a dichas fuentes, que no se han podido consultar en detalle a partir de la información disponible.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (según etiqueta del repositorio); detalles internos no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; no aplica ventana de contexto de texto) |
-| Tipos de cuantización | no disponible (pesos en ONNX; cuantizaciones concretas no declaradas) |
-| Idiomas soportados | no disponible en metadatos; el nombre del checkpoint indica italiano |
-| Licencia | MIT (según metadatos del repositorio) |
+| Arquitectura | VITS (variational inference text-to-speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | italiano (`it-IT`) |
+| Licencia | CC0-1.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
+VITS es una arquitectura de sintesis de voz de extremo a extremo que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial multiperiodo durante el entrenamiento. El modelo genera audio crudo a partir de fonemas sin necesidad de un vocoder separado, lo que simplifica el pipeline de inferencia. En este caso, la entrada no es texto crudo sino fonemas espeak-ng en alfabeto IPA, lo que exige un front-end de fonemizacion antes de la sintesis.
 
-La única información arquitectónica disponible es la etiqueta `vits`, que identifica el modelo como una red VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), una familia de modelos TTS de extremo a extremo que combina un codificador de texto, un predictor de duración y un decodificador generativo en un único sistema entrenado de forma adversarial y con verosimilitud variacional. No se dispone de datos sobre el número de parámetros, la configuración del decoder, la tasa de muestreo de audio, el vocabulario del front-end fonético ni la composición del corpus de entrenamiento.
-
-El repositorio es un reempaquetado de un checkpoint Piper existente (carpeta `hf_community__paolapersico1__Piper-TTS-Italian` del repositorio `Phoonnx/phoonnx-vits`), conservando las rutas de ficheros originales. No se documenta ningún proceso de entrenamiento adicional, ajuste fino, RLHF ni innovación técnica propia por parte de Phoonnx. La model card incluye una nota genérica sobre licencias por subcarpeta que menciona voces en twi, chichewa y makhuwa sin licencia declarada (`license: other`); esa nota parece heredada de la card del repositorio agregador y no describe este checkpoint concreto, por lo que no debe extrapolarse a este modelo.
+La voz `paola` fue entrenada originalmente por paolapersico1 sobre el repositorio Piper-TTS-Italian, en la variante `medium`. La model card no detalla el numero de horas de audio, la composicion del dataset ni si se aplicaron tecnicas de RLHF o fine-tuning adicional. El empaquetado para phoonnx convierte los pesos a ONNX para su ejecucion en Python (via `phoonnx`) y en el navegador (via `phoonnx.js`). La model card advierte que la version posterior fue reentrenada sobre Piper 1.5, lo que sugiere que este repositorio conserva los pesos de la iteracion anterior.
 
 ## Capacidades
-
-- Síntesis de voz a partir de texto (pipeline `text-to-speech`), con salida de audio generada por un modelo VITS en ONNX.
-- Ejecución mediante la librería `phoonnx`, que actúa como runtime para los checkpoints de su colección.
-- Orientación al idioma italiano según el nombre del checkpoint; el soporte multilingüe no está declarado ni documentado.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, visión ni audio de entrada.
-- No se documentan capacidades de control de estilo, emoción, prosodia, clonación de voz ni cambio de hablante.
-- No se documenta el front-end fonético utilizado (espeak u otro) para este checkpoint concreto.
+- Sintesis de voz a partir de texto en italiano (`it-IT`), con salida en formato WAV.
+- Conversion texto a fonemas mediante espeak-ng (o el port espyak incluido en el extra `phoonnx[espeak]`).
+- Integracion con el stack OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en Python mediante `TTSModelManager` y en navegador mediante phoonnx.js.
+- Normalizacion de texto y conversion de script mediante la libreria scriptconv.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso; es exclusivamente un modelo TTS.
+- Capacidad multilingue limitada al italiano.
 
 ## Casos de uso
-
-- Lectura de artículos y contenidos web en italiano: el modelo puede integrarse en un pipeline de extracción de texto y síntesis para generar audio de artículos, aprovechando el formato ONNX para despliegue ligero en servidor o en el navegador.
-- Accesibilidad para personas con discapacidad visual: conversión de texto en pantalla a voz en italiano dentro de aplicaciones de lectura, con un modelo de pequeño tamaño (0,1 GB de repositorio) que facilita su empaquetado junto a la aplicación.
-- Asistentes de voz en aplicaciones móviles o de escritorio: generación de respuestas habladas en italiano con un runtime ONNX que puede ejecutarse en CPU sin dependencia de GPU.
-- Sistemas de anuncios y avisos automatizados: locución de mensajes dinámicos en italiano en entornos como transporte público, comercio o telefonía, donde se prioriza baja latencia sobre expresividad.
-- Pre-generación de audio para contenidos educativos o podcasts: síntesis por lotes de guiones en italiano para producir material de audio reutilizable.
-- Pruebas de concepto y evaluación de pipelines TTS: uso como checkpoint de referencia dentro del ecosistema `phoonnx` para comparar calidad, latencia y comportamiento de distintos modelos VITS de la colección.
+- Asistentes de voz en OVOS: el modelo se integra como plugin TTS en `mycroft.conf` y permite dotar de voz italiana a un asistente domestico de codigo abierto sin coste de licencia.
+- Lectura de contenido en italiano: conversion de articulos, noticias o documentacion a audio para aplicaciones de accesibilidad o podcasts automatizados.
+- Sistemas de anuncios en comercios o transporte: generacion de mensajes hablados en italiano con latencia baja gracias a la inferencia ONNX.
+- Prototipado de interfaces conversacionales: su tamano reducido (0,1 GB) permite iterar rapidamente en entornos de desarrollo sin GPU dedicada.
+- Aplicaciones web con sintesis en cliente: mediante phoonnx.js el modelo puede ejecutarse en el navegador, evitando enviar texto a un servidor y reduciendo costes de infraestructura.
+- Educacion de idiomas: generacion de pronunciacion italiana a partir de texto para herramientas de aprendizaje, aunque con la advertencia de que espyak puede producir fonemas distintos a espeak-ng.
+- Integracion en pipelines de CI/CD para pruebas de regresion de audio: al ser un modelo pequeno y determinista, sirve para validar cambios en front-ends de texto.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (aproximadamente 0,1 GB) es plausible su ejecución en CPU, pero no se confirma en la documentación.
-- GPU recomendadas: no disponibles; no se documenta ningún requisito de GPU.
-- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX permite en principio ejecución en CPU y en GPU, pero no hay datos del autor.
-- Opciones de despliegue: la librería declarada es `phoonnx` (https://github.com/TigreGotico/phoonnx); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS de este tipo.
+- VRAM estimada: no disponible; por el tamano del repositorio (0,1 GB) se espera que la inferencia quepa en CPU y en GPU de gama baja, pero no se aportan cifras oficiales.
+- GPU recomendadas: no disponible; al ser un modelo VITS pequeno en ONNX, cualquier GPU consumer (por ejemplo, GTX 1650 o superior) deberia ser suficiente, aunque no hay datos confirmados.
+- Cabe en GPU consumer: probablemente si, dado el tamano del repositorio, pero no confirmado por el autor.
+- Opciones de despliegue: `phoonnx` (Python), `phoonnx.js` (navegador), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Licencia | Idiomas | Contexto / notas |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto |
 |---|---|---|---|---|---|
-| vits-hf_community_paolapersico1_Piper-TTS-Italian (este) | VITS | ONNX | MIT | Italiano (según nombre; no declarado en metadatos) | Checkpoint Piper reempaquetado para `phoonnx`; sin benchmarks |
-| Piper TTS (voces oficiales de rhasspy/piper) | VITS | ONNX | MIT (por voz, según origen) | Múltiples | Ecosistema de referencia del que procede este checkpoint; no se dispone de datos comparativos concretos en esta ficha |
-| Coqui TTS (modelos VITS) | VITS y otras | PyTorch, ONNX en algunos casos | MPL-2.0 y otras según modelo | Múltiples | Framework generalista; no se dispone de comparación medida con este checkpoint |
-| Modelos TTS comerciales (p. ej. APIs de síntesis) | no disponible | API | Propietaria | Múltiples | No comparables en licencia ni en despliegue local |
+| Este modelo (vits-hf_community_paolapersico1) | VITS | Italiano | CC0-1.0 | ONNX | no aplica |
+| Phoonnx/vits-it_it-paola-espeak-v2 | VITS | Italiano | no disponible | ONNX | no aplica |
+| Piper-TTS-Italian (upstream paolapersico1) | VITS | Italiano | CC0-1.0 | no disponible | no aplica |
 
-No se dispone de datos de rendimiento medidos que permitan una comparación cuantitativa fiable con alternativas.
+La comparativa se limita a las variantes del mismo linaje, ya que la informacion proporcionada no incluye otros modelos TTS italianos con datos verificables. No se dispone de datos de rendimiento comparativo entre estas variantes.
 
 ## Limitaciones y advertencias
-
-- Ausencia de model card sustantiva: no hay información sobre datos de entrenamiento, hablantes, condiciones de grabación ni evaluación de calidad, lo que impide auditar sesgos o robustez.
-- Riesgo de alucinación y errores de pronunciación: al no documentarse el front-end fonético ni el corpus, no se puede garantizar una pronunciación correcta de nombres propios, siglas, números o términos técnicos en italiano.
-- Idiomas: los metadatos de Hugging Face no declaran ningún idioma; la atribución al italiano proviene únicamente del nombre del checkpoint y debe verificarse empíricamente.
-- Licencia: el repositorio declara MIT, pero la card fuente incluye una nota sobre licencias por subcarpeta y voces con `license: other`; conviene revisar la carpeta original en `Phoonnx/phoonnx-vits` antes de un uso comercial para confirmar que la licencia MIT aplica a este checkpoint concreto.
-- Procedencia derivada: es un reempaquetado de un modelo Piper de terceros (`paolapersico1`), por lo que los derechos y condiciones del autor original podrían imponer restricciones adicionales no reflejadas aquí.
-- Sin mantenimiento ni comunidad: cero descargas y cero likes en el momento de la consulta, sin issues ni discusión pública, lo que reduce las garantías de soporte.
-- Sin benchmarks ni muestras de audio publicadas: no es posible evaluar calidad subjetiva (MOS), latencia ni estabilidad sin pruebas propias.
-- Idoneidad para producción no verificada: al no documentarse tasa de muestreo, latencia ni comportamiento en cargas concurrentes, se recomienda validación previa en el caso de uso concreto.
+- Repositorio reemplazado: la model card indica que la version vigente es `Phoonnx/vits-it_it-paola-espeak-v2`; este repositorio se conserva por compatibilidad.
+- Dependencia de espeak-ng: sin espeak-ng instalado, phoonnx recurre a espyak, cuyos fonemas pueden diferir y producir palabras mal pronunciadas.
+- Idioma unico: solo soporta italiano (`it-IT`); no hay soporte multilingue.
+- Entrada fonetica: el modelo espera fonemas IPA, no texto crudo; el front-end de scriptconv es obligatorio para un uso correcto.
+- Sin datos de sesgos: no se ha publicado informacion sobre sesgos de genero, acento o dialecto en la voz entrenada.
+- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar prosodia incorrecta o artefactos en textos fuera de dominio, aunque no se documentan tasas.
+- Licencia CC0-1.0: permite uso comercial sin restricciones, pero el autor no garantiza la calidad de la voz para produccion.
+- Sin benchmarks: no hay metricas objetivas (MOS, WER) publicadas que permitan evaluar la calidad frente a alternativas.
+- Fecha de creacion futura (2026) en los metadatos de Hugging Face: conviene verificar la vigencia del repositorio antes de adoptarlo.
 
 ## Enlaces
-
-- Repositorio del modelo: https://huggingface.co/Phoonnx/vits-hf_community_paolapersico1_Piper-TTS-Italian
-- Repositorio agregador de origen: https://huggingface.co/Phoonnx/phoonnx-vits
-- Runtime phoonnx: https://github.com/TigreGotico/phoonnx
-- Proyecto Piper (origen del checkpoint): no disponible en la información proporcionada
-- Paper de VITS: no disponible en la información proporcionada
-- Demos o muestras de audio: no disponibles
+- Repositorio Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_paolapersico1_Piper-TTS-Italian
+- Version sucesora: https://huggingface.co/Phoonnx/vits-it_it-paola-espeak-v2
+- Upstream (Piper-TTS-Italian): https://huggingface.co/paolapersico1/Piper-TTS-Italian/tree/main/paola/medium
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

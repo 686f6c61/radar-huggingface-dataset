@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "zmarzlatko/krak-cs3",
+  "slug": "zmarzlatko-krak-cs3",
+  "author": "zmarzlatko",
+  "url": "https://huggingface.co/zmarzlatko/krak-cs3",
+  "created_at": "2026-11-12T00:13:07.000Z",
+  "updated_at": "2026-11-29T13:32:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "agent",
+    "tool-use",
+    "abstention",
+    "grounded-qa",
+    "lora",
+    "conversational",
+    "pl",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 48,
+  "trending_score": 0,
+  "parameters": 9653104368,
+  "parameters_human": "9.65B",
+  "storage_bytes": 19319119470,
+  "storage_human": "19.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Crypto Scalping: The Best Trading Platforms for High-Frequency Traders",
+      "url": "https://blockchain77.com/crypto-scalping-the-best-platforms-to-use/",
+      "snippet": "Mar 10, 2025 · Explore why crypto scalpers choose platforms like FTX, Binance, and Kraken. Find the top exchanges offering low …"
+    }
+  ]
+}

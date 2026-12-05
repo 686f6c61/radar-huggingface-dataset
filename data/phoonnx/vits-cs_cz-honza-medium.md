@@ -2,94 +2,93 @@
 
 ## Resumen
 
-vits-cs_cz-honza-medium es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Thomcles y empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo convierte texto en checo (cs-CZ) en audio inteligible, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su relevancia radica en que ofrece una voz checa ligera y ejecutable en local mediante ONNX Runtime, sin dependencia de servicios en la nube.
+vits-cs_cz-honza-medium es un modelo de síntesis de voz (text-to-speech) en checo (cs-CZ) basado en la arquitectura VITS, desarrollado originalmente por Thomcles a partir de su release Piper-TTS-Czech/medium y empaquetado por Phoonnx para su librería ONNX de TTS. El modelo convierte texto en fonemas mediante espeak-ng (alfabeto IPA) y genera audio de forma extremo a extremo, sin necesidad de un pipeline acústico separado.
 
-El modelo deriva del release upstream `Thomcles/Piper-TTS-Czech/medium`, integrado en el ecosistema Piper, y se distribuye con licencia MIT, lo que facilita su uso comercial y su incorporacion en asistentes de voz y sistemas de accesibilidad. El repositorio ocupa aproximadamente 0,1 GB, lo que lo situa en la categoria de modelos ligeros aptos para dispositivos con recursos limitados.
+Su relevancia radica en que es una voz concreta (identificador `cs-CZ_honza_medium`) lista para producción en entornos ONNX, integrable tanto en Python como en el ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`, y también en navegador a través de phoonnx.js. El repositorio ocupa unos 0,1 GB, lo que lo hace ligero y desplegable en CPU.
 
-La ficha se centra en el paquete `Phoonnx/vits-cs_cz-honza-medium`, que incluye los pesos en formato ONNX y la integracion con la libreria phoonnx (Python y OVOS). No se dispone de informacion publica sobre el numero de parametros, el volumen de datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
+No se dispone de información sobre el número de parámetros, la longitud de contexto ni el volumen de datos de entrenamiento en la documentación proporcionada; la ficha refleja únicamente los datos publicados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, sin ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Arquitectura | VITS (variacional, extremo a extremo, TTS) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos distribuidos en ONNX) |
 | Idiomas soportados | checo (cs-CZ) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Tamano del repositorio | ~0,1 GB |
-| Libreria de inferencia | phoonnx (Python, OVOS, phoonnx.js en navegador) |
+| Entrada de texto | fonemas espeak (alfabeto IPA) |
+| Tamaño del repositorio | ~0,1 GB |
+| Librería | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura end-to-end de sintesis de voz que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado con perdidas de reconstruccion y adversariales. El modelo genera waveform directamente a partir de fonemas, sin necesidad de un vocoder externo separado, lo que simplifica el pipeline de inferencia.
+VITS es una arquitectura de síntesis de voz condicional variacional que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta, lo que permite generar waveforms directamente desde fonemas sin un vocoder externo. En este caso el modelo parte del release de Thomcles (Piper-TTS-Czech, variante medium), reempaquetado en formato ONNX para su ejecución con phoonnx.
 
-El modelo original fue entrenado por Thomcles dentro del proyecto Piper-TTS-Czech (variante medium) y posteriormente exportado a ONNX por Phoonnx. No se dispone en la informacion proporcionada de datos sobre el numero de horas de audio, la composicion del corpus, el uso de RLHF/DPO ni detalles del proceso de entrenamiento. La innovacion practica del paquete es el empaquetado para phoonnx, que gestiona la normalizacion de texto mediante scriptconv y la fonemizacion con espeak-ng (o espyak como alternativa), permitiendo inferencia local en Python, en OVOS y en el navegador mediante phoonnx.js.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas adicionales más allá de la propia arquitectura VITS y del front-end fonemizador basado en espeak-ng.
 
 ## Capacidades
 
-- Sintesis de voz en checo (cs-CZ) a partir de texto plano.
-- Conversion texto a fonemas IPA mediante espeak-ng (con espyak como alternativa, aunque puede producir errores en algunas palabras).
-- Generacion de audio WAV directamente, sin vocoder externo.
-- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecucion en navegador mediante phoonnx.js (entrada espeak o unicode).
-- Inferencia local en CPU/GPU mediante ONNX Runtime.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS puro).
-- No soporta vision, audio de entrada ni modo thinking.
+- Síntesis de voz a partir de texto en checo (cs-CZ), con salida en formato WAV.
+- Conversión de texto a fonemas IPA mediante espeak-ng (a través de `scriptconv` y su `EspeakPhonemizer`).
+- Ejecución en Python mediante `phoonnx.model_manager.TTSModelManager`.
+- Integración en asistentes de voz OVOS/Mycroft mediante `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador mediante phoonnx.js (con entrada espeak o unicode).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente TTS.
+- Capacidad multilingüe limitada al checo.
 
 ## Casos de uso
 
-- Asistentes de voz en checo para OVOS: el modelo se integra como plugin TTS y permite respuestas habladas en un asistente domestico local, con la voz `piper_community/Thomcles/cs-CZ_honza_medium` configurada en `mycroft.conf`.
-- Accesibilidad y lectores de pantalla: sintesis de texto checo a audio para personas con discapacidad visual, ejecutable en local sin enviar texto a la nube.
-- Audiolibros y contenido educativo: generacion de narraciones en checo a partir de texto, con la ventaja de un modelo ligero (~0,1 GB) que puede ejecutarse en servidores modestos.
-- Sistemas de anuncios y notificaciones: conversion de mensajes dinamicos a voz en aplicaciones checas, con baja latencia al ser un modelo ONNX pequeno.
-- Prototipado de interfaces conversacionales: integracion rapida en pipelines Python mediante phoonnx para validar experiencias de voz antes de escalar a modelos mayores.
-- Demos web interactivas: uso de phoonnx.js para sintetizar voz checa directamente en el navegador, sin backend, gracias a los pesos ONNX.
-- Investigacion en TTS: base para experimentos de fine-tuning o comparacion con otras voces Piper/VITS en checo.
+- Asistentes de voz domésticos: integración en OVOS/Mycroft seleccionando la voz `piper_community/Thomcles/cs-CZ_honza_medium` en `mycroft.conf` para respuestas habladas en checo.
+- Lectura de contenido en checo: convertir artículos, noticias o documentación a audio WAV para accesibilidad o consumo pasivo.
+- Generación de audiolibros o podcasts: sintetizar textos largos por lotes mediante la API de phoonnx en Python.
+- Interfaces de voz en aplicaciones web: usar phoonnx.js para sintetizar en el navegador sin depender de un servidor, con la demo en tigregotico.pt/demo como referencia.
+- Sistemas de anuncios o avisos automatizados: generar mensajes pregrabados en checo para transporte, comercio o telefonía.
+- Pruebas y prototipado de pipelines TTS: al ser un modelo ONNX ligero (~0,1 GB), sirve para validar integraciones de TTS en CPU antes de escalar a voces mayores.
+- Localización de contenido: doblaje o sustitución de voz en aplicaciones dirigidas al mercado checo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; por el tamano del repositorio (~0,1 GB en ONNX), la huella de memoria es inferior a 1 GB en la mayoria de configuraciones.
-- GPU recomendadas: no se especifican; al ser un modelo ONNX ligero, puede ejecutarse en CPU y en GPU consumer (por ejemplo, RTX 3060 o superiores) sin requisitos especiales.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 1-2 GB de memoria libre, aunque no hay datos oficiales.
-- Opciones de despliegue: phoonnx (Python), OVOS (`ovos-tts-plugin-phoonnx`), phoonnx.js (navegador). No se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible; al ser un modelo ONNX de ~0,1 GB, es previsible que funcione en CPU sin GPU dedicada, aunque no se confirma en la documentación.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño reducido sugiere que cabría en cualquier GPU moderna, pero no hay datos oficiales.
+- Opciones de despliegue: phoonnx (Python), `ovos-tts-plugin-phoonnx` (OVOS/Mycroft), phoonnx.js (navegador). Requiere espeak-ng instalado (o el extra `phoonnx[espeak]` con espyak).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Phoonnx/vits-cs_cz-honza-medium | VITS | cs-CZ | no aplica | MIT | ONNX | Hugging Face |
-| Thomcles/Piper-TTS-Czech (medium) | VITS | cs-CZ | no aplica | no disponible en la informacion | Piper/ONNX | Hugging Face |
-| Otras voces VITS de la coleccion Phoonnx | VITS | varios | no aplica | MIT (segun coleccion) | ONNX | Hugging Face |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia cualitativa, este modelo pertenece a la familia Piper-TTS-Czech (variante medium) de Thomcles, y comparte arquitectura VITS con el resto de la colección de modelos VITS empaquetados por Phoonnx, pero no se aportan métricas comparativas.
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Parámetros |
+|---|---|---|---|---|---|
+| vits-cs_cz-honza-medium | VITS | cs-CZ | MIT | ONNX | no disponible |
+| Otros VITS de la colección Phoonnx | VITS | varios | según modelo | ONNX | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo monoidioma: solo sintetiza checo (cs-CZ); no soporta otros idiomas.
-- Dependencia de espeak-ng: la fonemizacion incorrecta o la ausencia de espeak-ng puede degradar la calidad; el uso de espyak puede provocar errores de pronunciacion en algunas palabras.
-- Sin datos publicos de benchmarks: no hay metricas objetivas (MOS, intelligibility) en la informacion disponible para evaluar calidad.
-- Riesgo de alucinacion acustica: como todo modelo generativo TTS, puede producir artefactos o pronunciaciones incorrectas en textos fuera de dominio.
-- Sesgos: no se documentan sesgos especificos, pero la voz esta entrenada sobre un hablante concreto (honza) y puede no representar variedades dialectales del checo.
-- Licencia MIT: permite uso comercial, pero el autor indica que el release upstream establece sus propios terminos; conviene verificar la licencia del modelo original.
-- No apto para tareas de NLP: no es un modelo de lenguaje, por lo que no debe usarse para razonamiento, codigo o generacion de texto.
-- Fecha de creacion futura (2026) en los metadatos: conviene verificar la vigencia y el mantenimiento del repositorio.
+- Solo soporta checo (cs-CZ); no es multilingüe.
+- Requiere espeak-ng instalado; sin él, la alternativa espyak puede pronunciar mal algunas palabras, según advierte la model card.
+- La entrada debe ser texto en checo; textos en otros idiomas o con caracteres no soportados pueden producir fonemas incorrectos.
+- Riesgo de pronunciación errónea en palabras extranjeras, siglas o nombres propios por depender del fonemizador espeak.
+- No se dispone de información sobre sesgos de voz, calidad subjetiva (MOS) ni robustez ante ruido o texto mal formateado.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar los términos del release original de Thomcles.
+- Alucinación en TTS se traduce en artefactos de audio o prosodia anómala; no hay métricas publicadas al respecto.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta instrucciones complejas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-cs_cz-honza-medium
-- Modelo upstream: https://huggingface.co/Thomcles/Piper-TTS-Czech/tree/main/medium
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Upstream (Thomcles/Piper-TTS-Czech): https://huggingface.co/Thomcles/Piper-TTS-Czech/tree/main/medium
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
 - Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

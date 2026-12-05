@@ -2,96 +2,97 @@
 
 ## Resumen
 
-GLiNER2 Arabic · Saudi es un checkpoint de la familia GLiNER2 desarrollado por el usuario Elafnawaf sobre el modelo base `fastino/gliner2.5-multi-v1`. Se trata de un extractor de informacion zero-shot de 287 millones de parametros construido sobre un encoder mDeBERTa-v3, especializado en arabe estandar y, de forma destacada, en dialecto saudi y del Golfo. A diferencia de los modelos NER clasicos, GLiNER2 recibe el esquema de la tarea (tipos de entidad, etiquetas de clasificacion, campos de un registro o tipos de relacion) como parte de la entrada de texto, de modo que un unico modelo resuelve cuatro tareas distintas en un solo forward pass.
+GLiNER2 Arabic · Saudi es un checkpoint de extracción de información construido sobre la arquitectura GLiNER2 (boundary architecture) y afinado por el usuario Elafnawaf a partir del modelo base `fastino/gliner2.5-multi-v1`. Con 287 millones de parámetros y un encoder mDeBERTa-v3, el modelo resuelve cuatro tareas de extracción en un único forward pass: reconocimiento de entidades (NER), clasificación de texto, extracción estructurada según un esquema de campos y extracción de relaciones. Su especialización es el árabe, y en particular el árabe saudí y del Golfo, tanto en registro formal (noticias, Wikipedia, documentos oficiales) como en registro coloquial (SMS reales, tuits dialectales).
 
-El problema que aborda es concreto: el modelo base habia visto arabe en su encoder pero sus cabezas de extraccion estaban entrenadas en ingles y otras lenguas europeas. Este checkpoint reentrena las cuatro cabezas (entidades, clasificacion, extraccion estructurada y relaciones) con supervision en arabe, incluyendo noticias y Wikipedia en arabe estandar, SMS reales de Arabia Saudi, tuits del Golfo, documentos oficiales saudies y frases dialectales.
+El problema que aborda es concreto: el modelo base había sido entrenado en inglés y otras lenguas europeas, de modo que su encoder había visto árabe pero sus cabezas de extracción no. Este checkpoint reentrena las cuatro cabezas con supervisión en árabe, incluyendo esquemas de etiquetas en árabe y en inglés con la misma respuesta dorada, de forma que el modelo responde en cualquiera de los dos idiomas. El esquema forma parte de la entrada, lo que permite plantear tareas zero-shot con tipos de entidad no vistos durante el entrenamiento.
 
-Es relevante ahora porque cubre un hueco practico en el procesamiento de informacion en dialecto saudi (deteccion de PII, antifraude en SMS, extraccion de entidades en redes sociales) con una licencia abierta CC BY-SA 4.0, y porque la arquitectura de fronteras (boundary architecture) elimina el limite de 8 tokens por mencion que arrastraba la arquitectura de spans de GLiNER.
+Es relevante para desarrolladores que necesitan extraer información de texto árabe real sin disponer de un pipeline específico por tarea: detección de PII, análisis de fraude en SMS, clasificación de sentimiento en dialecto o extracción de registros estructurados a partir de documentos. La arquitectura de fronteras (boundary) permite spans de cualquier longitud dentro de la ventana codificada, a diferencia de la arquitectura de spans clásica limitada a `max_width: 8`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GLiNER2 con arquitectura de fronteras (boundary), encoder mDeBERTa-v3, cuatro cabezas (entidades, clasificacion, extraccion estructurada, relaciones) |
-| Parametros totales | 287.355.159 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | GLiNER2 boundary architecture con encoder mDeBERTa-v3 |
+| Parámetros totales | 287.355.159 |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el repo ocupa 3,5 GB) |
-| Idiomas soportados | arabe (estandar, saudi y Golfo) e ingles |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | árabe (ar), inglés (en) |
 | Licencia | CC BY-SA 4.0 |
 | Formato de pesos | safetensors |
+| Librería | gliner2 |
+| Pipeline | token-classification |
+| Modelo base | fastino/gliner2.5-multi-v1 |
+| Tamaño del repositorio | 3,5 GB |
+| Descargas | 107 |
+| Fecha de creación | 2026-10-04 |
+| Última actualización | 2026-11-29 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `fastino/gliner2.5-multi-v1` y conserva su encoder mDeBERTa-v3 con las cuatro cabezas de extraccion de GLiNER2. La innovacion estructural frente a GLiNER clasico es la arquitectura de fronteras: en lugar de emparejar cada token con todos los demas dentro de una ventana limitada (la arquitectura de spans, capada a `max_width: 8`), empareja directamente posiciones de inicio y fin, de modo que cualquier longitud de mencion que quepa en la ventana codificada es alcanzable. Ademas, el modelo soporta metadatos de registro como `occurrence_policy`, cardinalidad de campo y registros anclados.
+El modelo emplea la arquitectura GLiNER2 de tipo boundary, que empareja directamente posiciones de inicio y fin de span en lugar de deslizar una ventana de anchura fija. Esto permite alcanzar cualquier longitud de span que quepa en la ventana codificada, sin la limitación de `max_width: 8` de la arquitectura de spans. El encoder es mDeBERTa-v3, sobre el que se montan cuatro cabezas independientes: entidades, clasificación (monoetiqueta o multietiqueta por tarea), extracción estructurada según un esquema de campos y relaciones (pares cabeza-cola por tipo). El esquema de la tarea se introduce como texto en la entrada, por lo que el modelo debe haber visto esquemas en árabe para responder a ellos.
 
-El entrenamiento reentrena las cuatro cabezas con supervision en arabe a partir de un conjunto heterogeneo de datasets: `unimelb-nlp/wikiann`, `iahlt/arabic_ner_mafat`, `iabufarha/ar_sarcasm`, `arbml/ArSarcasm_v2`, `Qanadil/ArSAS`, `arbml/SANAD`, `evageon/IADD`, `Babelscape/SREDFM`, `Babelscape/REDFM`, `KhalidAlharbi377/pii-detection-multisource-en-saudi-arabic`, `AhmedSSabir/Gulf-Arabic-Tweets-2018-2020` y `HebArabNlpProject/ShamNER`. Los ejemplos de entrenamiento incluian el esquema en arabe y su equivalente en ingles con la misma respuesta dorada, de forma que el modelo responde en cualquiera de los dos idiomas. No se especifica en la informacion disponible el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
-
-Una particularidad operativa relevante es que el tokenizador de GLiNER usa el patron `\w+(?:[-_]\w+)*|\S`, y `\w` en Python no cubre las marcas diacriticas arabes: una palabra vocalizada se fragmenta en un token por caracter y todos los offsets posteriores quedan corruptos. El autor exige normalizar antes de la inferencia (NFC, eliminacion de diacriticos, tatweel y caracteres invisibles).
+El entrenamiento parte de `fastino/gliner2.5-multi-v1` y afina las cuatro cabezas con supervisión en árabe. Los datos citados en la model card incluyen WikiANN, Arabic NER Mafat, ArSarcasm y ArSarcasm v2, ArSAS, SANAD, IADD, SREDFM, REDFM, un corpus de detección de PII en inglés y árabe saudí, tuits del Golfo 2018-2020 y ShamNER. Los ejemplos de entrenamiento llevaban un esquema en árabe (por ejemplo, `المشاعر` con etiquetas `إيجابي / سلبي / محايد`) o su equivalente en inglés, con la misma respuesta dorada, de modo que el modelo final responde a esquemas en ambos idiomas. La model card indica que 25 de 33 conjuntos de extracción mejoran significativamente respecto al modelo base y ninguno empeora, medido sobre datos reservados con decodificación idéntica. No se especifican en la información disponible el número de tokens de entrenamiento ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion de entidades zero-shot: se le pasa una lista de tipos de entidad (en arabe, en ingles o mixta) y devuelve todos los spans de cada tipo.
-- Clasificacion de texto single-label y multi-label: una o varias tareas, cada una con su conjunto de etiquetas.
-- Extraccion estructurada: dado un esquema de registro con nombres de campo, devuelve un JSON cuyos valores son subcadenas literales del texto.
-- Extraccion de relaciones: dada una lista de tipos de relacion, devuelve pares (cabeza, cola) por tipo.
-- Soporte de offsets de caracteres y puntuaciones de confianza por mencion (`include_spans`, `include_confidence`), util para redaccion y auditoria.
-- Manejo de dialecto saudi y del Golfo, incluyendo prefijos adheridos («و», «بـ», «لـ») que fusionan preposicion y nombre en una sola palabra.
-- Capacidades multilingues: esquemas en arabe o en ingles producen la misma respuesta.
-- Deteccion de PII y datos sensibles (numeros de movil, importes, organizaciones) en SMS y texto dialectal.
-- No se mencionan capacidades de vision, audio ni modo de razonamiento explicito.
+- Extracción de entidades nombradas (NER) zero-shot: se le pasa una lista de tipos de entidad en árabe, inglés o ambos, y devuelve todos los spans de cada tipo.
+- Extracción de entidades con offsets de carácter y puntuación de confianza, útil para redacción y anonimización.
+- Clasificación de texto monoetiqueta y multietiqueta, con una o varias tareas simultáneas, cada una con su conjunto de etiquetas.
+- Extracción estructurada: dado un esquema de campos, devuelve un registro JSON cuyos valores son subcadenas del texto de entrada.
+- Extracción de relaciones: dada una lista de tipos de relación, devuelve pares (cabeza, cola) por tipo.
+- Manejo de dialecto saudí y del Golfo, incluyendo prefijos árabes adheridos («و», «بـ», «لـ») que forman parte de la mención.
+- Soporte de esquemas en árabe y en inglés con la misma respuesta, gracias al entrenamiento bilingüe del esquema.
+- Capacidad zero-shot para tipos no vistos, aunque el rendimiento medido se refiere a los tipos afinados.
+- Soporte de metadatos de registro (`occurrence_policy`, cardinalidad de campo, registros anclados).
+- No dispone de tool calling, agentes, visión, audio ni modo de razonamiento explícito según la información disponible.
 
 ## Casos de uso
 
-- Deteccion de PII en SMS y mensajes de clientes: el modelo extrae numeros de movil, importes, nombres de organizaciones y fechas con offsets de caracteres, lo que permite redactar automaticamente los datos sensibles antes de almacenar o enviar el texto a otro sistema.
-- Antifraude en mensajeria: sobre SMS saudies reales, se pueden definir tipos de entidad como entidad financiera, importe, numero de cuenta y enlace para alimentar reglas o un clasificador posterior de phishing.
-- Extraccion de entidades en redes sociales: los tuits del Golfo contienen dialecto, abreviaturas y prefijos adheridos; el modelo esta ajustado sobre `Gulf-Arabic-Tweets-2018-2020` y extrae personas, lugares y organizaciones en ese registro.
-- Procesamiento de documentos oficiales saudies: con extraccion estructurada se define un esquema de campos (organismo, fecha, referencia, importe) y se obtiene un JSON con valores literales del documento, sin codigo especifico por tarea.
-- Analisis de sentimiento y actos de habla en arabe: la cabeza de clasificacion permite etiquetar sentimiento (positivo, negativo, neutro) o actos de habla usando esquemas en arabe o en ingles, apoyandose en los corpus ArSAS y ArSarcasm.
-- Construccion de grafos de conocimiento y analisis de relaciones: la cabeza de relaciones extrae pares cabeza-cola (por ejemplo, persona-organizacion) para poblar un grafo a partir de noticias en arabe estandar.
-- Enriquecimiento de pipelines de busqueda y RAG en arabe: la extraccion de entidades y registros estructurados permite indexar metadatos filtrables junto al texto original.
+- Detección y redacción de PII en textos árabes: el modelo extrae números de móvil, nombres y organizaciones con offsets de carácter y confianza, lo que permite sustituir los spans por marcadores en un pipeline de anonimización antes de almacenar o enviar datos.
+- Análisis de fraude en SMS: con entrenamiento sobre SMS saudíes reales, el modelo puede extraer importes, números de cuenta, entidades bancarias y fechas de mensajes sospechosos, y clasificar el mensaje por categoría de riesgo en una sola pasada.
+- Procesamiento de documentos oficiales saudíes: la extracción estructurada por esquema de campos permite convertir contratos o comunicaciones en registros JSON con valores literales del texto, sin código específico por tipo de documento.
+- Monitorización de redes sociales en dialecto del Golfo: clasificación de sentimiento y actos de habla sobre tuits, con esquemas en árabe (`المشاعر` → `إيجابي / سلبي / محايد`), aprovechando el entrenamiento sobre ArSarcasm y ArSAS.
+- Construcción de bases de conocimiento: la extracción de relaciones (cabeza, cola) por tipo permite poblar grafos de entidades a partir de noticias en árabe estándar, usando tipos de relación definidos en el momento de la inferencia.
+- Enriquecimiento de atención al cliente: a partir de transcripciones o correos en árabe, extraer persona, organización, lugar, importe y fecha para enrutar tickets o rellenar formularios internos con un único modelo en lugar de varios clasificadores.
+- Normalización de datos para analítica: extracción de entidades y campos estructurados de tuits y noticias para alimentar cuadros de mando, con esquemas bilingües que permiten reutilizar el mismo modelo en equipos que trabajan en inglés y en árabe.
 
 ## Benchmarks y rendimiento
 
-La model card indica que todas las cifras proceden de datos held-out con decodificacion identica para el modelo base y este checkpoint, y que se remiden antes de cada release: 25 de 33 conjuntos de extraccion son significativamente mejores que el base y 0 peores. Sin embargo, no se incluyen en la informacion disponible las tablas numericas de resultados (F1, accuracy por conjunto), por lo que no se pueden reproducir cifras concretas.
-
-| Benchmark | Resultado |
-|---|---|
-| Conjuntos de extraccion (33) | 25 significativamente mejores que el base, 0 peores (sin cifras publicadas en la informacion disponible) |
-| MMLU / HumanEval / GSM8K | no disponible (no aplica a un extractor) |
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card indica que 25 de 33 conjuntos de extracción mejoran significativamente respecto al modelo base y ninguno empeora, sobre datos reservados y con decodificación idéntica, pero no se proporcionan los valores de F1 ni de accuracy por conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,6 GB solo para pesos (287 M de parametros), mas overhead de activaciones y del tokenizador; en la practica un presupuesto de 2-4 GB cubre el modelo con textos de longitud moderada.
-- El repo completo ocupa 3,5 GB, lo que sugiere que incluye pesos adicionales o artefactos; para inferencia solo se carga el checkpoint safetensors.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060 de 12 GB, RTX 4070 o RTX 4090 lo ejecutan con holgura; en entornos de servidor, A100 o H100 no son necesarias pero permiten mayor batching.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM.
-- Opciones de despliegue: la libreria oficial `gliner2` con `AutoExtractor.from_pretrained` (obligatorio, porque `GLiNER2.from_pretrained` es solo de spans y rechaza este checkpoint). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- VRAM estimada para inferencia: con 287 millones de parámetros en precisión completa (fp32) serían aproximadamente 1,15 GB solo de pesos; en fp16 alrededor de 0,6 GB. El repositorio ocupa 3,5 GB, lo que sugiere que incluye pesos en varios formatos o precisión. No se dispone de cifras oficiales de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM debería poder ejecutar el modelo en fp16, incluyendo GTX 1650, RTX 3050 y superiores. Para lotes grandes o despliegue concurrente se recomiendan RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: sí, con margen amplio, dado el tamaño del modelo.
+- Opciones de despliegue: la librería oficial es `gliner2` con `AutoExtractor` (instalación mediante `pip install "gliner2[local]"`). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tareas | Idiomas | Licencia |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Tareas |
 |---|---|---|---|---|---|
-| Elafnawaf/gliner2-arabic-saudi | 287 M | no disponible | Entidades, clasificacion, extraccion estructurada, relaciones | ar, en | CC BY-SA 4.0 |
-| fastino/gliner2.5-multi-v1 (base) | no disponible | no disponible | Las cuatro cabezas, entrenadas en ingles y lenguas europeas | multi (encoder con arabe) | no disponible |
-| GLiNER clasico (arquitectura de spans) | variable | no disponible | Entidades zero-shot, limite de 8 tokens por mencion | multi | variable segun checkpoint |
+| Elafnawaf/gliner2-arabic-saudi | 287 M | no disponible | ar, en | CC BY-SA 4.0 | NER, clasificación, extracción estructurada, relaciones |
+| fastino/gliner2.5-multi-v1 (base) | no disponible | no disponible | multilingüe | no disponible | NER, clasificación, extracción estructurada, relaciones |
+| GLiNER clásico (span architecture) | no disponible | no disponible | multilingüe | no disponible | NER principalmente, con `max_width: 8` |
 
-La ventaja diferencial frente al base es el ajuste de las cabezas en arabe y dialecto saudi; frente a GLiNER clasico, la arquitectura de fronteras elimina el limite de longitud de mencion y anade clasificacion, extraccion estructurada y relaciones en el mismo modelo.
+La comparación con alternativas de NER árabe específicas (por ejemplo, modelos CAMeL o AraBERT afinados para NER) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La normalizacion previa es obligatoria: sin eliminar diacriticos, tatweel y caracteres invisibles, los offsets de caracteres quedan corruptos y las menciones se fragmentan.
-- El modelo es zero-shot en principio, pero su calidad real esta concentrada en los tipos y esquemas vistos durante el ajuste; tipos muy alejados de ese dominio pueden degradarse.
-- Riesgo de alucinacion estructural: la extraccion estructurada devuelve subcadenas del texto, pero un esquema mal definido o ambiguo puede producir campos vacios o asignaciones incorrectas.
-- Sesgos: el entrenamiento combina noticias, Wikipedia, tuits y SMS, por lo que hereda los sesgos de esas fuentes y el registro informal de las redes sociales.
-- Cobertura limitada a arabe e ingles; no se garantiza comportamiento en otros idiomas.
-- La licencia CC BY-SA 4.0 es copyleft: las obras derivadas deben distribuirse bajo la misma licencia, lo que condiciona el uso comercial propietario.
-- El modelo tiene solo 59 descargas y 0 likes en el momento de la ficha, por lo que la validacion externa es escasa.
-- No se documentan cifras de latencia ni de throughput, lo que dificulta planificar despliegues de alta concurrencia.
+- El divisor de palabras de GLiNER es `\w+(?:[-_]\w+)*|\S`, y `\w` de Python no cubre los diacríticos árabes: una palabra con vocales se fragmenta en un token por carácter y los offsets de span posteriores quedan sin sentido. Es obligatorio normalizar (eliminar diacríticos, tatweel y caracteres invisibles) antes de la inferencia.
+- El tatweel (`ـ`) sí coincide con `\w` y permanece adherido a la palabra real si no se elimina, lo que puede alterar los spans.
+- `GLiNER2.from_pretrained` es solo para arquitectura de spans y rechaza este checkpoint; hay que usar `AutoExtractor.from_pretrained`.
+- El rendimiento medido se refiere a los tipos de entidad y esquemas afinados; el comportamiento zero-shot con tipos no vistos no está cuantificado en la información disponible.
+- No se especifican sesgos conocidos ni tasas de alucinación en la información proporcionada. Al ser un extractor, los valores devueltos son subcadenas del texto, lo que reduce el riesgo de invención, pero la clasificación y las relaciones sí pueden ser incorrectas.
+- La licencia CC BY-SA 4.0 permite uso comercial pero exige atribución y compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
+- El modelo solo cubre árabe e inglés; no se ha validado en otros idiomas.
+- La longitud de contexto no está documentada, lo que dificulta planificar el procesamiento de documentos largos.
+- El número de descargas (107) y la ausencia de likes sugieren una validación comunitaria limitada; conviene evaluar sobre datos propios antes de producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Elafnawaf/gliner2-arabic-saudi
-- Modelo base: https://huggingface.co/fastino/gliner2.5-multi-v1
 - Repositorio GLiNER2: https://github.com/fastino-ai/GLiNER2
+- Modelo base: https://huggingface.co/fastino/gliner2.5-multi-v1

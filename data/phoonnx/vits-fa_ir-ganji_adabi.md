@@ -2,93 +2,92 @@
 
 ## Resumen
 
-`vits-fa_ir-ganji_adabi` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por SadeghK y empaquetado por Phoonnx para su librería ONNX de TTS. El modelo convierte texto en persa (fa-IR) a audio inteligible, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su propósito es ofrecer una voz en persa lista para usar en entornos Python y en el asistente OVOS.
+vits-fa_ir-ganji_adabi es un modelo de síntesis de voz (text-to-speech) en formato ONNX, basado en la arquitectura VITS y empaquetado por Phoonnx para su uso con la librería homónima. El modelo original fue entrenado por SadeghK dentro del proyecto persian-text-to-speech, en la variante de voz "ganji-adabi", y Phoonnx lo ha adaptado al formato ONNX y a su pipeline de inferencia, de modo que puede ejecutarse tanto en Python como en el ecosistema OVOS.
 
-El modelo forma parte de la colección de voces VITS que Phoonnx distribuye en formato ONNX, lo que facilita su despliegue en inferencia ligera sin necesidad de frameworks de deep learning pesados. Con un tamaño de repositorio de 0,1 GB, está pensado para ejecutarse en CPU y en dispositivos con recursos limitados, lo que lo hace adecuado para asistentes de voz embebidos y aplicaciones de accesibilidad.
+El modelo resuelve la conversión de texto en persa (fa-IR) a audio inteligible, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su relevancia radica en que cubre un idioma con escasa representación en el ecosistema TTS open source y lo hace con una licencia permisiva (Apache 2.0) y un tamaño de repositorio reducido (0,1 GB), lo que facilita su despliegue en entornos con recursos limitados.
 
-Su relevancia actual radica en la escasez de voces TTS abiertas de calidad para persa con licencia permisiva (Apache 2.0) y formato ONNX estandarizado. Al integrarse en el ecosistema phoonnx/scriptconv, cubre un hueco práctico para desarrolladores que necesitan síntesis de voz en fa-IR sin depender de servicios propietarios.
+No se dispone de información sobre el número de parámetros, la longitud de contexto ni los datos exactos de entrenamiento en la documentación proporcionada. El modelo está pensado exclusivamente para inferencia de TTS, no para generación de texto ni otras tareas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada por fonemas, no por tokens de contexto) |
-| Tipos de cuantización | no disponible (pesos distribuidos en ONNX) |
+| Arquitectura | VITS (variational inference text-to-speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | persa (fa-IR) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Tamaño del repositorio | 0,1 GB |
-| Librería | phoonnx |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de inferencia | phoonnx |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura end-to-end de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial multiperiodo entrenado con pérdidas de reconstrucción y adversariales. Este diseño permite generar audio de forma directa desde fonemas sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue.
+El modelo sigue la arquitectura VITS, un sistema de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial durante el entrenamiento. VITS genera audio de forma directa a partir de fonemas sin necesidad de un vocoder separado, lo que simplifica el despliegue y reduce la latencia respecto a pipelines en cascada.
 
-No se dispone de información sobre el número de horas de audio, la composición del dataset de entrenamiento, ni si se aplicaron técnicas de fine-tuning o ajuste prosódico específicas. El modelo original proviene del repositorio `SadeghK/persian-text-to-speech`, en la ruta `farsi/ganji-adabi`, y Phoonnx lo ha convertido a ONNX y lo ha integrado en su pipeline de phonemización mediante `scriptconv` y espeak-ng.
+El modelo original fue desarrollado por SadeghK dentro del repositorio persian-text-to-speech, en la carpeta farsi/ganji-adabi. Phoonnx lo ha convertido a ONNX y lo ha integrado en su librería, añadiendo una etapa de front-end textual basada en scriptconv, que normaliza el texto y lo convierte en fonemas espeak. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino específicas.
 
 ## Capacidades
 
-- Síntesis de voz (TTS) a partir de texto en persa (fa-IR).
-- Conversión de texto a fonemas IPA mediante espeak-ng (a través de `EspeakPhonemizer` de scriptconv).
-- Generación de audio en formato WAV mediante la API `synthesize_wav`.
-- Integración con el asistente OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en navegador a través de phoonnx.js (con entrada espeak o unicode).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
-- No dispone de modo thinking, visión ni audio de entrada.
+- Síntesis de voz en persa (fa-IR) a partir de texto escrito.
+- Generación de audio en formato WAV mediante la API de phoonnx.
+- Entrada basada en fonemas espeak-ng en alfabeto IPA, lo que permite control preciso de la pronunciación.
+- Integración con el ecosistema OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Ejecución en navegador a través de phoonnx.js, con demo disponible en tigregotico.pt/demo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Capacidad multilingüe limitada exclusivamente al persa.
 
 ## Casos de uso
 
-- Asistentes de voz embebidos en OVOS: el modelo se integra como plugin TTS (`ovos-tts-plugin-phoonnx`) y permite que un asistente doméstico responda en persa con una voz local, sin depender de la nube.
-- Aplicaciones de accesibilidad para hablantes de persa: lectura en voz alta de textos, noticias o documentos en fa-IR para personas con discapacidad visual, ejecutándose en CPU gracias al formato ONNX ligero.
-- Sistemas de anuncios y megafonía automatizada: generación de avisos pregrabados o dinámicos en persa para aeropuertos, estaciones o comercios, con síntesis rápida en local.
-- Audioguías y contenido educativo: narración de lecciones o material didáctico en persa dentro de aplicaciones móviles o web, usando phoonnx.js para síntesis en el navegador.
-- Prototipado de interfaces conversacionales: desarrollo de chatbots de voz en persa para pruebas de usabilidad, donde la licencia Apache 2.0 permite modificar y redistribuir el modelo.
-- Localización de contenido multimedia: doblaje automático de vídeos o podcasts al persa en pipelines de postproducción, combinando el TTS con herramientas de alineación temporal.
-- Investigación en TTS de bajos recursos: uso como baseline o componente en estudios sobre síntesis de voz en lenguas iranias, dado su formato abierto y su integración con espeak-ng.
+- Asistentes de voz en persa: el modelo puede integrarse en un asistente doméstico basado en OVOS para leer respuestas en voz alta, aprovechando el plugin ovos-tts-plugin-phoonnx y la configuración mediante mycroft.conf.
+- Lectura de contenidos web en persa: un servicio backend puede recibir texto de un artículo y generar un archivo WAV con phoonnx para su reproducción o descarga, gracias al reducido tamaño del modelo (0,1 GB).
+- Audiolibros y narración automatizada: la entrada por fonemas IPA permite ajustar la pronunciación de términos concretos, útil para narraciones largas donde la consistencia fonética es importante.
+- Accesibilidad para personas con discapacidad visual: integración en aplicaciones de lectura de pantalla que necesiten una voz persa con licencia permisiva y sin dependencia de servicios en la nube.
+- Pruebas de concepto y prototipos de TTS: el formato ONNX y la instalación mediante pip permiten montar un pipeline de síntesis en pocos minutos en entornos de desarrollo.
+- Investigación en fonética persa: la posibilidad de alimentar fonemas IPA directamente facilita experimentos controlados sobre pronunciación y prosodia.
+- Generación de avisos y notificaciones habladas: en sistemas de mensajería o domótica que operen en persa, el modelo puede sintetizar mensajes cortos con baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y el formato ONNX, es apto para ejecución en CPU.
-- GPU recomendadas: no se especifican; al ser un modelo VITS pequeño, cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) puede ejecutarlo, aunque no es necesario para inferencia básica.
-- Cabe en GPU consumer: sí, con amplio margen; también en CPU y en dispositivos embebidos.
-- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), phoonnx.js (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere que el modelo es ligero y probablemente quepa en GPUs de gama baja o incluso en CPU.
+- GPU recomendadas: no disponibles; por el tamaño, es probable que funcione en GPUs consumer como GTX 1660, RTX 3060 o superiores, aunque no hay datos confirmados.
+- Cabe en GPU consumer: probablemente sí, dado el tamaño reducido del repositorio, aunque no se confirma en la documentación.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), phoonnx.js (navegador).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| vits-fa_ir-ganji_adabi (este modelo) | VITS | fa-IR | no aplica | Apache 2.0 | ONNX | Hugging Face, phoonnx |
-| SadeghK/persian-text-to-speech (upstream) | VITS | fa-IR | no aplica | Apache 2.0 | no disponible | Hugging Face |
-| Otras voces de la colección Phoonnx VITS | VITS | varios | no aplica | según modelo | ONNX | Hugging Face |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, otros modelos TTS open source como Piper o Coqui TTS cubren múltiples idiomas, pero no se han encontrado datos concretos para comparar parámetros, contexto o rendimiento con este modelo.
 
-No se dispone de información suficiente para comparar rendimiento (MOS, latencia) con alternativas concretas de TTS en persa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| vits-fa_ir-ganji_adabi | no disponible | no disponible | Apache 2.0 | Hugging Face, ONNX |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse con un corpus concreto (ganji-adabi), la voz puede reflejar características prosódicas y dialectales específicas del dataset.
-- Riesgo de alucinación: en TTS se traduce en pronunciación incorrecta o artefactos ante palabras fuera del vocabulario o fonemas no vistos; el uso de espyak en lugar de espeak-ng puede provocar errores de pronunciación, según advierte la model card.
-- Limitaciones de idioma: solo soporta persa (fa-IR); no está entrenado para otras lenguas.
-- Dependencia externa: requiere espeak-ng instalado en el sistema para la phonemización; sin él, la calidad puede degradarse.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se mantenga el aviso de licencia y atribución.
-- Caveat para producción: el modelo tiene pocas descargas (29) y ningún like, lo que sugiere validación limitada por la comunidad; conviene evaluar la calidad de audio en el dominio concreto antes de desplegarlo.
-- No es un modelo de lenguaje: no genera texto, no razona ni soporta tool calling; cualquier expectativa en ese sentido es incorrecta.
+- El modelo solo soporta persa (fa-IR); no es multilingüe.
+- La entrada debe proporcionarse como fonemas espeak-ng en IPA; sin espeak-ng instalado, el modelo no funciona correctamente.
+- Si se usa el port espyak en lugar de espeak-ng, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- No se dispone de información sobre sesgos, riesgo de alucinación o calidad de la prosodia en dominios específicos.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la procedencia de los datos de entrenamiento originales de SadeghK.
+- No apto para tareas de generación de texto, razonamiento, código o visión.
+- No se han publicado métricas objetivas de calidad (MOS, WER) en la documentación disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-fa_ir-ganji_adabi
-- Repositorio upstream: https://huggingface.co/SadeghK/persian-text-to-speech/tree/main/farsi/ganji-adabi
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Modelo upstream: https://huggingface.co/SadeghK/persian-text-to-speech/tree/main/farsi/ganji-adabi
 - Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- scriptconv: https://github.com/TigreGotico/scriptconv
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
 - phoonnx.js: https://github.com/TigreGotico/phoonnx.js
-- Demo en vivo: https://tigregotico.pt/demo
+- Demo en navegador: https://tigregotico.pt/demo
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

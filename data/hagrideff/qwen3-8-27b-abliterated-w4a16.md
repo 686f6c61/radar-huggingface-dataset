@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Qwen3.8-27B-abliterated-W4A16 es una versión cuantizada a 4 bits (esquema W4A16) del modelo Qwen3.8-27B en su variante "abliterated", es decir, con la dirección de rechazo eliminada de las activaciones. Lo publica el usuario HagridEFF sobre el checkpoint de huihui-ai, y su objetivo es servir un modelo de gran tamaño en una única GPU de 40 GB de VRAM reduciendo los pesos de aproximadamente 55,6 GB en BF16 a unos 19,5 GB.
+Qwen3.8-27B-abliterated-W4A16 es una versión cuantizada a 4 bits de los pesos del modelo huihui-ai/Huihui-Qwen3.8-27B-abliterated, una variante "abliterada" (sin la dirección de rechazo en las activaciones) del Qwen3.8-27B. Lo publica el usuario HagridEFF y está pensado para servirse en producción con vLLM sobre una única GPU de 40 GB de VRAM, ya que los pesos pasan de unos 55,6 GB en BF16 a aproximadamente 19,5 GB. La cuantización se ha realizado con AutoRound 0.14.2 en esquema W4A16 (pesos de 4 bits, activaciones de 16 bits) y se exporta en formato compressed-tensors.
 
-El modelo subyacente es un transformer híbrido de 64 capas, con 48 capas de atención lineal de tipo *gated delta net* y 16 capas de atención clásica, dimensión oculta de 5120, GQA 24/4 y una cabeza MTP (multi-token prediction). Aunque el nombre comercial indica 27B, el recuento real de parámetros en los safetensors es de 6.260.690.960, dato que conviene tener en cuenta al planificar el despliegue.
+El modelo base es un transformer híbrido de 64 capas: 48 capas con atención lineal de tipo gated delta net (memoria constante) y 16 con atención clásica, con hidden size de 5.120, GQA 24/4 y una cabeza MTP (multi-token prediction). Aunque la etiqueta del repositorio indica 27B, el recuento real de parámetros en safetensors es de 6.260.690.960, dato que conviene tener en cuenta al planificar el despliegue.
 
-Su relevancia práctica es doble: por un lado, demuestra que la cuantización AutoRound W4A16 con exportación a `compressed-tensors` permite servir modelos Qwen3.8 de contexto largo en hardware de gama alta pero no exclusivo de centro de datos; por otro, ofrece una variante sin filtros de rechazo para casos donde el modelo base resulta demasiado restrictivo. La licencia es Apache-2.0.
+Su relevancia actual es doble: por un lado, demuestra un flujo de cuantización W4A16 lista para vLLM sin flag de cuantización explícita (detección automática con núcleos Marlin); por otro, ofrece un modelo sin filtros de rechazo con contexto servido de 65.536 tokens (262.144 nativos) y soporte de tool calling compatible con OpenAI. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 64 capas (48 gated delta net + 16 atención clásica), hidden 5120, GQA 24/4, cabeza MTP |
-| Parametros totales | 6.260.690.960 (según safetensors); el nombre comercial indica 27B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens servidos; 262.144 nativos en el modelo base |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), grupo 128, AutoRound 0.14.2; capas en BF16: visión, in_proj_a/in_proj_b de atención lineal, MTP, embeddings y normalizaciones |
-| Idiomas soportados | Francés, inglés y multilingüe (heredado de Qwen); la model card declara fr y en |
+| Arquitectura | Transformer híbrido Qwen3.8: 64 capas (48 gated delta net + 16 atención clásica), hidden 5.120, GQA 24/4, cabeza MTP |
+| Parametros totales | 6.260.690.960 (según safetensors); la model card lo denomina "27B" |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 65.536 tokens servidos; 262.144 nativos |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), grupo 128, AutoRound 0.14.2; capas selectivas en BF16 |
+| Idiomas soportados | Francés e inglés declarados; multilingüe por herencia del modelo Qwen |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con `compressed-tensors` (`pack-quantized`), compatible con vLLM |
+| Formato de pesos | safetensors en formato compressed-tensors (pack-quantized), compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido en el que la mayoría de capas emplea atención lineal de tipo *gated delta net* con memoria constante, mientras que una minoría usa atención clásica. Esta combinación reduce el coste computacional en contextos largos frente a un transformer denso convencional. El modelo incluye una cabeza MTP (multi-token prediction), que en esta versión se mantiene en BF16, y un torre de visión (`model.visual`) que no se sirve en esta configuración.
+La arquitectura es la del Qwen3.8-27B: un transformer híbrido en el que la mayoría de capas (48 de 64) emplean atención lineal gated delta net con memoria constante, mientras que las 16 restantes usan atención clásica. El hidden size es 5.120, con GQA de 24 cabezas de query y 4 de key/value, y una cabeza MTP para decodificación multi-token. Esta variante abliterada elimina la dirección de rechazo de las activaciones conservando las capacidades del modelo original, según declara el autor.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. Lo que sí está documentado es el proceso de cuantización: AutoRound 0.14.2 con esquema W4A16, grupo de 128, 200 iteraciones sobre 384 muestras de 2048 tokens, calibrado con el conjunto público `NeelNanda/pile-10k` y sin datos de clientes. Las proyecciones de atención, los expertos MLP y las cabezas de salida se cuantizan a 4 bits; el resto se conserva en BF16. La exportación se realiza con `llm_compressor` al formato `compressed-tensors`, de modo que vLLM detecta la cuantización automáticamente y usa núcleos Marlin sin necesidad de pasar `--quantization`.
-
-La variante "abliterated" elimina la dirección de rechazo de las activaciones, lo que se traduce en un 0 % de tasa de rechazo sobre una suite de 12 prompts legítimos variados (salud, derecho, seguridad, temas sensibles).
+La cuantización se aplicó con AutoRound 0.14.2 en esquema W4A16, grupo de 128, 200 iteraciones sobre 384 muestras de 2.048 tokens extraídas del dataset público NeelNanda/pile-10k; no se usaron datos de clientes. Se mantienen en BF16 el torreón de visión (model.visual, desactivado en servicio), linear_attention.in_proj_a, linear_attention.in_proj_b, la cabeza MTP (mtp.*), los embeddings y las normalizaciones; las proyecciones de atención, los expertos MLP y las cabezas de salida se cuantizan a 4 bits. El export se realizó con llm_compressor en formato compressed-tensors, de modo que vLLM detecta la cuantización automáticamente sin pasar --quantization. No se documentan en la información disponible detalles sobre el dataset de preentrenamiento original, el volumen de tokens ni las etapas de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 65.536 tokens servidos.
-- Razonamiento con modo "thinking" opcional, desactivado por defecto en la configuración de servicio recomendada.
-- Tool calling compatible con la API de OpenAI, con parser `qwen3_coder` y `--enable-auto-tool-choice`.
-- Generación de código (sonda de código Python superada en la validación del autor).
-- Salida estructurada en JSON (sonda específica superada).
-- Capacidad multilingüe heredada de Qwen, con francés e inglés declarados explícitamente.
-- Recuperación en contexto largo: sonda de "aguja en un pajar" superada con 51.000 tokens.
-- Sin filtros de rechazo: responde a prompts que el modelo base rechazaría.
-- Sin capacidad de visión en esta configuración: la torre visual está desactivada.
+- Generación de texto conversacional y multilingüe (francés e inglés declarados, con herencia multilingüe de Qwen).
+- Razonamiento con modo "thinking" opcional, desactivado por defecto en la configuración de servicio recomendada; se activa con enable_thinking en el chat template.
+- Tool calling compatible con OpenAI mediante el parseador qwen3_coder y el reasoning parser qwen3.
+- Capacidad de agente y razonamiento multi-paso, apoyada en el soporte de herramientas y en el contexto largo.
+- Generación de código (la model card cita una sonda funcional de código Python superada) y salida estructurada en JSON.
+- Comprensión de contexto largo: supera una prueba de aguja en 51.000 tokens según el autor.
+- Sin filtros de rechazo: tasa de refusión del 0 % en una suite de 12 prompts legítimos (comportamiento esperado de un modelo abliterado).
+- El torreón de visión existe en los pesos pero está desactivado en servicio; las salidas son solo de texto.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: con 65.536 tokens de contexto servido, el modelo puede mantener conversaciones multi-turno con historial extenso y documentación de producto inyectada, sin truncar el contexto en la mayoría de casos reales.
-- Generación de código en producción: el soporte de tool calling con parser `qwen3_coder` y la compatibilidad con la API de OpenAI permiten integrarlo en pipelines de CI/CD o asistentes de IDE que ya hablan el protocolo de OpenAI.
-- Procesamiento de documentos largos: análisis de contratos, informes o expedientes de decenas de miles de tokens en una sola pasada, aprovechando la sonda de recuperación validada a 51.000 tokens.
-- Investigación sobre alineación y seguridad: la variante abliterated es útil para estudiar comportamiento sin rechazo, medir sesgos y comparar respuestas frente al modelo base con filtros.
-- Extracción de datos estructurados: la sonda de salida JSON superada permite usarlo en tareas de parsing y normalización de información con esquemas fijos.
-- Asistentes conversacionales en francés e inglés: el modelo declara ambos idiomas y hereda el multilingüismo de Qwen, adecuado para productos dirigidos a esos mercados.
-- Despliegue en una sola GPU de 40 GB: con 19,5 GB de pesos y contexto de 65.536, cabe en A100 40 GB con margen para caché KV y procesamiento por lotes concurrente.
+- Asistencia conversacional multi-turno: con 65.536 tokens de contexto servido puede mantener hilos largos de conversación sin perder el hilo, adecuado para atención al cliente o soporte técnico donde el historial crece.
+- Agentes con tool calling en producción: el parseador qwen3_coder y el endpoint compatible con OpenAI permiten integrarlo en orquestadores de agentes que ya hablan el protocolo de OpenAI, con function calling nativo.
+- Generación de código en pipelines de CI/CD: la sonda de código Python superada y el modo thinking opcional permiten usarlo para revisión de parches, generación de tests o explicación de errores, activando el razonamiento solo cuando aporta.
+- Procesamiento de documentos largos: con 65.536 tokens puede resumir contratos, informes o expedientes completos en una sola pasada, útil en entornos jurídicos o administrativos.
+- Investigación sobre alineación y robustez: al ser un modelo abliterado con tasa de rechazo del 0 %, sirve para estudiar comportamientos sin filtros, medir sesgos y comparar con la versión censurada del mismo modelo base.
+- Despliegue en una sola GPU de 40 GB: el tamaño de ~19,5 GB en W4A16 permite servirlo con vLLM en una A100 40 GB con concurrencia de hasta 256 secuencias, lo que encaja en entornos con presupuesto de hardware limitado.
+- Generación de contenido en francés e inglés: los idiomas declarados y la sonda de calidad en francés lo hacen apto para redacción y traducción en esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor proporciona métricas de servicio y sondas funcionales:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí reporta métricas de servicio y sondas funcionales:
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
 | Tasa de rechazo (12 prompts legítimos) | 0 % |
-| Sondas funcionales | 6/6 (instrucción exacta, JSON, código Python, calidad en francés, tool calling, aguja a 51.000 tokens) |
-| Throughput c=8 (chat corto, vía proxy) | 299 tok/s, TTFT p50 1,21 s, latencia p50 3,37 s |
-| Throughput c=16 (chat corto, vía proxy) | 470 tok/s, TTFT p50 1,94 s, latencia p50 4,34 s |
-| Throughput c=32 (chat corto, vía proxy) | 618 tok/s, TTFT p50 3,15 s, latencia p50 6,68 s |
-| Throughput c=8 (llamada directa) | 371 tok/s |
-| Throughput c=16 (llamada directa) | 579 tok/s |
-| Throughput c=32 (llamada directa) | 789 tok/s |
-| Throughput c=16 (chat largo, 2.000/512) | 694 tok/s |
+| Sondas funcionales | 6/6 (instrucción exacta, JSON, código Python, calidad en francés, tool calling, aguja en 51.000 tokens) |
+| Débito agregado vía API con proxy, c=8 | 299 tok/s (TTFT p50 1,21 s; latencia p50 3,37 s) |
+| Débito agregado vía API con proxy, c=16 | 470 tok/s (TTFT p50 1,94 s; latencia p50 4,34 s) |
+| Débito agregado vía API con proxy, c=32 | 618 tok/s (TTFT p50 3,15 s; latencia p50 6,68 s) |
+| Débito directo al servidor, c=8 / c=16 / c=32 | 371 / 579 / 789 tok/s |
+| Perfil chat largo (2.000 entrada / 512 salida), c=16 | 694 tok/s |
 
-Medido con vLLM v0.32.0, imagen CUDA 13, A100 40 GB (SXM4 en las pruebas directas), contexto 65.536.
+Las mediciones se realizaron con vLLM v0.32.0 sobre A100 40 GB, contexto 65.536 y perfil de chat corto (200 tokens de entrada / 128 de salida) salvo donde se indica.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 19,5 GB solo para pesos; con caché KV y contexto de 65.536 conviene reservar 40 GB para operar con concurrencia.
-- GPU recomendadas: A100 40 GB (configuración validada por el autor), H100, L40S 48 GB, A6000 48 GB.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) con el contexto completo de 65.536; podría intentarse con contexto reducido, pero no está validado.
-- Despliegue: vLLM v0.32.0 o superior (imprescindible para `compressed-tensors` y núcleos Marlin); no se documenta soporte de llama.cpp, Ollama ni TGI en la información disponible.
-- Opciones de servicio relevantes: `--max-model-len 65536`, `--max-num-seqs 256`, `--gpu-memory-utilization 0.92`, `--language-model-only`, `--enable-prefix-caching`, `--mamba-ssm-cache-dtype bfloat16`, `--prefix-match-unit 16`.
-- Latencia y throughput: ver tabla de benchmarks; TTFT p50 entre 1,21 s (c=8) y 3,15 s (c=32) con proxy incluido.
+- VRAM estimada: ~19,5 GB de pesos en W4A16; con caché KV y margen de servicio, una GPU de 40 GB es el objetivo declarado (gpu-memory-utilization 0,92).
+- GPU recomendadas: A100 40 GB (probado por el autor, SXM4 en las pruebas directas); H100 y L40S son opciones razonables por capacidad, aunque no se han validado en la información disponible.
+- GPU de consumo: no se confirma que quepa en RTX 4090 (24 GB) con contexto completo de 65.536; el tamaño de pesos deja poco margen para caché KV, por lo que requeriría reducir max-model-len.
+- Opciones de despliegue: vLLM v0.32.0 (probado, imagen CUDA 13); el formato compressed-tensors es específico de vLLM, por lo que llama.cpp, Ollama o TGI no están soportados en esta variante.
+- Latencia y throughput: 299-618 tok/s agregados vía API con proxy según concurrencia (c=8 a c=32); hasta 789 tok/s en llamada directa a c=32; TTFT p50 entre 1,21 s y 3,15 s.
+- Flags relevantes de servicio: --language-model-only, --enable-prefix-caching, --mamba-ssm-cache-dtype bfloat16, --prefix-match-unit 16, --max-num-seqs 256.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| HagridEFF/Qwen3.8-27B-abliterated-W4A16 | 6.260.690.960 reales | 65.536 servido / 262.144 nativo | W4A16, 19,5 GB | Apache-2.0 | Sin filtros de rechazo, tool calling, validado en A100 40 GB |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated | no disponible en la información | 262.144 nativo | BF16 (~55,6 GB) | Apache-2.0 | Modelo base de esta ficha, sin cuantizar |
-| Qwen3.8-27B (modelo original) | no disponible en la información | 262.144 nativo | BF16 | Apache-2.0 | Con filtros de rechazo y visión activa |
+| HagridEFF/Qwen3.8-27B-abliterated-W4A16 | 6,26 B reales (etiqueta 27B) | 65.536 servido / 262.144 nativo | W4A16, compressed-tensors | Apache-2.0 | Sin filtros de rechazo; solo vLLM |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated (base) | No disponible | 262.144 nativo | BF16 (~55,6 GB) | Apache-2.0 | Misma arquitectura sin cuantizar; requiere más VRAM |
+| Qwen3.8-27B original | No disponible | 262.144 nativo | BF16 | Apache-2.0 (según herencia) | Con filtros de rechazo; referencia de calidad |
+| Otras variantes abliteradas de Qwen | No disponible | No disponible | Diversas | Apache-2.0 | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de benchmarks estandarizados que permitan comparar el rendimiento de este checkpoint con alternativas de la misma categoría; la comparación se limita a parámetros, contexto, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: puede producir contenido sensible o inexacto; es responsabilidad del integrador aplicar filtros en la capa de aplicación.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado métricas específicas de fidelidad.
-- La cuantización W4A16 se evaluó con sondas funcionales, no con un benchmark exhaustivo; el razonamiento muy largo y las tareas especializadas pueden diferir ligeramente del BF16.
-- El contexto servido se limita a 65.536 tokens frente a los 262.144 nativos, para ajustarse a una GPU de 40 GB.
-- La torre de visión del modelo original no se sirve en esta configuración: no hay capacidad multimodal.
-- El recuento real de parámetros (6.260.690.960) difiere del nombre comercial "27B"; verificar antes de dimensionar infraestructura.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo se entrega "tal cual", sin garantía ni soporte del autor.
-- Solo se declaran francés e inglés como idiomas; el rendimiento en castellano no está validado explícitamente.
-- Requiere vLLM v0.32.0 o superior; versiones anteriores pueden no cargar el formato `compressed-tensors` correctamente.
+- Modelo no censurado: responde sin filtros de rechazo, lo que implica riesgo de generar contenido sensible, ofensivo o potencialmente dañino; se recomienda control humano en aplicaciones sensibles.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no hay datos publicados sobre tasas de alucinación en esta variante.
+- Sesgos conocidos del modelo base y del proceso de abliteración, que puede alterar el comportamiento en dominios sensibles sin que se hayan documentado evaluaciones específicas.
+- Idiomas declarados limitados a francés e inglés; el soporte multilingüe adicional es herencia del modelo Qwen y no está validado en esta ficha.
+- Contexto servido reducido a 65.536 tokens frente a los 262.144 nativos, por limitación de VRAM en una tarjeta de 40 GB.
+- Formato compressed-tensors específico de vLLM: no es portable a llama.cpp, Ollama ni TGI sin reconversión.
+- La etiqueta "27B" no coincide con el recuento real de parámetros en safetensors (6,26 B); conviene verificar el dimensionamiento de hardware con el dato real.
+- El torreón de visión está presente en los pesos pero desactivado; no se debe esperar capacidad multimodal en servicio.
+- Aunque la licencia es Apache-2.0, el uso comercial de un modelo abliterado conlleva responsabilidad legal y reputacional sobre el contenido generado; la model card exige no realizar usos ilegales.
+- El modelo se sirve en producción mediante la API Effrenus según el autor; no se detallan garantías de soporte ni SLA para despliegues propios.
 
 ## Enlaces
 
@@ -106,4 +103,5 @@ No se dispone de datos de benchmarks comparativos con otros modelos de la misma 
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
 - AutoRound: https://github.com/intel/auto-round
 - Dataset de calibración: https://huggingface.co/datasets/NeelNanda/pile-10k
+- API Effrenus: https://effrenus.com/en
 - vLLM: https://github.com/vllm-project/vllm

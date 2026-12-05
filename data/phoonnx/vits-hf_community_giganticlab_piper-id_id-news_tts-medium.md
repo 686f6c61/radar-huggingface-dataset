@@ -2,50 +2,53 @@
 
 ## Resumen
 
-El modelo `vits-hf_community_giganticlab_piper-id_ID-news_tts-medium` es un checkpoint de síntesis de voz (text-to-speech) basado en la arquitectura VITS, publicado por el usuario Phoonnx dentro de su colección `phoonnx-vits`. No se trata de un modelo entrenado desde cero por este autor, sino de una copia empaquetada de una voz Piper del repositorio de la comunidad `giganticlab` para el idioma indonesio (`id_ID`), orientada a la lectura de noticias y con calidad "medium". El identificador del checkpoint refleja su origen: `piper-id_ID-news_tts-medium`.
+El modelo `vits-hf_community_giganticlab_piper-id_ID-news_tts-medium` es un sistema de síntesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por el usuario Phoonnx para su librería ONNX de TTS llamada phoonnx. El modelo original procede de giganticlab, concretamente del checkpoint `giganticlab/piper-id_ID-news_tts-medium`, y ha sido reconvertido al formato ONNX para su uso en Python y en el ecosistema OVOS.
 
-El modelo se distribuye en formato ONNX y está pensado para su uso con la librería `phoonnx`, un runtime de inferencia TTS del ecosistema de TigreGotico. Su relevancia es acotada: cubre la necesidad de voces indonesias ligeras y desplegables en entornos con pocos recursos, pero no aporta innovación arquitectónica ni resultados de benchmarks propios. El tamaño del repositorio es de 0,1 GB, coherente con un modelo VITS de gama media.
+Se trata de una voz específica para indonesio (código `id-ID`), entrenada sobre un corpus de estilo informativo ("news"). El modelo acepta texto que se convierte primero a fonemas mediante espeak-ng (alfabeto IPA) y produce audio WAV. Es relevante para desarrolladores que necesitan una voz TTS ligera, de licencia MIT, ejecutable localmente y sin dependencias de servicios en la nube, especialmente en asistentes de voz y sistemas embebidos.
 
-La licencia declarada es MIT, aunque la propia model card advierte que las licencias del repositorio origen se heredan por subcarpeta y que algunas voces del conjunto original carecen de licencia explícita. Esta ficha describe únicamente el checkpoint identificado; los datos sobre entrenamiento, composición del dataset y métricas no están disponibles en la información proporcionada.
+El tamaño del repositorio es de aproximadamente 0,1 GB, lo que indica un modelo compacto orientado a inferencia en CPU o GPU modesta. La ficha se basa únicamente en la información publicada en Hugging Face y en la model card del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
+| Arquitectura | VITS (variational inference text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS; la entrada es texto fonetizado) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | indonesio (`id_ID`), segun el identificador del checkpoint |
-| Licencia | MIT (declarada en la model card; el repositorio origen indica licencias por subcarpeta) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes) |
+| Idiomas soportados | indonesio (`id-ID`) |
+| Licencia | MIT |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak (alfabeto IPA) |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria de inferencia | phoonnx (Python / OVOS) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un encoder de texto, un predictor de duración, un flujo normalizador y un decoder generativo basado en HiFi-GAN, entrenados de forma conjunta con pérdidas adversariales y de reconstrucción. Permite generar audio de forma no autorregresiva a partir de texto fonetizado, lo que se traduce en latencias bajas y un tamaño de modelo contenido. El checkpoint aquí descrito corresponde a una voz Piper, lo que implica un front-end fonético basado en espeak-ng y un pipeline de inferencia optimizado para CPU y GPU de gama baja.
+La arquitectura es VITS, un modelo generativo de extremo a extremo para síntesis de voz que combina un codificador de texto, un prior variacional y un decodificador basado en normalizing flows y un discriminador adversarial. VITS es conocido por producir audio de calidad razonable con un solo paso de inferencia, sin necesidad de vocoder externo, lo que explica su idoneidad para despliegues ligeros.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (no aplicable a TTS en este formato) ni innovaciones técnicas específicas de este checkpoint. La model card únicamente documenta el origen (repositorio `Phoonnx/phoonnx-vits`, carpeta `hf_community__giganticlab__piper-id_ID-news_tts-medium`) y que los ficheros conservan las rutas del repositorio original. No hay datos sobre el hablante, el corpus de noticias utilizado ni la duración del audio de entrenamiento.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste fino. La model card indica únicamente que el modelo original es de giganticlab y que la voz está orientada a un registro informativo ("news"). El empaquetado para phoonnx convierte los pesos a ONNX y utiliza `scriptconv` para la normalización de texto y la fonemización mediante `EspeakPhonemizer`.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en indonesio a partir de texto de entrada.
-- Generación de audio no autorregresiva con arquitectura VITS, adecuada para inferencia de baja latencia.
-- Voz orientada a lectura de noticias, segun el identificador `news_tts`.
-- Calidad "medium", lo que implica un compromiso entre tamaño del modelo y fidelidad del audio.
-- Ejecución mediante la librería `phoonnx` con pesos en formato ONNX.
-- No se documentan capacidades de clonación de voz, control de emociones, multi-hablante, tool calling, agentes ni razonamiento multi-paso; estas capacidades no aplican a un modelo TTS de este tipo.
-- No se documenta soporte multilingüe más allá del indonesio.
+- Síntesis de voz a partir de texto en indonesio (`id-ID`).
+- Conversión de texto a fonemas IPA mediante espeak-ng (o el port espyak incluido en phoonnx).
+- Generación de audio en formato WAV.
+- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador a través de phoonnx.js (demo en tigregotico.pt/demo).
+- No se documentan capacidades de clonación de voz, control de emociones ni multilingüismo.
+- No se documentan tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
 
 ## Casos de uso
 
-- Lectura automatizada de noticias: el modelo puede convertir artículos y titulares en audio para portales de noticias indonesios, aprovechando su orientación específica a este dominio (`news_tts`) y su calidad media, suficiente para consumo informativo.
-- Accesibilidad web: integración en sitios y aplicaciones para leer contenido en voz alta a usuarios con discapacidad visual, con un modelo ligero (0,1 GB) que puede servirse desde el propio servidor.
-- Asistentes de voz en indonesio: generación de respuestas habladas en chatbots y asistentes conversacionales desplegados en Indonesia, donde la oferta de voces TTS abiertas es limitada.
-- Locución de contenido educativo: narración de cursos, resúmenes y materiales de e-learning en indonesio, con inferencia en CPU que abarata el coste por hora de audio.
-- Generación de audio para podcasts y boletines: producción de versiones en audio de boletines informativos y resúmenes diarios mediante pipelines por lotes.
-- Pruebas y prototipado en investigación TTS: uso como voz de referencia Piper en experimentos de comparación de arquitecturas o en la evaluación de runtimes como `phoonnx`, dado su formato ONNX y su licencia permisiva.
-- Integración en dispositivos de bajo consumo: al ser un modelo VITS medium en ONNX, puede ejecutarse en Raspberry Pi o contenedores sin GPU para avisos y sistemas de megafonía.
+- Asistentes de voz locales en OVOS: el modelo se integra como plugin TTS y permite respuestas habladas en indonesio sin conexión a servicios externos, gracias a su licencia MIT y su formato ONNX.
+- Lectura de noticias y artículos: al estar entrenado sobre un corpus de estilo informativo, es adecuado para convertir titulares y párrafos de noticias en audio para podcasts o boletines automatizados.
+- Sistemas de accesibilidad: conversión de texto a voz para personas con discapacidad visual en aplicaciones de escritorio o web, ejecutando el modelo en local.
+- Audioguías y anuncios en espacios públicos: generación de mensajes pregrabados en indonesio para estaciones, aeropuertos o comercios, con bajo coste de inferencia.
+- Integración en pipelines de CI/CD para generar avisos de voz automatizados en aplicaciones de domótica o monitoreo, usando el plugin de OVOS.
+- Prototipado rápido de interfaces de voz: la instalación mediante `pip install --pre phoonnx` y la carga del modelo permiten tener un TTS funcional en pocos minutos para pruebas de concepto.
+- Aplicaciones web con phoonnx.js: síntesis en el navegador sin backend, útil para demos interactivas o herramientas educativas.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB) y la arquitectura VITS, es plausible su ejecución en CPU, aunque no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible. Para modelos VITS de este tamaño suele bastar una GPU consumer, pero no hay datos que lo confirmen para este checkpoint.
-- ¿Cabe en GPU consumer? No confirmado; el tamaño de pesos (aproximadamente 0,1 GB) sugiere que sí, pero no se dispone de especificaciones oficiales.
-- Opciones de despliegue: librería `phoonnx` (runtime indicado en la model card) y, por el formato ONNX, potencialmente ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; por el tamaño del repositorio (~0,1 GB) es probable que el modelo quepa en memoria de CPU sin GPU dedicada, aunque no se confirma.
+- GPU recomendadas: no disponible; al ser un modelo ONNX compacto, debería ejecutarse en CPU y en GPUs de gama baja, pero no hay datos oficiales.
+- ¿Cabe en GPU consumer? No se documenta, pero el tamaño reducido sugiere que sí en la mayoría de GPUs modernas.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, y phoonnx.js en navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS VITS).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto / notas |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto / notas |
 |---|---|---|---|---|---|
-| vits-hf_community_giganticlab_piper-id_ID-news_tts-medium (este) | VITS | Indonesio | ONNX | MIT | Voz Piper medium para noticias; sin benchmarks publicados |
-| Otras voces Piper del repositorio `rhasspy/piper-voices` | VITS | Múltiples | ONNX | MIT / otras por voz | Colección de referencia de Piper; mismas familias de voces |
-| Modelos TTS multilingües de gran escala (p. ej. familia XTTS) | Arquitectura propietaria del autor | Múltiples | Safetensors / otros | Varía por modelo | Mayor tamaño y capacidades de clonación; no comparable en requisitos |
+| vits-hf_community_giganticlab_piper-id_ID-news_tts-medium | VITS | indonesio | MIT | ONNX | Voz informativa, empaquetado para phoonnx |
+| piper-id_ID-news_tts-medium (upstream) | VITS | indonesio | MIT (según upstream) | Piper | Checkpoint original de giganticlab |
+| Otras voces VITS de la colección Phoonnx | VITS | varios | MIT | ONNX | Empaquetadas para phoonnx; idiomas variables |
 
-No se dispone de datos de rendimiento ni de parámetros de los modelos comparables en la información proporcionada; la comparativa se limita a aspectos estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas objetivas (MOS, WER, latencia) para este checkpoint; la calidad "medium" es una etiqueta del identificador, no una medida verificada.
-- El modelo está orientado a una única voz y un único idioma (indonesio); no se documenta soporte multilingüe ni multi-hablante.
-- La licencia MIT declarada en la model card puede no cubrir todos los ficheros heredados del repositorio origen, que indica licencias por subcarpeta y casos con `license: other`; conviene revisar el README de la carpeta original antes de un uso comercial.
-- Riesgo de artefactos y pronunciación incorrecta en textos con siglas, números, nombres propios o código, habitual en voces Piper de calidad media.
-- No se documentan sesgos específicos del hablante ni del corpus de noticias; al desconocerse la composición del dataset, no puede evaluarse su representatividad.
-- El modelo no realiza razonamiento ni generación de texto; cualquier expectativa de tool calling, agentes o contexto largo no aplica.
-- La fecha de creación del repositorio (2026-11-14) y el número de descargas (0) indican que se trata de una publicación reciente y sin validación por parte de la comunidad.
+- El modelo solo soporta indonesio (`id-ID`); no se documentan otros idiomas.
+- La fonemización depende de espeak-ng; si se usa el port espyak, algunos fonemas difieren y pueden producir pronunciaciones incorrectas.
+- No se documentan sesgos específicos, pero al estar entrenado sobre un corpus de noticias puede presentar un registro formal y limitado a ese dominio.
+- Riesgo de alucinación no aplica en el sentido textual, pero sí puede haber errores de pronunciación en palabras fuera del dominio de entrenamiento.
+- La licencia es MIT, lo que permite uso comercial, pero la model card remite a los términos del release upstream para más detalle.
+- No se documentan limitaciones de contexto (no aplica) ni restricciones de uso comercial adicionales.
+- Para producción, conviene validar la calidad de audio y la pronunciación en el vocabulario específico de la aplicación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_giganticlab_piper-id_ID-news_tts-medium
-- Repositorio origen de la colección: https://huggingface.co/Phoonnx/phoonnx-vits
-- Runtime phoonnx: https://github.com/TigreGotico/phoonnx
-- Voces Piper de referencia: https://github.com/rhasspy/piper-voices
-- Repositorio kasanoma citado en la model card: https://github.com/michsethowusu/kasanoma
+- Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_giganticlab_piper-id_ID-news_tts-medium
+- Modelo upstream: https://huggingface.co/giganticlab/piper-id_ID-news_tts-medium
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo: https://tigregotico.pt/demo
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

@@ -96,7 +96,7 @@
       "task": "Coreference resolution",
       "dataset": "LitBank",
       "metric": "CoNLL F1",
-      "value": 0.601
+      "value": 0.608
     },
     {
       "task": "Document-level relation extraction",

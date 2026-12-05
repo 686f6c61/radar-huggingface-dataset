@@ -2,94 +2,95 @@
 
 ## Resumen
 
-GEM-X SOMA Diffusers es una conversión al ecosistema Diffusers del modelo de cuerpo nativo77 de nvidia/GEM-X, un sistema que reconstruye el movimiento 3D de una persona a partir de un vídeo. El repositorio, publicado por el usuario OzzyGT, empaqueta los pesos, las configuraciones y el código del modelo: el detector de personas RT-DETR (PekingU/rtdetr_r101vd_coco_o365), el modelo de keypoints de GEM-X, el codificador de pose, el transformer de movimiento y el esqueleto neutro SOMA77 de Kimodo.
+GEM-X SOMA Diffusers es una conversión al ecosistema Diffusers del modelo corporal nativo77 de nvidia/GEM-X, desarrollada por el usuario OzzyGT. GEM-X es un modelo de NVIDIA (NVlabs) que reconstruye el movimiento 3D de una persona a partir de un vídeo, es decir, realiza captura de movimiento (motion capture) monocular sin marcadores. Este repositorio empaqueta los pesos, configuraciones y código necesarios para ejecutar el pipeline completo dentro de Diffusers mediante bloques modulares.
 
-No se trata de un modelo de lenguaje, sino de un pipeline modular de visión por computador orientado a captura de movimiento (motion capture) y estimación de pose. Su relevancia radica en que traslada un modelo propietario de NVIDIA al formato Modular Diffusers, lo que permite cargarlo con `ModularPipelineBlocks` y ejecutarlo sobre vídeo a 30 FPS para obtener una secuencia de movimiento SOMA77 en metros con convención +Y hacia arriba.
+El repositorio integra cuatro componentes: el detector de personas RT-DETR (PekingU/rtdetr_r101vd_coco_o365), el modelo de keypoints de GEM-X, el codificador de pose y el transformer de movimiento, además del esqueleto neutro SOMA77 de Kimodo. El resultado es una secuencia de movimiento en metros con convención +Y arriba, orden de articulaciones y convención de rotación de Kimodo, con bloqueo de pies opcional cuando estos tocan el suelo.
 
-El repositorio ocupa 7,4 GB y se distribuye bajo la NVIDIA Open Model License para los pesos de GEM-X, con componentes auxiliares bajo Apache-2.0. Está etiquetado únicamente para inglés y no registra descargas ni interacciones en el momento de la consulta.
+Es relevante para desarrolladores e investigadores que necesiten pipelines de captura de movimiento reproducibles y encadenables dentro de Diffusers, sin depender del código original de GEM-X. El tamaño del repositorio es de 7,4 GB y la licencia de los pesos es la NVIDIA Open Model License, lo que condiciona su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline modular Diffusers: detector RT-DETR + modelo de keypoints + codificador de pose + transformer de movimiento |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vídeo/pose, no de texto) |
-| Tipos de cuantización | no disponible; el autor recomienda float32 para coincidir con GEM-X |
+| Arquitectura | Pipeline modular Diffusers: detector RT-DETR + modelo de keypoints GEM-X + codificador de pose + transformer de movimiento |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa clips de video a 30 FPS) |
+| Tipos de cuantizacion | no disponible (el autor recomienda float32, que coincide con GEM-X) |
 | Idiomas soportados | en |
-| Licencia | NVIDIA Open Model License (pesos GEM-X); Apache-2.0 (detector y código/skeleton de Kimodo) |
-| Formato de pesos | safetensors (librería diffusers) |
+| Licencia | nvidia-open-model-license (pesos GEM-X); Apache-2.0 para detector y codigo/esqueleto |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina varios componentes encadenados. Primero, un detector de personas basado en RT-DETR (PekingU/rtdetr_r101vd_coco_o365) localiza al sujeto en el vídeo. Después, el modelo de keypoints de GEM-X extrae la información de pose 2D, que se procesa mediante un codificador de pose y un transformer de movimiento para reconstruir la trayectoria 3D en el espacio mundial. La salida se expresa sobre el esqueleto neutro SOMA77 de Kimodo, con orden de articulaciones y convención de rotación propias de ese esqueleto.
+El pipeline es una composicion modular en Diffusers que encadena varias etapas: primero un detector de personas RT-DETR (variante r101vd entrenada en COCO y Objects365) que localiza al sujeto en cada fotograma; despues el modelo de keypoints de GEM-X extrae las articulaciones 2D; a continuacion un codificador de pose y un transformer de movimiento reconstruyen la trayectoria 3D en el espacio mundial. El esqueleto de salida es el SOMA77 neutro de Kimodo, con 77 articulaciones y una convencion de rotacion concreta.
 
-El repositorio es una conversión de pesos, no un reentrenamiento: los pesos de GEM-X proceden del modelo original de NVIDIA y el detector se mantiene sin cambios. No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento ni el uso de RLHF/DPO, ya que el modelo card remite a la documentación original de nvidia/GEM-X para esos detalles. Una innovación destacable es el uso del sistema Modular Diffusers, que separa los bloques del pipeline en un repositorio independiente (`OzzyGT/gemx_soma_custom_blocks`) y permite cargar componentes remotos con `trust_remote_code` y `trust_components_code`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card remite a la documentacion original de nvidia/GEM-X. La innovacion destacable de esta conversion es el empaquetado como bloques modulares de Diffusers (`ModularPipelineBlocks`) que permiten cargar componentes desde el Hub y encadenar el pipeline con `init_pipeline()`, ademas del bloqueo de pies (`foot_lock`) para estabilizar el contacto con el suelo y la opcion de devolver los parametros corporales SOMA.
 
 ## Capacidades
 
-- Reconstrucción de movimiento 3D de una persona a partir de vídeo a 30 FPS.
-- Estimación de pose 2D y esqueleto en espacio de cámara (camera-space skeleton y keypoints 2D).
-- Generación de movimiento en espacio mundial (world motion) expresado en metros con +Y hacia arriba.
-- Salida en formato SOMA77 con orden de articulaciones y convención de rotación de Kimodo.
-- Posibilidad de devolver también los parámetros corporales SOMA.
-- Detección automática de personas mediante RT-DETR integrado en el pipeline.
-- Exportación de resultados a `.npz` comprimido para su uso posterior.
-- No soporta tool calling, agentes ni razonamiento multi-step: es un modelo de visión especializado.
-- Capacidades multilingües no aplicables; etiquetado solo para inglés.
+- Reconstruccion de movimiento 3D monocular de una persona a partir de video a 30 FPS.
+- Deteccion de personas integrada mediante RT-DETR.
+- Extraccion de keypoints 2D y estimacion de pose.
+- Salida de movimiento en metros, con +Y arriba y convencion de rotacion de Kimodo.
+- Salida opcional de parametros corporales SOMA.
+- Bloqueo de pies en contacto con el suelo (configurable con `foot_lock`).
+- Integracion nativa con el ecosistema Diffusers mediante bloques modulares.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, tool calling ni agentes; el modelo esta especializado en captura de movimiento.
 
 ## Casos de uso
 
-- Captura de movimiento para animación: procesar un vídeo de una persona y obtener una secuencia SOMA77 lista para retargeting en un motor de animación o herramienta 3D, gracias a la salida en metros y con convención +Y arriba.
-- Análisis deportivo: extraer la trayectoria 3D de un atleta desde vídeo a 30 FPS para estudiar la mecánica de un gesto (por ejemplo, una patada o un salto) y comparar ejecuciones entre repeticiones.
-- Previsualización de motion capture sin traje: sustituir un sistema de captura con marcadores por un pipeline de vídeo único cuando la precisión absoluta no es crítica.
-- Generación de datasets de movimiento: producir pares vídeo-movimiento para entrenar modelos de generación de animación o de pose, aprovechando la exportación a `.npz`.
-- Reconstrucción de escenas para VFX: obtener el movimiento del actor en espacio mundial para integrarlo en una escena 3D con cámara virtual.
-- Investigación en visión por computador: usar el pipeline modular como referencia reproducible de un sistema de reconstrucción de movimiento basado en transformer, con componentes separados y sustituibles.
-- Prototipado en robótica o biomecánica: analizar la cinemática de una persona a partir de vídeo monocámara para estudios preliminares de movimiento.
+- Captura de movimiento para animacion: a partir de un clip de una persona en movimiento, el pipeline genera una secuencia SOMA77 que puede importarse en herramientas de animacion 3D para rigging y retargeting.
+- Analisis biomecanico y deportivo: procesar grabaciones de entrenamiento a 30 FPS para extraer trayectorias articulares en metros y estudiar la tecnica de un atleta.
+- Prototipado en investigacion de vision por computador: usar los bloques modulares de Diffusers para integrar la reconstruccion de movimiento en pipelines experimentales sin reescribir el codigo original.
+- Generacion de datos sinteticos de movimiento: combinar la salida del modelo con generadores de video (como se muestra en la demo con MiniMax-H3) para producir clips con movimiento coherente.
+- Realidad virtual y avatares: alimentar avatares con movimiento capturado desde video monocular sin necesidad de trajes de captura dedicados.
+- Postproduccion audiovisual: extraer movimiento de material de archivo para VFX o para reemplazar actuaciones en escenas ya rodadas.
+- Docencia y demostraciones tecnicas: el ejemplo de karate con bloqueo de pies sirve como caso reproducible para explicar pipelines de captura monocular.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 7,4 GB y el autor recomienda ejecutar en float32, lo que implica una huella de memoria superior a la del peso en disco.
-- GPU recomendadas: no disponibles en la información proporcionada; el ejemplo oficial usa `pipe.to("cuda")` sin especificar modelo de GPU.
-- Compatibilidad con GPU de consumo: no confirmada; la recomendación de float32 y el tamaño del pipeline sugieren que requiere una GPU con VRAM considerable, pero no se aportan cifras.
-- Opciones de despliegue: Diffusers (>=0.41.0) con ModularPipelineBlocks, junto con transformers (>=5.3.0), torchvision (>=0.25), opencv-python-headless (>=4.10), scipy (>=1.11), imageio e imageio-ffmpeg.
+- VRAM estimada: no disponible de forma explicita; el repositorio pesa 7,4 GB y el autor recomienda ejecutar en float32, lo que implica una huella de memoria superior a la de una carga cuantizada.
+- GPU recomendadas: no disponible; el ejemplo de la model card usa `pipe.to("cuda")` sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el uso de float32 y la presencia de varios submodelos (detector, keypoints, transformer) sugieren requisitos moderados o altos.
+- Opciones de despliegue: Diffusers >= 0.41.0 con los bloques `OzzyGT/gemx_soma_custom_blocks`; requiere `transformers>=5.3.0`, `torchvision>=0.25`, `opencv-python-headless>=4.10`, `scipy>=1.11`, `imageio` e `imageio-ffmpeg`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GEM-X SOMA Diffusers (este) | Pipeline modular Diffusers | Vídeo 30 FPS | Movimiento SOMA77 3D | NVIDIA Open Model License + Apache-2.0 | Hugging Face |
-| nvidia/GEM-X (original) | Modelo nativo | Vídeo | Movimiento 3D | NVIDIA Open Model License | Hugging Face |
-| RT-DETR r101vd (componente) | Detector de objetos | Imagen | Cajas de personas | Apache-2.0 | Hugging Face |
+| GEM-X SOMA Diffusers (este) | Captura de movimiento monocular 3D | no disponible | Video a 30 FPS | NVIDIA Open Model License | Hugging Face (Diffusers) |
+| nvidia/GEM-X (original) | Captura de movimiento monocular 3D | no disponible | Video | NVIDIA Open Model License | Hugging Face / GitHub NVlabs |
+| Modelos de estimacion de pose 2D (p. ej. RT-DETR + keypoints) | Deteccion y pose 2D | no disponible | Imagen / video | Apache-2.0 (componente) | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de reconstrucción de movimiento 3D en la documentación proporcionada, ni de datos de rendimiento que permitan una comparación cuantitativa.
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El vídeo de entrada debe estar exactamente a 30 FPS; otras frecuencias requieren remuestreo previo.
-- El movimiento en espacio mundial no está anclado a los pies (no foot-locked), por lo que puede producirse deslizamiento de pies.
-- Solo se reconstruye el movimiento de una persona por vídeo.
-- El modelo está etiquetado únicamente para inglés, aunque al ser un modelo de visión el impacto del idioma es limitado.
-- Riesgo de alucinación no aplicable en el sentido de los LLM, pero sí existe riesgo de estimaciones de pose erróneas en oclusiones, movimientos rápidos o ángulos de cámara desfavorables.
-- La licencia NVIDIA Open Model License impone condiciones para uso comercial; es necesario revisar el acuerdo y el archivo NOTICE antes de desplegar en producción.
-- El uso de `trust_remote_code=True` y `trust_components_code=True` ejecuta código descargado del Hub; solo debe hacerse con repositorios de confianza.
-- El repositorio no registra descargas ni validación comunitaria, por lo que la fiabilidad de la conversión no está contrastada de forma independiente.
-- No se han publicado benchmarks que permitan estimar la precisión frente al modelo original de NVIDIA.
+- Solo soporta ingles como idioma declarado; no se documentan capacidades multilingues.
+- El clip de entrada debe estar a 30 FPS; otras frecuencias requieren remuestreo previo.
+- Esta especializado en captura de movimiento; no genera texto, codigo ni responde a instrucciones.
+- La licencia NVIDIA Open Model License impone condiciones al uso comercial de los pesos de GEM-X; es necesario revisar el acuerdo y el NOTICE antes de desplegar en produccion.
+- El detector RT-DETR y el codigo/esqueleto de Kimodo son Apache-2.0, pero los pesos de GEM-X no.
+- El uso de `trust_remote_code=True` y `trust_components_code=True` ejecuta codigo descargado del Hub; solo debe hacerse con repositorios de confianza.
+- No se documentan sesgos especificos, tasas de alucinacion ni limites de contexto; al ser un modelo de vision, los errores se manifestarian como artefactos de pose o deriva en la trayectoria.
+- El bloqueo de pies es una correccion post-proceso; para la prediccion cruda de GEM-X debe usarse `foot_lock=False`.
+- La informacion sobre requisitos de VRAM y rendimiento es escasa, lo que dificulta planificar el despliegue.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OzzyGT/gemx_soma_diffusers
-- Bloques modulares del pipeline: https://huggingface.co/OzzyGT/gemx_soma_custom_blocks
-- Modelo original: https://huggingface.co/nvidia/GEM-X
-- Repositorio de código de GEM-X: https://github.com/NVlabs/GEM-X
-- Detector RT-DETR: https://huggingface.co/PekingU/rtdetr_r101vd_coco_o365
-- Código y esqueleto de Kimodo: https://github.com/nv-tlabs/kimodo
+- Modelo en Hugging Face: https://huggingface.co/OzzyGT/gemx_soma_diffusers
+- Bloques modulares Diffusers: https://huggingface.co/OzzyGT/gemx_soma_custom_blocks
+- Modelo original GEM-X: https://huggingface.co/nvidia/GEM-X
+- Repositorio GEM-X: https://github.com/NVlabs/GEM-X
+- Detector RT-DETR base: https://huggingface.co/PekingU/rtdetr_r101vd_coco_o365
+- Esqueleto Kimodo: https://github.com/nv-tlabs/kimodo
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Vídeo de ejemplo: https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/gem-x/gemx_soma_karate.mp4
+- NOTICE: https://huggingface.co/OzzyGT/gemx_soma_diffusers/blob/main/NOTICE
+- Licencia del codigo: https://huggingface.co/OzzyGT/gemx_soma_diffusers/blob/main/LICENSE
+- Ejemplo de video: https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/gem-x/gemx_soma_karate_foot_lock_v2.mp4

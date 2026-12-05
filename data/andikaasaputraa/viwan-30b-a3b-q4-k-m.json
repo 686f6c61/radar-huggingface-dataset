@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Andikaasaputraa/viwan-30b-a3b-q4-k-m",
+  "slug": "andikaasaputraa-viwan-30b-a3b-q4-k-m",
+  "author": "Andikaasaputraa",
+  "url": "https://huggingface.co/Andikaasaputraa/viwan-30b-a3b-q4-k-m",
+  "created_at": "2026-12-04T15:50:26.000Z",
+  "updated_at": "2026-12-04T15:56:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 184,
+  "trending_score": 0,
+  "parameters": 27854794240,
+  "parameters_human": "27.85B",
+  "storage_bytes": 16756952873,
+  "storage_human": "16.8 GB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

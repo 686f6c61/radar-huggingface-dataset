@@ -2,180 +2,113 @@
 
 ## Resumen
 
-El modelo `kusaal-nllb-600M` es un sistema de traducción automática neuronal de código abierto que cubre el par de idiomas kusaal (kus_Latn) e inglés. Lo desarrolla Prince Alhassan Nasamu, investigador de la Universidad de Ghana y hablante nativo de kusaal, una lengua de la rama Gur hablada por aproximadamente 400.000 personas en el norte de Ghana y partes de Burkina Faso. El modelo resuelve la ausencia total de herramientas de traducción digitales para esta lengua de bajo recurso, que no estaba incluida en Google Translate ni en el proyecto NLLB-200 de Meta. Se trata de un fine-tuning del modelo base `facebook/nllb-200-distilled-600M`, con la incorporación del código de idioma `kus_Latn` y una inicialización de embeddings basada en el idioma dagbani (dag_Latn), su pariente Gur más cercano dentro del NLLB.
+Kusaal-nllb-600M es un modelo de traducción automática neuronal especializado en el par de idiomas kusaal (kus) e inglés (en), desarrollado por Prince Nasamu Alhassan en el marco de GhanaNLP y la Universidad de Ghana (Legon). Se trata de un ajuste fino del modelo multilingüe facebook/nllb-200-distilled-600M, al que se le ha añadido un token nuevo para el kusaal (kus_Latn, id 256204), idioma de baja recursos hablado en Ghana y Burkina Faso. El modelo traduce en ambas direcciones con un único conjunto de pesos.
 
-Con 615 millones de parámetros, el modelo se ha entrenado sobre un corpus paralelo construido desde cero y expandido mediante back-translation, alcanzando un BLEU de 27,57 en la dirección kus→eng y de 13,72 en eng→kus. Su relevancia radica en demostrar que es posible desarrollar herramientas de traducción funcionales para lenguas africanas de bajos recursos mediante técnicas de fine-tuning y aprovechamiento de modelos multilingües existentes, con una licencia Apache 2.0 que permite su uso comercial y académico.
+No es un modelo de lenguaje general: no sigue instrucciones, no responde preguntas ni mantiene conversaciones. Su único propósito es la traducción de frases entre kusaal y inglés. Con 615 millones de parámetros, arquitectura encoder-decoder de tipo M2M-100 y una ventana de 192 tokens por frase, está pensado para integrarse en pipelines de traducción de contenidos, digitalización de textos y herramientas de preservación lingüística.
 
-## Especificaciones técnicas
+Su relevancia actual radica en que cubre un idioma con escasísimos recursos digitales y lo hace con resultados medibles (BLEU 47,73 en kus→eng sobre el benchmark de Wikipedia propio) y una licencia CC BY-NC 4.0 que restringe el uso comercial. La model card ha sido corregida en noviembre de 2026 para subsanar errores de versiones anteriores sobre datos de entrenamiento y cómputo.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (seq2seq) basado en NLLB-200 distilled 600M |
+| Arquitectura | Transformer encoder-decoder (M2M-100, NLLB-200 distilled) |
 | Parametros totales | 615.072.768 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No especificada en la documentación (el modelo base NLLB usa 512 tokens) |
-| Tipos de cuantizacion | No disponibles (pesos en FP32/FP16, sin cuantización oficial) |
-| Idiomas soportados | Kusaal (kus_Latn) e inglés (eng_Latn) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 192 tokens por frase (entrada y salida) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors fp16; no se documentan GGUF ni otras) |
+| Idiomas soportados | kusaal (kus) e inglés (en) |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | safetensors (repo de 9,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura del modelo destilado NLLB-200 de 600M, un transformer encoder-decoder con atención estándar y capas de normalización. No es un modelo MoE ni híbrido; es una arquitectura densa. La adaptación a kusaal se realizó añadiendo un nuevo token de idioma (`kus_Latn`) al vocabulario y copiando las embeddings del token `dag_Latn` (dagbani) como inicialización, aprovechando la cercanía lingüística entre ambas lenguas Gur. El entrenamiento consistió en un fine-tuning supervisado sobre un corpus paralelo de 34.568 pares (69.136 ejemplos en ambas direcciones), con división en train (~27.300), val (~5.187) y test (~2.081). El corpus se compiló de fuentes como YouVersion (Bible KJV), GhanaNLP, Lexique Pro, Wikipedia y un índice inglés-kusaal, además de un aumento con back-translation de aproximadamente 2.407 pares sintéticos. No se utilizaron técnicas de RLHF ni DPO; el entrenamiento fue de tipo supervisado estándar.
+El modelo parte de facebook/nllb-200-distilled-600M, un transformer encoder-decoder de la familia M2M-100 con 615 millones de parámetros. Se añadió un único token nuevo, kus_Latn (id 256204), para representar el kusaal como idioma de origen y destino. El entrenamiento se realizó en dos fases documentadas: en junio de 2026 se ajustó sobre el corpus paralelo kusaal-english-parallel-corpus (34.568 pares, de los cuales 27.724 en el split de entrenamiento y 1.979 retro-traducidos por máquina; el 62,7 % del corpus es texto bíblico). En agosto de 2026 se continuó el ajuste durante 4.000 pasos adicionales sobre 86.683 ejemplos: 12.159 pares de Wikipedia en ambas direcciones (24.318), las 27.724 filas de junio en ambas direcciones (55.448) y un pool de retro-traducción de 6.917 frases solo eng→kus.
+
+Los hiperparámetros de la segunda fase fueron: learning rate 3e-5 con decaimiento lineal, 250 pasos de warm-up, batch efectivo de 32, longitud máxima de 192, optimizador Adafactor, precisión fp16 y selección del mejor checkpoint por pérdida de validación. El entrenamiento se ejecutó en una única GPU Kaggle T4 durante 139,7 minutos. Los datos de Wikipedia provienen de 13.659 pares de frases extraídos de Wikipedia en kusaal e inglés (CC BY-SA 4.0), de los cuales 1.000 se congelaron como benchmark de test y 500 como validación. La afirmación de versiones anteriores sobre un "embedding sembrado con dagbani" se declara no verificada en la model card actual.
 
 ## Capacidades
 
-- Traducción automática bidireccional entre kusaal e inglés (direcciones kus→eng y eng→kus) en un único modelo.
-- Generación de texto en kusaal con control de estilo y dominio limitado al corpus de entrenamiento.
-- Manejo de texto formal y religioso (dado el dominio de la Biblia) y de frases cotidianas, de salud, agricultura y números.
-- Soporte de inferencia con parámetros de generación configurables (beam search, repetition penalty, etc.).
-- No dispone de tool calling, agentes, visión, audio ni capacidades multimodales.
-- Multilingüe solo para los dos idiomas entrenados; no extiende a otros.
+- Traducción de frases kusaal→inglés e inglés→kusaal en un único modelo.
+- Manejo de la ortografía Agolle de Ghana con caracteres especiales ɛ, ɔ, ʋ y ŋ.
+- Normalización de apóstrofos: la model card indica plegar ꞌ (U+A78C), ’ y ʼ al apóstrofo recto ' (U+0027) antes de la inferencia.
+- Traducción de frases de hasta 192 tokens; el texto largo debe dividirse en frases.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No soporta modo thinking, visión, audio ni otras modalidades.
+- No es un modelo conversacional ni sigue instrucciones.
+- Capacidad multilingüe limitada estrictamente a kus y en.
 
 ## Casos de uso
 
-- Atención al paciente en entornos sanitarios: un trabajador de salud puede traducir instrucciones médicas del inglés al kusaal para pacientes que no hablan inglés, mejorando la comunicación en clínicas rurales.
-- Traducción de documentos legales y administrativos: permite a hablantes de kusaal entender contratos, formularios oficiales o notificaciones gubernamentales en inglés, y viceversa.
-- Educación bilingüe: profesores en escuelas de Ghana pueden generar materiales didácticos en kusaal a partir de contenidos en inglés, o traducir ejercicios para alumnos.
-- Acceso a información agrícola: extensionistas agrícolas pueden traducir consejos sobre cultivos, fertilizantes o control de plagas del inglés al kusaal, llegando a comunidades rurales.
-- Preservación y documentación lingüística: investigadores pueden usar el modelo para transcribir y traducir textos orales o escritos en kusaal, facilitando el estudio de la lengua.
-- Traducción de contenido web y redes sociales: usuarios kusa pueden traducir páginas web o publicaciones en inglés a su lengua materna, reduciendo la brecha digital.
-- Herramientas de asistencia para turistas o misioneros: en regiones de Ghana y Burkina Faso, visitantes o cooperantes pueden comunicarse con la población local en situaciones básicas.
+- Digitalización y traducción de textos bíblicos y religiosos: el corpus de entrenamiento es mayoritariamente bíblico (62,7 %), por lo que el modelo rinde especialmente bien en este dominio; se usaría para generar versiones en inglés de textos kusaal ya digitalizados, con revisión humana.
+- Traducción de artículos de Wikipedia en kusaal al inglés: el benchmark propio de Wikipedia muestra BLEU 47,73 en kus→eng, lo que lo hace adecuado para pre-traducir borradores de artículos y facilitar su revisión por editores.
+- Preservación y documentación lingüística: traducción asistida de corpus orales transcritos y materiales etnográficos para investigadores, con la advertencia de que el rendimiento cae drásticamente en dominios no vistos (BLEU 5,59 en el conjunto multi-dominio).
+- Localización de cadenas de interfaz (UI) y contenidos web: útil para pre-traducir menús, avisos y textos cortos del inglés al kusaal, siempre con revisión nativa dado el bajo BLEU en dominios cotidianos (14,85 eng→kus en frases de GhanaNLP).
+- Traducción de nombres y números: el conjunto específico de números y nombres derivados de Wikipedia alcanza BLEU 43,49 en kus→eng, por lo que puede emplearse en tareas de extracción y normalización de entidades.
+- Herramientas educativas para hablantes de kusaal: apoyo a la enseñanza del inglés mediante traducción de frases sueltas, integrado en aplicaciones de aprendizaje de idiomas con revisión humana.
+- Investigación en traducción de bajos recursos: como baseline reproducible para experimentos de aumentación de datos, retro-traducción y evaluación de modelos multilingües en idiomas africanos.
 
 ## Benchmarks y rendimiento
 
-Se han publicado resultados oficiales declarados por el autor, medidos con sacrebleu sobre un corpus de prueba propio:
+Resultados publicados en la model card (beam 4, n = 1.000 frases por celda, sacreBLEU por defecto y chrF++ con word_order=2):
 
-| Métrica | Valor | Dirección |
-|---|---|---|
-| BLEU (kus → eng) | 27.57 | Traducción kusaal a inglés |
-| BLEU (eng → kus) | 13.72 | Traducción inglés a kusaal |
+| Conjunto de test | Dirección | Antes del ajuste de agosto | Pesos actuales |
+|---|---|---|---|
+| Kusaal Wikipedia Benchmark | kus→eng | 42,17 / 59,92 | 47,73 / 64,09 |
+| Kusaal Wikipedia Benchmark | eng→kus | 19,43 / 43,58 | 32,26 / 54,09 |
+| Test original (muestra de 1.000 de 1.956 filas) | kus→eng | 31,12 / 49,78 | 30,59 / 50,11 |
+| Test original (muestra de 1.000 de 1.956 filas) | eng→kus | 19,96 / 42,32 | 20,21 / 42,96 |
 
-No se han publicado resultados comparativos con otros modelos en el mismo corpus, ni en benchmarks estándar como MMLU o HumanEval, ya que el modelo está especializado únicamente en traducción.
+Reevaluación independiente de noviembre de 2026 (mismos pesos, beam 4):
 
-## Requisitos de hardware
+| Conjunto de test | n | kus→eng BLEU / chrF++ | eng→kus BLEU / chrF++ |
+|---|---|---|---|
+| Wikipedia benchmark | 1.000 | 47,77 / 64,10 | 31,60 / 53,99 |
+| Test interno completo (test.csv) | 1.956 | 32,00 / 50,08 | 20,06 / 42,75 |
+| Frases cotidianas de GhanaNLP | 600 | 22,18 / 42,42 | 14,85 / 37,60 |
+| Multi-dominio (proverbios, diccionario, gramática, UI, canciones) | 600 | 5,59 / 20,70 | 3,57 / 18,75 |
+| Números y nombres (derivados de Wikipedia) | 398 | 43,49 / 61,72 | 27,81 / 49,71 |
 
-- VRAM estimada: el modelo tiene 615M parámetros. En FP32 (2,46 GB) se necesita al menos 3 GB de VRAM para inferencia. En FP16 (1,23 GB) se puede ejecutar en GPUs con 2 GB o más. En cuantización de 4 bits (si se convierte a GGUF u otro formato) podría ocupar ~0,8 GB, pero no hay versiones cuantizadas oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como NVIDIA GTX 1060 6GB, RTX 2060, RTX 3060, o superiores (A100, H100 para mayor velocidad). También puede ejecutarse en CPU con llama.cpp si se convierte a GGUF, pero no hay conversión oficial.
-- Despliegue: se puede usar con la librería Transformers de Hugging Face, con vLLM (para inferencia de alto rendimiento en servidores), o con ONNX Runtime. No está disponible en Ollama de forma nativa, pero se podría convertir.
-- Latencia: para 600M parámetros, en una GPU moderna (RTX 3090) se espera una latencia de decodificación de pocos milisegundos por token, con throughput de ~100-200 tokens/s. En CPU, la latencia es mayor (del orden de 1-2 segundos por frase corta).
-
-## Comparativa con modelos similares
-
-El modelo no tiene comparación directa con otros modelos específicos para kusaal, ya que es el primero de su tipo. Se puede comparar con el modelo base `nllb-200-distilled-600M` de Meta, que no incluye el kusaal en su vocabulario, y con otros modelos de traducción multilingüe como `mt5-small` o `mbart-50`, pero ninguno cubre esta lengua. La siguiente tabla resume la comparación con el modelo base y con un modelo genérico de 600M:
-
-| Modelo | Parámetros | Idiomas | Contexto | Licencia | Rendimiento (BLEU kus→eng) |
-|---|---|---|---|---|---|
-| kusaal-nllb-600M (este) | 615M | kus, eng | no especificado | Apache-2.0 | 27.57 |
-| facebook/nllb-200-distilled-600M | 600M | 200 | 512 | CC-BY-NC 4.0 (para investigación) | no cubre kusa |
-| mBART-50 | 680M | 50 | 512 | MIT | no cubre kusa |
-
-Nota: el modelo base NLLB-200 tiene una licencia CC-BY-NC para uso no comercial, mientras que este fine-tune se ha publicado bajo Apache-2.0, lo que permite uso comercial. No se dispone de benchmarks comparativos en el mismo corpus.
-
-## Limitaciones y advertencias
-
-- La calidad de traducción en la dirección inglés→kusa es notablemente inferior (BLEU 13,72) frente a la dirección kus→inglés (27,57), lo que indica una asimetría en la capacidad de generación en kusaal.
-- El corpus de entrenamiento es relativamente pequeño (34.568 pares), lo que limita la cobertura de vocabulario y puede provocar alucinaciones o traducciones incorrectas en dominios no representados.
-- La presencia de textos religiosos (Biblia) puede sesgar el modelo hacia un registro formal y vocabulario religioso, no adecuado para todos los contextos.
-- El modelo no ha sido evaluado en otros conjuntos de datos ni en tareas de robustez, por lo que su comportamiento en texto ruidoso o con dialectos variantes puede ser inestable.
-- No se han realizado pruebas de sesgo o de toxicidad, y puede reflejar los sesgos de los datos de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base NLLB tiene restricciones para uso comercial (CC-BY-NC), aunque el autor de este fine-tune ha publicado bajo Apache-2.0, no se aclara si el fine-tune se considera una obra derivada y qué implicaciones legales tiene. Se recomienda verificar la licencia del modelo base y de los datos.
-- No hay soporte de cuantización oficial, por lo que para despliegues en entornos con poca memoria se requiere conversión manual.
-
-## Enlaces
-
-- Página del modelo en Hugging Face: https://huggingface.co/PrinceAlhassanNasamu/kusaal-nllb-600M
-- Repositorio de archivos: https://huggingface.co/PrinceAlhassanNasamu/kusaal-nllb-600M/tree/main
-- Página personal del autor (con más información del proyecto): https://prince-alhassan.vercel.app/
-- Proyecto No Language Left Behind (NLLB) de Meta: https://ai.meta.com/research/no-language-left-behind/
-- Modelo base `facebook/nllb-200-distilled-600M` en Hugging Face: https://huggingface.co/facebook/nllb-200-distilled-600M (no se proporciona enlace directo, pero se puede buscar)
-
-Nota: en los resultados de búsqueda no se ha encontrado un enlace directo al modelo base, pero es accesible desde el perfil de Facebook en HF.</think>## Resumen
-
-El modelo `kusaal-nllb-600M` es un sistema de traducción automática neuronal de código abierto, especializado en el par lingüístico kusaal (kus_Latn) e inglés. Ha sido desarrollado por Prince Alhassan Nasamu, investigador de la Universidad de Ghana y hablante nativo de kusaal, una lengua de la familia Gur hablada por unas 400.000 personas en el norte de Ghana y zonas de Burkina Faso. El modelo cubre una necesidad crítica: la ausencia de herramientas de traducción digital para esta lengua, que no está incluida en Google Translate ni en el proyecto NLLB-200 de Meta. Se trata de un fine-tuning del modelo base `facebook/nllb-200-distilled-600M`, con la incorporación del nuevo código de idioma `kus_Latn` y una inicialización de embeddings tomada del dagbani (`dag_Latn`), su pariente Gur más cercano dentro del NLLB.
-
-Con 615 millones de parámetros, el modelo se ha entrenado sobre un corpus paralelo construido desde cero y ampliado mediante back-translation, logrando un BLEU de 27,57 en la dirección kus→eng y de 13,72 en eng→kus. Su relevancia radica en demostrar la viabilidad de desarrollar sistemas de traducción funcionales para lenguas africanas de baja recurso mediante fine-tuning de modelos multilingües existentes, y en liberarse bajo licencia Apache 2.0, lo que permite su uso comercial y académico.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
-|---|---|
-| Arquitectura | Transformer encoder-decoder (seq2seq) basado en NLLB-200 distilled 600M |
-| Parámetros totales | 615.072.768 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No especificada en la documentación (el modelo base NLLB usa 512 tokens) |
-| Tipos de cuantización | No disponible (pesos en FP32/FP16; no hay versiones cuantizadas oficiales) |
-| Idiomas soportados | Kusaal (kus_Latn) e inglés (eng_Latn) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-
-## Arquitectura y entrenamiento
-
-El modelo se basa en la arquitectura destilada de NLLB-200 de 600M, un transformer encoder-decoder con atención estándar y capas de normalización. No es un modelo MoE ni híbrido. Para adaptar el modelo al kusaal, se añadió el token `kus_Latn` al vocabulario y se inicializaron sus embeddings con las del token `dag_Latn` (dagbani), aprovechando la proximidad lingüística entre ambas lenguas Gur. El entrenamiento consistió en un fine-tuning supervisado sobre un corpus paralelo de 34.568 pares (69.136 ejemplos bidireccionales), dividido en train (~27.300), val (~5.187) y test (~2.081). El corpus se construyó a partir de fuentes como YouVersion (Biblia), GhanaNLP, Lexique Pro, Wikipedia y un índice inglés-kusaal, además de un aumento de back-translation de ~2.400 pares sintéticos. No se emplearon técnicas de RLHF ni DPO; el proceso fue de entrenamiento clásico de secuencia a secuencia.
-
-## Capacidades
-
-- Traducción bidireccional kusaal ↔ inglés en un único modelo.
-- Generación de texto en kusaal con control de estilo y dominio, limitada al corpus de entrenamiento.
-- Manejo de dominios religioso (Biblia), cotidiano, salud, agricultura y vocabulario básico.
-- Inferencia configurable con beam search, repetition penalty, no_repeat_ngram_size, etc.
-- No tiene tool calling, soporte de agentes, visión, audio ni otras capacidades multimodales.
-- Multilingüe limitado a los dos idiomas entrenados.
-
-## Casos de uso
-
-- **Atención sanitaria**: un trabajador de salud en Ghana puede traducir instrucciones médicas del inglés al kusaal para pacientes que no dominan el inglés, mejorando la comunicación en clínicas rurales.
-- **Traducción de documentos legales y administrativos**: permite a los hablantes de kusaal comprender contratos, notificaciones o formularios gubernamentales en inglés, y traducir sus respuestas al kusaal.
-- **Educación bilingüe**: los docentes pueden generar materiales de lectura en kusaal a partir de contenidos en inglés, o traducir ejercicios para alumnos de primaria.
-- **Asesoramiento agrícola**: los extensionistas pueden traducir consejos sobre cultivos, fertilizantes o control de plagas al kusaal, llegando a comunidades rurales que no usan inglés.
-- **Preservación y documentación lingüística**: investigadores pueden traducir textos o transcripciones en kusaal al inglés para estudios lingüísticos, o viceversa.
-- **Acceso a contenido digital**: los hablantes de kusaal pueden traducir páginas web o publicaciones en inglés a su lengua materna, facilitando su integración digital.
-- **Cooperación internacional y ONG**: organizaciones que trabajan en el norte de Ghana pueden traducir comunicaciones y material informativo al kusaal para la población local.
-
-## Benchmarks y rendimiento
-
-Los resultados oficiales declarados por el autor en la model card son los siguientes, medidos con sacrebleu sobre un corpus de prueba propio:
-
-| Métrica | Valor |
-|---|---|
-| BLEU (kus → eng) | 27,57 |
-| BLEU (eng → kus) | 13,72 |
-
-No se han publicado resultados en otros benchmarks estándar (MMLU, HumanEval, etc.) ni comparaciones con otros modelos en el mismo corpus. El modelo está especializado únicamente en traducción.
+Los resultados muestran una fuerte dependencia del dominio: el rendimiento es alto en textos de Wikipedia y bíblicos, y muy bajo en dominios cotidianos, proverbios y ortografías mixtas Ghana/Burkina. Las cifras antiguas de BLEU 27,57 / 13,72 publicadas en versiones previas no son comparables (se calcularon con otra configuración de decodificación sobre 200 filas de validación).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene 615M parámetros, en FP32 ocupa ~2,46 GB, en FP16 ~1,23 GB, y en cuantización 4 bits ~0,8 GB (si se convierte manualmente). Se recomienda al menos 4 GB de VRAM para FP16.
-- GPU recomendadas: cualquier GPU con 4 GB o más, como GTX 1060 6GB, RTX 2060, RTX 3060, o GPUs de servidor como A100 o H100 para mayor velocidad.
-- Cabe en GPUs de consumo: sí, en una RTX 3060 o superior.
-- Opciones de despliegue: `transformers` de Hugging Face, `vLLM` (soporta seq2seq), `TGI` (Text Generation Inference), y conversión a GGUF para `llama.cpp` o `Ollama` (aunque no hay conversión oficial).
-- Latencia: en una GPU de gama alta (RTX 3090) se estima una latencia de decodificación de 5-10 ms por token y un throughput de 100-200 tokens/s. En CPU, la latencia es mayor (1-2 segundos por frase corta).
+- VRAM estimada para inferencia en fp16: aproximadamente 1,3 GB para los pesos (615 M de parámetros), más overhead de activaciones y memoria del tokenizer; en la práctica cabe en GPUs consumer con 4 GB o más.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento se realizó en una Kaggle T4. Para producción con lotes grandes se recomienda A100, H100 o L4.
+- Cabe en GPU consumer: sí, en RTX 3050, RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: transformers (AutoModelForSeq2SeqLM), vLLM, TGI y endpoints compatibles (el repo está marcado como endpoints_compatible). No se documentan pesos GGUF ni soporte de llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento de 4.000 pasos en una T4 tomó 139,7 minutos, dato no extrapolable a inferencia.
 
 ## Comparativa con modelos similares
 
-No existen otros modelos específicos para kusaal. Se puede comparar con el modelo base NLLB-200 distilled 600M, que no cubre este idioma, y con otros modelos multilingües genéricos. La siguiente tabla muestra la comparación con base y con `mBART-50`:
-
-| Modelo | Parámetros | Idiomas | Contexto | Licencia | BLEU kus→eng |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kusaal-nllb-600M (este) | 615M | kus, en | no especificado | Apache-2.0 | 27,57 |
-| facebook/nllb-200-distilled-600M | 600M | 200 | no especificado | CC-BY-NC (no comercial) | no disponible |
-| mBART-50 | 680M | 50 | 512 | MIT | no disponible |
+| kusaal-nllb-600M | 615 M | 192 tokens | kus, en | CC BY-NC 4.0 | Hugging Face |
+| facebook/nllb-200-distilled-600M (base) | 615 M | 512 tokens (NLLB estándar) | 200 idiomas, sin kus nativo | CC BY-NC 4.0 | Hugging Face |
+| tekyerema-nllb600m-v1 (modelo hermano del mismo autor) | ~615 M | no disponible | kus, en | no disponible | Hugging Face |
 
-El modelo base NLLB-200 tiene restricciones de licencia para uso comercial, mientras que este fine-tune se ha publicado bajo Apache-2.0, lo que amplía las posibilidades de uso.
+El modelo base no incluye kusaal de forma nativa, por lo que no es una alternativa directa sin ajuste. El modelo hermano tekyerema-nllb600m-v1 registra los códigos de idioma como tokens especiales, de modo que la API estándar src_lang funciona sin el preprocesado manual que exige kusaal-nllb-600M. No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La calidad de traducción en la dirección inglés→kusaal es notablemente inferior (BLEU 13,72) que en la inversa (27,57), lo que indica una asimetría en la generación de texto en kusaal.
-- El corpus de entrenamiento es reducido (34.568 pares), por lo que el vocabulario y la cobertura son limitados; se recomienda verificar traducciones en dominios no representados.
-- La presencia de datos de la Biblia puede introducir sesgos hacia un registro religioso y formal, no adecuado para contextos coloquiales o técnicos.
-- No se han realizado pruebas de sesgo o robustez frente a ruido, dialectos o variantes de la lengua.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base NLLB-200 tiene una licencia CC-BY-NC; es necesario verificar la compatibilidad legal del fine-tune con la licencia del modelo base y de los datos.
-- No se ofrece soporte de cuantización ni versiones optimizadas para despliegue ligero.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial. Cualquier despliegue en producto o servicio de pago requiere autorización del autor.
+- El modelo no es conversacional ni sigue instrucciones; usarlo como modelo de lenguaje general produce resultados incorrectos.
+- Fallo silencioso con transformers 5.x: asignar tokenizer.src_lang = "kus_Latn" no lanza error pero codifica la entrada con el prefijo eng_Latn, degradando la traducción sin aviso. Es obligatorio construir el prefijo de idioma manualmente.
+- Rendimiento muy bajo en dominios no vistos: BLEU 5,59 en kus→eng y 3,57 en eng→kus en el conjunto multi-dominio (proverbios, diccionario, UI, canciones).
+- Sesgo de dominio: el 62,7 % del corpus de entrenamiento es texto bíblico, lo que puede sobrerrepresentar vocabulario y estilo religiosos.
+- Limitación de longitud: solo frases de hasta 192 tokens; el texto largo debe dividirse, lo que puede romper la coherencia entre frases.
+- Sensibilidad a la ortografía: requiere ortografía Agolle con ɛ, ɔ, ʋ, ŋ y apóstrofo recto; variantes ortográficas de Burkina o caracteres alternativos degradan la calidad.
+- Riesgo de alucinación en traducción: como todo modelo generativo, puede producir traducciones fluidas pero incorrectas, especialmente en frases ambiguas o fuera de dominio.
+- Datos de entrenamiento con retro-traducción automática (1.979 pares en junio y un pool de 6.917 frases en agosto), lo que puede introducir errores sistemáticos.
+- La model card advierte de que afirmaciones de versiones anteriores (embedding sembrado con dagbani, datos y cómputo de entrenamiento) eran incorrectas o no verificadas; conviene citar solo la versión corregida de noviembre de 2026.
+- No se documentan cuantizaciones ni formatos alternativos a safetensors, lo que limita el despliegue en entornos sin transformers.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/PrinceAlhassanNasamu/kusaal-nllb-600M)
-- [Repositorio de archivos](https://huggingface.co/PrinceAlhassanNasamu/kusaal-nllb-600M/tree/main)
-- [Página personal del autor](https://prince-alhassan.vercel.app/)
-- [Proyecto No Language Left Behind (NLLB)](https://ai.meta.com/research/no-language-left-behind/)
-- [Modelo base NLLB-200 distilled 600M](https://huggingface.co/facebook/nllb-200-distilled-600M)
+- Modelo en Hugging Face: https://huggingface.co/PrinceAlhassanNasamu/kusaal-nllb-600M
+- Modelo base: https://huggingface.co/facebook/nllb-200-distilled-600M
+- Modelo hermano: https://huggingface.co/PrinceAlhassanNasamu/tekyerema-nllb600m-v1
+- Dataset corpus paralelo: https://huggingface.co/datasets/PrinceAlhassanNasamu/kusaal-english-parallel-corpus
+- Dataset benchmark de Wikipedia: https://huggingface.co/datasets/PrinceAlhassanNasamu/kusaal-wikipedia-benchmark
+- Repositorio de minería de datos: https://github.com/NasamuAlhassan/kusaal-mt
+- GhanaNLP: https://ghananlp.org

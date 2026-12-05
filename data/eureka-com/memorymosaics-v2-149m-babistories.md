@@ -2,101 +2,116 @@
 
 ## Resumen
 
-Memory Mosaics v2 (149M) es un modelo de investigación entrenado desde cero por Eureka-COM sobre el conjunto de datos BabiStories. Implementa la arquitectura oficial Memory Mosaics v2, propuesta por el equipo de Meta en el repositorio facebookresearch/MemoryMosaics, y su propósito es servir como referencia reproducible para comparar dicha arquitectura frente a un transformer de idéntica anchura, profundidad y datos. No deriva de ningún modelo preentrenado: solo reutiliza el tokenizador de Mistral-7B-v0.1.
+Memory Mosaics v2 (149M) es un modelo de lenguaje de investigación entrenado desde cero por Eureka-COM sobre el conjunto de datos BabiStories. Implementa la arquitectura oficial Memory Mosaics v2, una propuesta alternativa al transformer que sustituye por completo la atención por dos mecanismos de memoria por capa: una memoria corta con ventana deslizante de 256 tokens y una memoria larga basada en claves con promedio con fuga (leaky average). El objetivo del modelo es servir como comparación controlada frente a un transformer de anchura, profundidad y datos idénticos, no como modelo de producción.
 
-El modelo tiene 148.594.128 parámetros, 12 capas, anchura 768 y una ventana de contexto de 512 tokens. Su particularidad es que no contiene mecanismos de atención en ninguna capa: cada bloque combina una memoria corta (ventana deslizante) con una memoria larga basada en claves con media con fuga, agregadas mediante una suma plana y una puerta de memoria. Esto lo convierte en una pieza relevante para quien investigue alternativas a la atención cuadrática en modelos pequeños.
+El modelo tiene 148.594.128 parámetros, 12 capas, anchura 768 y un contexto de 512 tokens. Reutiliza únicamente el tokenizador de Mistral-7B-v0.1 (vocabulario de 32.000) y no deriva de ningún peso preentrenado de Qwen, Llama o Mistral. Se entrenó con 127 millones de tokens en una sola RTX 5090 en 54 minutos, lo que lo convierte en un banco de pruebas de bajo coste para estudiar arquitecturas alternativas a la atención.
 
-El interés actual reside en su valor comparativo: el modelo emparejado tipo transformer, entrenado con el mismo orden de datos y el mismo script, obtiene una pérdida de 1,7824 frente a 1,8113 de Memory Mosaics v2 en el conjunto de validación de BabiStories (2M tokens). La diferencia es de 0,029 (1,6 %) pese a tener un 11 % más de parámetros, lo que documenta con precisión el coste de esta arquitectura en esta escala.
+Su relevancia es fundamentalmente metodológica: publica junto al modelo emparejado (Transformer-134M-BabiStories) las curvas de pérdida, los costes de entrenamiento y pruebas de recall de nombres, lo que permite evaluar de forma rigurosa si los mecanismos de memoria superan a la atención a pequeña escala. La respuesta, según los datos del autor, es que el transformer queda ligeramente por delante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Memory Mosaics v2 (sin atención; memoria corta + memoria larga por capa) |
+| Arquitectura | Memory Mosaics v2 (sin atencion; memoria corta + memoria larga por capa) |
 | Parametros totales | 148.594.128 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones GGUF publicadas) |
+| Idiomas soportados | ingles (entrenado solo con BabiStories en ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (state dict plano) |
+| Formato de pesos | safetensors |
+| Capas | 12 |
+| Anchura | 768 |
+| Cabezas por memoria | 6 cabezas x 128 (memoria corta y larga) |
+| FFN | SwiGLU con dimension 2048 |
+| Vocabulario | 32.000 (tokenizador de Mistral-7B-v0.1, BOS=1, EOS=2) |
+| Embedding/output | no atados (49,2M parametros) |
+| Parametros por capa | memorias 3,57M + FFN 4,72M |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue la especificación Memory Mosaics v2: 12 capas con anchura 768 y vocabulario de 32.000 tokens (tokenizador de Mistral). Cada capa aplica RMSNorm y, a continuación, dos memorias en paralelo: una memoria corta con 6 cabezas de 128 dimensiones y ventana de 256, y una memoria larga con 6 cabezas de 128 dimensiones basada en claves con media con fuga, con skip de 64 más 192 aleatorios y una puerta de memoria. Ambas se suman en disposición "flat" y se pasan por una conexión residual, otro RMSNorm y una FFN SwiGLU de 2048 dimensiones, seguida de una segunda residual. Por capa, las memorias suman 3,57M de parámetros y la FFN 4,72M. El embedding y la salida no están atados (49,2M en total) y no hay atención en ningún punto del modelo.
+Cada capa sigue el esquema RMSNorm → memoria corta + memoria larga (sumadas en disposición "flat") → residual → RMSNorm → FFN SwiGLU (2048) → residual. La memoria corta es una ventana deslizante de 256 tokens con 6 cabezas de 128 dimensiones. La memoria larga usa claves con promedio con fuga, con un salto de 64 posiciones más 192 posiciones aleatorias y una compuerta de memoria. No hay atención en ninguna parte del modelo. La memoria corta lee los últimos 256 tokens y la larga lee tokens situados a más de 64 posiciones, de modo que la memoria larga está activa en el 72% de las posiciones durante el entrenamiento.
 
-El entrenamiento se realizó desde cero sobre BabiStories (historias generadas con Mixtral 8x7B y distribuidas en facebookresearch/MemoryMosaics, Apache-2.0), tokenizadas con el tokenizador de Mistral-7B-v0.1 y con enmascaramiento documental causal para mantener los documentos separados. Se ejecutaron 15.502 pasos de 8.192 tokens (16 × 512), es decir, 127M de tokens, con AdamW (β 0.9/0.95, weight decay 0.1), learning rate 3e-4 con 5 % de warmup y decaimiento coseno hasta el 1 %, precisión bf16 y semilla 42. El entrenamiento cupo en una única RTX 5090; la misma ejecución en una A100 de Colab reprodujo las pérdidas con una diferencia máxima de 0,003. El modelo emparejado tipo transformer se entrenó con el mismo orden de datos y el mismo script.
+El entrenamiento usó BabiStories (historias generadas con Mixtral 8x7B, distribuidas en facebookresearch/MemoryMosaics bajo Apache-2.0), tokenizadas con el tokenizador de Mistral-7B-v0.1 y con enmascaramiento causal por documento. Se realizaron 15.502 pasos de 8.192 tokens (16 x 512), es decir, 127M tokens, con AdamW (β 0,9/0,95, weight decay 0,1), learning rate 3e-4 con 5% de warmup y decaimiento coseno hasta el 1%, precisión bf16 y semilla 42. El modelo emparejado se entrenó con el mismo orden de datos y el mismo script. El coste fue de 54 minutos en una RTX 5090 (41 minutos de entrenamiento puro, 51.122 tokens/s) y 13,4 GB de VRAM pico con batch de 16 x 512.
 
 ## Capacidades
 
-- Generación de texto en inglés a nivel de investigación, limitada al dominio de historias sintéticas de BabiStories.
-- Modelado de secuencias y evaluación de pérdida en lenguaje natural corto (hasta 512 tokens).
-- Razonamiento sobre historias estructuradas con personajes, objetos y relaciones, propio del corpus de entrenamiento.
-- No dispone de soporte documentado de tool calling ni de function calling.
-- No dispone de soporte documentado de agentes ni de razonamiento multi-paso.
-- Capacidad multilingüe: únicamente inglés; el tokenizador es multilingüe, pero el entrenamiento no lo es.
-- Sin modo thinking, visión, audio ni otras capacidades especiales.
+- Generación de texto en inglés a nivel de modelo base: continúa prompts y produce texto coherente con el estilo de las historias infantiles de BabiStories.
+- Modelado de lenguaje causal con enmascaramiento por documento, sin lectura cruzada entre historias.
+- Recall de nombres de personajes dentro de contexto: acierta el primer token del nombre en el 64,5% de las menciones repetidas en historias no vistas.
+- Memoria de corto alcance (hasta 128 tokens) con rendimiento prácticamente idéntico al transformer emparejado.
+- No dispone de tool calling, function calling ni soporte de agentes.
+- No dispone de modo de razonamiento, visión, audio ni capacidades multimodales.
+- No está ajustado con instrucciones (no instruction-tuned); no sigue instrucciones de forma fiable.
+- Multilingüismo: solo inglés; el tokenizador es multilingüe, pero el modelo no ha visto otros idiomas.
 
 ## Casos de uso
 
-- Investigación comparativa de arquitecturas: sirve como referencia reproducible para medir la brecha entre Memory Mosaics v2 y un transformer de igual configuración, con scripts y datos idénticos.
-- Estudio de alternativas a la atención: al carecer de atención, permite analizar el comportamiento de memorias cortas y largas con claves de media con fuga en secuencias de hasta 512 tokens.
-- Reproducción de experimentos a pequeña escala: los 127M de tokens de entrenamiento y la posibilidad de ejecutarlo en una RTX 5090 lo hacen viable para validar hipótesis en un solo equipo.
-- Docencia y formación: un modelo de 149M parámetros con una arquitectura poco convencional y pérdidas documentadas paso a paso facilita explicar mecanismos de memoria frente a atención.
-- Evaluación de pipelines de carga de state dicts: útil para probar la integración con la clase oficial `MemoryMosaics` y `MosaicsConfig` del repositorio de Meta.
-- Análisis de eficiencia en contextos cortos: su ventana de 512 tokens y la ausencia de atención permiten estudiar el coste computacional y de memoria en inferencia frente a transformers equivalentes.
-- Base para experimentos de continuación de entrenamiento: al ser from-scratch y Apache-2.0, puede reentrenarse o afinarse en dominios sintéticos similares sin restricciones de licencia.
+- Investigación comparativa de arquitecturas: sirve como referencia reproducible para medir si los mecanismos de memoria superan a la atención con el mismo presupuesto de datos, usando el transformer emparejado como control.
+- Estudio de eficiencia de entrenamiento: con 54 minutos en una RTX 5090 y 13,4 GB de VRAM, permite iterar sobre variantes de memoria sin infraestructura dedicada.
+- Análisis de recall en contexto: las pruebas de nombres de personajes a distintas distancias (1-32, 33-128, 129-256, 257+ tokens) permiten estudiar el alcance efectivo de la memoria corta y larga.
+- Reproducción de resultados: el script `load_and_generate.py` y el código oficial de facebookresearch/MemoryMosaics permiten reconstruir el modelo y verificar las pérdidas publicadas.
+- Docencia y divulgación: modelo pequeño y de licencia permisiva para explicar arquitecturas sin atención y compararlas con transformers en un entorno controlado.
+- Generación de texto creativo de dominio acotado: continuación de historias infantiles en inglés con coherencia local, útil para demostraciones de modelado de lenguaje a pequeña escala.
+- Base para experimentos de ajuste fino: al ser un modelo base de 149M con licencia Apache-2.0, puede servir de punto de partida para estudiar el ajuste supervisado en dominios narrativos simples.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K). Sí documenta la pérdida en el conjunto de validación de BabiStories (2M tokens) a lo largo del entrenamiento y la compara con el modelo emparejado:
-
-| Metrica | Memory Mosaics v2 (149M) | Transformer emparejado (134M) |
+| Metrica | Memory Mosaics v2 149M | Transformer 134M |
 |---|---|---|
-| Pérdida held-out (BabiStories val) | 1,8113 | 1,7824 |
-| Pérdida al 10 % del entrenamiento | 2,5863 | no disponible |
-| Pérdida al 25 % del entrenamiento | 2,2134 | no disponible |
-| Pérdida al 50 % del entrenamiento | 1,9875 | no disponible |
-| Pérdida al 75 % del entrenamiento | 1,8567 | no disponible |
-| Parámetros | 148.594.128 | 134.105.856 |
+| Perdida held-out (BabiStories val, 2M tokens) | 1,8113 | 1,7824 |
+| Perdida al 10% del entrenamiento | 2,5863 | no disponible |
+| Perdida al 25% del entrenamiento | 2,2134 | no disponible |
+| Perdida al 50% del entrenamiento | 1,9875 | no disponible |
+| Perdida al 75% del entrenamiento | 1,8567 | no disponible |
+| Recall de nombre (argmax, 183.315 menciones) | 64,5% | 65,0% |
+| Recall a 1-32 tokens | 64,5% | 64,8% |
+| Recall a 33-128 tokens | 64,9% | 65,6% |
+| Recall a 129-256 tokens | 35,9% | 37,7% |
+| Recall a 257+ tokens | 0% | 25% (solo 12 casos) |
+| Log-probabilidad media del token de nombre | -1,39 | -1,31 |
+| Tiempo de entrenamiento (RTX 5090) | 54 min | 26 min |
+| Velocidad de entrenamiento | 51.122 tokens/s | 102.883 tokens/s |
+| VRAM pico (batch 16 x 512) | 13,4 GB | 7,4 GB |
 
-La brecha final es de 0,029 (1,6 %) a favor del transformer, con un 11 % más de parámetros en Memory Mosaics v2; la diferencia se redujo desde +0,062 al 25 % del entrenamiento. No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La prueba de recall de códigos de acceso de `evals.jsonl` da 0/20 en ambos modelos y no es informativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 0,3 GB para los pesos (148,6M × 2 bytes), más activaciones y caché de memoria; en la práctica cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- VRAM estimada en fp32: aproximadamente 0,6 GB para los pesos, coherente con el tamaño del repositorio (0,6 GB).
-- GPU recomendadas: RTX 5090 (utilizada por el autor para el entrenamiento), A100 (validación cruzada en Colab), y en general cualquier GPU con soporte de bf16.
-- Cabe en GPU consumer: sí, en tarjetas con 4 GB o más de VRAM, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores.
-- Opciones de despliegue: carga directa del state dict con `safetensors.torch.load_file` sobre la clase oficial del repositorio facebookresearch/MemoryMosaics; no hay integración documentada con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el modelo tiene 148,6M parámetros; en bf16 ocupa aproximadamente 0,3 GB de pesos, y en fp32 unos 0,6 GB. Con overhead de activaciones y contexto de 512 tokens, cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; el entrenamiento se validó en una RTX 5090 y en una A100 80GB de Colab.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU con al menos 4 GB de VRAM.
+- Opciones de despliegue: no hay versiones GGUF ni integración con vLLM, llama.cpp u Ollama publicadas. El autor proporciona `load_and_generate.py`, que construye el modelo con el código oficial de facebookresearch/MemoryMosaics (commit c2ca0e8) y carga `model.safetensors`.
+- Latencia y throughput: no disponible para inferencia. Como referencia de coste, el entrenamiento rinde 51.122 tokens/s en una RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Pérdida held-out (BabiStories) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perdida held-out | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Memory Mosaics v2 149M (este) | 148.594.128 | 512 | 1,8113 | Apache-2.0 | Hugging Face + repo oficial de Meta |
-| Transformer emparejado del autor | 134.105.856 | 512 | 1,7824 | no disponible | no disponible como checkpoint público en la información consultada |
-| Otros modelos de 100-200M comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Memory Mosaics v2 149M (este) | 148,6M | 512 | 1,8113 | Apache-2.0 | Hugging Face |
+| Transformer 134M (emparejado) | 134,1M | 512 | 1,7824 | Apache-2.0 | Hugging Face |
+| Modelos transformer pequeños de dominio (p. ej. GPT-2 small) | ~124M | 1024 | no disponible | MIT / variable | Hugging Face |
 
-La única comparación documentada es la del modelo emparejado del propio autor, entrenado con los mismos datos y script. No se dispone de datos de benchmarks frente a modelos de propósito general de tamaño similar.
+La comparación natural es el transformer emparejado del mismo autor, entrenado con los mismos datos y el mismo script: el transformer gana por 0,029 de pérdida (1,6%) con un 11% menos de parámetros y la mitad de tiempo de entrenamiento. Frente a GPT-2 small u otros transformers pequeños de propósito general no hay datos comparables en la información disponible, ya que el dominio de entrenamiento (BabiStories) es distinto.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente sobre BabiStories, un corpus sintético de historias; su uso fuera de ese dominio producirá salidas de baja calidad.
-- No se han evaluado sesgos; al entrenarse con datos generados por Mixtral 8x7B, puede heredar sesgos de ese generador.
-- Riesgo de alucinación alto fuera del dominio de entrenamiento, dado el reducido volumen de datos (127M tokens) y la naturaleza sintética del corpus.
-- Contexto limitado a 512 tokens, insuficiente para la mayoría de aplicaciones de producción con documentos largos.
-- Solo inglés; no hay evidencia de competencia en otros idiomas pese a usar el tokenizador multilingüe de Mistral.
-- No es un modelo de chat ni de instrucciones: no se documenta ajuste por RLHF, DPO ni SFT, por lo que no debe esperarse un comportamiento conversacional alineado.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo no está pensado para producción; su uso previsto es la investigación.
-- La carga requiere construir la clase oficial desde el repositorio de Meta (commit c2ca0e8) con las anulaciones de `config.json` → `settings`; no funciona con cargadores genéricos de transformers sin adaptación.
-- No hay integración con motores de inferencia estándar (vLLM, llama.cpp, Ollama, TGI), lo que complica el despliegue.
+- Una sola ejecución por modelo (semilla 42); no se midió la variación entre semillas, aunque una segunda ejecución en una GPU distinta (A100 frente a RTX 5090) dio pérdidas dentro de 0,003.
+- El learning rate (3e-4, valor por defecto del código original) no se ajustó para ninguno de los dos modelos; la tasa óptima podría diferir entre arquitecturas.
+- Memory Mosaics v2 tiene un 11% más de parámetros que el transformer emparejado, lo que matiza la comparación directa.
+- Escala pequeña: 12 capas y 127M tokens de entrenamiento.
+- Solo textos cortos; la memoria de largo alcance no está probada. El contexto es de 512 tokens y las historias de BabiStories tienen una mediana de 225 tokens (percentil 90 de 289, máximo 507), por lo que solo el 3,9% de las posiciones supera los 256 tokens, el rango que únicamente alcanza la memoria larga.
+- La prueba `recall` de `evals.jsonl` (repetir un código de acceso de 5 dígitos) da 0/20 en ambos modelos porque su formato nunca aparece en BabiStories; no es una medida válida de capacidad.
+- Es un modelo base entrenado con historias infantiles, no ajustado con instrucciones; no debe usarse como asistente.
+- Solo inglés; no ha visto otros idiomas.
+- Riesgo de alucinación y de generar contenido incoherente fuera del dominio narrativo de BabiStories.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo no está pensado ni validado para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Eureka-COM/MemoryMosaics-v2-149M-BabiStories
-- Repositorio oficial de la arquitectura (Meta): https://github.com/facebookresearch/MemoryMosaics
-- Configuración de referencia: `configs/mosaics/memory_mosaics_v2.yaml` en el repositorio anterior (commit c2ca0e8)
-- Dataset BabiStories: distribuido en facebookresearch/MemoryMosaics (Apache-2.0)
-- Tokenizador: Mistral-7B-v0.1 (https://huggingface.co/mistralai/Mistral-7B-v0.1)
+- Modelo en Hugging Face: https://huggingface.co/Eureka-COM/MemoryMosaics-v2-149M-BabiStories
+- Modelo emparejado: https://huggingface.co/Eureka-COM/Transformer-134M-BabiStories
+- Código oficial de Memory Mosaics: https://github.com/facebookresearch/MemoryMosaics
+- Paper de referencia (arXiv:2507.03285): https://arxiv.org/abs/2507.03285
+- Dataset BabiStories (facebookresearch/MemoryMosaics): https://github.com/facebookresearch/MemoryMosaics
+- Tokenizador Mistral-7B-v0.1: https://huggingface.co/mistralai/Mistral-7B-v0.1

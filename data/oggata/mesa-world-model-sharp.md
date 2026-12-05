@@ -2,79 +2,95 @@
 
 ## Resumen
 
-El modelo `oggata/mesa-world-model-sharp` es un artefacto publicado en Hugging Face por el usuario oggata bajo licencia Apache 2.0. Por el nombre y la estructura del repositorio, se trata presumiblemente de un modelo de tipo *world model* asociado a un proyecto denominado MESA, aunque la model card no aporta ninguna descripción funcional, arquitectónica ni de entrenamiento. El repositorio ocupa aproximadamente 0,1 GB y contiene pesos en formato safetensors.
+MESA World Model es un modelo de mundo (world model) condicionado por acciones desarrollado por el usuario oggata sobre el simulador multiagente MESA (Multi Entity Simulation Architecture), una ciudad procedural emitida en directo 24 horas en YouTube. El modelo aprende la dinamica de la vista en primera persona de un residente que camina por la ciudad: dado un contexto de tres fotogramas en primera persona y una accion discreta (avanzar, girar a la izquierda, girar a la derecha o retroceder), predice el siguiente estado visual. La prediccion no se hace en pixeles sino en el espacio de caracteristicas de un codificador DINOv2 ViT-S/14 congelado, siguiendo la receta DINO-WM.
 
-La información disponible es extremadamente limitada: no se especifican parámetros, longitud de contexto, idiomas soportados, datos de entrenamiento ni resultados de benchmarks. La model card se reduce a la declaración de licencia, sin ningún contenido técnico adicional. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+Se trata de un modelo pequeno y especializado: el Transformer de dinamica directa tiene unos 11 millones de parametros entrenables, con anchura 384, 6 capas y 8 cabezas de atencion, y opera sobre 768 tokens (3 fotogramas de 16x16 parches). Incluye ademas una cabeza de dinamica inversa que recupera la accion entre dos fotogramas y un decodificador que reconstruye imagenes de 128x128 para visualizar el "sueno" del modelo. No es un modelo de lenguaje ni un modelo generativo de proposito general; es una pieza de investigacion en model-based planning y simulacion aprendida.
 
-Dada la ausencia de documentación, esta ficha recoge los pocos datos verificables (formato, licencia, tamaño del repositorio) y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Se recomienda precaución antes de cualquier uso en producción, dado que no existe información sobre el comportamiento real del modelo.
+Su relevancia actual reside en que demuestra que un world model de ~11M de parametros puede sustituir a un renderer para planificar en imaginacion (CEM + MPC) y generalizar a ciudades no vistas durante el entrenamiento, con un coste de entrenamiento de 40-60 minutos en una A100 y capacidad de ejecucion en CPU. La licencia Apache 2.0 y su tamano lo hacen accesible para experimentacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder pre-norm para dinamica directa; DINOv2 ViT-S/14 congelado como codificador; cabeza de dinamica inversa; decodificador de imagenes |
+| Parametros totales | 11,0M entrenables en el world model (el encoder DINOv2 de 21M se carga aparte y esta congelado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 3 fotogramas (768 tokens de 384 dimensiones) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles y japones (etiquetas de la model card; el modelo no procesa texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | ~0,1 GB |
-| Pipeline declarado | no disponible |
-| Region | us |
+| Formato de pesos | safetensors, PyTorch (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El nombre sugiere un *world model* (modelo del mundo) vinculado a un proyecto llamado MESA, una categoría que habitualmente engloba modelos generativos que aprenden la dinámica de un entorno para simular transiciones de estado, pero no hay confirmación documental de que este sea el caso. El tamaño del repositorio (~0,1 GB) es compatible con un modelo de pequeño tamaño o con componentes parciales, aunque no permite inferir el número de parámetros con fiabilidad.
+El pipeline se compone de cuatro modulos. El codificador es DINOv2 ViT-S/14 (`dinov2_vits14`), congelado y cargado desde `torch.hub`, que convierte una imagen de 224x224 en 16x16 tokens de parche de 384 dimensiones. El world model de dinamica directa es un Transformer encoder pre-norm de anchura 384, 6 capas y 8 cabezas, con 11,0M de parametros, que recibe un contexto de 3 fotogramas (768 tokens); la embedding de la accion se suma a cada token y una mascara causal a nivel de fotograma permite que el fotograma i atienda solo a los fotogramas 0..i. La prediccion se formula como un residuo sobre el estado actual. Una cabeza de dinamica inversa recupera la accion a partir del par (z_t, z_{t+1}), y un decodificador reconstruye imagenes de 128x128 exclusivamente para visualizar la imaginacion, nunca para planificar.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card no incluye ninguna innovación técnica descrita.
+El entrenamiento se realizo desde cero sobre 64 ciudades generadas proceduralmente y se evaluo en 16 ciudades no vistas, lo que obliga al modelo a aprender como se desplaza la vista al caminar o girar en lugar de memorizar un mapa. El pipeline completo se entrena en un cuaderno de Colab en aproximadamente 40-60 minutos sobre una A100. La model card no detalla el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a este tipo de modelo). La innovacion principal es el uso de un simulador aprendido en el espacio latente de DINOv2 para planificacion por busqueda (CEM + MPC) en imaginacion.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre modos especiales (thinking mode, visión, audio).
-- El único dato verificable es el formato de pesos (safetensors) y la licencia (Apache 2.0).
+- Prediccion de video en primera persona condicionada por accion: dado el contexto de 3 fotogramas y una accion, genera el siguiente estado visual en el espacio de caracteristicas de DINOv2.
+- Dinamica directa: encadenamiento de predicciones para "caminar" por la ciudad dentro de la imaginacion del modelo.
+- Dinamica inversa: recuperacion de la accion tomada entre dos fotogramas (video a accion).
+- Planificacion en imaginacion: busqueda de secuencias de acciones con CEM + MPC a partir de una imagen objetivo, ejecutables despues en el entorno real.
+- Generalizacion a entornos no vistos: entrenado en 64 ciudades y evaluado en 16 ciudades nuevas.
+- Reconstruccion visual: el decodificador genera imagenes de 128x128 para inspeccionar las predicciones.
+- No soporta tool calling, function calling, agentes multi-paso basados en texto ni razonamiento linguistico: no es un modelo de lenguaje.
+- Capacidades multilingues: no aplica al procesamiento de texto; las etiquetas de idioma de la model card (en, ja) se refieren a la documentacion y al contexto del proyecto.
 
 ## Casos de uso
 
-- Evaluación exploratoria en investigación: dado que no hay documentación, el único uso razonable inmediato es la inspección técnica del artefacto (carga de pesos, análisis de tensores) para determinar su naturaleza real antes de plantear cualquier aplicación.
-- Prototipado experimental en simulación de entornos: si el modelo resulta ser efectivamente un world model, podría emplearse en entornos de simulación controlados, siempre tras validar su comportamiento empíricamente.
-- Integración en pipelines de investigación con licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificación, lo que facilita su incorporación en proyectos internos una vez caracterizado el modelo.
-- Reproducción de experimentos académicos: útil únicamente si el autor publica en el futuro documentación o un paper asociado que permita replicar resultados.
-- Fine-tuning sobre dominios específicos: el formato safetensors y la licencia permisiva permiten ajuste fino, aunque sin conocer la arquitectura ni el preentrenamiento el resultado es impredecible.
-- Despliegue en producción: no recomendable en el estado actual, al no existir información sobre calidad, sesgos, latencia ni requisitos de hardware.
+- Investigacion en world models: reproduccion del recipe DINO-WM con un modelo de 11M de parametros para estudiar dinamica aprendida y planificacion en espacio latente sin necesidad de infraestructura grande.
+- Planificacion basada en modelo (model-based planning): usar CEM + MPC sobre las predicciones del modelo para encontrar secuencias de acciones que alcancen una imagen objetivo y ejecutarlas en el simulador real.
+- Simulacion aprendida de entornos: sustituir el renderer por el world model para generar trayectorias visuales de un agente en la ciudad, util para prototipado de mecanicas de navegacion.
+- Evaluacion de generalizacion: comparar el comportamiento del modelo en ciudades vistas y no vistas para medir hasta que punto aprende la dinamica del movimiento frente a la memorizacion del mapa.
+- Educacion y divulgacion: el Space de demostracion permite comparar en el navegador el renderer real y la imaginacion del modelo lado a lado, util para explicar conceptos de world models y planificacion.
+- Generacion de datos sinteticos de navegacion: producir secuencias de vistas en primera persona condicionadas por acciones para aumentar datasets de entrenamiento de agentes de navegacion.
+- Analisis de acumulacion de error: con la opcion de "re-imaginar" desactivada, el modelo permite estudiar como crecen los errores al encadenar predicciones, relevante para disenar estrategias de correccion en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe cualitativamente la generalizacion a 16 ciudades no vistas y la viabilidad de planificacion en imaginacion, pero no incluye metricas numericas (PSNR, SSIM, error de prediccion latente, tasas de exito de planificacion, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (~0,1 GB) sugiere que el modelo es pequeño, pero no se puede confirmar sin conocer el número de parámetros ni el tipo de dato de los pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente sí dado el reducido tamaño del repositorio, pero sin verificación.
-- Opciones de despliegue: no disponible. El formato safetensors es compatible con frameworks como transformers, vLLM o TGI, pero se desconoce si la arquitectura está soportada por dichos frameworks.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: muy baja; el world model de 11M de parametros ocupa decenas de MB en fp32, y el encoder DINOv2 ViT-S/14 congelado anade 21M de parametros. El conjunto cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; una RTX 3060 o superior sobra. Para entrenamiento desde cero, la model card indica una A100 en 40-60 minutos.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas; tambien se ejecuta en CPU (el Space de demostracion funciona en CPU gratuito).
+- Opciones de despliegue: PyTorch nativo, Hugging Face Spaces (el propio autor publica un Space que carga los pesos de este repositorio), descarga via `torch.hub` para el encoder DINOv2. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles de forma numerica; la model card solo indica que el pipeline es lo bastante ligero para un Space de CPU gratuito.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre el modelo (arquitectura, parámetros, tarea) para identificar alternativas comparables de forma rigurosa.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MESA World Model (este) | 11,0M entrenables (+21M encoder congelado) | 3 fotogramas (768 tokens) | World model condicionado por accion sobre DINOv2 | Apache 2.0 | Hugging Face, Space, GitHub |
+| DINO-WM (recipe de referencia, arXiv:2411.04983) | No disponible en la informacion | No disponible | World model en espacio DINOv2 para planificacion | No disponible en la informacion | Paper |
+| DINOv2 ViT-S/14 (encoder base) | 21M | No aplica (vision) | Codificador visual auto-supervisado | No disponible en la informacion | `torch.hub`, Hugging Face |
+
+No se dispone de datos numericos de rendimiento para establecer una comparativa cuantitativa con alternativas. La comparativa se limita a tamano, tipo y licencia segun la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no hay descripción de arquitectura, entrenamiento, datos ni evaluación.
-- Riesgo elevado de comportamiento impredecible: sin benchmarks ni documentación, no se puede garantizar ninguna capacidad.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos.
-- Riesgo de alucinación: no evaluado.
-- Idiomas soportados: no documentados; no se debe asumir competencia multilingüe.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
-- Sin tracción comunitaria: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que existan informes independientes de uso.
-- No apto para producción sin una validación empírica previa y exhaustiva.
+- Modelo de nicho: no es un modelo de lenguaje ni un generador de imagenes de proposito general; su uso esta restringido a simulacion y planificacion en el dominio MESA.
+- Dominio cerrado: entrenado exclusivamente con vistas en primera persona de ciudades generadas por el generador de mapas MESA y `mesa-clouds-renderer`; no se garantiza su comportamiento fuera de ese dominio.
+- Acciones discretas limitadas: solo cuatro acciones (avanzar, izquierda, derecha, retroceder); no cubre movimiento continuo ni otras interacciones.
+- Contexto corto: 3 fotogramas limitan la coherencia temporal y favorecen la acumulacion de error al encadenar predicciones, como reconoce la propia model card.
+- Resolucion baja del decodificador: las imagenes reconstruidas son de 128x128 y solo sirven para visualizacion, no para planificacion.
+- Riesgo de alucinacion visual: al predecir en espacio latente, el modelo puede generar estados plausibles pero incorrectos, especialmente en trayectorias largas.
+- Sesgos: no documentados en la informacion disponible; al derivarse de un generador procedural concreto, puede heredar sesgos de diseno del entorno (tipologias de edificios, texturas, distribucion de la ciudad).
+- Licencia Apache 2.0: permite uso comercial, pero el encoder DINOv2 se carga desde `torch.hub` y su licencia debe verificarse por separado.
+- Ausencia de benchmarks publicados: no hay metricas numericas que permitan validar afirmaciones de rendimiento en produccion.
+- El repositorio pesa 0,1 GB y tiene pocas descargas (114) y ningun like, lo que sugiere un proyecto de investigacion personal sin validacion externa amplia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oggata/mesa-world-model-sharp
+- Perfil del autor en Hugging Face: https://huggingface.co/oggata
+- Demo (Space): https://huggingface.co/spaces/oggata/mesa-world-model-sim
+- GitHub del renderer: https://github.com/oggata/mesa-clouds-renderer
+- Blog (Zenn): https://zenn.dev/oggata/books/fccaa80b4c38bb
+- Video demo: https://www.youtube.com/watch?v=jidF7Oky-XU
+- Directo 24/7 en YouTube: https://www.youtube.com/live/MXz9-ZCeH6w
+- Paper DINO-WM: https://arxiv.org/abs/2411.04983
+- Paper DINOv2: https://arxiv.org/abs/2304.07193

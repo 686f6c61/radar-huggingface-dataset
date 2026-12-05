@@ -1,86 +1,112 @@
 # myssss/fontgpt-v1
 
 ## Resumen
-FontGPT v1 es un modelo generativo especializado en tipografía desarrollado por el usuario myssss y publicado en Hugging Face. Se trata de un transformer decoder-only de 176,4 millones de parámetros que genera contornos de glifos tipográficos representándolos como un trazado de pluma (pen walk) sobre una rejilla de 1/128 de em. El modelo resuelve el problema de la generación automática de fuentes: dado un conjunto de glifos de una fuente, continúa dibujando los glifos restantes manteniendo el estilo, o bien genera una fuente nueva desde cero.
 
-La innovación principal reside en la representación: cada contorno se traza mediante movimientos de pluma discretizados y comprimidos con 512 fusiones BPE (vocabulario de 526 tokens), lo que permite modelar la geometría vectorial como una secuencia de texto. Cada secuencia de entrenamiento contiene hasta 16 glifos de una misma fuente, cada uno condicionado por su carácter, de modo que el modelo aprende a preservar la identidad estilística entre glifos consecutivos.
+FontGPT v1 es un modelo generativo de tipografías desarrollado por el usuario myssss (publicado en el repositorio de Hugging Face bajo el identificador `myssss/fontgpt-v1`, aunque la model card referencia enlaces de `tenzer0/fontgpt-v1`). Se trata de un transformer decoder-only de 176 millones de parámetros cuyo objetivo no es generar texto, sino dibujar los contornos de glifos tipográficos como una secuencia de trazos de pluma (pen walk) sobre una rejilla de 1/128 em. Cada movimiento del trazo se tokeniza mediante 512 fusiones BPE aprendidas, dando un vocabulario de 526 símbolos.
 
-Este checkpoint es una versión de decaimiento temprano: el entrenamiento estaba planificado para 26.900 pasos pero se recortó a 6.749, con tasa de aprendizaje constante hasta el paso 4.500 y decaimiento lineal hasta cero en el 6.749. Es relevante ahora como prueba de concepto de generación de fuentes autoregresiva, aunque su calidad dista de la de un modelo completamente entrenado.
+El modelo resuelve un problema concreto en el ámbito del diseño tipográfico y la investigación en generación de formas vectoriales: dado un conjunto de glifos de una fuente, continuar generando el resto de caracteres manteniendo el estilo. Se distribuye en dos checkpoints: v1 (preentrenado) y v1 RL (v1 tras una etapa corta de GRPO con recompensas basadas en la forma renderizada). Este segundo checkpoint mejora la calidad de los trazos individuales y reduce los dibujos que no terminan.
 
-## Especificaciones técnicas
+Es relevante ahora porque demuestra que un modelo autoregresivo de escala moderada (~176M parámetros, ~0,8B tokens de entrenamiento) puede abordar la generación de glifos vectoriales con una métrica objetiva (IoU de forma) y un pipeline de RL aplicado directamente sobre recompensas geométricas. No obstante, es un modelo de nicho, con licencia restrictiva ("other") y sin soporte de lectura de ficheros TTF/OTF.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con SwiGLU, U-Net skips, attention gates, 3 tablas de value-embedding y 8 bandas de pen-start |
-| Parámetros totales | 176,4 M (16 capas, anchura 768, 12 cabezas, dim. de cabeza 64) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.560 tokens (hasta 16 glifos por secuencia) |
-| Tipos de cuantización | no disponible (pesos en PyTorch `.pt`) |
-| Idiomas soportados | no disponible (el modelo opera sobre caracteres y trazados, no sobre texto natural) |
-| Licencia | other (no especificada en detalle) |
-| Formato de pesos | PyTorch (`.pt`), sin estado del optimizador |
+| Arquitectura | Transformer decoder-only autoregresivo (pen walk sobre rejilla 1/128 em) |
+| Parametros totales | 176M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 16 glifos de una misma fuente por secuencia de entrenamiento |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; opera sobre caracteres/glifos) |
+| Licencia | other |
+| Formato de pesos | PyTorch `.pt` (con configs de modelo y datos, merges BPE y nombres de fuentes) |
+| Vocabulario | 526 tokens (512 merges BPE + especiales) |
+| Tamano del repo | 1,4 GB |
+| Checkpoints | `fontgpt_v1.pt` (preentrenado) y `fontgpt_v1_rl.pt` (tras GRPO) |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer decoder-only de 16 capas con anchura 768 y 12 cabezas de atención (dimensión de cabeza 64). Emplea MLP SwiGLU, conexiones skip tipo U-Net, puertas de atención (attention gates), tres tablas de embedding de valores y ocho bandas de inicio de pluma. La salida es una secuencia de movimientos de pluma sobre una rejilla de 1/128 de em, comprimida con 512 fusiones BPE sobre un vocabulario de 526 tokens.
 
-El entrenamiento utilizó el optimizador NorMuon para las matrices (weight decay 0,1, cautious) y AdamW para el resto, con atención XSA y meta-gradiente 0,4. El lote era de 262.144 tokens con padding por actualización, aproximadamente 119.000 tokens reales o 1.510 glifos. El schedule constó de 200 pasos de calentamiento, tasa constante hasta el paso 4.500 y decaimiento lineal hasta el 6.749, totalizando unos 0,80 mil millones de tokens reales. Se aplicó dropout de 0,1 y se descartó la etiqueta de identidad de fuente (source label) el 90 % de las veces, de modo que el modelo aprende principalmente a partir de los glifos ya dibujados. Los datos provienen de 16 archivos de fuentes de contorno: aproximadamente 30.000 fuentes y 3,56 millones de glifos de entrenamiento, con reparto realizado de Google Fonts (37 %), DVF (38 %), pools (24 %) y otras libres (2 %). Las familias de diseño reservadas en `heldout_v1.json` nunca se entrenaron. El entrenamiento se completó en una sola GPU en aproximadamente 1,5 horas.
+El modelo es un transformer decoder-only que genera glifos como una secuencia de movimientos de pluma discretizados sobre una rejilla de 1/128 em. Cada contorno se traza como un pen walk cuyos movimientos se comprimen con 512 fusiones BPE aprendidas, resultando en un vocabulario de 526 tokens. Una secuencia de entrenamiento contiene hasta 16 glifos de una misma fuente, cada uno condicionado por su carácter, lo que permite al modelo mantener el estilo de una fuente glifo a glifo. El entrenamiento usó aproximadamente 0,8B tokens y la pérdida final de test fue de 1,608 nats por token sobre glifos retenidos de las fuentes de entrenamiento.
+
+El checkpoint v1 RL se obtiene aplicando una etapa corta de GRPO sobre v1 con recompensas basadas en la forma renderizada (IoU de forma, validez y legibilidad) y un anclaje KL a v1. La arquitectura y el formato de fichero son idénticos entre ambos checkpoints. La innovación principal es la representación del glifo como trazo de pluma tokenizado, junto con el condicionamiento por carácter y por contexto de fuente, más el uso de RL con recompensas geométricas directas sobre la forma renderizada.
 
 ## Capacidades
-- Generación de contornos de glifos tipográficos como trazados de pluma vectoriales.
-- Continuación de estilo: dado un conjunto de glifos de una fuente, genera los glifos restantes manteniendo la identidad estilística.
-- Generación de fuentes nuevas desde cero (sin condicionamiento).
-- Condicionamiento por carácter: cada glifo se genera a partir de su etiqueta de carácter.
-- Cebado (priming) desde un banco de glifos `.hand.parquet` para continuar una fuente a partir de algunos de sus glifos.
-- Exportación a SVG y PNG con relleno de contornos mediante regla par-impar (even-odd).
-- Control de muestreo mediante temperatura (por defecto 0,6), top-k, modo greedy y semilla.
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido convencional.
+
+- Generación de glifos vectoriales como contornos trazados por pluma, exportables a SVG y PNG (relleno con regla even-odd, unidades em, eje y hacia abajo).
+- Continuación de estilo: dado un conjunto de glifos iniciales de una fuente, genera el resto manteniendo el estilo.
+- Generación de una fuente nueva desde cero a partir de una lista de caracteres.
+- Condicionamiento por fuente de entrenamiento mediante `--font` (lista en `fonts.txt`).
+- Priming desde un banco de glifos `.hand.parquet` (formato de datos de entrenamiento: columnas `writer`, `label` y puntos de trazo).
+- Control de muestreo: temperatura (por defecto 0,6), `top_k`, modo greedy, semilla y número de glifos de priming (`--n_prime`, por defecto 6).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido de modelos de lenguaje.
+- No lee ficheros TTF/OTF directamente; convertir TTF/OTF a banco requiere el pipeline de datos del proyecto, que no se incluye.
 
 ## Casos de uso
-- Generación de fuentes nuevas: el modelo puede crear una fuente completa a partir de una lista de caracteres separados por espacios, útil para diseñadores que necesitan prototipos rápidos de tipografía.
-- Extensión de fuentes existentes: dado un conjunto parcial de glifos de una fuente, el modelo continúa dibujando los caracteres restantes manteniendo el estilo, lo que permite completar familias tipográficas incompletas.
-- Exploración estilística: variando la temperatura y la semilla se pueden generar múltiples interpretaciones de un mismo conjunto de caracteres para evaluar direcciones de diseño.
-- Automatización de pipelines de diseño tipográfico: la salida en SVG permite integrar los glifos generados en herramientas de edición vectorial o en flujos de producción de fuentes.
-- Investigación en representación geométrica: el enfoque de pen walk con BPE sobre movimientos sirve como base para estudiar la modelización de geometría vectorial con transformers.
-- Docencia y experimentación: al ejecutarse en CPU (unos 30 s por glifo en 4 núcleos) y requerir solo PyTorch, NumPy, Pillow, PyArrow y Pandas, es accesible para entornos educativos sin GPU.
-- Pruebas de concepto de continuación de estilo: el modo `--prime` permite evaluar la capacidad del modelo para inferir el estilo de una fuente a partir de solo 6 glifos.
+
+- Generación de fuentes nuevas a partir de una lista de caracteres: usar `generate.py --text "H a m b u r g e f o n s t i v"` para producir un conjunto de glifos en SVG/PNG que sirva como base para una tipografía original.
+- Continuación de estilo de una fuente existente: dado un banco `.hand.parquet` con unos pocos glifos de un escritor, usar `--prime BANK.hand.parquet:WRITER` para generar el resto de caracteres en el mismo estilo.
+- Exploración de variantes tipográficas: con distintos valores de `--temperature`, `--top_k` y `--seed`, producir múltiples propuestas de un mismo glifo para revisión de diseño.
+- Investigación en generación de formas vectoriales: usar el modelo como baseline reproducible con la métrica FE64 (IoU de forma estricta) para comparar métodos de generación de glifos.
+- Estudio de RL sobre recompensas geométricas: comparar v1 y v1 RL para analizar el efecto de GRPO en calidad, diversidad y tasa de dibujos que no terminan.
+- Prototipado de fuentes de estilo manuscrito: a partir de un banco de glifos manuscritos, generar caracteres adicionales que mantengan la caligrafía del escritor.
+- Docencia y demostraciones de tokenización de formas: ilustrar cómo una forma continua se convierte en una secuencia discreta mediante BPE y se modela de forma autoregresiva.
 
 ## Benchmarks y rendimiento
-El autor publica métricas de evaluación propias: `unseen-6` (nats por glifo para dibujar un glifo de una familia reservada tras 6 glifos de esa fuente; menor es mejor) y `test loss` (nats por token sobre glifos reservados de las fuentes de entrenamiento).
 
-| Paso | unseen-6 (nats/glifo) | test loss (nats/token) |
+Resultados publicados en la model card. La métrica principal es IoU de forma estricta (shape IoU) con el glifo real; un dibujo que no termina puntúa 0.
+
+Evaluación v1 RL vs v1: primeras 16 fuentes retenidas (familias nunca entrenadas), glifos alternos (1.439 glifos), mismos prompts (glifos de referencia H o a g), temperatura 0,6, 8 muestras por glifo.
+
+| Metrica | v1 | v1 RL |
 |---|---|---|
-| 1.500 | 155,30 | 1,9029 |
-| 3.000 | 150,86 | 1,8452 |
-| 4.500 | 148,93 | 1,8110 |
-| 6.000 | 140,77 | 1,6877 |
-| 6.749 (final) | 135,42 (6.014 glifos) | 1,6079 |
+| Greedy (un dibujo) | 0,546 | **0,587** |
+| Primera valida de 8 | 0,555 | **0,601** |
+| Mas probable valida de 8 | 0,564 | **0,600** |
+| Consenso de 8 | 0,600 | **0,618** |
+| Mejor de 8 (techo, elige con el glifo real) | 0,694 | 0,696 |
+| Dibujos greedy sin fin (menor es mejor) | 11,7% | **6,0%** |
+| Diversidad entre 8 (1 - IoU medio por pares) | 0,416 | 0,284 |
+| Unseen-6, nats por glifo (menor es mejor) | **135,4** | 143,9 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo no está orientado a tareas de lenguaje natural.
+En FE64 (5.758 glifos de 64 fuentes retenidas): v1 dibuja 0,5216 en greedy y v1 RL 0,5497. En v1, los dibujos greedy no terminan en 290 de los 5.758 glifos de FE64 y en el 11,7% de los glifos retenidos del benchmark de RL.
+
+Comparación con v1.5 en FE64: v1 dibuja 0,5216 en greedy y v1 RL 0,5497; v1.5 dibuja 0,5003 en greedy y 0,5109 con su decodificación por mediana. Las pérdidas en nats no son comparables entre ambos tokenizadores.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 176,4 M de parámetros en precisión completa (fp32) los pesos ocupan aproximadamente 0,7 GB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor indica que funciona "mucho más rápido" en GPU que en CPU.
-- CPU: funciona en CPU a unos 30 s por glifo en 4 núcleos, más lento cuando se usa cebado (priming).
-- Cabe en GPU consumer: sí, en cualquier modelo con 2 GB o más (GTX 1050, RTX 3060, RTX 4090, etc.).
-- Opciones de despliegue: el repositorio incluye `generate.py` para inferencia directa con PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 30 s por glifo en CPU con 4 núcleos; no se especifican cifras para GPU.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; con 176M parámetros, los pesos en fp32 ocupan aproximadamente 0,7 GB y en fp16 unos 0,35 GB, por lo que caben holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060 en adelante) es suficiente por tamaño; la model card indica que la inferencia es "mucho más rápida en GPU" sin dar cifras.
+- Cabe en GPU consumer: sí, por el tamaño del modelo (176M parámetros).
+- Opciones de despliegue: el repositorio incluye `generate.py` (CLI de inferencia que carga el modelo y escribe SVG y PNG) y el código de entrenamiento en `code/`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: aproximadamente 30 segundos por glifo en 4 núcleos de CPU (más cuando se usa priming); en GPU la model card indica que es mucho más rápida, sin cifras concretas.
 
 ## Comparativa con modelos similares
-No se dispone de información sobre modelos comparables de generación de fuentes tipográficas en la documentación proporcionada.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FontGPT v1 | 176,4 M | 2.560 tokens (16 glifos) | other | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento (FE64 greedy) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FontGPT v1 | 176M | hasta 16 glifos por secuencia | 0,5216 | other | Hugging Face (`myssss/fontgpt-v1`) |
+| FontGPT v1 RL | 176M | hasta 16 glifos por secuencia | 0,5497 | other | Hugging Face (`myssss/fontgpt-v1`) |
+| FontGPT v1.5 | no disponible | no disponible | 0,5003 (greedy); 0,5109 (mediana) | no disponible | Hugging Face (`tenzer0/fontgpt-v1.5`) |
+
+No se dispone de información sobre otros modelos comparables de generación de glifos en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Checkpoint de decaimiento temprano: el entrenamiento se recortó de 26.900 a 6.749 pasos, por lo que la calidad es inferior a la de un modelo completamente entrenado.
-- Los samples incluidos son una "prueba de humo" (smoke test) que verifica que cada glifo dibuja tinta, no evidencia de calidad o novedad.
-- El pipeline de datos para convertir archivos TTF/OTF en bancos `.hand.parquet` no está incluido, lo que limita el uso con fuentes propias.
-- La licencia es "other" sin detalle explícito, por lo que se debe consultar al autor antes de un uso comercial.
-- No hay información sobre sesgos, riesgo de alucinación en el sentido convencional ni limitaciones idiomáticas, ya que el modelo no procesa lenguaje natural.
-- El modelo puede generar contornos vacíos o inválidos en algunos glifos; el autor recomienda verificar que cada glifo solicitado produzca tinta.
-- No se especifican restricciones de uso comercial más allá de la licencia "other".
+
+- Las curvas se representan como polilíneas, no como curvas suaves; la calidad geométrica está limitada por la rejilla de 1/128 em y la tokenización BPE.
+- En v1, el 11,7% de los glifos retenidos del benchmark de RL y 290 de los 5.758 glifos de FE64 no terminan en modo greedy (dibujos que no cierran).
+- v1 RL reduce los dibujos sin fin (11,7% a 6,0%) y mejora el greedy (+0,041), pero reduce la diversidad entre muestras (0,416 a 0,284) y empeora la pérdida unseen-6 (135,4 a 143,9 nats), es decir, los glifos reales de fuentes retenidas se vuelven menos probables.
+- El techo best-of-8 no mejora con RL (0,694 a 0,696), lo que sugiere que el margen de mejora por selección de muestras es limitado.
+- No lee ficheros TTF/OTF; el pipeline de datos para convertir fuentes a bancos `.hand.parquet` no está incluido en el repositorio.
+- Licencia "other": no se especifican en la información disponible los términos exactos para uso comercial; debe consultarse la licencia del repositorio antes de usarlo en producción.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni capacidades multilingües.
+- El modelo se condiciona a fuentes de entrenamiento o a bancos de glifos; la generalización a estilos muy alejados de los datos de entrenamiento no está cuantificada más allá de la métrica unseen-6.
+- Riesgo de sesgo: al entrenarse sobre fuentes concretas, puede reproducir características estilísticas de las fuentes de entrenamiento; no se documentan análisis de sesgo.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/myssss/fontgpt-v1
+
+- Modelo en Hugging Face: https://huggingface.co/myssss/fontgpt-v1
+- Model card de referencia (v1.5): https://huggingface.co/tenzer0/fontgpt-v1.5
+- Repositorio de referencia citado en la model card: https://huggingface.co/tenzer0/fontgpt-v1
+- Código de entrenamiento e inferencia: incluido en el repositorio (`code/`, `generate.py`)
+- Paper: no disponible
+- Blog o demo: no disponible

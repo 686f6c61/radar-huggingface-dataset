@@ -2,50 +2,51 @@
 
 ## Resumen
 
-AxomAI Sarkar es un modelo de lenguaje de pequeno tamano (SLM) desarrollado por axom-ai, una organizacion centrada en el ecosistema de IA open source para Assam (India). El modelo parte de la arquitectura Qwen2.5-0.5B-Instruct y se ha ajustado especificamente para responder consultas sobre servicios publicos y programas de bienestar del Gobierno de Assam, cubriendo tramites como certificados de residencia permanente (PRC), caste certificates, el programa Orunodoi 3.0, Mission Basundhara o Ayushman Asom. Se distribuye exclusivamente en formato GGUF cuantizado Q4_K_M.
+AxomAI-Sarkar es un modelo de lenguaje de 630 millones de parámetros desarrollado por axom-ai, un proyecto orientado a la creación de IA soberana para el estado de Assam (India). Se trata de un ajuste fino (fine-tuning) del modelo base Qwen/Qwen2.5-0.5B-Instruct, especializado en dominio cívico y administrativo: servicios gubernamentales de Assam, el programa Sewa Setu, la misión Basundhara y el sistema ARTPS (Assam Right to Public Services). El modelo se distribuye en formato GGUF y está pensado para su despliegue con llama.cpp u Ollama en entornos de recursos limitados.
 
-La propuesta diferencial es la eficiencia extrema: con aproximadamente 490 millones de parametros y un peso de unos 468 MB, el modelo esta disenado para inferencia 100% en CPU, con un consumo de RAM de entre 350 y 500 MB y tiempos de respuesta inferiores al segundo. Esto lo hace desplegable en portatiles, VPS modestos, Raspberry Pi o entornos sin GPU, un requisito realista para administraciones publicas con infraestructura limitada.
+El modelo aborda un problema concreto: la falta de asistentes conversacionales que comprendan el contexto administrativo y lingüístico de Assam, incluyendo el asamés (as) y el bodo (brx), además del inglés y el hindi. Su tamaño reducido (0,63 mil millones de parámetros) lo hace apto para inferencia en CPU o GPUs de consumo, lo que encaja con despliegues en administraciones públicas con infraestructura modesta.
 
-Es relevante ahora porque ejemplifica una tendencia clara: modelos de dominio muy verticalizado, construidos sobre bases pequenas y bien conocidas, que priorizan cobertura de conocimiento local y coste de despliegue sobre capacidades generales. Soporta tres idiomas (assames, ingles e hindi/hinglish) y se publica bajo licencia Apache-2.0.
+Es relevante en el contexto de los proyectos de "IA soberana" regionales, donde administraciones subnacionales buscan modelos adaptados a su lengua y trámites. El acceso está restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B) |
-| Parametros totales | ~490 millones (~0.5B) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-0.5B-Instruct) |
+| Parametros totales | 630.167.424 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea n_ctx=2048) |
-| Tipos de cuantizacion | GGUF Q4_K_M (4-bit medium); no se documentan otras variantes |
-| Idiomas soportados | assames (as), ingles (en), hindi (hi) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-0.5B soporta hasta 32.768 tokens, pero no se confirma para este fine-tune) |
+| Tipos de cuantizacion | GGUF (variantes concretas no especificadas en la informacion disponible) |
+| Idiomas soportados | as (asames), en (ingles), hi (hindi); tag adicional brx (bodo) |
+| Licencia | other (terminos personalizados; acceso gated) |
+| Formato de pesos | GGUF (libreria gguf, llama.cpp/Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-0.5B-Instruct, con atencion causal estandar y los tokens especiales de chat de la familia Qwen (`<|im_start|>` / `<|im_end|>`). No se trata de un modelo MoE ni de una arquitectura hibrida. El ajuste se presenta como un fine-tuning supervisado sobre la base instruct, orientado a un dominio concreto: la administracion publica de Assam.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only con atención de múltiples cabezas, RoPE y normalización RMSNorm, al que se ha aplicado un ajuste fino supervisado (SFT) sobre corpus específicos del dominio. Los datasets referenciados en la model card son `axom-ai/axomai-sarkar-assam-gov-dataset` y `axom-ai/axomai-assamese-sft-corpus`, orientados a contenido gubernamental de Assam y a corpus conversacional en asamés respectivamente. No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-La model card indica que el modelo esta "grounded" en bases de datos oficiales, portales y guias de bienestar del Gobierno de Assam, pero no se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La optimizacion declarada es de despliegue (cuantizacion Q4_K_M y ejecucion en CPU), no arquitectonica.
+La innovación principal no es arquitectónica sino de dominio y despliegue: un modelo pequeño, cuantizado a GGUF y optimizado para RAG sobre trámites y servicios públicos de Assam, con soporte para lenguas de la región nororiental de India. El tag `rag` sugiere que el modelo está pensado para integrarse en pipelines de recuperación aumentada, más que para conocimiento factual cerrado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en assames, ingles e hindi/hinglish, con soporte de prompts en formato chat de Qwen.
-- Conocimiento de dominio sobre tramites de Sewa Setu (ARTPS): PRC, certificados de casta (OBC, MOBC, SC, ST), Non-Creamy Layer, certificado de ingresos, Bakijai y certificado de heredero legal.
-- Cobertura de Mission Basundhara 1.0, 2.0 y 3.0: conversion de Annual Patta a Periodic Patta, mutacion por herencia (Namjari) y consulta de Jamabandi (RoR) via Dharitree.
-- Informacion sobre programas de bienestar: Orunodoi 3.0 (1250 INR/mes), Nijut Moina (1000-2500 INR/mes segun nivel educativo), CMAAA (subvenciones de 2 a 5 lakh INR), Ayushman Asom (cobertura de 5 lakh INR) y Pragyan Bharati.
-- Servicios publicos basicos: conexiones y recarga de contadores de APDCL (incluida la linea 1912), gas natural canalizado de AGCL y tarjetas de racion NFSA con criterios de e-KYC.
-- Respuestas estructuradas paso a paso segun el prompt de sistema recomendado por el autor.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso con agentes, vision ni audio.
+- Generación de texto conversacional multi-turno en asamés, inglés e hindi.
+- Respuesta sobre servicios y trámites del gobierno de Assam (Sewa Setu, Mission Basundhara, ARTPS).
+- Soporte de recuperación aumentada (RAG): etiquetado explícitamente para integrarse con bases de conocimiento externas.
+- Comprensión de asamés (as) y presencia de etiqueta para bodo (brx) en los metadatos del repositorio.
+- Despliegue ligero vía llama.cpp y Ollama gracias al formato GGUF.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Atencion ciudadana en mostrador o portal web: el modelo responde en assames o hindi a preguntas frecuentes sobre como solicitar un PRC o un certificado de ingresos en Sewa Setu, con pasos concretos y requisitos documentales.
-- Despliegue en quioscos o puntos de acceso publico sin GPU: gracias a su huella de 350-500 MB de RAM y ejecucion en CPU, puede ejecutarse en mini-PC o Raspberry Pi en oficinas de distrito con conectividad limitada.
-- Asistente embebido en aplicaciones moviles o de escritorio: el GGUF Q4_K_M de ~468 MB permite incluirlo en instaladores locales sin depender de servicios en la nube.
-- Triaje y orientacion de consultas en lineas de ayuda: clasificacion y respuesta inicial sobre que departamento o esquema corresponde a cada consulta (Orunodoi, Basundhara, APDCL), derivando los casos complejos a agentes humanos.
-- Soporte multilingue para funcionarios: traduccion y reformulacion de guias administrativas entre ingles, hindi y assames para personal que atiende a ciudadanos en su lengua materna.
-- Prototipado rapido de asistentes sectoriales: al ser un fine-tune de Qwen2.5-0.5B con licencia Apache-2.0, sirve como plantilla para equipos que quieran replicar el enfoque en otros estados o dominios administrativos.
-- Formacion y divulgacion: generacion de explicaciones simplificadas de esquemas de bienestar para campanas de concienciacion ciudadana.
+- Atención ciudadana sobre trámites: el modelo puede responder preguntas sobre solicitudes de Sewa Setu o ARTPS, apoyándose en RAG para recuperar los procedimientos vigentes y evitando depender de conocimiento memorizado.
+- Asistente de ventanilla en asamés: conversación multi-turno en lengua local para guiar al ciudadano en la presentación de documentos, adecuado por su soporte nativo del asamés y su bajo coste de inferencia.
+- Portal web de servicios con RAG: integración en un backend que combine el modelo con una base vectorial de normativa y formularios, desplegado con Ollama en servidores modestos.
+- Traducción asistida de comunicados administrativos: borradores de avisos oficiales del asamés al inglés y viceversa, con revisión humana posterior.
+- Despliegue en infraestructura pública de bajos recursos: al caber en CPU o en GPUs de consumo, permite ejecutar el asistente en dependencias sin clústeres dedicados.
+- Prototipado rápido de asistentes regionales: base para experimentos de IA soberana en lenguas del noreste de India, con posibilidad de seguir ajustando sobre el checkpoint.
+- Formación y demostraciones: entorno de bajo coste para mostrar capacidades de IA cívica en asamés a equipos técnicos y responsables públicos.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso documentado (inferencia en CPU); para GPU, el peso Q4_K_M de ~468 MB caberia en cualquier GPU con 1-2 GB de memoria libre.
-- RAM estimada: 350-500 MB segun el autor.
-- GPU recomendadas: no se especifican; el modelo esta disenado para CPU (x86_64 o ARM64), Raspberry Pi, portatiles y VPS.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna con al menos 2 GB de VRAM, aunque el caso de uso previsto es CPU.
-- Opciones de despliegue: Ollama (via `hf.co/axom-ai/AxomAI-Sarkar:AxomAI-Sarkar-0.5B-Q4_K_M.gguf`), llama.cpp / llama-cpp-python (ejemplo con n_ctx=2048 y n_threads=4).
-- Latencia y throughput: el autor declara tiempos de respuesta inferiores al segundo en CPU; no se aportan cifras de tokens por segundo.
+- VRAM estimada: con 0,63 mil millones de parámetros, una cuantización Q4 ronda los 0,4-0,5 GB de pesos; Q8 en torno a 0,7 GB; FP16 aproximadamente 1,3 GB. Estas cifras son estimaciones por tamaño y no proceden de la model card.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 lo ejecutan con holgura.
+- GPU de consumo: sí, cabe en prácticamente cualquier GPU consumer moderna e incluso en iGPU con memoria compartida suficiente.
+- CPU: viable en inferencia por CPU con llama.cpp, dado el reducido número de parámetros.
+- Opciones de despliegue: llama.cpp, Ollama (etiqueta explícita en el repositorio), y servidores compatibles con GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|---|
-| AxomAI Sarkar | ~490 M | no disponible | as, en, hi | Apache-2.0 | GGUF Q4_K_M | Dominio: Gobierno de Assam |
-| Qwen2.5-0.5B-Instruct (base) | ~490 M | 32 768 tokens (segun documentacion publica de Qwen) | multilingue amplio | Apache-2.0 | safetensors, GGUF | Proposito general |
-| SmolLM2-360M-Instruct | ~360 M | no disponible en esta ficha | principalmente ingles | Apache-2.0 | safetensors, GGUF | Proposito general, eficiente en CPU |
-| Gemma 2 2B Instruct | ~2 600 M | no disponible en esta ficha | multilingue | Terminos de Gemma | safetensors, GGUF | Proposito general, mayor capacidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| AxomAI-Sarkar | 630 M | no disponible | as, en, hi | other (gated) | GGUF |
+| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | multilingue (incluye en, hi) | Apache 2.0 | safetensors, GGUF |
+| Qwen2.5-1.5B-Instruct | 1.540 M | 32.768 tokens | multilingue | Apache 2.0 | safetensors, GGUF |
+| Gemma 2 2B | 2.600 M | 8.192 tokens | multilingue | Gemma Terms | safetensors, GGUF |
 
-La comparacion directa mas relevante es con su modelo base Qwen2.5-0.5B-Instruct: AxomAI Sarkar sacrifica cobertura general y probablemente parte del contexto nativo a cambio de especializacion en un dominio administrativo concreto y de un empaquetado listo para CPU. Frente a SmolLM2-360M o Gemma 2 2B, la diferencia clave es la cobertura del assames y del dominio de Assam, que esos modelos generalistas no ofrecen.
+AxomAI-Sarkar se diferencia del Qwen2.5-0.5B-Instruct original por su especialización en dominio cívico de Assam y por el soporte declarado de asamés y bodo, a costa de una licencia restrictiva y acceso condicionado. Frente a modelos de mayor tamaño como Qwen2.5-1.5B o Gemma 2 2B, pierde capacidad general pero gana en adecuación al dominio y en requisitos de hardware. No se dispone de comparaciones de rendimiento medidas.
 
 ## Limitaciones y advertencias
 
-- Con ~490 M de parametros, la capacidad de razonamiento general, matematicas y codigo es muy limitada en comparacion con modelos de mayor tamano; no es adecuado como asistente de proposito general.
-- Riesgo alto de alucinacion en detalles administrativos (importes, plazos, requisitos documentales, numeros de telefono): las respuestas deben validarse contra fuentes oficiales antes de usarse en produccion.
-- El conocimiento esta acotado a las bases de datos y guias consultadas en el momento del ajuste; los esquemas y tramites cambian con frecuencia y el modelo no tiene mecanismo documentado de actualizacion.
-- No se documentan evaluaciones de sesgo ni de robustez; al estar entrenado sobre normativa y esquemas de un estado indio concreto, puede reflejar sesgos presentes en esas fuentes.
-- Cobertura linguistica limitada a assames, ingles e hindi/hinglish; el rendimiento fuera de estos idiomas no esta evaluado.
-- Longitud de contexto no documentada; el ejemplo de uso fija n_ctx=2048, por lo que conversaciones largas pueden truncarse.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su integracion en flujos automatizados que requieran llamadas a APIs.
-- La licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre la exactitud de la informacion administrativa recae en el integrador.
-- Modelo con 0 descargas y 0 likes en Hugging Face en el momento de la consulta: no hay evidencia de uso en produccion ni validacion externa.
+- Sesgos: al estar entrenado sobre corpus gubernamental y conversacional de Assam, puede reflejar sesgos lingüísticos y administrativos de esas fuentes; no se documentan evaluaciones de sesgo.
+- Alucinación: con 630 M de parámetros y un ajuste de dominio, el riesgo de inventar procedimientos, plazos o requisitos legales es alto; el uso con RAG y verificación humana es imprescindible en contextos administrativos.
+- Contexto e idioma: la longitud de contexto efectiva no está documentada; el soporte de bodo aparece solo como etiqueta y no está confirmado funcionalmente.
+- Licencia: licencia "other" con acceso gated; es necesario revisar los términos antes de cualquier uso comercial o institucional, ya que no se garantiza permiso de redistribución.
+- Producción: sin benchmarks publicados, sin datos de latencia y con 0 descargas registradas en el momento de la consulta; conviene tratarlo como modelo experimental y validarlo antes de desplegarlo.
+- Dependencia del modelo base: hereda las limitaciones de Qwen2.5-0.5B-Instruct en razonamiento complejo, matemáticas y código.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/axom-ai/AxomAI-Sarkar
-- Organizacion axom-ai: https://huggingface.co/axom-ai
-- Modelo base Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- llama-cpp-python: https://github.com/abetlen/llama-cpp-python
-- Ollama: https://ollama.com
-- Sewa Setu (ARTPS), Gobierno de Assam: https://sewasettu.assam.gov.in
-- Mission Basundhara: https://basundhara.assam.gov.in
-- Portal Dharitree (Jamabandi/RoR): https://dharitree.assam.gov.in
-- Orunodoi: https://orunodoi.assam.gov.in
+- Hugging Face: https://huggingface.co/axom-ai/AxomAI-Sarkar
+- Dataset de dominio: https://huggingface.co/datasets/axom-ai/axomai-sarkar-assam-gov-dataset
+- Corpus SFT en asamés: https://huggingface.co/datasets/axom-ai/axomai-assamese-sft-corpus
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Organización: https://huggingface.co/axom-ai

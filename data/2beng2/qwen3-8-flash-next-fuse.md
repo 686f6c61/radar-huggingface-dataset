@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FUSE es una distribución de pesos del modelo Qwen3.8-Flash-Next, desarrollado originalmente por Qwen (Alibaba), reempaquetada por el usuario 2beng2 para su uso con el motor de inferencia FUSE. El repositorio no contiene un modelo entrenado desde cero, sino una conversión del modelo original a un formato propietario (`.fuse`) que combina pesos densos, expertos cuantizados de tipo EXL3, la cabeza de salida, el tokenizador y pesos nativos de decodificación especulativa (MTP, multi-token prediction). El tamaño total del repositorio es de 153,6 GB, lo que sitúa al modelo en la categoría de modelos de gran escala, presumiblemente con arquitectura Mixture-of-Experts (MoE) híbrida.
+2beng2/Qwen3.8-Flash-Next-FUSE es un repositorio de distribucion de pesos cuantizados en formato FUSE para Windows, derivado del modelo Qwen3.8-Flash-Next desarrollado por Qwen (Alibaba). No se trata de un modelo entrenado desde cero por el autor del repositorio, sino de un catalogo de empaquetados con distintas tasas de bits por peso (bpw) pensados para ejecutarse en GPUs consumer bajo Windows, con la RTX 5090 como plataforma de referencia en las mediciones publicadas. El repositorio incluye tambien un subcatalogo independiente para Qwen3.8-27B, un modelo denso con tokenizer, vision y MTP embebidos.
 
-La relevancia de esta ficha radica en su naturaleza de artefacto de despliegue: no es un modelo nuevo, sino una variante de pesos optimizada para un runtime concreto (FUSE) que separa los pesos principales de una tabla de embeddings por capa (PLE, per-layer embeddings) que puede residir en RAM o transmitirse desde SSD. Esta separación permite ajustar el equilibrio entre memoria de host, VRAM y latencia, algo relevante para investigadores que necesitan ejecutar modelos grandes en hardware limitado.
+El peso total declarado en safetensors es de 566.231.040 parametros, un dato que resulta llamativamente bajo para un modelo de la familia Flash y que conviene tratar con cautela: el tamano del repo (1172,9 GB) es coherente con un catalogo que contiene multiples tiers y componentes PLE duplicados, no con un unico checkpoint. El repositorio acumula 107 descargas y ningun like, y no declara pipeline, licencia ni idiomas a nivel de metadatos de Hugging Face, aunque la model card indica que los pesos conservan la Qwen Community License 1.0 para Flash-Next y Apache 2.0 para el subcatalogo 27B.
 
-Sin embargo, la información pública disponible es muy escasa: no se especifican parámetros totales, longitud de contexto, idiomas ni resultados de benchmarks. La model card se limita a instrucciones de instalación y a la procedencia de las cuantizaciones, por lo que muchos campos de esta ficha deben marcarse como "no disponible".
+La relevancia de este repositorio es practica: ofrece una via de despliegue local en Windows de un modelo Qwen reciente mediante un runtime propietario (launcher FUSE) y un formato de pesos propio, con cinco niveles de cuantizacion entre 3,49 y 7,45 bpw. Para un desarrollador que evalue ejecutar Qwen3.8-Flash-Next en una estacion de trabajo con GPU consumer, este catalogo es una de las pocas rutas documentadas con mediciones publicadas, aunque atada a un ecosistema cerrado y con informacion tecnica parcial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con expertos MoE (EXL3 en capas 16-31) y embeddings por capa (PLE); pesos MTP nativos para decodificación especulativa |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE confirmada por la presencia de "expert layers") |
+| Arquitectura | no disponible (modelo base Qwen3.8-Flash-Next; el subcatalogo 27B es denso con vision y MTP embebidos) |
+| Parametros totales | 566.231.040 (dato de safetensors; ver advertencia en limitaciones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (expertos), NVFP4, FP8, K6 (variantes de PLE); GGUF como origen de la cuantización de Unsloth |
+| Tipos de cuantizacion | FUSE en 3,49 bpw (small), 4,31 bpw (medium), 5,53 bpw (large), 6,63 bpw (xl), 7,45 bpw (max); componentes PLE en K6, FP8 y NVFP4; subcatalogo 27B en 3,48, 5,15, 6,25 y 7,06 bpw |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 |
-| Formato de pesos | `.fuse` (contenedor propietario del motor FUSE); SHA-256 en `SHA256SUMS.txt` |
+| Licencia | Qwen Community License 1.0 (Flash-Next); Apache License 2.0 (subcatalogo Qwen3.8-27B) |
+| Formato de pesos | .fuse (formato propietario del runtime FUSE), con ficheros BF16 de precision compartidos; metadatos de origen GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que los pesos contienen "expertos híbridos EXL3", pesos densos, cabeza de salida, tokenizador y pesos nativos de MTP (multi-token prediction). Esto confirma una arquitectura Mixture-of-Experts con al menos 32 capas de expertos (se citan explícitamente las capas 16 a 31, cuantizadas por SiliconSpecies con el códec Ijah). La presencia de MTP sugiere que el modelo incorpora decodificación especulativa nativa, lo que puede acelerar la generación al predecir varios tokens por paso.
+El repositorio no documenta la arquitectura interna del modelo base. La model card indica que Qwen desarrollo Qwen3.8-Flash-Next y que los metadatos del modelo acreditan a Unsloth como origen de la cuantizacion GGUF. La receta hibrida original empleo la cuantizacion Ijah de SiliconSpecies para las capas de expertos 16 a 31, lo que sugiere una estructura con capas de expertos (compatible con un diseno MoE), aunque el repositorio no confirma el numero de expertos, los parametros activos ni la ventana de contexto. Las cinco tiers del catalogo usan asignaciones y fuentes distintas, registradas en sus respectivas recetas.
 
-El modelo original fue desarrollado por Qwen y cuantizado a GGUF por Unsloth; esta distribución reorganiza esos pesos en el contenedor FUSE. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La separación de una tabla PLE (per-layer embeddings) es una innovación de despliegue: permite mantener los embeddings en SSD o RAM y liberar VRAM, a costa de latencia adicional si se opta por streaming.
+El subcatalogo Qwen3.8-27B corresponde a un modelo denso con tokenizer, vision y MTP (multi-token prediction) embebidos; las tiers Medium, Large y Max anaden ademas DFlash2. No se publican datos sobre volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable del repositorio no esta en el modelo sino en el empaquetado: un formato .fuse con componentes PLE (probablemente capas de embedding o proyeccion separadas) seleccionables entre K6, FP8 y NVFP4, y un launcher de Windows que permite elegir tier y componente, incluyendo rutas alternativas mediante el flag `--ple-model`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidades inferidas del modelo base Qwen3.8-Flash-Next, aunque no se detallan en la información disponible.
-- Decodificación especulativa nativa mediante pesos MTP, orientada a reducir la latencia de generación.
-- Soporte de cuantización multinivel (EXL3, NVFP4, FP8, K6) para adaptar el modelo a distintos presupuestos de memoria.
-- Separación de embeddings por capa (PLE) con colocación configurable en RAM o SSD.
-- Capacidades multilingües: no disponible.
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento: heredadas del modelo base Qwen3.8-Flash-Next, sin detalle publicado en este repositorio.
+- Vision: el subcatalogo Qwen3.8-27B embebe el modulo de vision en los pesos; para Flash-Next no se especifica.
+- Multi-token prediction (MTP): presente en el subcatalogo 27B, orientado a acelerar la decodificacion.
+- DFlash2: embebido en las tiers Medium, Large y Max del subcatalogo 27B.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Visión, audio u otras modalidades: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking explicito: no disponible (la model card no menciona etiquetas think para este repositorio).
 
 ## Casos de uso
 
-- Despliegue de modelos de gran escala en hardware con VRAM limitada: la separación entre pesos principales y tabla PLE permite ejecutar el modelo manteniendo los embeddings en SSD (`--ple-placement ssd`) y reservar la GPU para los expertos activos.
-- Investigación en decodificación especulativa: los pesos MTP nativos permiten estudiar el impacto de la predicción multi-token en latencia y calidad sin necesidad de entrenar un draft model separado.
-- Evaluación comparativa de códecs de cuantización: el repositorio ofrece variantes PLE en K6, NVFP4 y FP8, lo que facilita medir el compromiso entre tamaño (36,36 GiB, 28,02 GiB y 48,88 GiB respectivamente) y calidad de salida.
-- Experimentación con arquitecturas MoE híbridas: las capas de expertos 16-31 cuantizadas con Ijah permiten analizar el comportamiento de expertos de baja precisión en tareas de razonamiento.
-- Entornos de investigación con almacenamiento rápido: el streaming de PLE desde SSD es viable en configuraciones con NVMe de alta velocidad, útil para laboratorios que priorizan capacidad sobre latencia.
-- Reproducibilidad de conversiones: los hashes SHA-256 y la estructura del contenedor FUSE permiten verificar la integridad de los pesos en pipelines de investigación reproducibles.
-- Pruebas de integración del motor FUSE: sirve como artefacto de referencia para validar el runtime en Linux (`fuse serve`) y Windows (`fuse.exe serve`).
+- Despliegue local en Windows con GPU consumer: el catalogo esta disenado explicitamente para el launcher FUSE en Windows, con mediciones sobre RTX 5090, lo que permite ejecutar Qwen3.8-Flash-Next en una estacion de trabajo sin depender de servidores Linux ni de infraestructura cloud.
+- Ajuste de calidad frente a memoria: las cinco tiers (3,49 a 7,45 bpw) permiten elegir el equilibrio entre fidelidad de pesos y huella en VRAM; en una GPU con 24-32 GB se puede optar por small o medium, y en una RTX 5090 subir a xl o max.
+- Evaluacion comparativa de cuantizaciones: el catalogo incluye RESULTS.md con mediciones de tiempos por tier, util para decidir que nivel de cuantizacion ofrece la mejor relacion velocidad/calidad antes de fijar una configuracion en produccion.
+- Experimentacion con componentes PLE alternativos: los ficheros K6, FP8 y NVFP4 del directorio PLE permiten comparar el impacto de distintas precisiones en las capas de proyeccion sin reempaquetar el modelo completo.
+- Prototipado de asistentes multimodales: el subcatalogo Qwen3.8-27B, con vision embebida, sirve para probar flujos de imagen-texto en local antes de escalar a un despliegue con GPU de datacenter.
+- Inferencia acelerada por MTP y DFlash2: en las tiers Medium, Large y Max del 27B, la prediccion multi-token y DFlash2 pueden reducir la latencia de generacion en cargas interactivas, como chat o autocompletado.
+- Distribucion controlada en entornos Windows corporativos: al mantener el layout relativo de los ficheros BF16 compartidos y permitir rutas alternativas con `--ple-model`, el catalogo se puede replicar en varias maquinas con almacenamiento en red o en unidades secundarias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card remite a RESULTS.md para mediciones de tiempos de ejecucion en Windows sobre RTX 5090 por tier y por layout de almacenamiento, pero esos datos no se incluyen en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el tamaño total con pesos oscila entre 106,66 GiB (PLE NVFP4) y 127,52 GiB (PLE FP8), aunque parte de esa cifra puede residir en host o SSD según la colocación elegida.
-- GPU recomendadas: no disponibles en la información proporcionada; por el volumen de pesos, se requiere hardware de clase数据中心 (A100/H100 o superior) o configuraciones multi-GPU.
-- Viabilidad en GPU de consumo: no confirmada; el tamaño del repositorio (153,6 GB) y los totales indicados hacen improbable su ejecución completa en una única GPU de consumo.
-- Opciones de despliegue: exclusivamente el motor FUSE (`fuse serve` en Linux, `fuse.exe serve` en Windows), con parámetros `--ple-model`, `--ple-placement ssd|ram` y `--gpu auto`.
-- Latencia y throughput: no disponibles; el modo `--ple-placement ssd` introduce streaming desde disco y, por tanto, latencia adicional dependiente del almacenamiento.
+- VRAM estimada: no disponible de forma explicita. Como referencia orientativa a partir de los tamanos de paquete del subcatalogo 27B, las tiers van de 13,948 GB (small, 3,48 bpw) a 28,563 GB (max, 7,06 bpw), lo que exige al menos 16 GB de VRAM para la tier pequena y 32 GB o mas para la maxima, ademas de margen para el contexto.
+- GPU de referencia: RTX 5090 bajo Windows, unica plataforma con mediciones publicadas en RESULTS.md.
+- Cabe en GPU consumer: si, segun los tamanos de paquete; las tiers small y medium del 27B son compatibles con GPUs de 24 GB, mientras que large y max requieren 32 GB o mas.
+- Opciones de despliegue: runtime FUSE para Windows con su launcher propio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
+- Latencia y throughput: no disponibles en el material proporcionado; las mediciones estan en RESULTS.md, fuera del contenido facilitado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FUSE (este) | no disponible | no disponible | Qwen Community License 1.0 | `.fuse` | Hugging Face (2beng2) |
-| Qwen3.8-Flash-Next (original) | no disponible | no disponible | Qwen Community License 1.0 | safetensors (presumible) | Hugging Face (Qwen) |
-| Qwen3.8-Flash-Next GGUF (Unsloth) | no disponible | no disponible | Qwen Community License 1.0 | GGUF | Hugging Face (Unsloth) |
+| Qwen3.8-Flash-Next-FUSE (este repo) | 566.231.040 declarados | no disponible | .fuse propietario | Qwen Community License 1.0 | Hugging Face, runtime FUSE Windows |
+| Qwen3.8-Flash-Next (original) | no disponible | no disponible | safetensors / GGUF | Qwen Community License 1.0 | Hugging Face (Qwen) |
+| Qwen3.8-27B (subcatalogo incluido) | no disponible | no disponible | .fuse | Apache 2.0 | Hugging Face, runtime FUSE Windows |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a formato, licencia y origen.
+No se dispone de datos de rendimiento comparado con alternativas de la misma categoria en la informacion proporcionada, por lo que la comparativa se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: no se documentan parámetros, contexto, idiomas ni benchmarks, lo que dificulta evaluar su idoneidad para producción.
-- Dependencia de un runtime propietario: los pesos solo son utilizables con el motor FUSE, lo que limita la portabilidad frente a formatos estándar como GGUF o safetensors.
-- Riesgo de alucinación: no evaluado en la información disponible; debe asumirse el comportamiento típico de modelos generativos de gran escala.
-- Sesgos: no documentados.
-- Restricciones de licencia: Qwen Community License 1.0 impone condiciones específicas para uso comercial; es necesario revisar el archivo `QWEN-COMMUNITY-LICENSE-1.0.txt` antes de desplegar en producción.
-- El modo de streaming PLE desde SSD puede degradar la latencia de forma significativa si el almacenamiento no es suficientemente rápido.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación comunitaria ni de que los pesos hayan sido probados de forma independiente.
-- La fecha de creación (2026-11-18) y la nomenclatura del modelo deben tratarse con cautela; no se dispone de verificación externa de su procedencia más allá de lo indicado en la model card.
+- Inconsistencia en el recuento de parametros: los 566.231.040 declarados en safetensors no encajan con un modelo de la familia Flash ni con el tamano del repo (1172,9 GB); conviene verificar el checkpoint real antes de dimensionar hardware.
+- Formato y runtime propietarios: los pesos .fuse solo se ejecutan con el runtime FUSE, lo que limita la portabilidad frente a GGUF o safetensors y ata el despliegue a Windows.
+- Documentacion tecnica incompleta: no se publican contexto, idiomas, arquitectura detallada, parametros activos ni datos de entrenamiento en este repositorio; hay que remitirse a la model card del modelo original de Qwen.
+- Licencia: los pesos de Flash-Next conservan la Qwen Community License 1.0, con posibles restricciones de uso comercial que deben revisarse antes de produccion; el subcatalogo 27B usa Apache 2.0.
+- Riesgo de alucinacion y sesgos: no documentados en este repositorio; se heredan del modelo base y de la cuantizacion aplicada, que en tiers de 3,49 bpw puede degradar la fidelidad.
+- Cuantizacion agresiva: las tiers small (3,49 bpw) pueden perder calidad frente a las tiers altas; no hay benchmarks publicados que cuantifiquen esa perdida.
+- Mediciones limitadas a una sola GPU: los resultados de RESULTS.md corresponden a RTX 5090 en Windows y no son extrapolables directamente a otras GPUs o sistemas operativos.
+- Repositorio con poca traccion: 107 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/2beng2/Qwen3.8-Flash-Next-FUSE
+- Repositorio en Hugging Face: https://huggingface.co/2beng2/Qwen3.8-Flash-Next-FUSE
 - Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia: `QWEN-COMMUNITY-LICENSE-1.0.txt` (incluida en el repositorio)
-- Hashes de integridad: `SHA256SUMS.txt` (incluido en el repositorio)
+- Licencia Qwen Community License 1.0 (referenciada en el repo): QWEN-COMMUNITY-LICENSE-1.0.txt
+- Mediciones del catalogo (referenciado en el repo): RESULTS.md
+- Catalogo y mediciones del subcatalogo 27B (referenciado en el repo): Qwen3.8-27B/README.md
+- Licencia del subcatalogo 27B (referenciada en el repo): Qwen3.8-27B/LICENSE

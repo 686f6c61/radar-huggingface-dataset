@@ -2,98 +2,100 @@
 
 ## Resumen
 
-indic-translate-mini es un modelo de traducción automática bidireccional entre inglés y once lenguas índicas (hindi, tamil, bengalí, telugu, malayo, guyaratí, punyabí, canarés, maratí, asamés y oriya), lo que cubre 22 direcciones de traducción con un único artefacto. Lo desarrolla sulabhkatiyar y se publica bajo licencia derivada de las fuentes de datos originales (upstream-data-licences). Su propuesta principal es el despliegue en dispositivos de borde: el paquete int8 en ONNX ocupa 60 MB y funciona con numpy, onnxruntime y sentencepiece, sin necesidad de PyTorch.
+indic-translate-mini es un modelo de traducción automática desarrollado por sulabhkatiyar que cubre las 22 direcciones de traducción entre inglés y 11 lenguas indias (hindi, bengalí, tamil, telugu, marathi, gujarati, kannada, malayu, punyabí, odia y asamés). Se distribuye como un paquete ONNX cuantizado a int8, con 48,8 millones de parámetros, y está diseñado específicamente para inferencia en CPU sin GPU, con un consumo de memoria de 160-170 MB y un tiempo de carga de 0,3-0,4 segundos.
 
-La arquitectura es un transformer encoder-decoder con d_model 512, 10 capas de encoder y 2 de decoder, feed-forward SwiGLU, posiciones rotatorias, grouped-query attention en el decoder y un vocabulario SentencePiece compartido de 16k. El modelo completo tiene 48,8M de parámetros y se entrenó durante 5,61B tokens sobre unos 213M ejemplos. La dirección de traducción se selecciona mediante una etiqueta de lengua destino y una máscara de salida por idioma, en lugar de mantener modelos separados por sentido.
+El modelo resuelve el problema de la traducción inglés-india de baja latencia en entornos sin acelerador hardware: según la model card, es entre 10 y 19 veces más rápido que IndicTrans2-distilled (200M) y entre 42 y 71 veces más rápido que IndicTrans2 (1B) en CPU x86 de un solo hilo. Un único modelo cubre las 22 direcciones mediante una etiqueta de idioma destino, frente a los dos modelos separados que requiere IndicTrans2.
 
-Es relevante para quien necesite traducción inglés-índico offline, con latencia de decenas de milisegundos en CPU y un consumo de memoria en torno a 145 MB, a costa de una calidad inferior a IndicTrans2 (1,1B parámetros): entre 2,6 y 4,1 puntos chrF++ por debajo desde inglés y entre 5 y 10 hacia inglés.
+Es relevante ahora porque permite traducción offline en dispositivos de borde, aplicaciones móviles y servidores sin GPU, con una huella de 60 MB en int8 y dependencias mínimas (numpy, onnxruntime y sentencepiece). La model card lo posiciona explícitamente para frases cortas y de uso cotidiano, no para documentos largos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder; d_model 512, 10 capas encoder, 2 capas decoder, SwiGLU FFN, posiciones rotatorias, GQA en decoder |
-| Parametros totales | 48,8M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo a nivel de frase; sin contexto documental) |
-| Tipos de cuantizacion | int8 (paquete por defecto, 60 MB) y fp32 (export ONNX, 238 MB) |
-| Idiomas soportados | en, hi, ta, bn, te, ml, gu, pa, kn, mr, as, or (22 direcciones en/desde inglés) |
-| Licencia | other (upstream-data-licences; cada fuente de datos conserva su licencia) |
-| Formato de pesos | ONNX (encoder, decoder_side0, decoder_side1, outproj) + tablas de embeddings .npy + SentencePiece |
+| Arquitectura | Transformer encoder-decoder |
+| Parámetros totales | 48,8 M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (traducción frase a frase; el input se divide en oraciones) |
+| Tipos de cuantización | int8 (por defecto) y fp32 |
+| Idiomas soportados | en, hi, ta, bn, te, ml, gu, pa, kn, mr, as, or |
+| Licencia | other (upstream-data-licences; cada fuente de datos conserva su propia licencia) |
+| Formato de pesos | ONNX (bundle int8 en raíz, fp32 en `fp32/`), tokenizer SentencePiece |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder compacto: 10 capas de encoder y solo 2 de decoder, dimensión 512, feed-forward con SwiGLU, codificación posicional rotatoria y grouped-query attention en el decoder. Comparte un vocabulario SentencePiece de 16.000 tokens y aplica una máscara de salida específica por lengua destino, lo que permite cubrir las 22 direcciones con un único conjunto de pesos. El decoder se divide en dos grafos ONNX (side0 para destino inglés, side1 para destinos índicos) y la proyección de salida va en un grafo aparte; la tabla de embeddings int8 se aplica en el host.
+El modelo es un transformer encoder-decoder con d_model de 512, 10 capas de encoder y 2 de decoder, feed-forward con SwiGLU, posiciones rotatorias (RoPE) y grouped-query attention en el decoder. Emplea un vocabulario compartido de SentencePiece de 16k tokens y una máscara de salida por idioma destino, lo que permite cubrir las 22 direcciones con un solo conjunto de pesos. Fue entrenado desde cero (no es un fine-tuning de un modelo existente).
 
-El entrenamiento usó 5,61B tokens sobre aproximadamente 213M ejemplos: unos 101M pares de frases deduplicados usados en ambas direcciones, 0,74M pares sintéticos de números, URL y marcadores de posición, y ventanas y documentos multi-frase construidos a partir de ellos. Las fuentes principales son BPCC de AI4Bharat (variantes minadas, filtradas por NLLB y Samanantar) y semillas como ILCI y MASSIVE, cada una con su propia licencia. No se documenta en la información disponible el uso de RLHF o DPO.
+El entrenamiento usó aproximadamente 101 millones de pares de frases deduplicados, explotados en ambas direcciones (unos 213 millones de ejemplos de entrenamiento, incluyendo ejemplos multi-frase y a nivel de documento). Las fuentes principales son BPCC de AI4Bharat (con subcorpus como Samanantar, NLLB-derived bitext y otros), y cada fuente conserva su licencia original. No se menciona en la información disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Traducción bidireccional inglés ↔ 11 lenguas índicas, 22 direcciones, con salida en el alfabeto nativo del idioma destino.
-- Selección de dirección mediante etiqueta de lengua destino, sin modelos separados por sentido.
-- Procesamiento a nivel de frase: normaliza la entrada, la divide en frases, traduce frase a frase y las une con un espacio, preservando las líneas.
-- Decodificación con búsqueda por haces (beam 5, penalización de longitud 1.0) o greedy con `--beam 1`.
-- Opción `--native-digits` para escribir los dígitos en el alfabeto del idioma destino en lugar de ASCII.
-- Inferencia por lotes (acepta listas de frases) y uso tanto por API Python como por CLI.
-- Ejecución sin PyTorch: solo numpy, onnxruntime y sentencepiece.
-- No soporta traducción entre lenguas índicas (solo inglés ↔ índico), tool calling, agentes, visión, audio ni modo de razonamiento.
+- Traducción automática en 22 direcciones: inglés a cada una de las 11 lenguas indias y viceversa.
+- Salida en el script nativo del idioma destino (devanagari, bengalí, tamil, telugu, gujarati, kannada, malayu, gurmukhi, odia, bengalí-asamés).
+- Procesamiento por frases: el input se divide en oraciones y se traduce una a una, preservando los saltos de línea.
+- Decodificación configurable: beam search de 5 por defecto (con penalización de longitud 1,0) o greedy (`--beam 1`).
+- Opción `--native-digits` para escribir los dígitos en el script del idioma destino.
+- Inferencia offline en CPU con numpy, onnxruntime y sentencepiece, sin PyTorch ni GPU.
+- Soporte de entrada por fichero o stdin en la CLI, y API Python con `Translator.load` y `translate` (acepta cadena o lista de cadenas).
+- No se mencionan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Traducción offline en aplicaciones móviles: el paquete int8 de 60 MB y el pico de memoria de ~145 MB permiten embeber el modelo en una app Android o iOS con onnxruntime, traduciendo frases sin conexión.
-- Atención al cliente en kioscos o terminales de bajo coste: traducción de mensajes cortos en CPU x86 sin VNNI con latencias de ~120-128 ms por frase FLORES en modo greedy, suficiente para turnos conversacionales simples.
-- Preprocesado de corpus multilingües: traducción por lotes de frases inglés-índico en pipelines de datos con `Translator.translate` aceptando listas, útil para normalizar o aumentar datasets.
-- Señalización y cartelería dinámica: traducción de avisos cortos (transporte, sanidad, administración) a la lengua del usuario con salida en alfabeto nativo y dígitos nativos opcionales.
-- Asistencia a la lectura en navegador o extensiones: traducción frase a frase de párrafos web en el propio dispositivo, sin enviar texto a servidores externos.
-- Baseline de investigación en MT de bajos recursos: modelo de 48,8M parámetros como referencia reproducible para comparar técnicas de destilación, cuantización o adaptación a nuevas lenguas índicas.
-- Traducción de consultas y formularios en entornos con conectividad intermitente: integración en CLI (`run_cli.sh`) para procesar ficheros de una frase por línea en servidores sin GPU.
+- Traducción en aplicaciones móviles offline: el bundle int8 de 60 MB y 160-170 MB de RAM pico permite integrar traducción inglés-india en apps sin conexión, con latencia de 25 ms por frase corta en Apple M1.
+- Atención al cliente multilingüe en servidores sin GPU: el modelo traduce frases de usuario entre inglés e hindi, tamil, bengalí, etc., en 120-150 ms por frase en CPU x86 de un solo hilo, adecuado para chat de soporte en tiempo real.
+- Traducción de contenidos de interfaz y microcopy: para cadenas cortas de UI (botones, mensajes de error, notificaciones) en 11 lenguas indias, donde la velocidad y el tamaño reducido priman sobre la traducción de documentos largos.
+- Procesamiento por lotes en pipelines de datos: la API Python acepta listas de frases y permite traducir corpus de frases cortas en CPU, útil para normalización o enriquecimiento de datasets.
+- Traducción en dispositivos de borde y sistemas embebidos: al no requerir PyTorch ni GPU y cargar en 0,3-0,4 s, encaja en entornos con recursos limitados donde IndicTrans2 no es viable.
+- Baseline de investigación en traducción de lenguas indias: con 48,8 M de parámetros y licencia basada en las fuentes, sirve como referencia compacta para experimentos de traducción automática de bajo coste.
+- Traducción de consultas y respuestas en asistentes de voz o chatbots locales: la baja latencia (150 ms indic-inglés en CPU) permite integración en bucles conversacionales sin acelerador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, FLORES por métrica absoluta) en la información disponible. La model card sí reporta comparaciones relativas de calidad y medidas de latencia:
+La model card no presenta una tabla de benchmarks de calidad tipo MMLU, HumanEval o GSM8K (no aplicables a un modelo de traducción). Sí incluye datos de velocidad y una afirmación cualitativa de calidad:
 
-| Metrica | Valor reportado |
-|---|---|
-| Diferencia chrF++ vs IndicTrans2 (1,1B), desde inglés | 2,6 a 4,1 puntos por debajo |
-| Diferencia chrF++ vs IndicTrans2 (1,1B), hacia inglés | 5 a 10 puntos por debajo |
-| Latencia CPU, 1 hilo, batch 1, frase corta, Apple M1 | ~25 ms greedy / ~65-75 ms beam 5 |
-| Latencia CPU, frase FLORES, servidor x86 sin VNNI | ~120-128 ms greedy |
-| Memoria pico | ~145 MB |
+| Métrica | Este modelo (int8) | IT2-distilled (200M) | IT2 (1B) |
+|---|---|---|---|
+| En → Indic (ms/frase, CPU x86, 1 hilo, greedy) | 120-125 | 2.300 | 8.200 |
+| Indic → En (ms/frase, CPU x86, 1 hilo, greedy) | 150 | 1.660 | 6.320 |
+| Parámetros | 48,8 M | 200 M (por dirección) | 1 B (por dirección) |
+| Memoria pico | 160-170 MB | no disponible | no disponible |
+
+En Apple M1: 25 ms por frase corta en greedy y 70 ms con beam 5. La model card afirma que inglés → odia supera a IndicTrans2 (1,1B) en FLORES-200, IN22-Gen e IN22-Conv, pero no se incluyen los números concretos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para el paquete int8 (ejecución en CPU); el pico de memoria reportado es de ~145 MB. Para el paquete fp32 en GPU, la estimación no está disponible en la información proporcionada.
-- GPU recomendadas: no disponible; el diseño objetivo es CPU y dispositivos de borde.
-- GPU de consumo: el modelo está pensado para ejecutarse sin GPU; cabe en cualquier CPU moderna y en teléfonos.
-- Despliegue: onnxruntime (CPU), con numpy y sentencepiece; se incluye el paquete `itm.infer` y los ejemplos `translate.py` y `run_cli.sh`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~25 ms greedy y ~65-75 ms beam 5 por frase corta en Apple M1 con 1 hilo; ~120-128 ms por frase FLORES en CPU x86 sin VNNI en modo greedy. El throughput con más hilos o batch mayor no está disponible.
+- VRAM: no requiere GPU; inferencia en CPU con 160-170 MB de RAM pico.
+- GPU recomendadas: no aplica (el modelo está pensado para CPU; no se documenta soporte GPU).
+- Cabe en cualquier CPU consumer: Apple M1 (25 ms/frase corta), servidores x86 (120-150 ms/frase en un hilo).
+- Despliegue: onnxruntime con numpy y sentencepiece; CLI (`examples/run_cli.sh`) y API Python (`itm.infer.Translator`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 120-125 ms (en→indic) y 150 ms (indic→en) por frase en CPU x86 de un solo hilo en greedy; 25 ms y 70 ms (beam 5) en Apple M1. Carga del modelo en 0,3-0,4 s.
+- Tamaño de descarga: 60 MB int8, 238 MB fp32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| indic-translate-mini | 48,8M | no disponible (nivel de frase) | en ↔ 11 índicos (22 direcciones) | other (upstream-data-licences) | ONNX int8/fp32 |
-| IndicTrans2 | 1,1B | no disponible en la información | en ↔ índicos (modelos separados por sentido) | no disponible en la información | no disponible en la información |
-| NLLB (variantes pequeñas) | no disponible en la información | no disponible | multilingüe amplio | no disponible en la información | no disponible en la información |
+| Modelo | Parámetros | Direcciones | Contexto | Velocidad (CPU x86, 1 hilo) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| indic-translate-mini | 48,8 M | 22 (1 modelo) | frase a frase | 120-150 ms/frase | other (upstream) | Hugging Face, ONNX |
+| IndicTrans2-distilled | 200 M por dirección | 2 modelos separados | no disponible | 1.660-2.300 ms/frase | no disponible en la información | Hugging Face / AI4Bharat |
+| IndicTrans2 | 1 B por dirección | 2 modelos separados | no disponible | 6.320-8.200 ms/frase | no disponible en la información | Hugging Face / AI4Bharat |
 
-Frente a IndicTrans2, indic-translate-mini ofrece un único modelo para las 22 direcciones y un tamaño 22 veces menor, con una penalización de 2,6-4,1 chrF++ desde inglés y 5-10 hacia inglés. No se dispone de datos de otras alternativas comparables en la información proporcionada.
+No se dispone de datos de calidad comparativa numérica (BLEU, chrF) en la información proporcionada, salvo la afirmación de que inglés → odia supera a IndicTrans2 en FLORES-200, IN22-Gen e IN22-Conv.
 
 ## Limitaciones y advertencias
 
-- Calidad inferior a IndicTrans2 de forma medible; no es adecuado para uso legal, médico o de alto riesgo sin revisión humana.
-- Modelo a nivel de frase: no tiene contexto documental y las traducciones pueden ser incorrectas, incompletas o infieles.
-- Entrenado con texto web minado a gran escala, por lo que puede reproducir sesgos y contenido inseguro presente en los datos.
-- Solo cubre inglés ↔ índico; no traduce entre lenguas índicas.
-- La licencia es "other" con nombre upstream-data-licences: cada fuente (BPCC, Samanantar, IITB English-Hindi CC-BY-NC-4.0, PMIndia CC-BY-4.0, WikiMatrix CC-BY-SA, NLLB ODC-BY, entre otras) conserva sus términos, y el usuario debe verificar el cumplimiento para uso comercial.
-- El paquete int8 y el fp32 produjeron salidas idénticas en los seis ejemplos de la model card, pero no se documenta una evaluación sistemática de la degradación por cuantización.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria publicada.
-- La fecha de creación indicada (2026-11-22) resulta anómala y conviene verificarla antes de citar el modelo.
+- Orientado a frases cortas y de uso cotidiano; la model card recomienda usar la colección en-indic-translate-v1 para documentos largos o texto complejo.
+- Procesa el input oración a oración, por lo que pierde coherencia discursiva en textos largos.
+- Solo cubre inglés ↔ 11 lenguas indias; no traduce entre lenguas indias sin pasar por inglés.
+- No se documentan sesgos específicos, pero al entrenarse con corpus minados (BPCC, Samanantar, NLLB) puede heredar sesgos de esas fuentes.
+- Riesgo de alucinación y de traducciones inexactas en frases ambiguas o dominio especializado; no se aportan métricas de calidad por dominio.
+- Licencia "other" basada en las licencias upstream: cada fuente de datos conserva sus términos (por ejemplo, componentes CC-BY-NC-4.0, CC-BY-4.0, CC-BY-SA, ODC-BY), lo que puede restringir el uso comercial según la fuente; es necesario revisar el fichero LICENSE y los términos de cada corpus.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
+- La fecha de creación indicada (2026-11-22) es posterior a la fecha actual de referencia; conviene verificar la vigencia del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sulabhkatiyar/indic-translate-mini
-- Dataset BPCC (AI4Bharat): https://huggingface.co/datasets/ai4bharat/BPCC
-- Dataset indic-tts-multilingual-prepared (mismo autor, contexto): https://huggingface.co/datasets/sulabhkatiyar/indic-tts-multilingual-prepared
-- Paper o blog de IndicTrans2: no disponible en la información proporcionada
-- Repositorio de código independiente: no disponible (el código de inferencia se incluye en `code/` dentro del propio repositorio)
-- Demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/sulabhkatiyar/indic-translate-mini
+- Space de demostración: https://huggingface.co/spaces/sulabhkatiyar/indic-translate-mini
+- Colección en-indic-translate-v1: https://huggingface.co/collections/sulabhkatiyar/en-indic-translate-v1
+- Repositorio IndicTrans2 (AI4Bharat): https://github.com/AI4Bharat/IndicTrans2
+- Dataset BPCC: https://huggingface.co/datasets/ai4bharat/BPCC
+- Paper de referencia citado (arXiv:2207.04672): https://arxiv.org/abs/2207.04672

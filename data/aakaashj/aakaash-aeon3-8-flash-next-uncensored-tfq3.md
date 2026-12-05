@@ -1,87 +1,107 @@
 # aakaashj/Aakaash-Aeon3.8-Flash-Next-Uncensored-TFQ3
 
 ## Resumen
-Aakaash-Aeon3.8-Flash-Next-Uncensored-TFQ3 es una cuantizacion comunitaria en formato TensorFold TFQ3 del modelo AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16, a su vez un ajuste sin censura del Qwen3.8-Flash-Next de Qwen. La publica Aakaash Jaju y esta pensada para ejecutarse con el runtime TensorFold nativo sobre Apple Silicon (Metal), no con los stacks habituales de inferencia. El checkpoint combina pesos de expertos en formato propietario `.tffpw` con el resto de pesos y tablas de embeddings en Safetensors de 8 bits.
 
-El modelo tiene 56.687.443.859 parametros totales (unos 56,7 mil millones) y un tamano de repositorio de 84,8 GB, coherente con su naturaleza mixta de precision y con la inclusion de las cabezas MTP (multi-token prediction). La configuracion probada por el autor es de 65.536 tokens de contexto sobre un Apple M5 Max con 128 GiB de memoria unificada. La relevancia actual es limitada pero especifica: ofrece una via para ejecutar un modelo de gran tamano y sin restricciones de alineacion en hardware Apple de gama alta, un nicho donde las alternativas cuantizadas en GGUF o MLX no siempre cubren los mismos pesos.
+Aakaash-Aeon3.8-Flash-Next-Uncensored-TFQ3 es una cuantizacion en formato TFQ3 (TensorFold) del modelo AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16, que a su vez deriva del Qwen3.8-Flash-Next de Alibaba. Lo publica el usuario aakaashj y su proposito es permitir la ejecucion de un modelo de gran tamano (56.687 millones de parametros) en hardware Apple Silicon mediante el runtime nativo TensorFold y su backend Metal, reduciendo el peso de los pesos a unos 84,8 GB.
 
-Se trata de un lanzamiento muy reciente (26 de noviembre de 2026), con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados y con la evaluacion declarada como pendiente. La licencia heredada es Qwen Community License 1.0, con las condiciones que esta impone a los derivados.
+El modelo pertenece a la familia Qwen3.8-Flash-Next y conserva la arquitectura de mezcla de expertos (MoE) con un modulo MTP (multi-token prediction) incluido en el checkpoint. La variante "Uncensored" implica que se ha eliminado o reducido el alineamiento de seguridad del modelo original, lo que lo hace adecuado para investigacion sobre comportamiento de modelos sin restricciones, pero arriesgado para despliegues en produccion orientados al publico.
+
+La relevancia actual radica en que demuestra la viabilidad de ejecutar modelos MoE de casi 57.000 millones de parametros en un unico equipo con memoria unificada de 128 GiB (Apple M5 Max), usando cuantizacion mixta de 3 bits para los expertos y 8 bits para el resto de pesos. Es, por tanto, una ficha de interes para quienes investigan inferencia local de gran escala en hardware de consumo profesional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), derivada de Qwen3.8-Flash-Next; incluye cabezas MTP |
-| Parametros totales | 56.687.443.859 (56,7 mil millones) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con modulo MTP (multi-token prediction) |
+| Parametros totales | 56.687.443.859 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens en la configuracion probada por el autor; maximo nativo no disponible |
-| Tipos de cuantizacion | TFQ3 (TensorFold, precision mixta); pesos no-expertos y embeddings en 8 bits (Safetensors) |
+| Longitud de contexto | 65.536 tokens (configuracion probada); maxima no disponible |
+| Tipos de cuantizacion | TFQ3 mixta: expertos en 3 bits (archivos .tffpw), resto de pesos en 8 bits (nonmoe_q8_*.safetensors), tablas de embeddings en ple_b3_*.safetensors |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (etiquetada como `other` / `qwen-community-1.0`) |
-| Formato de pesos | TensorFold TFQ3: `layer_*.tffpw`, `mtp_00.tffpw`, `nonmoe_q8_*.safetensors`, `ple_b3_*.safetensors`, `pw_v3_tables.bin` |
+| Licencia | Qwen Community License 1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | TensorFold TFQ3 nativo (.tffpw) + safetensors (8 bits) + pw_v3_tables.bin |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es la de Qwen3.8-Flash-Next, un transformer con mezcla de expertos (MoE) segun la nomenclatura del checkpoint (ficheros `layer_*.tffpw` como pesos de expertos y `nonmoe_q8_*.safetensors` para el resto). El checkpoint incorpora cabezas MTP (multi-token prediction), incluidas en el fichero `mtp_00.tffpw`, lo que sugiere decodificacion especulativa o prediccion multi-token como parte del diseno. No se dispone de detalles sobre el numero de expertos, la relacion de activacion ni la composicion del dataset de entrenamiento original.
 
-El proceso de este lanzamiento concreto es una cuantizacion post-entrenamiento en formato TFQ3 de TensorFold, con tablas de busqueda (`pw_v3_tables.bin`) y pesos de expertos en formato nativo `.tffpw`. No hay informacion sobre las tecnicas de alineacion aplicadas por AEON-7 en el modelo base (RLHF, DPO u otras) ni sobre el volumen de tokens de entrenamiento. El autor declara que los resultados de evaluacion estan pendientes y que las puntuaciones de AEON y TensorFold corresponden a sus respectivos lanzamientos, no a este checkpoint.
+El modelo es una cuantizacion del checkpoint BF16 de AEON-7, que a su vez parte de Qwen3.8-Flash-Next. La arquitectura es de tipo transformer con mezcla de expertos (MoE), e incluye un modulo MTP (multi-token prediction) que se conserva en el checkpoint cuantizado mediante el archivo mtp_00.tffpw. La cuantizacion TFQ3 aplica precision mixta: los pesos de los expertos se comprimen a 3 bits con tablas de busqueda (pw_v3_tables.bin), mientras que las capas no-MoE y las tablas de embeddings se mantienen en 8 bits para preservar calidad.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. La model card unicamente documenta el proceso de cuantizacion y validacion, no el entrenamiento. La innovacion tecnica destacable es el formato TensorFold TFQ3 con kernels nativos para Metal, que permite leer pesos de 3 bits de forma eficiente en Apple Silicon, junto con la preservacion del modulo MTP para decodificacion especulativa.
 
 ## Capacidades
-- Generacion de texto conversacional y continuacion de texto, segun el pipeline declarado (`text-generation`).
-- Modelo sin censura (uncensored): el ajuste de AEON-7 elimina o relaja los filtros de alineacion del modelo base, lo que amplia el rango de respuestas pero incrementa el riesgo de contenido problematico.
-- Razonamiento y codigo: no confirmado de forma explicita en la informacion disponible; al derivar de Qwen3.8-Flash-Next, es esperable que conserve parte de estas capacidades, pero no hay validacion publicada para este checkpoint.
-- Prediccion multi-token (MTP) integrada en el checkpoint, orientada a acelerar la decodificacion.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+
+- Generacion de texto conversacional multi-turno con contexto de hasta 65.536 tokens en la configuracion probada.
+- Razonamiento matematico: 97,80% en GSM8K (4-shot) y 97,80% en MATH-500 (0-shot).
+- Generacion de codigo: 88,41% Pass@1 en HumanEval+ y 82,80% Pass@1 en MBPP+.
+- Seguimiento de instrucciones: 89,28% en IFEval (prompt-level strict, 0-shot).
+- Modo "thinking" habilitado durante la evaluacion, con etiquetas think en la generacion.
+- Comportamiento "uncensored": sin el alineamiento de seguridad del modelo original, lo que permite respuestas sin rechazo en temas sensibles.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente.
+- Capacidades multilingues: no disponibles.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
-- Experimentacion local en Apple Silicon: el modelo esta disenado y probado para TensorFold nativo sobre Metal, con una configuracion validada de 65.536 tokens en un M5 Max de 128 GiB. Es adecuado para desarrolladores que quieran probar un modelo de 56,7 mil millones de parametros en un equipo de sobremesa Apple sin depender de GPUs dedicadas.
-- Investigacion sobre alineacion y censura: al ser un ajuste sin censura, sirve para estudiar como se comporta un modelo de esta escala cuando se eliminan los filtros, comparando respuestas con el Qwen3.8-Flash-Next original en tareas sensibles controladas.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que requiera tematicas adultas o controvertidas, donde los modelos alineados suelen rechazar peticiones. La ventana de 65.536 tokens permite mantener coherencia en textos largos.
-- Procesamiento de documentos extensos: con 65.536 tokens de contexto se pueden resumir o analizar informes, contratos o transcripciones de decenas de miles de palabras en una sola pasada, siempre que el hardware lo soporte.
-- Evaluacion de formatos de cuantizacion: el checkpoint es un caso de estudio para medir la perdida de calidad de TFQ3 frente al BF16 de origen (AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16), util para quienes investigan tecnicas de compresion.
-- Desarrollo de pipelines de inferencia en Metal: sirve como banco de pruebas para integrar TensorFold en aplicaciones macOS nativas, dado que el autor documenta los ficheros requeridos y el layout del checkpoint.
-- Prototipado de asistentes conversacionales de nicho: en entornos donde no se requiera moderacion automatica, el modelo puede gestionar dialogos multi-turno con contexto largo, aunque sin garantias de calidad medidas.
+
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar el comportamiento de un LLM sin restricciones de seguridad, comparando respuestas con la version alineada de Qwen3.8-Flash-Next para analizar sesgos y riesgos.
+- Evaluacion de tecnicas de cuantizacion: sirve como banco de pruebas para medir la perdida de calidad de TFQ3 frente a BF16/FP8 en tareas de matematicas, codigo e instrucciones, aunque la model card indica que esas comparaciones estan pendientes.
+- Inferencia local en Apple Silicon: desarrolladores con Mac Studio o MacBook Pro de gama alta (M5 Max, 128 GiB) pueden ejecutar un MoE de 57.000 millones de parametros en local sin GPU dedicada, usando TensorFold 1.3.5.
+- Generacion de codigo asistida en entornos controlados: con 88,41% en HumanEval+ y 82,80% en MBPP+, es adecuado para prototipado de codigo en pipelines internos donde no se requiera alineamiento estricto.
+- Razonamiento matematico y resolucion de problemas: los resultados en GSM8K y MATH-500 (ambos 97,80%) lo hacen util para tutoria automatizada o generacion de problemas, siempre con revision humana.
+- Experimentacion con decodificacion especulativa: la inclusion del modulo MTP permite investigar tecnicas de aceleracion de inferencia mediante multi-token prediction en hardware Metal.
+- Fine-tuning o destilacion sobre dominio: al ser un modelo "uncensored", puede servir como base para adaptaciones de dominio donde los filtros de seguridad del modelo original interfieran con el corpus (por ejemplo, literatura, derecho o analisis de contenido sensible).
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la evaluacion esta pendiente y que las puntuaciones de AEON y TensorFold no son aplicables a este checkpoint.
+
+Evaluados localmente en Apple M5 Max con 128 GiB de memoria unificada, TensorFold y EvalScope 1.15.0, con contexto de 65.536 tokens, temperatura 0, semilla 42 y thinking habilitado. Total: 2.902 preguntas.
+
+| Benchmark | Metrica | Preguntas | Prompting | Puntuacion |
+|---|---|---:|---|---:|
+| IFEval | Prompt-level strict | 541 | 0-shot | 89,28% |
+| GSM8K | Accuracy | 1.319 | 4-shot | 97,80% |
+| MATH-500 | Accuracy | 500 | 0-shot | 97,80% |
+| HumanEval+ | Pass@1 | 164 | 0-shot | 88,41% |
+| MBPP+ | Pass@1 | 378 | 0-shot | 82,80% |
+
+Nota: 62 generaciones alcanzaron el limite de tokens de salida (16.384) y se contabilizaron como fallos. Las comparaciones con BF16/FP8, BBH y MMLU-Pro estan pendientes segun la model card.
 
 ## Requisitos de hardware
-- VRAM/memoria: el checkpoint ocupa aproximadamente 84,82 GB (78,99 GiB) incluyendo MTP. En Apple Silicon se necesita memoria unificada suficiente para los pesos mas el contexto; la configuracion probada usa 128 GiB en un M5 Max.
-- GPU recomendadas: el autor solo valida Apple Silicon con Metal (M5 Max de 128 GiB). No hay datos de funcionamiento en A100, H100 ni RTX 4090, y el formato TFQ3 no es compatible con los stacks CUDA habituales.
-- GPU de consumo: no cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB) por el tamano del checkpoint y la falta de soporte del formato en CUDA. En Apple Silicon, requiere equipos con memoria unificada de gama alta (128 GiB probados).
-- Despliegue: exclusivamente con TensorFold nativo 1.3.5 o superior que soporte TFQ3 para Qwen3.8 Flash Next. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+
+- VRAM/memoria estimada: aproximadamente 84,82 GB (78,99 GiB) de pesos, mas overhead de contexto y KV cache. Con 65.536 tokens de contexto se recomienda al menos 128 GiB de memoria unificada.
+- Hardware probado: Apple M5 Max con 128 GiB de memoria unificada.
+- GPU dedicadas: no se documenta soporte para CUDA; el runtime TensorFold probado es nativo para Apple Silicon/Metal. El uso en A100, H100 o RTX 4090 no esta confirmado en la informacion disponible.
+- Cabe en GPU de consumo: no confirmado; el tamano de pesos (84,8 GB) excede la VRAM de cualquier GPU de consumo actual (maximo 24 GB en RTX 4090), por lo que requiere memoria unificada o multi-GPU.
+- Opciones de despliegue: TensorFold 1.3.5 nativo (Apple Silicon/Metal) con API compatible con OpenAI. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Aakaash-Aeon3.8-Flash-Next-Uncensored-TFQ3 | 56,7 mil millones | 65.536 probados | TFQ3 (TensorFold) | Qwen Community 1.0 | Hugging Face, 0 descargas |
-| AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 | no disponible | no disponible | BF16 (Safetensors) | no disponible | Hugging Face (modelo base) |
-| TensorFold/Qwen3.8-Flash-Next-TFQ3 | no disponible | no disponible | TFQ3 (TensorFold) | no disponible | Hugging Face (referencia TFQ3) |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Qwen Community 1.0 | Hugging Face (modelo original) |
+| Aakaash-Aeon3.8-Flash-Next-Uncensored-TFQ3 | 56.687 M | 65.536 (probado) | Qwen Community 1.0 | TFQ3 + safetensors | Hugging Face (113 descargas) |
+| AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 | no disponible | no disponible | no disponible | BF16 | Hugging Face (modelo base) |
+| TensorFold/Qwen3.8-Flash-Next-TFQ3 | no disponible | no disponible | Qwen Community 1.0 | TFQ3 | Hugging Face (referencia) |
+| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | Qwen Community 1.0 | safetensors | Hugging Face (modelo original) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes; la comparativa se limita a formato, licencia y procedencia.
+No se dispone de datos de rendimiento comparativos entre estas variantes; la model card indica que las comparaciones BF16/FP8 estan pendientes.
 
 ## Limitaciones y advertencias
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad, por lo que no se puede recomendar para produccion sin evaluacion propia.
-- Modelo sin censura: el ajuste de AEON-7 elimina los filtros de alineacion, lo que implica riesgo elevado de generar contenido ofensivo, ilegal o danino. No es adecuado para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo de alucinacion: no cuantificado; al no haber evaluacion, se desconoce su fiabilidad factual.
-- Idiomas no declarados: no hay informacion sobre cobertura multilingue ni calidad por idioma.
-- Licencia restrictiva: la Qwen Community License 1.0 impone condiciones al uso comercial y a la redistribucion de derivados; debe revisarse el fichero LICENSE antes de cualquier despliegue productivo.
-- Dependencia de un runtime especifico: requiere TensorFold nativo con soporte TFQ3; no funciona con vLLM, llama.cpp, Ollama ni TGI, lo que limita su portabilidad y su integracion en infraestructuras existentes.
-- Hardware muy concreto: solo hay validacion en Apple M5 Max con 128 GiB; el rendimiento en otros equipos Apple es desconocido.
-- Cero traccion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin issues ni validacion independiente.
-- Integridad del checkpoint: el autor insiste en mantener los nombres y el layout originales de los ficheros; cualquier renombrado o reorganizacion puede romper la carga.
-- Fecha de creacion futura respecto a los datos habituales de referencia; conviene verificar la vigencia del lanzamiento.
+
+- Modelo "uncensored": se ha reducido o eliminado el alineamiento de seguridad, por lo que puede generar contenido inapropiado, ofensivo o peligroso sin rechazo. No apto para despliegues publicos sin filtros adicionales.
+- Riesgo de alucinacion: como todo LLM, puede inventar datos; los benchmarks no miden factualidad.
+- Perdida de calidad por cuantizacion: la cuantizacion TFQ3 a 3 bits en expertos puede degradar el rendimiento respecto a BF16; las comparaciones formales no se han publicado.
+- 62 generaciones truncadas por limite de tokens contabilizadas como fallos, lo que puede infravalorar ligeramente las puntuaciones reales.
+- Contexto maximo no documentado: solo se confirma el funcionamiento a 65.536 tokens; no se especifica si soporta ventanas mayores.
+- Idiomas soportados no disponibles: se desconoce el soporte multilingue real.
+- Restricciones de licencia: Qwen Community License 1.0 impone condiciones de uso comercial que deben revisarse antes de un despliegue en produccion; el termino "other" en Hugging Face requiere consultar el archivo LICENSE.
+- Dependencia de TensorFold: el checkpoint solo es utilizable con el runtime TensorFold nativo; no hay soporte documentado para ecosistemas estandar como vLLM, llama.cpp u Ollama.
+- Hardware limitado: probado unicamente en Apple M5 Max con 128 GiB; el comportamiento en otras plataformas no esta verificado.
+- Modelo con pocas descargas (113) y sin likes: ecosistema de validacion muy reducido, lo que aumenta el riesgo de problemas no documentados.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/aakaashj/Aakaash-Aeon3.8-Flash-Next-Uncensored-TFQ3
-- Modelo base sin censura (AEON-7): https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16
-- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Checkpoint TFQ3 de referencia (TensorFold): https://huggingface.co/TensorFold/Qwen3.8-Flash-Next-TFQ3
-- Implementacion y formato TFQ (ashhart): https://github.com/ashhart/TFQ
+- Modelo base (AEON-7): https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16
+- Checkpoint de referencia TFQ3: https://huggingface.co/TensorFold/Qwen3.8-Flash-Next-TFQ3
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Repositorio TensorFold/TFQ: https://github.com/ashhart/TFQ
 - Perfil de TensorFold en Hugging Face: https://huggingface.co/TensorFold
-- Perfil de ashhart en GitHub: https://github.com/ashhart

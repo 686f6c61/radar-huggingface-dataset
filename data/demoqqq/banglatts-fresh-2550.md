@@ -2,90 +2,93 @@
 
 ## Resumen
 
-`demoqqq/banglatts-fresh-2550` es un checkpoint intermedio de entrenamiento (epoch 18 de 100) de un modelo de síntesis de voz (TTS) en bengalí, desarrollado por el usuario `demoqqq` sobre la base EMTIAZZ de VITS para bangla. No se trata de un modelo listo para producción, sino de una copia durable de un estado de entrenamiento publicado explícitamente para poder reanudar un *run* que murió en Kaggle. El repositorio contiene los pesos completos de Coqui (incluido el estado del optimizador y del scheduler) más el `config.json` del entrenamiento.
+BanglaTTS fresh-2550 es un checkpoint intermedio de entrenamiento (epoca 18 de 100) de un sistema de sintesis de voz en bengali, construido sobre la base EMTIAZZ y entrenado con 2.550 clips de audio. El repositorio lo publica el usuario demoqqq y su funcion declarada no es la de un modelo listo para produccion, sino la de servir como copia durable para reanudar un entrenamiento que se interrumpio dos veces en una sesion de Kaggle. El artefacto principal es `best_model_5454.pth`, un checkpoint completo de Coqui (pesos, estado del optimizador, scheduler y configuracion) de 952 MiB.
 
-El modelo se enmarca en la familia de fine-tunes de voz masculina única en estilo noticias que el autor viene publicando (`banglatts-kiki-retrain-2550`, `banglatts-merged-news`, `banglatts-kiki-hasan-big`). El *run* fresh-2550 parte de la base EMTIAZZ y se entrena sobre 2.550 clips, con un vocabulario de 92 tokens (caracteres extendidos con dígitos y símbolos), batch 8 y learning rate 1e-4.
+El modelo se enmarca en la familia de TTS de Coqui (arquitectura tipo Tacotron/VITS segun la base EMTIAZZ), con un vocabulario de 92 tokens a nivel de caracter y un entrenamiento configurado con batch 8 y learning rate 1e-4. Al tratarse de un checkpoint de reanudacion, no hay model card con resultados, benchmarks ni guia de inferencia; la informacion disponible es exclusivamente de caracter operativo.
 
-Su relevancia es limitada y muy específica: sirve como material de referencia para quien quiera reproducir o continuar el entrenamiento, no como un modelo desplegable. La model card no documenta evaluación, licencia, idiomas ni pipeline, y el repositorio no tiene descargas ni *likes* en el momento de la consulta.
+Su relevancia ahora es limitada y muy especifica: interesa a quien quiera continuar el entrenamiento desde la epoca 18 (quedan 82 epocas para completar las 100) o inspeccionar el estado del run. No es un modelo para desplegar en produccion ni para evaluar calidad de sintesis sin un proceso previo de exportacion e inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Coqui TTS), extremo a extremo texto-a-forma de onda con decoder generativo |
-| Parametros totales | no disponible (checkpoint de 952 MiB con pesos + estado de optimizador) |
+| Arquitectura | TTS de Coqui (base EMTIAZZ); familia exacta no disponible |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (TTS; entrada de texto, no ventana de contexto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bengalí (bangla), según la familia de modelos del autor; no confirmado en la model card de este repo |
+| Longitud de contexto | no disponible (modelo de sintesis, no de lenguaje) |
+| Tipos de cuantizacion | no disponible; el checkpoint se distribuye en punto flotante (.pth) |
+| Idiomas soportados | bengali (inferido del nombre y del dataset de 2.550 clips) |
 | Licencia | no disponible |
-| Formato de pesos | `.pth` (checkpoint Coqui completo: pesos + optimizador + scheduler + config) |
-| Vocabulario | 92 tokens (caracteres, dígitos y símbolos) |
-| Configuracion de entrenamiento | batch 8, LR 1e-4, 100 épocas previstas (18 completadas) |
-| Dataset | 2.550 clips (fresh-2550) |
-| Paso global del checkpoint | 5.454 (fin de época 17 / 18 épocas completadas) |
+| Formato de pesos | `.pth` (checkpoint completo de Coqui: pesos + optimizador + scheduler + config) y `config.json` |
+| Vocabulario | 92 tokens a nivel de caracter |
+| Tamano del repo | 4,1 GB |
+| Checkpoint principal | `best_model_5454.pth`, 952 MiB, MD5 `72ccd1ead418683e20125a987af9bdf0` |
+| Paso global | 5.454 (final de la epoca 17, 18 epocas completadas) |
+| Hiperparametros | batch 8, LR 1e-4, 100 epocas planificadas |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de TTS condicional variacional de extremo a extremo que combina un encoder de texto, un prior normalizante con alineamiento monotónico y un decoder generativo (HiFi-GAN) que produce la forma de onda directamente, sin vocoder externo. El checkpoint sigue el formato de Coqui TTS, por lo que incluye no solo los pesos del modelo sino también el estado del optimizador y del scheduler, lo que permite reanudar el entrenamiento exactamente donde se dejó.
+El checkpoint pertenece a un pipeline de sintesis de voz de Coqui, segun se deduce del propio contenido del repositorio (checkpoint completo con estado de optimizador y scheduler, y un `config.json` con `num_chars` 92). La model card no detalla la variante concreta dentro de Coqui ni la arquitectura del modelo acustico o del vocoder; esa informacion no esta disponible. El modelo parte de la base EMTIAZZ y se entrena sobre un conjunto de 2.550 clips "fresh", es decir, un dataset propio distinto del usado en la base.
 
-El *run* fresh-2550 parte de la base EMTIAZZ de bangla y se entrena sobre 2.550 clips durante 100 épocas previstas; este repositorio captura el estado al final de la época 17 (paso global 5.454), con 82 épocas pendientes. La configuración registrada es `num_chars` 92, batch 8 y LR 1e-4. No se documentan en la información disponible detalles sobre composición del dataset, duración total en minutos, ni si hubo aumentación de datos o ajuste fino adicional. El autor indica que la sesión de Kaggle murió dos veces sin error y no persiste ficheros, por lo que este repositorio actúa como copia durable.
+El entrenamiento se configura con batch 8, learning rate 1e-4 y un plan de 100 epocas. El checkpoint publicado corresponde al paso global 5.454, que marca el final de la epoca 17 (18 epocas completadas) y esta etiquetado como el mejor modelo hasta ese punto. No se documenta composicion del dataset, numero de tokens o muestras de audio procesadas, ni si hubo etapas de RLHF, DPO o ajuste fino adicional; todo ello no esta disponible. La innovacion tecnica del repositorio es de caracter operativo: persistir el estado completo (pesos, optimizador y scheduler) para permitir un warm-resume exacto tras la caida de la sesion de Kaggle.
 
 ## Capacidades
 
-- Síntesis de voz (TTS) en bengalí a partir de texto, con salida de forma de onda directa.
-- Voz masculina única en estilo noticias, según la línea de modelos del mismo autor.
-- Vocabulario extendido de 92 tokens que incluye dígitos y símbolos, lo que permite leer cifras y puntuación en el texto de entrada.
-- Reanudación de entrenamiento (*warm resume*): el checkpoint incluye estado de optimizador y scheduler para continuar el *run*.
-- No se documentan capacidades de clonación de voz zero-shot, multilingüismo, control de prosodia ni *streaming*.
-- No se documentan tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Sintesis de voz en bengali a partir de texto, condicionada al estado de entrenamiento alcanzado en la epoca 18 (calidad no verificada).
+- Reanudacion de entrenamiento (warm-resume) desde el paso global 5.454, con optimizador y scheduler restaurables.
+- Inspeccion y continuacion del run: el `config.json` permite reproducir los hiperparametros originales.
+- No hay evidencia de soporte de tool calling, function calling ni comportamiento agentico; no aplica a un modelo TTS.
+- No hay evidencia de capacidades multilingues mas alla del bengali; no disponible.
+- No se documentan modos especiales (thinking, vision, audio de entrada); no disponible.
 
 ## Casos de uso
 
-- Reanudación de entrenamiento: cargar `best_model_5454.pth` en Coqui TTS y continuar las 82 épocas restantes hasta completar las 100 previstas; es el propósito declarado del repositorio.
-- Reproducibilidad de experimentos: el `config.json` y el estado del optimizador permiten replicar exactamente la curva de entrenamiento del *run* fresh-2550 en otra máquina o sesión de Kaggle.
-- Auditoría de checkpoints intermedios: comparar el estado en la época 18 con los checkpoints finales de la familia (`banglatts-kiki-retrain-2550`, `banglatts-merged-news`) para estudiar la evolución del modelo durante el ajuste fino.
-- Base para *fine-tuning* posterior: partir de este checkpoint en lugar de la base EMTIAZZ original si se quiere aprovechar el vocabulario extendido de 92 tokens ya adaptado.
-- Investigación sobre TTS de bajos recursos: el modelo sirve como ejemplo de *pipeline* de entrenamiento VITS para bengalí con datasets pequeños (2.550 clips) y sesiones de cómputo gratuitas.
-- No es adecuado para inferencia en producción tal como está: es un checkpoint intermedio sin evaluación publicada ni licencia declarada.
+- Reanudacion de entrenamiento: cargar `best_model_5454.pth` en un entorno Coqui y continuar las 82 epocas restantes hasta completar las 100, restaurando optimizador y scheduler para mantener la dinamica de aprendizaje.
+- Reproducibilidad de experimentos: usar el `config.json` y el MD5 del checkpoint para verificar que el estado recuperado coincide con el original antes de lanzar nuevas epocas.
+- Investigacion en TTS de bajo recurso: el run con 2.550 clips permite estudiar el comportamiento de un modelo Coqui en un idioma con pocos datos y analizar la curva de aprendizaje por epoca.
+- Generacion de muestras intermedias de bengali: exportar el checkpoint a un formato de inferencia y sintetizar audio para evaluar subjetivamente la calidad en la epoca 18 frente a la base EMTIAZZ.
+- Archivado de estados de entrenamiento: el repositorio actua como copia durable frente a la perdida de ficheros en sesiones efimeras de Kaggle, un patron reutilizable en otros proyectos.
+- Base para ajuste fino posterior: partir de este checkpoint en lugar de la base EMTIAZZ para experimentos con datasets adicionales de bengali, aprovechando las 18 epocas ya entrenadas.
+- Auditoria de artefactos: verificar integridad (MD5, tamano) y trazabilidad de un checkpoint de 952 MiB antes de integrarlo en un pipeline interno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de calidad (MOS, WER, MCD), comparaciones con otros modelos ni evaluaciones subjetivas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el checkpoint pesa 952 MiB e incluye estado de optimizador, por lo que los pesos del modelo son una fracción de ese tamaño. Un modelo VITS de este tipo suele caber en GPUs consumer de 4-8 GB, pero no hay dato confirmado para este checkpoint concreto.
-- GPU recomendadas: no disponible. Para el entrenamiento, el autor usó sesiones de Kaggle (GPU T4 o P100 según disponibilidad de la plataforma).
-- Cabe en GPU consumer: probablemente sí (gama RTX 3060/4060 en adelante), aunque no confirmado.
-- Opciones de despliegue: Coqui TTS (carga nativa de checkpoints `.pth`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- VRAM estimada para inferencia: no disponible; el checkpoint pesa 952 MiB en punto flotante, por lo que la inferencia en FP32 requeriria al menos ese orden de magnitud mas el overhead del runtime de Coqui.
+- VRAM estimada para reanudar entrenamiento: superior a la de inferencia al incluir estados de optimizador y scheduler; el run original se ejecuto en una sesion de Kaggle (GPU no especificada).
+- GPU recomendadas: no disponibles; cualquier GPU con memoria suficiente para Coqui deberia poder cargar el checkpoint, pero no se documenta ninguna.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del checkpoint, aunque no esta confirmado por el autor.
+- Opciones de despliegue: Coqui TTS para carga del `.pth`; el repositorio incluye un artefacto ONNX segun los tags, pero no se detalla su contenido ni su correspondencia con el checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dataset | Épocas | Estado | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `demoqqq/banglatts-fresh-2550` | VITS bangla, voz masculina noticias | 2.550 clips | 18/100 (checkpoint intermedio) | Reanudable | no disponible |
-| `demoqqq/banglatts-kiki-retrain-2550` | VITS bangla, voz masculina noticias | 2.550 clips (1.863 + 687 nuevas, 327 min) | 12 épocas sobre base de 97 épocas | Fine-tune continuado | no disponible |
-| `demoqqq/banglatts-merged-news` | VITS bangla, voz masculina noticias | 1.863 clips (news-v2) + clips Kiki | 97/100 épocas, mezcla 50% | Modelo fusionado | no disponible |
+| BanglaTTS fresh-2550 | no disponible | no aplica | sin benchmarks | no disponible | Hugging Face (repo publico) |
+| Base EMTIAZZ | no disponible | no aplica | no disponible | no disponible | referenciada como base, sin enlace |
+| Coqui TTS generico | variable | no aplica | benchmarks publicos del proyecto Coqui | MPL 2.0 (proyecto Coqui) | ampliamente disponible |
 
-Los tres modelos comparten la base EMTIAZZ y el vocabulario extendido de 92 tokens; la diferencia principal es el estado de entrenamiento y la composición del dataset. No hay datos de benchmarks que permitan comparar calidad entre ellos.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de TTS en bengali; la informacion proporcionada no incluye resultados ni especificaciones de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: solo 18 de 100 épocas completadas; la calidad de síntesis esperada es inferior a la de un modelo terminado.
-- Sin licencia declarada: no se puede asumir uso comercial; la licencia de la base EMTIAZZ tampoco se detalla en la información disponible.
-- Sin evaluación publicada: no hay métricas objetivas ni subjetivas de calidad de voz.
-- Sesgos desconocidos: al ser una voz única masculina en estilo noticias, no cubre otras voces, géneros ni estilos; el dataset de 2.550 clips puede introducir sesgos de dominio (texto periodístico).
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí puede producir pronunciaciones incorrectas en palabras fuera del vocabulario o en números y símbolos poco representados.
-- El autor advierte explícitamente de no sobrescribir `demoqqq/banglatts-kiki-hasan-big`; hay que respetar esa indicación al manipular los repositorios de la familia.
-- Repositorio sin descargas ni *likes*: no hay evidencia de uso o validación por parte de la comunidad.
-- El pipeline de Hugging Face no está definido, por lo que la carga automática desde la librería `transformers` no está soportada; hay que usar Coqui TTS.
+- Es un checkpoint intermedio (epoca 18 de 100), no un modelo final; la calidad de sintesis no esta validada ni documentada.
+- La model card no incluye instrucciones de inferencia, dependencias ni version de Coqui compatible; cargarlo puede requerir ajustes manuales.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
+- Idiomas soportados no declarados formalmente; el bengali es una inferencia a partir del nombre y del dataset, no una especificacion.
+- Riesgo de sobreajuste al dataset de 2.550 clips, dado el tamano reducido y el numero de epocas planificado.
+- Sesgos: no documentados; un dataset pequeno de bengali puede reflejar sesgos de hablante, dialecto y grabacion.
+- El repositorio incluye un artefacto ONNX segun los tags, pero no se especifica su procedencia ni si corresponde al checkpoint de la epoca 18.
+- Advertencia explicita del autor: no sobrescribir `demoqqq/banglatts-kiki-hasan-big`.
+- El checkpoint contiene estado de optimizador y scheduler, por lo que no es directamente un modelo de inferencia ligero.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/demoqqq/banglatts-fresh-2550
-- Modelo relacionado (retrain): https://huggingface.co/demoqqq/banglatts-kiki-retrain-2550
-- Modelo relacionado (merged): https://huggingface.co/demoqqq/banglatts-merged-news
-- Modelo base referenciado por el autor: `demoqqq/banglatts-kiki-hasan-big` (URL no confirmada en la información disponible)
-- Coqui TTS (framework de carga): https://github.com/coqui-ai/TTS
+- Repositorio en Hugging Face: https://huggingface.co/demoqqq/banglatts-fresh-2550
+- Proyecto Coqui TTS (runtime necesario para cargar el `.pth`): https://github.com/coqui-ai/TTS
+- Base EMTIAZZ: no disponible (referenciada en la model card sin enlace)
+- Repositorio que no debe sobrescribirse: https://huggingface.co/demoqqq/banglatts-kiki-hasan-big

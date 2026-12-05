@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "kjarni-ai/gpt2",
+  "slug": "kjarni-ai-gpt2",
+  "author": "kjarni-ai",
+  "url": "https://huggingface.co/kjarni-ai/gpt2",
+  "created_at": "2026-12-04T16:29:57.000Z",
+  "updated_at": "2026-12-04T16:30:14.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "kjarni",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "kjarni",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "offline",
+    "en",
+    "base_model:openai-community/gpt2",
+    "base_model:finetune:openai-community/gpt2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 126,
+  "trending_score": 0,
+  "parameters": 137022720,
+  "parameters_human": "137.0M",
+  "storage_bytes": 548105171,
+  "storage_human": "548 MB",
+  "context_length": null,
+  "base_model": "openai-community/gpt2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

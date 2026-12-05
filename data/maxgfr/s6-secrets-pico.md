@@ -2,99 +2,104 @@
 
 ## Resumen
 
-s6-secrets-pico es un modelo de clasificación de texto de dominio muy específico desarrollado por maxgfr dentro del proyecto skycmd. Su tarea es leer un fragmento corto de texto (un fichero de configuración, un `.env` o unas pocas líneas de código) y determinar si expone un secreto utilizable, qué servicio lo emitió, de qué tipo de valor se trata y en qué línea aparece. Es, por tanto, un modelo de decisión orientado a la detección de credenciales, no un modelo generativo de propósito general.
+s6-secrets-pico es un modelo de clasificación de texto de tipo "system one" desarrollado por maxgfr, pensado para responder en un único pase forward a cuatro preguntas tipadas sobre un texto corto generado: si expone un secreto utilizable, qué servicio lo emitió, de qué tipo es el valor y en qué línea aparece. Se distribuye como GGUF ternario de unos 250 KB y 445.345 parámetros, lo que lo sitúa en la categoría de modelos minúsculos orientados a decisión embebida, no a generación de lenguaje.
 
-La arquitectura es un transformer tipo "system-one" con pesos ternarios y salidas tempranas en cascada (cuatro pasadas de bloque con un punto de salida tras cada una). El autor declara 445.345 parámetros en la model card, aunque el dato real de safetensors registrado en Hugging Face es de 193.793 parámetros. El modelo se distribuye en formato GGUF y está diseñado para ejecutarse exclusivamente en el motor skycmd (Rust, con soporte nativo, WASM, Node, Python, CLI y servidor).
+El modelo se publica como resultado de un pre-registro científico más que como herramienta operativa: superó la puerta fijada antes del entrenamiento sobre un banco sintético propio (secret_bench, 1.996 textos en cuatro tipos de fichero no vistos en entrenamiento), pero el propio autor advierte que, medido después de la publicación sobre 719 ficheros reales sin secretos, marca como positivos el 59,8% de los ficheros con umbral p ≥ 0,9. Es relevante ahora por su enfoque metodológico (pre-registro, calibración reportada, despliegue en Rust y WASM) y como caso de estudio sobre la brecha entre bancos sintéticos y texto real.
 
-Su relevancia radica en el tamaño extremo (unos 250 KB según el autor) y en el enfoque de evaluación: el autor pre-registró un criterio de publicación antes de entrenar y lo superó frente a un escáner de reglas estilo gitleaks en un banco sintético de tipos de fichero no vistos en entrenamiento. No obstante, el propio autor advierte que el banco es sintético y que el modelo no debe usarse como único escáner de secretos en producción.
+La arquitectura no se detalla en la información disponible más allá de su naturaleza ternaria y de decisión; el contexto de entrenamiento corresponde a fragmentos de hasta 7 líneas y 300 caracteres, y el idioma declarado es inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer "system-one" con pesos ternarios y salidas tempranas en cascada (4 pasadas de bloque) |
-| Parametros totales | 193.793 (safetensors); la model card declara 445.345 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana de estado de 320 tokens; textos de entrenamiento de 2 a 7 líneas |
-| Tipos de cuantizacion | Ternaria (GGUF ternario) |
+| Arquitectura | Modelo de decisión ternario (system one); detalles de capas no disponibles |
+| Parámetros totales | 445.345 (193.793 según safetensors) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; entrenado con fragmentos de hasta 7 líneas y 300 caracteres |
+| Tipos de cuantización | Ternaria (GGUF ternario) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer compacto de decisión con pesos ternarios y un mecanismo de salida temprana: hay un punto de salida tras cada una de las cuatro pasadas de bloque. En el GGUF distribuido, los tres umbrales de salida (`skycmd-s2.exit_threshold.{choice,score,noul}`) están fijados a 1, de modo que el modelo responde siempre a plena profundidad (las cuatro pasadas). Los pesos corresponden byte a byte al fichero evaluado. El consumidor puede modificar los umbrales en tiempo de ejecución (`setExitThreshold` en el navegador).
+El modelo es un clasificador ternario de decisión que responde cuatro preguntas tipadas en un único pase forward: exposición de secreto (binaria), servicio emisor (15 opciones), tipo de valor (secreto, clave de test, clave publicable, placeholder, no credencial) y línea que lo expone. La información disponible no detalla el número de capas, el mecanismo de atención ni la composición interna de la red; solo se indica que opera a "full depth" y que sus pesos son ternarios.
 
-El entrenamiento se realizó sobre textos sintéticos de 2 a 7 líneas, con claves que reproducen el formato público de cada proveedor con un cuerpo aleatorio. El modelo no genera texto libre: responde a cuatro preguntas tipadas con probabilidades calibradas en una sola pasada hacia adelante. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO. La evaluación se realizó con una única ejecución y una única semilla.
+Se entrenó sobre los conjuntos sintéticos maxgfr/skycmd-secrets y maxgfr/skycmd-text, generados por el propio autor, y se evaluó en secret_bench con tipos de fichero nunca vistos en entrenamiento (docker-compose, toml, go, ini). El proceso siguió un pre-registro público con una puerta de publicación fijada antes del entrenamiento (secret > 0,977 y service > 0,787 en ternario a full depth), que el modelo superó. No se menciona RLHF, DPO ni ajuste por preferencias; la innovación destacable es el propio protocolo de pre-registro y la publicación de resultados negativos, incluida la medición posterior sobre texto real.
 
 ## Capacidades
 
-- Clasificación binaria de exposición de secretos: responde si el texto expone un secreto utilizable que debería revocarse (pregunta `noul`).
-- Identificación del servicio emisor entre 15 opciones: `aws`, `github`, `gitlab`, `stripe`, `slack`, `openai`, `anthropic`, `google`, `huggingface`, `sendgrid`, `npm`, `private_key`, `database`, `generic` y `none`.
-- Clasificación del tipo de valor entre 5 opciones: `secret`, `test`, `public`, `placeholder` y `other`.
-- Localización de la línea que expone el secreto (de `line 1` a `line N`, o `none`).
-- Probabilidades calibradas por pregunta en una sola pasada (ECE de 0,0009 en `secret`, 0,0154 en `service`, 0,0010 en `kind` y 0,3051 en `line`).
-- Ejecución en navegador vía WASM, en Node, Python, CLI y servidor a través del motor skycmd.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- Clasificación binaria de exposición de secretos en textos cortos (hasta 7 líneas y 300 caracteres).
+- Identificación del servicio emisor entre 15 opciones.
+- Clasificación del tipo de valor en cinco categorías (secreto, clave de test, clave publicable, placeholder, no credencial).
+- Localización de la línea que expone el secreto (rendimiento débil: 0,6859).
+- Respuesta a las cuatro preguntas en un único pase forward.
+- Ejecución nativa en Rust y en WASM (Node), con paridad numérica de 1,2e-6 entre ambas.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Pre-filtro en pipelines de CI/CD: el modelo puede clasificar fragmentos de configuración y código antes de pasarlos por un escáner de reglas más costoso, reduciendo el volumen de candidatos. Su latencia de unos 786 a 789 µs por decisión en nativo lo hace viable para grandes lotes.
-- Revisión de ficheros `.env` y `docker-compose` en pre-commit hooks: al ejecutarse en WASM dentro del navegador o en Node, puede integrarse en herramientas locales sin enviar datos a ningún servidor.
-- Clasificación del tipo de credencial detectada: distinguir entre secreto vivo, clave de test, clave publicable y placeholder permite priorizar alertas y reducir falsos positivos por valores de ejemplo.
-- Etiquetado de datasets de seguridad: el modelo puede anotar corpus de configuraciones con el servicio emisor y el tipo de valor para entrenar o evaluar otros detectores.
-- Detección en el navegador para demos y formación: el Space asociado ejecuta todo localmente, lo que permite demostrar detección de secretos sin exfiltrar el texto pegado.
-- Enriquecimiento de alertas en herramientas de análisis estático: añadir la etiqueta de servicio (`aws`, `github`, `stripe`, etc.) a los hallazgos permite enrutar la revocación al equipo o API correctos.
+- Investigación sobre calibración de clasificadores minúsculos: sirve como caso de estudio reproducible para analizar cómo se degrada la calibración (ECE de 0,0009 en test sintético frente a una mediana de P(secreto) de 0,00009 y percentil 90 de 0,93 en texto real limpio) al cambiar de dominio.
+- Evaluación de protocolos de pre-registro en machine learning: el modelo y su documentación permiten replicar un flujo de puerta fijada antes del entrenamiento y publicación de resultados negativos.
+- Despliegue embebido de demostración en navegador: su formato GGUF ternario y su implementación WASM permiten ejecutar la inferencia íntegramente en el cliente, sin envío de datos, como en el Space del autor.
+- Pruebas de latencia en entornos de bajos recursos: con 786-789 µs por decisión en nativo sobre Apple M5 y 1.420-1.427 µs en WASM, es útil para medir el coste de decisión en pipelines de clasificación masiva.
+- Generación de datos sintéticos y análisis de sesgo de generador: al estar entrenado y evaluado con el mismo generador, sirve para estudiar cómo los bancos sintéticos sobreestiman el rendimiento frente a texto real.
+- Docencia sobre limitaciones de los clasificadores de secretos: el contraste con un escáner de reglas (0,9990 frente a 0,977 en la pregunta de secreto en el banco sintético, pero 59,8% de falsos positivos a nivel de fichero en texto real) es un material didáctico concreto sobre validación externa.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre `secret_bench`: 1.996 textos sintéticos en cuatro tipos de fichero no vistos en entrenamiento (docker-compose, toml, go, ini), 7.984 preguntas, GGUF ternario a plena profundidad. Comparación con un escáner de reglas estilo gitleaks medido antes del entrenamiento:
+Resultados en secret_bench (1.996 textos sintéticos, 7.984 preguntas, tipos de fichero no vistos en entrenamiento), GGUF ternario a full depth, frente a un escáner de reglas estilo gitleaks:
 
 | Pregunta | s6-secrets-pico | Escáner de reglas |
 |---|---:|---:|
-| secret: ¿expone el texto un secreto utilizable? | 0,9990 | 0,977 (precisión 0,966, recall 0,989) |
+| secret: ¿expone un secreto utilizable? | 0,9990 | 0,977 (precisión 0,966, recall 0,989) |
 | service: ¿qué servicio lo emitió? (15 opciones) | 0,9795 | 0,787 |
-| kind: secreto, clave de test, clave publicable, placeholder, no credencial | 0,9990 | no se evalúa |
-| line: ¿qué línea lo expone? | 0,6859 | no se evalúa |
+| kind: tipo de valor (5 categorías) | 0,9990 | no se pregunta |
+| line: ¿qué línea lo expone? | 0,6859 | no se pregunta |
 
-- Criterio pre-registrado: secret > 0,977 y service > 0,787, ternario, a plena profundidad. Superado.
-- Validación en tipos de fichero vistos: 0,998 agrupado sobre las cuatro preguntas.
-- Calibración (ECE, test): secret 0,0009; service 0,0154; kind 0,0010; line 0,3051.
-- Latencia medida por el autor en un Apple M5 con un entrenamiento en GPU en paralelo: mediana de 786 a 789 µs por decisión en nativo sobre las 7.984 preguntas; de 1.420 a 1.427 µs en WASM bajo Node en las primeras 200. WASM y nativo coinciden hasta 1,2e-6 en esas 200 preguntas, con la misma respuesta en todas.
+Datos adicionales reportados: validación en tipos de fichero vistos 0,998 agrupada sobre las cuatro preguntas; ECE en test de 0,0009 (secret), 0,0154 (service), 0,0010 (kind) y 0,3051 (line). En texto real (719 ficheros sin secretos, 22.433 fragmentos), el 10,6% de los fragmentos y el 59,8% de los ficheros se marcan con p ≥ 0,9; con p ≥ 0,999, el 5,9% de los fragmentos y el 49,4% de los ficheros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; el modelo pesa unos 250 KB en formato ternario GGUF, por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. En el benchmark del autor se usó un Apple M5 en CPU.
-- Cabe en GPU consumer: sí, en cualquier modelo (RTX 4090, RTX 3060, integradas, etc.), aunque no es necesario.
-- Opciones de despliegue: exclusivamente el motor skycmd (`sky-serve`), instalable vía `cargo install --git https://github.com/maxgfr/skycmd sky-serve`; soporta navegador (WASM), Node, Python, CLI y servidor. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: mediana de 786 a 789 µs por decisión en nativo y de 1.420 a 1.427 µs en WASM bajo Node, medidos en un Apple M5 con carga concurrente.
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos (unos 250 KB en GGUF ternario); el consumo real lo domina el runtime.
+- GPU recomendadas: no requiere GPU; está diseñado para CPU, Rust nativo y WASM.
+- Cabe en cualquier GPU de consumo y en entornos sin GPU, incluidos navegadores.
+- Opciones de despliegue: runtime propio en Rust (github.com/maxgfr/skycmd), WASM bajo Node y Space de Hugging Face ejecutado en el navegador; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia medida por el autor en Apple M5 con un entrenamiento en GPU en paralelo: mediana de 786-789 µs por decisión en nativo sobre las 7.984 preguntas del banco y 1.420-1.427 µs en WASM bajo Node sobre las primeras 200; una máquina ociosa puede ser más rápida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| s6-secrets-pico | 193.793 (safetensors); 445.345 declarados | 320 tokens | Clasificación de secretos (4 preguntas) | Apache 2.0 | GGUF ternario |
-| Escáner de reglas estilo gitleaks | No aplica (basado en regex) | No aplica | Detección de secretos por patrones | Variable según implementación | No aplica |
-| Modelos de clasificación de texto genéricos (p. ej. BERT-base) | ~110 M | 512 tokens | Clasificación general | Variable | Safetensors, GGUF |
+| s6-secrets-pico | 445.345 | fragmentos de hasta 7 líneas / 300 caracteres | Clasificación ternaria de secretos, 4 preguntas | Apache 2.0 | Hugging Face, Rust, WASM |
+| s6-secrets-verify-pico (mismo autor) | No disponible | No disponible | Verificación de candidatos en contexto; F1 de línea 0,8561 en CredData | No disponible | Hugging Face |
+| Escáner de reglas estilo gitleaks | No aplica | No aplica | Reglas deterministas | Variable | Amplia |
 
-No se dispone de información sobre otros modelos comparables de detección de secretos con arquitectura neuronal en la documentación proporcionada. La comparación directa disponible es con el escáner de reglas, que el modelo supera en las dos preguntas que ambos responden (secret y service) sobre el banco sintético.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El banco de evaluación es sintético: sus formatos, plantillas de fichero y proporciones de clases provienen del generador del propio autor, y cada clave es el formato público de un proveedor con un cuerpo aleatorio. Superar al escáner ahí no dice nada sobre fugas reales en repositorios reales. No debe usarse como único escáner de secretos.
-- La respuesta de línea no funciona todavía: 0,6859 global y con exceso de confianza cuando falla (ECE 0,3051). En los 1.010 textos del banco que exponen un secreto, acierta la línea correcta 383 veces; los textos sin secreto, donde `none` es correcto, sostienen la puntuación.
-- Los fallos de servicio se concentran en código Go: 34 de 41, donde asigna `database` a claves de otros servicios.
-- Solo procesa textos cortos: el entrenamiento usa textos de 2 a 7 líneas y la ventana de estado admite 320 tokens; un texto más largo se recorta.
-- Una sola ejecución y una sola semilla en la evaluación.
-- Solo admite inglés y las preguntas exactas del entrenamiento; no es un modelo conversacional ni admite instrucciones libres.
-- Riesgo de alucinación en el sentido de clasificaciones erróneas con alta confianza, especialmente en la pregunta de línea.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios reales.
+- No es un escáner: el autor indica explícitamente que no debe usarse sobre ficheros reales.
+- Sobre 719 ficheros reales sin secretos marca el 59,8% a p ≥ 0,9 y el 49,4% a p ≥ 0,999; todos esos avisos son falsos positivos.
+- Las probabilidades no están calibradas fuera del generador: mediana de P(secreto) de 0,00009 y percentil 90 de 0,93 en fragmentos limpios.
+- El recall sobre secretos reales no se midió (el corpus de validación real no contiene secretos).
+- La evaluación real procede de dos proyectos y un árbol de dependencias, por lo que su representatividad es limitada.
+- La localización de línea es débil (0,6859) y su ECE es alto (0,3051).
+- Solo inglés; no cubre otros idiomas.
+- Licencia Apache 2.0 permite uso comercial, pero las advertencias del autor desaconsejan cualquier uso en producción como detector.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea sistemática fuera de dominio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxgfr/s6-secrets-pico
-- Demo (Space): https://huggingface.co/spaces/maxgfr/s6-secrets-pico
+- Demo: https://huggingface.co/spaces/maxgfr/s6-secrets-pico
 - Código (Rust): https://github.com/maxgfr/skycmd
+- Página de resultados: https://maxgfr.github.io/skycmd/results/#s6-secrets-pico-passed-published-at-full-depth
+- Informe técnico: https://maxgfr.github.io/skycmd/paper/
 - Pre-registro: https://github.com/maxgfr/skycmd/blob/main/docs/s6-secrets-prereg.md
-- Página de resultados: https://maxgfr.github.io/skycmd/results/
+- Medición en texto real: https://github.com/maxgfr/secretgate/pull/19
+- Dataset de secretos: https://huggingface.co/datasets/maxgfr/skycmd-secrets
+- Dataset de texto: https://huggingface.co/datasets/maxgfr/skycmd-text
+- Space general de skycmd: https://huggingface.co/spaces/maxgfr/skycmd
+- Modelo relacionado: https://huggingface.co/maxgfr/s6-secrets-verify-pico

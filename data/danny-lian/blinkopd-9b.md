@@ -2,96 +2,88 @@
 
 ## Resumen
 
-BlinkOPD-9B es un checkpoint de visión-lenguaje publicado por Danny-Lian, obtenido mediante un ajuste fino por destilación on-policy sobre Qwen/Qwen3.5-9B. El modelo conserva la arquitectura del base (familia Qwen3.5, pipeline image-text-to-text) y añade una plantilla de chat específica para tareas de percepción visual. Su interés radica en que documenta un pipeline de destilación con profesores que aportan recortes de contexto con cajas delimitadoras (3x bounding-box context crops) y una exclusión explícita del primer token de respuesta durante la destilación.
+BlinkOPD-9B es un modelo multimodal de tipo image-text-to-text desarrollado por Danny-Lian, obtenido mediante ajuste fino del modelo base Qwen/Qwen3.5-9B con una técnica denominada Blink On-Policy Distillation, orientada a mejorar la percepcion visual de grano fino. El modelo resuelve el problema de la perdida de atencion a detalles visuales sutiles en tareas multimodales, un fenomeno que el paper asociado describe como "momento linguistico" en la destilacion on-policy. Cuenta con 9.409.813.744 parametros totales y un repositorio de 18,8 GB en formato safetensors.
 
-El entrenamiento es deliberadamente pequeño: 500 imágenes únicas repetidas hasta formar 3.000 filas de entrenamiento, con el checkpoint guardado en el paso de optimización 38. El autor reporta una media de aproximadamente 79,6 en un protocolo de seis benchmarks (V*Bench, ZoomBench, HR-Bench 4K/8K y MME-RealWorld EN/CN) usando un juez corregido que evita el atajo de la primera letra de opción.
+La relevancia del modelo reside en su enfoque metodologico: aplicar destilacion on-policy especificamente al ambito de la percepcion visual fina, un area donde los modelos multimodales genericos tienden a ignorar detalles pequenos de la imagen en favor de inferencias guiadas por el contexto linguistico. El modelo se distribuye bajo licencia Apache 2.0 y es compatible con la libreria transformers y con endpoints compatibles.
 
-Con 9.409.813.744 parámetros y un repositorio de 18,8 GB en safetensors, se posiciona como un modelo de 9B manejable en hardware de una sola GPU de 80 GB en bfloat16. La licencia es Apache-2.0, heredada del modelo base, y el checkpoint se distribuye como merged y standalone, sin necesidad de adaptadores.
+La informacion publica disponible es limitada: no se detallan el numero de tokens de entrenamiento, la composicion del dataset ni los resultados de benchmarks. La model card remite al paper y al repositorio de codigo para los detalles tecnicos completos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3.5 (clase Qwen3_5ForConditionalGeneration), vision-lenguaje |
+| Arquitectura | Transformer multimodal (image-text-to-text) basado en Qwen3.5-9B |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo de carga usa bfloat16) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal de tipo image-text-to-text con 9,4 mil millones de parámetros. BlinkOPD-9B es un checkpoint merged, es decir, los pesos resultantes del ajuste están fusionados en un único conjunto standalone, y se carga con la clase `Qwen3_5ForConditionalGeneration` de Transformers (el entorno de entrenamiento usó Transformers 5.5.0). Incluye la plantilla de chat de percepción empleada en la evaluación, accesible vía `processor.apply_chat_template`.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal de aproximadamente 9.400 millones de parametros, y se ajusta mediante Blink On-Policy Distillation, una variante de destilacion on-policy disenada para la percepcion visual de grano fino. El paper asociado, "Teach with Blinks: Breaking Linguistic Momentum in On-Policy Distillation for Fine-Grained Multimodal Perception", describe el mecanismo central: contrarrestar el "momento linguistico", es decir, la tendencia del modelo a apoyarse en el contexto textual y descuidar la evidencia visual cuando ambos entran en conflicto.
 
-El entrenamiento se basa en destilación on-policy con profesores que aportan recortes de contexto con cajas delimitadoras (3x bounding-box context crops). La receta de 9B excluye el primer token de respuesta de la destilación, y las decisiones cacheadas de "primer vistazo" se calcularon sobre los recortes ajustados originales. El conjunto de datos es Danny-Lian/Vision-OPD-6K-Decontaminated, aunque el propio autor indica que el entrenamiento efectivo usó 500 imágenes únicas repetidas para formar 3.000 filas, con el checkpoint guardado en el paso 38. No se especifica el número total de tokens de entrenamiento ni la composición completa del dataset, ni si hubo RLHF o DPO adicional.
+No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron fases de RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificacion especulativa o mecanismos de atencion alternativos. El pipeline declarado es image-text-to-text, con soporte para uso conversacional.
 
 ## Capacidades
 
-- Comprensión de imagen y texto (image-text-to-text) orientada a tareas de percepción visual fina.
-- Razonamiento visual sobre regiones concretas, apoyado por el uso de recortes con cajas delimitadoras durante el entrenamiento.
-- Evaluación en benchmarks de percepción de alta resolución (HR-Bench 4K/8K) y de mundo real (MME-RealWorld EN/CN).
-- Conversación multi-turno mediante la plantilla de chat incluida.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles; los benchmarks cubren EN y CN, pero no se documenta cobertura de idiomas.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto y conversacion multimodal con entrada de imagen y texto.
+- Percepcion visual de grano fino, objetivo principal del ajuste con BlinkOPD.
+- Razonamiento sobre contenido visual en tareas de image-text-to-text.
+- Uso conversacional multi-turno (tag "conversational").
+- Compatibilidad con endpoints compatibles (tag "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inspección de documentos y capturas de alta resolución: el modelo está entrenado y evaluado en HR-Bench 4K/8K, por lo que resulta adecuado para extraer información de imágenes con mucho detalle donde los modelos de resolución estándar pierden texto pequeño.
-- Análisis de escenas del mundo real: su evaluación en MME-RealWorld EN/CN lo orienta a tareas de descripción y respuesta sobre fotografías cotidianas, útil en moderación de contenido visual o catalogación de imágenes.
-- Respuesta a preguntas visuales de detalle fino: V*Bench y ZoomBench miden la capacidad de localizar y razonar sobre objetos pequeños; encaja en asistentes que responden preguntas sobre productos, planos o diagramas.
-- Prototipado de asistentes multimodales: al ser un checkpoint merged de 9B con licencia Apache-2.0, se puede desplegar en una sola GPU de 80 GB en bfloat16 para validar flujos conversacionales con imagen antes de invertir en modelos mayores.
-- Investigación en destilación on-policy: el checkpoint y su receta (recortes con bounding boxes, exclusión del primer token) sirven como referencia reproducible para estudiar técnicas de destilación multimodal con presupuestos de datos reducidos.
-- Evaluación comparativa de percepción visual: su protocolo de seis benchmarks con juez corregido permite usarlo como línea base en estudios que midan sesgos de evaluación por atajos de opción.
+- Descripcion detallada de imagenes: el ajuste con BlinkOPD esta orientado a captar detalles visuales sutiles, por lo que resulta adecuado para generar descripciones ricas en matices que un modelo multimodal generico omitiria.
+- Respuesta a preguntas sobre documentos escaneados: el modelo puede procesar imagenes de documentos y responder preguntas que requieran leer y relacionar elementos visuales concretos, como tablas, sellos o firmas.
+- Verificacion visual en control de calidad: en entornos industriales o de inspeccion, el modelo puede analizar imagenes y senalar discrepancias o defectos visuales de pequeno tamano, aprovechando su enfoque en percepcion fina.
+- Asistencia en accesibilidad: generacion de descripciones alternativas detalladas para imagenes en sitios web o aplicaciones, con enfasis en elementos visuales que suelen pasarse por alto.
+- Analisis de imagenes medicas o cientificas (con supervision profesional): el modelo puede asistir en la identificacion de caracteristicas visuales relevantes en imagenes tecnicas, siempre como herramienta de apoyo y no como sustituto del criterio experto.
+- Integracion en pipelines de transformers: al cargarse con la libreria transformers y pesos safetensors, puede incorporarse en flujos de procesamiento por lotes de imagenes y texto para tareas de anotacion o extraccion de informacion.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una media de aproximadamente 79,6 en el protocolo de seis benchmarks (V*Bench, ZoomBench, HR-Bench 4K/8K y MME-RealWorld EN/CN) con el juez corregido. No se desglosan las puntuaciones por benchmark en la información disponible, por lo que no se presenta tabla comparativa.
-
-| Benchmark | Resultado |
-|---|---|
-| V*Bench | no disponible (incluido en la media de ~79,6) |
-| ZoomBench | no disponible (incluido en la media de ~79,6) |
-| HR-Bench 4K | no disponible (incluido en la media de ~79,6) |
-| HR-Bench 8K | no disponible (incluido en la media de ~79,6) |
-| MME-RealWorld EN | no disponible (incluido en la media de ~79,6) |
-| MME-RealWorld CN | no disponible (incluido en la media de ~79,6) |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 18,8 GB de pesos, más overhead de activaciones y caché KV; en la práctica requiere una GPU de 24 GB o superior, siendo cómodo en A100 40/80 GB o H100.
-- En cuantización de 8 bits cabría en GPUs de 24 GB (RTX 3090/4090), y en 4 bits en GPUs de 16 GB, aunque el autor no publica pesos cuantizados ni recetas oficiales de cuantización.
-- GPU recomendadas: A100 80 GB o H100 para inferencia en bfloat16 sin compromisos; RTX 4090 (24 GB) para bfloat16 ajustado o cuantización.
-- Despliegue: Transformers con soporte de Qwen3.5 (probado con 5.5.0). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 18,8 GB solo para los pesos, mas memoria adicional para activaciones y cache KV; se recomienda un minimo de 24 GB.
+- GPU recomendadas: A100 (40 GB o 80 GB), H100, L40S o RTX 4090 (24 GB) para fp16 con margen ajustado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en fp16 con contexto moderado; en GPUs de 16 GB requeriria cuantizacion, de la que no se dispone informacion oficial.
+- Opciones de despliegue: transformers (soporte nativo declarado), endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| BlinkOPD-9B | 9,41B | no disponible | Apache-2.0 | Checkpoint de destilación on-policy sobre Qwen3.5-9B |
-| Qwen/Qwen3.5-9B | 9B (aprox.) | no disponible | no disponible en la información | Modelo base del que deriva BlinkOPD-9B |
-| Alternativas de 9B vision-lenguaje | no disponible | no disponible | no disponible | No se han identificado comparables concretos en la información proporcionada |
+| BlinkOPD-9B | 9.409.813.744 | no disponible | Apache 2.0 | Ajuste fino multimodal de Qwen3.5-9B con BlinkOPD |
+| Qwen/Qwen3.5-9B | no disponible en la informacion | no disponible | no disponible en la informacion | Modelo base del que deriva BlinkOPD-9B |
+| Alternativas multimodales de ~9B | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+
+No se dispone de informacion suficiente para comparar rendimiento con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El entrenamiento usó solo 500 imágenes únicas repetidas hasta 3.000 filas y 38 pasos de optimización; la generalización fuera de los benchmarks evaluados es incierta.
-- El propio autor advierte que las puntuaciones de benchmark no establecen fiabilidad fuera de los entornos evaluados.
-- El protocolo original de evaluación presentaba un atajo por la primera letra de opción; los resultados deben interpretarse con el juez corregido y no son directamente comparables con los del protocolo original.
-- Riesgo de alucinación inherente a los modelos de 9B en tareas de percepción fina; no se documentan mitigaciones específicas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no documentados; los benchmarks cubren EN y CN, sin garantía para castellano.
-- Licencia Apache-2.0: permite uso comercial, pero el checkpoint hereda las limitaciones del modelo base Qwen3.5-9B.
-- Longitud de contexto no documentada, lo que dificulta planificar despliegues con entradas largas o múltiples imágenes.
+- No se han publicado datos sobre sesgos conocidos del modelo.
+- Riesgo de alucinacion inherente a los modelos generativos multimodales; no se documenta mitigacion especifica.
+- Longitud de contexto e idiomas soportados no disponibles, lo que impide evaluar su idoneidad para contextos largos o entornos multilingues.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener condiciones adicionales que conviene verificar.
+- El modelo tiene un volumen de descargas muy bajo (100) y cero likes, lo que sugiere escasa validacion por parte de la comunidad.
+- No se dispone de informacion sobre cuantizaciones oficiales ni sobre rendimiento en produccion.
+- Al ser un ajuste especifico para percepcion visual fina, su comportamiento en tareas genericas de texto puede diferir del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Danny-Lian/BlinkOPD-9B
+- Hugging Face: https://huggingface.co/Danny-Lian/BlinkOPD-9B
+- Paper: https://arxiv.org/pdf/2611.16402
+- Codigo: https://github.com/Supltz/BlinkOPD
+- Descarga de checkpoint: https://huggingface.co/Danny-Lian/BlinkOPD-9B/tree/main
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de entrenamiento: https://huggingface.co/datasets/Danny-Lian/Vision-OPD-6K-Decontaminated
-- Repositorio de código de BlinkOPD: no disponible como enlace directo en la información proporcionada (el autor menciona una "BlinkOPD code release" sin URL)
-- Paper: no disponible
-- Demo: no disponible

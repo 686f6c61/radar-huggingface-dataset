@@ -56,16 +56,5 @@
   "renamed_to": "OpenRAL/rskill-robometer_4b-any-general",
   "renamed_at": "2026-12-03T10:24:21.652Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-robometer_4b-any-general-nf4 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-robometer_4b-any-general-nf4",
-      "snippet": "OpenRAL rSkill — Robometer-4B (Qwen3-VL-4B robotic reward foundation model) packaged as an NF4 bitsandbytes reward rSkill. Given a rollout's RGB frames plus the task instruction, it emits per-frame normalized progress (0–1) and per-frame success probability, queried on demand by the Reasoner."
-    },
-    {
-      "title": "openral/rskills/robometer-4b at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/tree/master/rskills/robometer-4b/",
-      "snippet": "OpenRAL rSkill — Robometer-4B (Qwen3-VL-4B robotic reward foundation model) packaged as an NF4 bitsandbytes reward rSkill. Given a rollout's RGB frames plus the task instruction, it emits per-frame normalized progress (0–1) and per-frame success probability, queried on demand by the Reasoner."
-    }
-  ]
+  "sources": []
 }

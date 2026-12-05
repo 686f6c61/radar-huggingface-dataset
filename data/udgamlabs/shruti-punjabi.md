@@ -2,62 +2,57 @@
 
 ## Resumen
 
-Shruti Punjabi es un modelo de reconocimiento automático del habla (ASR) desarrollado por Udgam Labs, un laboratorio que publica una familia de modelos pequeños, uno por idioma, bajo licencia Apache-2.0. Este modelo concreto transcribe punjabi y inglés, incluyendo el fenómeno de code-switching tan habitual en hablantes punjabi (frases donde palabras inglesas aparecen intercaladas en una oración en punjabi). El modelo se distribuye como un único fichero de 29,7 MB con pesos en 4 bits y activaciones en 8 bits, diseñado para ejecutarse en el motor Cactus needle tanto de forma nativa como compilado a WebAssembly, lo que permite inferencia completamente offline en un teléfono, un portátil o un navegador.
+Shruti Punjabi es un modelo de reconocimiento automático del habla (ASR) desarrollado por Udgam Labs, diseñado para transcribir punyabí y conversaciones con mezcla de punyabí e inglés (code-switching) directamente en el dispositivo, sin conexión a internet. Con aproximadamente 56 millones de parámetros, se distribuye en un único fichero de 29,7 MB cuantizado a 4 bits, lo que permite ejecutarlo en teléfonos móviles, portátiles y navegadores mediante el motor Cactus (nativo y WebAssembly).
 
-La arquitectura es un encoder-decoder de tipo transformer con 8 capas en cada bloque y anchura 512, sumando aproximadamente 56 millones de parámetros (55.875.913). Se construye sobre Shruti Hindi (a su vez basado en Cactus Whistle, Apache-2.0): Udgam Labs reentrenó todos los pesos con voz en punjabi e inglés y añadió 700 piezas de vocabulario específicas del punjabi. Una particularidad relevante es que el modelo conserva parte de las palabras inglesas en caracteres latinos en lugar de transliterarlas a gurmukhi, lo que refleja cómo escriben realmente muchos hablantes.
+El modelo forma parte de la familia Shruti, que sigue la filosofía de un modelo pequeño por idioma. Se construye sobre Cactus Whistle (Apache-2.0) pasando por Shruti Hindi: se reentrenaron todos los pesos con habla punyabí e inglesa y se añadieron 700 piezas de vocabulario punyabí. La salida en punyabí se genera en escritura Gurmukhi, mientras que una parte de las palabras inglesas se mantiene en caracteres latinos, reflejando el habla real bilingüe.
 
-Su relevancia actual radica en la combinación de tamaño mínimo, licencia permisiva y ejecución on-device sin conexión, algo poco común en ASR para lenguas indias de bajos recursos. El autor declara explícitamente que en conversaciones en punjabi el modelo está a la par de IndicConformer Punjabi y SraVaani-1.0, no por delante, y que ninguna persona nativa ha revisado aún las transcripciones de ejemplo.
+Su relevancia actual radica en que ofrece transcripción offline en un dispositivo de gama media (un Samsung Galaxy F62 de 2021 transcribe unas 11 veces más rápido que el tiempo real usando 64 MB de memoria), con licencia Apache-2.0 y un tamaño que lo hace viable en entornos con recursos muy limitados o sin conectividad.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (8 capas de encoder + 8 de decoder, anchura 512) |
-| Parámetros totales | ~56M (55.875.913) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (acepta audio de cualquier duración según el autor) |
-| Tipos de cuantización | Pesos en 4 bits, activaciones en 8 bits (formato `.cact` del motor needle) |
-| Idiomas soportados | Punjabi (gurmukhi), inglés y punjabi mezclado con inglés |
-| Licencia | Apache-2.0 (modelo); condiciones de los datos de entrenamiento sujetas a sus propias licencias |
-| Formato de pesos | `.cact` (motor Cactus needle), fichero de 29,7 MB |
-| Entrada / salida | Audio a 16 kHz de cualquier duración → texto |
-| Modelo base | Shruti Hindi (Udgam Labs), construido sobre Cactus Whistle (Cactus Compute) |
-| Runtime | Cactus needle (nativo y WebAssembly) |
-| Librería | `cactus-needle` (Python) |
+| Arquitectura | Encoder-decoder tipo transformer (8 capas de encoder + 8 de decoder, anchura 512) sobre Cactus Whistle |
+| Parámetros totales | Aproximadamente 56M (55.875.913) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (acepta audio de cualquier longitud según la model card) |
+| Tipos de cuantización | Pesos a 4 bits y activaciones a 8 bits para el motor Cactus; se incluye un fichero fp32 sin probar |
+| Idiomas soportados | Punyabí (Gurmukhi), inglés, y punyabí mezclado con inglés |
+| Licencia | Apache-2.0 (sujeta a los términos de los datos de entrenamiento) |
+| Formato de pesos | `.cact` (motor Cactus) y `.safetensors` (fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema encoder-decoder de Cactus Whistle: 8 capas de encoder y 8 de decoder con anchura 512, unos 56M de parámetros en total. Udgam Labs partió de Shruti Hindi y reentrenó la totalidad de los pesos con datos de voz en punjabi e inglés, ampliando además el vocabulario con 700 piezas específicas del punjabi. El resultado se empaqueta en el formato `.cact` con cuantización de pesos a 4 bits y activaciones a 8 bits, lo que reduce el artefacto a 29,7 MB y permite su ejecución en el motor needle, disponible de forma nativa y compilado a WebAssembly.
+Shruti Punjabi es un modelo encoder-decoder de 8 capas en cada bloque con anchura 512, derivado de Cactus Whistle y de Shruti Hindi. Se reentrenaron la totalidad de los pesos con datos de habla punyabí e inglesa y se amplió el vocabulario con 700 piezas específicas de punyabí. El modelo está optimizado para el motor Cactus, que ofrece ejecución nativa y WebAssembly, con cuantización a 4 bits en pesos y 8 bits en activaciones.
 
-Los datos de entrenamiento declarados incluyen `ai4bharat/IndicVoices`, `ai4bharat/Kathbath`, `SPRINGLab/SPRING_INX_Punjabi_R1`, `SPRINGLab/SPRING_INX_Punjabi_R2`, `ARTPARK-IISc/Vaani-transcription-part` y `openslr/librispeech_asr` (este último para la parte inglesa). No se especifican en la información disponible el número total de horas, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; al tratarse de un modelo ASR, el ajuste se realiza mediante entrenamiento supervisado sobre pares audio-transcripción. La innovación destacable no es arquitectónica sino de despliegue: inferencia offline en navegador vía WebAssembly y en dispositivos móviles de gama media, con un consumo de memoria declarado de 64 MB en un Samsung Galaxy F62 de 2021.
+Los datos de entrenamiento provienen de varios corpus: ai4bharat/IndicVoices, ai4bharat/Kathbath, SPRINGLab/SPRING_INX_Punjabi_R1 y R2, ARTPARK-IISc/Vaani-transcription-part y openslr/librispeech_asr. La model card no detalla el número total de tokens ni si hubo etapas de RLHF o DPO; indica únicamente las fuentes de datos y que el modelo se entrenó para reconocer habla leída y conversacional con mezcla de idiomas. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Transcripción de voz en punjabi escrita en gurmukhi, con detección automática del idioma de entrada.
-- Manejo de code-switching punjabi-inglés: conserva parte de las palabras inglesas en caracteres latinos en minúscula en lugar de transliterarlas (el autor reporta un 58,7% de palabras inglesas escritas en alfabeto latino).
-- Entrada de audio a 16 kHz de duración arbitraria, sin segmentación manual por parte del usuario.
-- Ejecución completamente offline, sin servidor ni conexión a internet.
-- Inferencia en dispositivo: motor nativo (Mac, Android) y WebAssembly (navegador Chrome en Android).
-- Interfaz Python (`needle.Whistle`), línea de comandos (`./needle`) y build WASM para páginas web.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, visión ni audio más allá de la transcripción.
+- Transcripción de voz a texto en punyabí (escritura Gurmukhi) e inglés, con detección automática del idioma.
+- Manejo de code-switching punyabí-inglés: mantiene una parte de las palabras inglesas en caracteres latinos en minúscula (58,7 % de las palabras inglesas en las pruebas de DiarBench).
+- Procesamiento de audio de 16 kHz de cualquier duración.
+- Ejecución en el dispositivo (on-device) sin conexión, mediante motor nativo y WebAssembly.
+- Funcionamiento en teléfonos móviles, portátiles y navegadores con un consumo de memoria de 64 MB en el dispositivo de prueba.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción de conversaciones cotidianas con mezcla de idiomas: el modelo está entrenado específicamente para frases como las del ejemplo del autor, donde términos ingleses (visa, flight, service) aparecen dentro de una oración en punjabi, por lo que resulta adecuado para diarios de voz y notas personales de hablantes bilingües.
-- Subtitulado y actas de reuniones en entornos sin conectividad: al ejecutarse en un portátil o teléfono sin red, puede transcribir reuniones o entrevistas en zonas con cobertura limitada o por requisitos de privacidad.
-- Aplicaciones móviles de accesibilidad: con 64 MB de memoria en un Galaxy F62 y un fichero de 29,7 MB, cabe en aplicaciones Android que transcriban voz a texto para personas con dificultades auditivas o motoras.
-- Dictado por voz en el navegador: el build WebAssembly permite integrar la transcripción en una página web sin backend, útil para formularios, chats de voz o herramientas educativas.
-- Procesamiento por lotes de archivos de audio en pipelines de datos: la API de Python permite recorrer directorios de grabaciones y generar transcripciones para análisis posteriores (por ejemplo, minería de opiniones o indexación de audio).
-- Preservación y documentación lingüística: al escribir en gurmukhi y conservar parte del inglés en latino, sirve para digitalizar entrevistas orales de comunidades punjabi-parlantes manteniendo fielmente el registro mixto.
-- Prototipado rápido de productos de voz en dispositivos de bajo coste: la licencia Apache-2.0 y el tamaño reducido permiten embarcar el modelo en hardware con recursos limitados sin costes de servidor.
+- Transcripción de conversaciones bilingües en atención al cliente: el modelo puede procesar audio de cualquier longitud y preservar términos ingleses en caracteres latinos, lo que facilita la revisión de diálogos reales con mezcla de idiomas.
+- Subtitulado offline en dispositivos móviles: al ejecutarse en un teléfono de gama media a unas 11 veces el tiempo real, permite generar subtítulos en directo sin conexión.
+- Notas de voz y actas de reuniones en entornos sin conectividad: la transcripción local evita enviar audio a servidores externos, útil en contextos con requisitos de privacidad.
+- Aplicaciones web de accesibilidad: la compilación WebAssembly permite integrar la transcripción en una página sin backend, por ejemplo para dictado en formularios.
+- Investigación lingüística sobre code-switching: la salida que conserva palabras inglesas en alfabeto latino facilita el análisis de fenómenos de alternancia de código en corpus punyabíes.
+- Despliegue en dispositivos de borde (edge computing): con 29,7 MB y 64 MB de memoria, cabe en hardware con recursos muy limitados para tareas de transcripción continua.
+- Prototipado rápido de ASR para punyabí: la licencia Apache-2.0 y el paquete `cactus-compute` permiten integrar el modelo en pipelines de investigación con pocas líneas de código.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (WER en %, menor es mejor; mismas muestras y mismo scorer para todos los modelos; Shruti Punjabi medido en su motor on-device sobre un Mac el 2 de noviembre de 2026). El tamaño es el del fichero publicado por cada fabricante.
+Tasa de error de palabras (WER, %, menor es mejor). Mismas muestras y evaluador para todos los modelos; Shruti Punjabi medido en su motor on-device sobre un Mac (2 de noviembre de 2026).
 
-| Modelo | Tamaño | FLEURS (lectura) | Kathbath test-unknown (lectura) | DiarBench, inglés en inglés | DiarBench, nativo |
+| Modelo | Tamaño | FLEURS (leído) | Kathbath test-unknown (leído) | DiarBench, inglés en inglés | DiarBench, nativo |
 |---|---|---|---|---|---|
-| **Shruti Punjabi** | 29,7 MB | 29,3 | 18,6 | 32,6 | 38,3 |
+| Shruti Punjabi | 29,7 MB | 29,3 | 18,6 | 32,6 | 38,3 |
 | Whisper tiny | 43,5 MB | 311,5 | 337,8 | 468,7 | 467,7 |
 | Whisper base | 81,8 MB | 201,6 | 207,9 | 275,9 | 275,3 |
 | Dolphin base | 103,7 MB | 83,6 | 71,6 | 98,5 | 99,4 |
@@ -66,54 +61,51 @@ Resultados publicados por el autor (WER en %, menor es mejor; mismas muestras y 
 | Whisper small | 264,5 MB | 129,4 | 123,4 | 145,1 | 144,7 |
 | SraVaani-1.0 | 908,8 MB | 15,1 | 12,7 | 31,9 | 23,9 |
 
-Contexto de lectura de la tabla según el autor: FLEURS es habla leída no vista en entrenamiento; Kathbath test-unknown tiene hablantes no vistos, pero su split de entrenamiento forma parte de los datos de entrenamiento del modelo (y muy probablemente de los demás); DiarBench son conversaciones reales fuera del conjunto de entrenamiento (200 turnos de 44 conversaciones, 5.881 palabras de referencia, 659 en inglés). En DiarBench, el autor sitúa a Shruti Punjabi a la par de IndicConformer Punjabi y SraVaani-1.0 (intervalos pareados que incluyen 0), y por detrás de ambos cuando se evalúa contra la referencia nativa (38,3 frente a 28,4 y 23,9) y en FLEURS (29,3 frente a 16,9 y 15,1). No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+En conversaciones punyabíes, el modelo queda a la par de IndicConformer Punjabi y SraVaani-1.0 (32,6 frente a 34,6 y 31,9 en DiarBench con inglés en inglés; ambos intervalos pareados incluyen 0), pero por detrás de la referencia nativa en las mismas muestras (38,3 frente a 28,4 y 23,9) y en punyabí leído (FLEURS 29,3 frente a 16,9 y 15,1). DiarBench contiene 200 turnos de 44 conversaciones (5.881 palabras).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 64 MB de memoria en uso según la medición del autor en un Samsung Galaxy F62 (2021); el fichero de pesos ocupa 29,7 MB.
-- GPU recomendadas: no disponible; el modelo está pensado para CPU y ejecución on-device, no se documentan requisitos de GPU.
-- Compatibilidad con GPU de consumo: no aplica según la información disponible; el despliegue objetivo es CPU móvil, portátil y navegador.
-- Opciones de despliegue: motor Cactus needle nativo (binario `needle` por plataforma), build WebAssembly para navegador y paquete Python `cactus-needle`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 11 veces más rápido que tiempo real en un Samsung Galaxy F62 de 2021, según el autor. No se publican cifras de throughput para otros dispositivos.
+- VRAM/memoria estimada: 64 MB de memoria en el dispositivo de prueba (Samsung Galaxy F62 de 2021) con el fichero de 29,7 MB.
+- GPU recomendadas: no se especifican; el modelo está pensado para CPU y ejecución en dispositivo, no requiere GPU dedicada.
+- Cabe en GPU de consumo: sí, con un consumo de memoria muy inferior al de cualquier GPU de consumo; también en móviles y navegadores.
+- Opciones de despliegue: motor Cactus (nativo y WebAssembly), paquete `cactus-compute` de Python, binario `cactus` de línea de comandos y compilación `wasm/` para navegador.
+- Latencia y throughput: aproximadamente 11 veces más rápido que el tiempo real en un Samsung Galaxy F62 de 2021; no se publican cifras de latencia ni throughput en otros dispositivos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño | Idiomas | FLEURS (WER) | DiarBench nativo (WER) | Licencia | Comentario |
-|---|---|---|---|---|---|---|---|
-| Shruti Punjabi | ~56M | 29,7 MB | pa, en (code-switching) | 29,3 | 38,3 | Apache-2.0 | On-device, WASM, conserva inglés en latino |
-| IndicConformer Punjabi | no disponible | 137,7 MB (int8) | pa | 16,9 | 28,4 | no disponible en la información | Mejor WER en lectura y referencia nativa |
-| SraVaani-1.0 | no disponible | 908,8 MB | pa (y otras lenguas indias) | 15,1 | 23,9 | no disponible en la información | Mejor WER global, mucho mayor tamaño |
-| Whisper small | 244M | 264,5 MB | multilingüe | 129,4 | 144,7 | MIT (según el proyecto original) | WER muy superior en punjabi |
+| Modelo | Parámetros | Contexto | WER FLEURS (punyabí) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Shruti Punjabi | ~56M | No disponible (audio de cualquier longitud) | 29,3 | Apache-2.0 | Hugging Face, motor Cactus |
+| IndicConformer Punjabi | No disponible | No disponible | 16,9 | No disponible en la información | Hugging Face (ONNX int8) |
+| SraVaani-1.0 | No disponible | No disponible | 15,1 | No disponible en la información | Hugging Face |
+| Whisper small | ~244M | 30 s por ventana | 129,4 | MIT | Hugging Face, whisper.cpp |
 
-La ventaja de Shruti Punjabi frente a IndicConformer y SraVaani-1.0 no es la precisión sino el tamaño (entre 4,6 y 30 veces menor), la licencia Apache-2.0 explícita y la capacidad de ejecutarse en navegador y dispositivos móviles sin conexión. Frente a Whisper, la mejora en WER para punjabi es de un orden de magnitud.
+Shruti Punjabi destaca por su tamaño reducido y su licencia permisiva, aunque su precisión en punyabí leído es inferior a la de IndicConformer Punjabi y SraVaani-1.0, que son modelos de mayor tamaño.
 
 ## Limitaciones y advertencias
 
-- Precisión: el autor reconoce que en conversaciones en punjabi el modelo está a la par de IndicConformer Punjabi y SraVaani-1.0, no por delante, y que contra la referencia nativa queda claramente por detrás (38,3 frente a 28,4 y 23,9 de WER).
-- Validación humana pendiente: ninguna persona nativa ha revisado las transcripciones de ejemplo publicadas; los textos de muestra proceden de voces sintéticas.
-- Errores observados en los ejemplos del autor: sustituciones como ਕੈਨੇਡਾ → canada, ਟੋਰਾਂਟੋ → toronto, ਕਰਾਉਣੀ → ਕਰਵਾਉਣੀ y brake → break, que indican confusión entre formas ortográficas y homófonos.
-- Idiomas: solo punjabi e inglés; otras lenguas requieren otros modelos de la familia Shruti. No se documenta comportamiento en acentos o dialectos distintos del punjabi estándar.
-- Sesgos: no se documenta ningún análisis de sesgos por género, edad, acento o región en la información disponible.
-- Riesgo de alucinación: no evaluado en la información disponible; en ASR este riesgo se manifiesta como sustituciones o inserciones de palabras, no como texto inventado de forma extensa.
-- Licencia: el modelo es Apache-2.0, pero los datasets de entrenamiento (IndicVoices, Kathbath, SPRING_INX, Vaani, LibriSpeech) tienen sus propias condiciones, que el autor remite a la sección de datos y que deben revisarse antes de un uso comercial.
-- Telemetría: el paquete `cactus-needle` envía recuentos de uso anónimos por defecto; debe desactivarse con `NEEDLE_TELEMETRY=0` en entornos con requisitos de privacidad.
-- Dependencia de runtime: el modelo solo se distribuye en formato `.cact` para el motor needle; no hay pesos en safetensors ni GGUF, lo que limita su uso con otras herramientas del ecosistema.
+- Precisión inferior a la referencia nativa en conversaciones punyabíes (38,3 frente a 28,4 y 23,9 en DiarBench) y en punyabí leído (FLEURS 29,3 frente a 16,9 y 15,1).
+- Ningún hablante nativo de punyabí ha revisado la salida del modelo según la model card.
+- Solo cubre punyabí e inglés; otros idiomas tienen sus propios modelos Shruti.
+- El fichero fp32 en safetensors se incluye pero no ha sido probado por los autores.
+- La licencia Apache-2.0 del modelo está sujeta a los términos de los datos de entrenamiento, que pueden imponer restricciones adicionales para uso comercial.
+- El paquete `cactus-compute` envía recuentos de uso anónimos por defecto; debe desactivarse con `CACTUS_TELEMETRY=0`.
+- Riesgo de alucinación y errores en palabras inglesas: solo el 58,7 % de las palabras inglesas se mantienen en caracteres latinos, y se documentan confusiones como brake → break.
+- No se documentan sesgos específicos ni limitaciones de longitud de contexto más allá de la aceptación de audio de cualquier duración.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/udgamlabs/shruti-punjabi
-- Página del modelo en Udgam Labs: https://udgamlabs.com/models/shruti/punjabi
-- Familia Shruti: https://udgamlabs.com/models/shruti
-- Colección Shruti en Hugging Face: https://huggingface.co/collections/udgamlabs/shruti-6ad5f80d9d300685a6249c9b
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/udgamlabs/Shruti
-- Código y ejemplos (GitHub): https://github.com/udgamlabs/shruti/blob/main/docs/punjabi.md
-- Motor Cactus needle: https://huggingface.co/Cactus-Compute/needle3
+- Colección de la familia Shruti: https://huggingface.co/collections/udgamlabs/shruti-6ad5f80d9d300685a6249c9b
 - Modelo base Cactus Whistle: https://huggingface.co/Cactus-Compute/whistle
-- Investigación de Udgam Labs: https://udgamlabs.com/research
-- IndicConformer Punjabi (comparativa): https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-pa-onnx
-- SraVaani-1.0 (comparativa): https://huggingface.co/ARTPARK-IISc/SraVaani-1.0
-- Whisper tiny (comparativa): https://huggingface.co/openai/whisper-tiny
-- Whisper base (comparativa): https://huggingface.co/openai/whisper-base
-- Whisper small (comparativa): https://huggingface.co/openai/whisper-small
-- Dolphin base (comparativa): https://huggingface.co/DataoceanAI/dolphin-base
-- Dolphin small (comparativa): https://huggingface.co/DataoceanAI/dolphin-small
+- Motor Cactus: https://huggingface.co/Cactus-Compute/cactus
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/udgamlabs/Shruti
+- Página del modelo en Udgam Labs: https://udgamlabs.com/models/shruti/punjabi
+- Código y ejemplos: https://github.com/udgamlabs/shruti/blob/main/docs/punjabi.md
+- Whisper tiny: https://huggingface.co/openai/whisper-tiny
+- Whisper base: https://huggingface.co/openai/whisper-base
+- Whisper small: https://huggingface.co/openai/whisper-small
+- Dolphin base: https://huggingface.co/DataoceanAI/dolphin-base
+- Dolphin small: https://huggingface.co/DataoceanAI/dolphin-small
+- IndicConformer Punjabi (int8): https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-pa-onnx
+- SraVaani-1.0: https://huggingface.co/ARTPARK-IISc/SraVaani-1.0

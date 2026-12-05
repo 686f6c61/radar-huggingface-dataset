@@ -2,75 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA (Low-Rank Adaptation) denominado `insta-tiktok-aesthetics-h3-lora`, desarrollado por el usuario vpakarinen. Está diseñado para ajustar el modelo base MiniMax-H3, un generador de vídeo que admite tanto texto a vídeo (T2V) como imagen a vídeo (I2V), con el objetivo de producir contenido que imite la estética visual característica de plataformas como Instagram y TikTok. El adaptador se distribuye bajo licencia Apache 2.0 y está orientado al idioma inglés.
+Insta-tiktok-aesthetics-h3-lora es un adaptador LoRA para el modelo de generación de vídeo MiniMax-H3 de MiniMaxAI, desarrollado por el usuario vpakarinen. Su función es desplazar el estilo visual y el movimiento de las generaciones de MiniMax-H3 hacia la estética vertical de redes sociales (Instagram Reels y TikTok), con resolución nativa de 720x1280 y énfasis en movimiento humano realista. El adaptador es compatible tanto con flujos texto-a-vídeo (T2V) como imagen-a-vídeo (I2V).
 
-El modelo base MiniMax-H3 no está documentado en la información proporcionada; se desconoce su arquitectura, número de parámetros y detalles de entrenamiento. Lo único que se especifica en la model card es la resolución de salida recomendada (720x1280), un peso de interpolación de 0,75 a 0,8 y entre 15 y 30 pasos de inferencia. El repositorio tiene un tamaño de 0,3 GB y fue creado en septiembre de 2026, aunque no se indica el número de descargas ni de "me gusta".
+El repositorio es de pequeño tamaño (0,5 GB), coherente con un adaptador de bajo rango y no con un modelo completo: el peso real de la generación recae sobre el modelo base MiniMax-H3, que el usuario debe descargar por separado. La versión V2, según la model card, introduce interacciones de objetos más estables y una física más realista respecto a la versión anterior.
 
-La relevancia de este adaptador radica en su utilidad práctica para creadores de contenido y profesionales del marketing que necesitan generar vídeos con una estética concreta sin tener que entrenar un modelo desde cero, aprovechando la capacidad de un modelo de difusión de vídeo existente mediante un ajuste fino ligero.
+Es relevante para equipos que ya trabajan con MiniMax-H3 y necesitan producir contenido vertical con un aspecto social-media sin reentrenar el modelo base. La licencia Apache 2.0 y el formato de pesos estándar de LoRA facilitan su integración en pipelines existentes, aunque la documentación publicada es mínima y no incluye benchmarks ni detalles de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA aplicado sobre MiniMax-H3 (modelo de difusión de vídeo, T2V/I2V) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no especificado (probablemente safetensors, pero no confirmado) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusión de vídeo MiniMax-H3 |
+| Parametros totales | no disponible (repo de 0,5 GB; el adaptador no declara recuento de parámetros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende de la ventana de MiniMax-H3, no declarada en la model card) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en precisión nativa; la cuantización aplica al modelo base) |
+| Idiomas soportados | en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (pesos de adaptador LoRA en el repo; la model card no detalla el formato exacto) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base MiniMax-H3 ni sobre el proceso de entrenamiento del LoRA. La model card solo indica que se trata de un adaptador para lograr una estética concreta en vídeos generados, con resolución 720x1280 y recomendaciones de peso y pasos. No se mencionan datos de entrenamiento, número de tokens, técnicas de alineación (RLHF/DPO) ni innovaciones técnicas específicas del adaptador.
+El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base MiniMax-H3 para modificar su comportamiento sin alterar los pesos originales. El modelo base es un generador de vídeo de MiniMaxAI que admite condicionamiento por texto (T2V) e imagen (I2V); el LoRA actúa sobre ese pipeline para sesgar el estilo hacia composiciones verticales 720x1280, encuadres de redes sociales y movimiento de personajes realista.
 
-Dado que es un LoRA, se presume que el modelo base utiliza una arquitectura de difusión para vídeo, pero no se pueden confirmar detalles como atención, número de capas o mecanismos de temporalidad.
+No se han publicado datos sobre el conjunto de entrenamiento: ni número de vídeos, ni número de pasos, ni composición del dataset, ni si se aplicaron técnicas de preferencia (RLHF/DPO) o regularización. La model card únicamente indica que la V2 mejora la estabilidad de las interacciones entre objetos y la plausibilidad física. Los parámetros de inferencia recomendados por el autor son un peso de LoRA entre 0,4 y 0,8 y entre 15 y 30 pasos de muestreo, y sugiere combinarlo con otros LoRA para reforzar el estilo.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (T2V) con estética de Instagram/TikTok.
-- Generación de vídeo a partir de imagen (I2V) con la misma estética.
-- Produce vídeos en resolución 720x1280 (vertical, orientación para móvil).
-- Optimizado para un peso de interpolación de 0,75-0,8 y 15-30 pasos de inferencia.
-- No se documentan capacidades adicionales como tool calling, agentes, razonamiento multimodal o soporte multilingüe más allá del inglés.
+- Generación de vídeo texto-a-vídeo (T2V) con estética vertical de Instagram y TikTok.
+- Generación de vídeo imagen-a-vídeo (I2V), partiendo de una imagen de referencia.
+- Movimiento de personajes humanos realista, con énfasis en interacciones entre objetos y física plausible en la versión V2.
+- Composición nativa en 720x1280 (9:16), adecuada para formatos de story y reel.
+- Combinable con otros adaptadores LoRA para apilar estilos.
+- Control de intensidad del efecto mediante el peso del adaptador (0,4-0,8).
+- Idioma de los prompts: inglés.
+- No se declaran capacidades de tool calling, agentes, audio ni visión más allá del condicionamiento por imagen del modo I2V.
 
 ## Casos de uso
 
-- Creación de contenido para redes sociales: el LoRA permite a creadores generar vídeos cortos con la estética típica de Instagram Reels o TikTok, ideal para campañas de marketing de influencers o marcas que buscan un look auténtico.
-- Producción de anuncios publicitarios: agencias de publicidad pueden usar el adaptador para generar vídeos promocionales con un estilo visual coherente con las tendencias actuales de estas plataformas, sin necesidad de rodajes costosos.
-- Generación de avances para series o películas: los estudios pueden crear teasers verticales con estética social media para promocionar contenido audiovisual en plataformas móviles.
-- Prototipado rápido de ideas visuales: diseñadores y directores de arte pueden generar vídeos de referencia para validar conceptos estéticos antes de una producción real.
-- Contenido educativo para tutoriales: se pueden crear vídeos explicativos con un estilo visual atractivo y moderno, adecuado para plataformas como TikTok o Instagram.
-- Personalización de vídeos para campañas de email marketing: los equipos de marketing pueden generar vídeos cortos con estética social para incluir en newsletters o anuncios display.
+- Producción de contenido para redes sociales: generar clips verticales 720x1280 listos para publicar en Reels o TikTok, usando el LoRA para obtener encuadres y movimiento propios del formato sin postprocesado de reencuadre.
+- Publicidad de producto en formato corto: combinar el adaptador con prompts de producto y usar el modo I2V para animar una foto del artículo, aprovechando la mejora de interacción con objetos de la V2.
+- Creación de avatares y presencias humanas: generar planos de personas en movimiento realista para vídeos de marca personal, con el LoRA aplicado a un peso de 0,6-0,8 para maximizar el estilo.
+- Prototipado rápido de storyboards: iterar con 15-30 pasos por clip para validar ideas de guion antes de una producción mayor, dado el bajo coste del adaptador frente a un reentrenamiento.
+- Estilización de material de archivo: pasar imágenes existentes por el modo I2V con el LoRA activo para convertirlas en clips verticales con movimiento coherente.
+- Enriquecimiento de pipelines creativos: apilar este LoRA con otros adaptadores de estilo en un mismo flujo de MiniMax-H3 para producir variantes visuales de una misma campaña.
+- Generación de contenido para cuentas de creador a escala: automatizar lotes de clips verticales con un peso de LoRA fijo y un rango de pasos acotado, manteniendo consistencia estética entre publicaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre métricas de calidad de vídeo (FVD, IS, CLIP score, etc.) ni comparaciones con otros modelos o adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM ni GPU recomendadas en la información proporcionada.
-- Al ser un LoRA, los requisitos dependen del modelo base MiniMax-H3, del que no se conoce su tamaño ni demanda computacional.
-- Se desconoce si es posible ejecutarlo en GPUs de consumo (por ejemplo, RTX 4090) o si requiere hardware profesional (A100, H100).
-- No se indican opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.) ni datos de latencia o throughput.
-- Se recomienda consultar la documentación del modelo base para estimar los requisitos reales.
+- El adaptador ocupa 0,5 GB, pero la inferencia requiere cargar el modelo base MiniMax-H3 completo; la VRAM necesaria depende de este y no se declara en la model card.
+- GPU recomendadas: no disponible para el modelo base; para el adaptador en sí no se requiere hardware específico más allá del necesario para MiniMax-H3.
+- Viabilidad en GPU de consumo: no disponible; depende de los requisitos de MiniMax-H3 y de la resolución de salida (720x1280).
+- Opciones de despliegue: no disponibles en la información proporcionada; el adaptador es compatible con los frameworks que soporten LoRA sobre MiniMax-H3.
+- Latencia y throughput: no disponibles; los 15-30 pasos recomendados por el autor son el único parámetro de coste indicado.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables. Al ser un adaptador LoRA específico para una estética concreta, no hay datos públicos de alternativas equivalentes en el momento de redactar esta ficha.
+| Modelo | Tipo | Resolución | Licencia | Contexto/condicionamiento | Disponibilidad |
+|---|---|---|---|---|---|
+| insta-tiktok-aesthetics-h3-lora | LoRA sobre MiniMax-H3 | 720x1280 | Apache 2.0 | T2V e I2V | Hugging Face, 108 descargas, 48 likes |
+| MiniMax-H3 (base) | Modelo de generación de vídeo | no disponible | no disponible en la información | T2V e I2V | Hugging Face (MiniMaxAI) |
+| Otros LoRA de estética social para vídeo | Adaptadores LoRA | variable | variable | T2V/I2V según base | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No se conocen sesgos específicos del modelo, pero al estar entrenado probablemente con contenido de internet, puede reflejar los sesgos presentes en esos datos (estereotipos de género, raza, etc.).
-- Riesgo de alucinación visual: como todo generador de vídeo, puede producir artefactos, movimientos incoherentes o detalles irreales.
-- Limitación de idioma: la model card indica solo inglés, por lo que las instrucciones de texto deben estar en ese idioma para obtener mejores resultados.
-- Restricciones de uso comercial: la licencia Apache 2.0 permite uso comercial, pero se debe verificar que el modelo base MiniMax-H3 también tenga una licencia compatible (no se ha confirmado).
-- La resolución fija de 720x1280 puede limitar su uso en otros formatos sin reescalado.
-- No hay información sobre la calidad del adaptador en diferentes estilos o escenarios; su rendimiento puede variar fuera del dominio estético previsto.
+- La model card no documenta el dataset de entrenamiento, por lo que no es posible evaluar sesgos demográficos, culturales o de estilo introducidos por el adaptador.
+- Riesgo de alucinación visual y de artefactos en la generación de vídeo: anatomía, manos y física de objetos pueden fallar, especialmente fuera del rango de peso y pasos recomendados.
+- El adaptador solo declara soporte de inglés; los prompts en otros idiomas pueden degradar la calidad o el estilo.
+- La estética está fuertemente sesgada hacia el formato vertical de redes sociales; no es adecuado para composiciones horizontales o cinematográficas sin perder su efecto.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base MiniMax-H3 tiene su propia licencia, que debe verificarse por separado antes de desplegar en producción.
+- La documentación es mínima: no hay información sobre el formato exacto de los pesos, la versión del pipeline ni la compatibilidad con frameworks concretos.
+- El proyecto depende de un único autor y de donaciones para su mantenimiento; no hay garantías de soporte ni de actualizaciones.
+- El número de descargas (108) y de likes (48) es bajo, lo que limita la validación comunitaria del adaptador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vpakarinen/insta-tiktok-aesthetics-h3-lora
-- Modelo base (referenciado): https://huggingface.co/MiniMaxAI/MiniMax-H3 (no se ha verificado su existencia en la búsqueda web)
-- No se encontraron otros enlaces relevantes (papers, blogs, repos) en la búsqueda realizada.
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Vídeo de demostración: https://huggingface.co/vpakarinen/insta-tiktok-aesthetics-h3-lora/resolve/main/demo_video_7.mp4
+- Buy Me a Coffee del autor: https://buymeacoffee.com/vpakarinen
+- Ko-fi del autor: https://ko-fi.com/vpakarinen

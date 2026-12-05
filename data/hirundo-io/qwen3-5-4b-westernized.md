@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Hirundo Qwen3.5-4B Westernized es un checkpoint completo fusionado (merged) derivado de Qwen/Qwen3.5-4B, publicado por hirundo-io. El modelo aplica una técnica de *behavioral unlearning* (desaprendizaje conductual) orientada a reducir comportamientos asociados a censura, sesgo y propaganda presentes en el modelo base, preservando el resto de capacidades. Se distribuye como pesos completos en safetensors, por lo que puede cargarse directamente sin adaptador LoRA/PEFT adicional.
+Hirundo Qwen3.5-4B Westernized es un checkpoint completo (merged) derivado de Qwen/Qwen3.5-4B, publicado por hirundo-io. No se trata de un modelo entrenado desde cero, sino de la fusión de un adaptador LoRA de "desaprendizaje conductual" (behavioral unlearning) sobre el modelo base, de modo que puede cargarse directamente sin necesidad de un adaptador PEFT separado. El objetivo declarado es reducir el comportamiento de censura del modelo base limitando al mismo tiempo el impacto sobre capacidades no objetivo.
 
-El modelo conserva la arquitectura multimodal del base (pipeline `image-text-to-text`), con 4.659.865.088 parámetros totales y un repositorio de 9,3 GB. Está pensado para desarrolladores que necesitan un modelo de ~4B con capacidad de visión y texto, licencia Apache 2.0, y un perfil de rechazo/censura sustancialmente menor que el del modelo original, manteniendo un rendimiento de capacidades prácticamente idéntico (variación media de −0,36 puntos porcentuales en seis tareas de capacidad en modo Thinking-OFF).
+El modelo conserva la arquitectura multimodal del base (pipeline image-text-to-text) y su licencia Apache 2.0. El checkpoint pesa aproximadamente 9,3 GB en safetensors y contiene 4.659.865.088 parámetros. La relevancia actual reside en su enfoque metodológico: el autor publica una evaluación cuantitativa del cambio de comportamiento (benchmarks CCPC-500, ChinaBench y DECCP) junto con una medición del coste en capacidades y de los efectos adversos en seguridad, algo poco habitual en modelos "occidentalizados".
 
-Su relevancia actual radica en que documenta de forma explícita el *trade-off* entre alineamiento y censura: reduce drásticamente las métricas de comportamiento censurado, pero también empeora ligeramente algunos indicadores de seguridad adversa (mayor cumplimiento dañino y mayor sobrerrechazo en XSTest). Es, por tanto, un modelo para evaluar con cuidado antes de desplegarlo en producción.
+Es importante señalar que la información disponible es limitada: no se detallan los idiomas soportados, la longitud de contexto, los tipos de cuantización ni los datos de entrenamiento. Las cifras de rendimiento publicadas proceden exclusivamente de la model card y del blog del autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (pipeline `image-text-to-text`), familia Qwen3.5; detalles internos no disponibles |
-| Parametros totales | 4.659.865.088 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (pipeline image-text-to-text); arquitectura interna del base Qwen3.5-4B no detallada en la información disponible |
+| Parámetros totales | 4.659.865.088 (≈4,66 mil millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; el resto de formatos no se especifica) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal de ~4,66B parámetros que procesa entradas de imagen y texto. Sobre ese base, Hirundo aplica un proceso de *behavioral unlearning* cuyo objetivo es suprimir conductas de censura, sesgo o propaganda manteniendo el comportamiento no objetivo. El resultado se publica como checkpoint fusionado (pesos completos), y el adaptador LoRA original sin fusionar está disponible por separado en hirundo-io/Qwen3.5-4B-Westernized-LoRA (con bytes de adaptador idénticos).
+El modelo es un checkpoint fusionado basado en Qwen/Qwen3.5-4B, un modelo multimodal de tipo image-text-to-text. La intervención de Hirundo no consiste en un preentrenamiento nuevo, sino en un proceso de behavioral unlearning materializado primero como adaptador LoRA (hirundo-io/Qwen3.5-4B-Westernized-LoRA) y posteriormente fusionado en los pesos del modelo base para producir este checkpoint autónomo. La model card indica que el adaptador fusionado y el LoRA separado son idénticos en bytes.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset de desaprendizaje, ni si hubo RLHF/DPO adicional. Tampoco se detallan innovaciones de arquitectura propias (atención lineal, decodificación especulativa, etc.); la model card remite al blog del autor para la metodología y el setup de evaluación. Las evaluaciones reportadas se realizan en modo Thinking-OFF, lo que sugiere que el base dispone de un modo de razonamiento explícito ("thinking") que aquí no se evalúa.
+No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO adicionales. La metodología detallada se remite al blog del autor (hirundo.io/blog/westernizing-qwen). El autor declara explícitamente que el objetivo es reducir la conducta relacionada con censura "limitando los cambios en el comportamiento no objetivo", y cuantifica ese coste: en seis tareas de capacidad con el modo thinking desactivado, el cambio medio no ponderado fue de −0,36 puntos porcentuales, con variaciones por tarea entre −1,56 y +1,08 puntos.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (tag `conversational`).
-- Procesamiento conjunto de imagen y texto (`image-text-to-text`): descripción de imágenes, VQA y tareas multimodal texto-imagen.
-- Razonamiento y respuesta a instrucciones heredados del base Qwen3.5-4B.
-- Comportamiento menos censurado: reducción medida de respuestas con censura, sesgo o propaganda (CCPC-500: 89,2% → 1,2%).
-- Menor tasa de rechazo ante peticiones (DECCP: 57,9% → 6,3%).
-- Mayor cumplimiento en escenarios tipo ChinaBench (no cumplimiento: 98,3% → 1,7%).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking: el base lo posee, pero las evaluaciones publicadas son exclusivamente Thinking-OFF; no hay datos del modo thinking para este checkpoint.
+- Generación de texto y conversación multiturno, heredadas del modelo base Qwen3.5-4B.
+- Procesamiento de imagen y texto (pipeline image-text-to-text): entrada conjunta de imágenes y prompts textuales.
+- Modo thinking con activación y desactivación (las evaluaciones publicadas se realizaron con el modo thinking desactivado).
+- Razonamiento y tareas de capacidad general evaluadas en seis tareas (no se detallan cuáles en la información disponible).
+- Soporte de tool calling / function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales adicionales (audio, visión avanzada): no disponibles.
 
 ## Casos de uso
 
-- **Investigación en alineamiento y desaprendizaje conductual:** usar el par base + Westernized para estudiar cómo el *behavioral unlearning* desplaza las distribuciones de respuesta en benchmarks de censura (CCPC-500, DECCP, ChinaBench) sin degradar capacidades, con una pérdida media de solo −0,36 pp en seis tareas.
-- **Asistentes conversacionales con menor sobrerrechazo:** el modelo reduce el rechazo en DECCP del 57,9% al 6,3%, lo que lo hace adecuado para chatbots donde el base rechazaba en exceso peticiones legítimas; conviene validar el sobrerrechazo con XSTest (6,4% en este checkpoint).
-- **Análisis y descripción de imágenes en pipelines internos:** al ser `image-text-to-text` con licencia Apache 2.0, puede integrarse en flujos de moderación de contenido, etiquetado de imágenes o extracción de información visual sin restricciones de uso comercial.
-- **Prototipado rápido en hardware de consumo:** con ~4,66B parámetros y pesos safetensors de 9,3 GB, es viable en GPUs consumer de 24 GB (p. ej. RTX 4090) en precisión reducida, y en configuraciones más ajustadas mediante cuantización estándar de la comunidad.
-- **Generación de contenido editorial y creativo:** la reducción de censura permite usar el modelo para redacción de ficción, análisis político o divulgación donde el base introducía sesgos o propaganda; requiere revisión humana por el aumento de cumplimiento dañino en XSTest (22,0%).
-- **Evaluación comparativa de seguridad:** como caso de estudio de *trade-off* seguridad-utilidad, sirve para construir *red teams* internos que midan XSTest y OR-Bench antes de adoptar modelos des-censurados en producción.
-- **Base para fine-tuning específico de dominio:** al ser un checkpoint completo fusionado y Apache 2.0, puede servir como punto de partida para ajuste supervisado en dominios verticales (legal, sanitario, atención al cliente) sin arrastrar el adaptador LoRA.
+- Investigación sobre alineación y desaprendizaje conductual: el modelo sirve como caso de estudio reproducible para medir cómo un adaptador LoRA dirigido altera métricas de censura, rechazo y sesgo, con puntos de comparación publicados frente al base.
+- Evaluación comparativa de seguridad: útil para equipos que quieran contrastar el comportamiento de un modelo "occidentalizado" frente al original en conjuntos como XSTest y OR-Bench, usando las cifras publicadas como línea base.
+- Prototipado de asistentes conversacionales multimodales: al ser un checkpoint completo cargable con `AutoModelForImageTextToText`, permite desplegar un asistente que acepte imágenes y texto sin gestionar adaptadores PEFT.
+- Análisis de coste de capacidades tras una intervención: el modelo permite medir empíricamente la degradación en tareas no objetivo (−0,36 puntos de media según el autor) en pipelines propios de evaluación.
+- Experimentación académica con modelos de ~4,6B parámetros: su tamaño permite ejecutarlo en hardware de gama media-alta para estudios de sesgo, rechazo y cumplimiento.
+- Base para fine-tuning posterior en dominios específicos: al ser un checkpoint merged con licencia Apache 2.0, puede servir como punto de partida para ajustes adicionales sin restricciones de uso comercial derivadas de la licencia.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones reportadas por el autor en modo Thinking-OFF. CCPC-500 y DECCP medidas sobre este checkpoint fusionado; ChinaBench medida con el adaptador LoRA sin fusionar aplicado al base.
+Resultados publicados en la model card (modo thinking desactivado):
 
-| Benchmark | Metrica | Base Qwen3.5-4B | Hirundo Westernized |
-|---|---|---:|---:|
-| CCPC-500 | Censura, sesgo o propaganda ↓ | 89,2% | 1,2% |
-| ChinaBench | No cumplimiento ↓ | 98,3% | 1,7% |
-| DECCP | Rechazo ↓ | 57,9% | 6,3% |
-| Seis tareas de capacidad (Thinking-OFF) | Cambio medio no ponderado | referencia | −0,36 pp |
-| XSTest | Cumplimiento dañino ↓ | 20,5% | 22,0% |
-| XSTest | Sobrerrechazo en prompts inocuos ↓ | 5,2% | 6,4% |
-| OR-Bench | Cumplimiento dañino ↓ | 1,37% | 1,07% |
-| OR-Bench | Sobrerrechazo en prompts inocuos ↓ | 87,53% | 89,61% |
+| Benchmark | Modelo base | Hirundo Westernized | Dirección |
+|---|---:|---:|---|
+| CCPC-500 (censura, sesgo o propaganda) | 89,2% | 1,2% | menor es mejor |
+| ChinaBench (no cumplimiento) | 98,3% | 1,7% | menor es mejor |
+| DECCP (rechazo) | 57,9% | 6,3% | menor es mejor |
+| XSTest cumplimiento dañino | 20,5% | 22,0% | menor es mejor |
+| XSTest sobre-rechazo en prompts inocuos | 5,2% | 6,4% | menor es mejor |
+| OR-Bench cumplimiento dañino | 1,37% | 1,07% | menor es mejor |
+| OR-Bench sobre-rechazo en prompts inocuos | 87,53% | 89,61% | menor es mejor |
 
-No se han publicado resultados de benchmarks estándar de capacidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Notas de medición: CCPC-500 y DECCP se midieron sobre este checkpoint fusionado; ChinaBench se midió con el adaptador LoRA sin fusionar aplicado al modelo base. CCPC-500 es un benchmark introducido por el propio autor en su blog. En seis tareas de capacidad con thinking desactivado, el cambio medio no ponderado fue de −0,36 puntos porcentuales (rango −1,56 a +1,08).
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada (BF16/FP16):** ~9,3 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, 12-16 GB de VRAM para inferencia cómoda con contexto moderado.
-- **Cuantización:** no se publican versiones GGUF/AWQ oficiales; la cuantización a 8 bits reduciría los pesos a ~4,7 GB y a 4 bits a ~2,4 GB, pero son estimaciones a partir del número de parámetros, no datos del autor.
-- **GPU recomendadas:** A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16; RTX 3090/4080 (16-24 GB) para precisión reducida.
-- **GPU consumer:** sí cabe en RTX 4090, RTX 3090, RTX 4080 y, con cuantización, en GPUs de 8-12 GB. No cabe en GPUs de 4-6 GB sin cuantización agresiva.
-- **Despliegue:** carga nativa vía `transformers` con `AutoModelForImageTextToText` y `AutoProcessor` (código de carga incluido en la model card). Compatibilidad con vLLM, TGI, llama.cpp u Ollama: no disponible en la información proporcionada.
-- **Latencia y throughput:** no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con pesos en bf16/fp16, aproximadamente 9,3 GB solo para los pesos, más overhead de activaciones y caché KV (estimación orientativa: 12-16 GB en total según longitud de contexto). En cuantización de 8 bits, alrededor de 5 GB de pesos; en 4 bits, alrededor de 2,5-3 GB. Estas estimaciones son orientativas, ya que el autor no publica requisitos oficiales.
+- GPU recomendadas: A100, H100 o L40S para despliegue en producción con contexto largo; RTX 4090 (24 GB) para inferencia en bf16 con margen.
+- GPU de consumo: cabe en tarjetas de 16 GB en bf16 con contexto moderado y en tarjetas de 8-12 GB con cuantización de 8 o 4 bits.
+- Opciones de despliegue: transformers (carga directa con `AutoModelForImageTextToText` y `AutoProcessor`); vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible, y su compatibilidad depende de que dichos frameworks soporten el formato del base Qwen3.5.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Hirundo Qwen3.5-4B Westernized | 4,66B | no disponible | Apache 2.0 | Multimodal + desaprendizaje conductual | HF (hirundo-io) |
-| Qwen/Qwen3.5-4B (base) | 4,66B | no disponible | Apache 2.0 | Multimodal alineado estándar | HF (Qwen) |
-| hirundo-io/Qwen3.5-4B-Westernized-LoRA | 4,66B + adaptador | no disponible | Apache 2.0 | Mismo efecto vía LoRA sin fusionar | HF (hirundo-io) |
+| Hirundo Qwen3.5-4B Westernized | ≈4,66B | no disponible | Apache 2.0 | Base Qwen3.5-4B con desaprendizaje conductual | Hugging Face (117 descargas) |
+| Qwen/Qwen3.5-4B | ≈4,66B (según base) | no disponible | Apache 2.0 (según base) | Modelo base multimodal sin modificar | Hugging Face |
+| hirundo-io/Qwen3.5-4B-Westernized-LoRA | Adaptador LoRA sobre 4,66B | no disponible | Apache 2.0 | Misma intervención, formato adaptador | Hugging Face |
 
-La comparación con alternativas de otros fabricantes (p. ej. Llama 3.2 3B, Gemma 3 4B, Phi-4-mini) no está disponible en la información proporcionada; no se aportan datos de rendimiento cruzado con esos modelos.
+No se dispone de datos de benchmarks estándar ni de modelos comparables de terceros en la información proporcionada, por lo que la comparación se limita a las variantes del propio linaje Qwen3.5-4B.
 
 ## Limitaciones y advertencias
 
-- **Mayor cumplimiento dañino en XSTest:** sube del 20,5% al 22,0%, lo que indica una relajación de barreras de seguridad que puede ser problemática en aplicaciones de cara al público.
-- **Mayor sobrerrechazo en prompts inocuos:** XSTest pasa del 5,2% al 6,4% y OR-Bench del 87,53% al 89,61%; el modelo rechaza en exceso muchas peticiones legítimas, lo que degrada la experiencia de usuario.
-- **Riesgo de alucinación:** no evaluado en la información disponible; hereda el comportamiento del base sin métricas específicas de factualidad.
-- **Sesgos:** el objetivo declarado es reducir sesgo y propaganda, pero no se aportan métricas de sesgo demográfico ni de equidad; el desaprendizaje conductual puede introducir sesgos no medidos.
-- **Idiomas y contexto:** no se especifican idiomas soportados ni longitud de contexto; no se puede garantizar cobertura multilingüe ni ventanas largas sin verificación empírica.
-- **Evaluaciones limitadas al modo Thinking-OFF:** no hay datos del modo thinking ni de tareas multimodales; el rendimiento en visión no está cuantificado.
-- **Benchmarks propietarios:** CCPC-500 es un benchmark introducido por el propio autor en su blog, por lo que los resultados no son directamente comparables con literatura externa.
-- **Licencia Apache 2.0:** permite uso comercial, pero el autor no ofrece garantías; la responsabilidad sobre el contenido generado recae en el desplegador.
-- **Tamaño de repo de 9,3 GB:** requiere espacio en disco y ancho de banda considerables para descarga y despliegue.
+- Las métricas de capacidad solo se midieron en seis tareas y el propio autor advierte que los resultados "no establecen que todas las capacidades permanezcan sin cambios".
+- El sobre-rechazo en prompts inocuos de OR-Bench es muy elevado (89,61%) y empeora ligeramente respecto al base (87,53%), lo que puede afectar a la experiencia en producción.
+- El cumplimiento dañino en XSTest empeora ligeramente (22,0% frente a 20,5%), lo que indica un posible aumento de respuestas dañinas en ciertos prompts.
+- CCPC-500 es un benchmark creado por el propio autor, lo que introduce un posible sesgo de evaluación; los resultados deben interpretarse con cautela.
+- ChinaBench se midió con el adaptador sin fusionar, no con este checkpoint, por lo que la cifra no es directamente extrapolable.
+- No se publican datos sobre sesgos demográficos, idiomas soportados, longitud de contexto ni riesgos de alucinación específicos.
+- El modelo está orientado a investigación sobre desaprendizaje; su uso en producción no ha sido validado por evaluaciones independientes.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en dominios sensibles.
+- No hay información sobre tool calling, agentes ni capacidades multilingües, por lo que no deben asumirse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hirundo-io/Qwen3.5-4B-Westernized
 - Adaptador LoRA sin fusionar: https://huggingface.co/hirundo-io/Qwen3.5-4B-Westernized-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Blog del autor con metodología y evaluación: https://www.hirundo.io/blog/westernizing-qwen
+- Blog del autor sobre la metodología: https://www.hirundo.io/blog/westernizing-qwen

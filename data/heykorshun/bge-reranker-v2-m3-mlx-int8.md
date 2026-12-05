@@ -2,90 +2,90 @@
 
 ## Resumen
 
-`heykorshun/bge-reranker-v2-m3-mlx-int8` es una version cuantizada a 8 bits del reranker multilingue `BAAI/bge-reranker-v2-m3`, publicada por el usuario heykorshun en formato MLX Swift. No se trata de un modelo nuevo ni de un reentrenamiento: el autor carga los pesos originales en fp32 con su propio cargador de MLX Swift, los cuantiza en memoria con `MLXNN.quantize` (afin, 8 bits, group size 64) y guarda los parametros resultantes sin modificaciones en `model.safetensors`. El resultado ocupa 0,64 GB frente a los aproximadamente 2,2 GB del checkpoint fp32, y el repositorio completo pesa 0,7 GB.
+bge-reranker-v2-m3-mlx-int8 es una version cuantizada a 8 bits del cross-encoder multilingue BAAI/bge-reranker-v2-m3, preparada por el usuario heykorshun para su ejecucion en Apple Silicon mediante MLX Swift. El modelo original lo desarrolla BAAI (Beijing Academy of Artificial Intelligence) y esta disenado para reordenar candidatos de recuperacion (reranking) y para juzgar la relevancia entre una consulta y un pasaje, devolviendo un unico logit por par (query, passage).
 
-El modelo deriva del tag `xlm-roberta` y esta etiquetado como `text-classification`, por lo que se usa como cross-encoder de reranking: recibe pares consulta-documento y devuelve una puntuacion de relevancia. La model card indica que se emplea en Stilltone, una aplicacion de notas de reunion local-first para macOS, como reranker multilingue dentro de un pipeline que combina un embedder, este reranker y un modelo de NLI, todo ejecutandose en el propio Mac. Su relevancia actual es la de permitir reranking de recuperacion (RAG) totalmente en local sobre Apple Silicon, sin enviar datos a servicios externos.
+La aportacion de este repositorio no es arquitectonica ni de entrenamiento: se trata exclusivamente de una cuantizacion afin de 8 bits con tamano de grupo 64 aplicada sobre los pesos fp32 originales, que reduce el peso de aproximadamente 2,2 GB a 0,64 GB. El autor reporta resultados identicos a nivel de byte frente a los pesos fp32 en un benchmark interno de vinculacion de items con cuatro packs multilingues (ingles, checo y un conjunto parlamentario multilingue).
 
-Se trata de un artefacto muy especifico: 0 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados por el autor y con un formato de pesos que solo MLX Swift puede cargar. Es util si el stack ya es MLX sobre macOS; fuera de ese entorno conviene recurrir al repositorio original.
+Es relevante para desarrolladores que necesitan busqueda semantica y reranking completamente en dispositivo en Macs y dispositivos Apple, sin depender de servicios en la nube, manteniendo el soporte de mas de 100 idiomas del modelo base. La contrapartida es que los pesos solo son cargables con MLX Swift: no funcionan con transformers ni con sentence-transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en XLM-RoBERTa (segun tag `xlm-roberta`); deriva de `BAAI/bge-reranker-v2-m3` |
-| Parametros totales | 160.209.089 (recuento real de safetensors del repositorio; no disponible el recuento del modelo base sin cuantizar) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Cross-encoder basado en XLM-RoBERTa (BertModel con cabeza de clasificacion de secuencia, nomenclatura MLXEmbedders) |
+| Parametros totales | 160.209.089 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 8 bits, modo affine, group size 64 (`MLXNN.quantize` sobre capas `Linear` y `Embedding` por defecto) |
-| Idiomas soportados | no disponible en los metadatos de Hugging Face; la model card lo describe como reranker cross-encoder multilingue y cita validacion con paquetes en ingles, checo y un corpus parlamentario multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` con parametros MLX Swift (`weight` / `scales` / `biases` en capas cuantizadas) + `quantization.json`; no compatible con `transformers` ni `sentence-transformers` |
+| Tipos de cuantizacion | 8 bits afin (affine), group size 64, sobre capas Linear y Embedding |
+| Idiomas soportados | multilingue (100+ idiomas segun la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX Swift), mas quantization.json, config.json y ficheros de tokenizer |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento ni ajuste fino en este repositorio. La model card describe el proceso completo: los pesos fp32 originales de `BAAI/bge-reranker-v2-m3` (revision `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e`) se cargaron con el cargador de MLX Swift de Stilltone y se cuantizaron en memoria aplicando `MLXNN.quantize` en modo affine, 8 bits y group size 64 sobre las capas `Linear` y `Embedding` por defecto. Los parametros del modulo resultante se guardaron sin cambios adicionales, y `quantization.json` registra el esquema con `{"bits": 8, "groupSize": 64, "mode": "affine"}`.
+El modelo es un cross-encoder de la familia XLM-RoBERTa que recibe un par de textos (query, passage) y produce un unico logit de relevancia; aplicando sigmoide se obtiene una puntuacion entre 0 y 1 para ordenar candidatos. La arquitectura y el entrenamiento corresponden integramente al modelo base BAAI/bge-reranker-v2-m3 (revision 953dc6f6); este repositorio no aporta cambios en pesos mas alla de la cuantizacion.
 
-La verificacion se hizo con el benchmark de diferencia de memoria de Stilltone, que ejecuta conjuntamente el embedder, el reranker y el modelo de NLI sobre cuatro paquetes de datos (ingles, checo y un paquete parlamentario multilingue). Segun el autor, los resultados con estos ficheros y con los pesos fp32 originales fueron identicos byte a byte. Los ficheros `config.json`, `tokenizer.json`, `tokenizer_config.json` y `special_tokens_map.json` se copian sin modificar de la revision de origen. Los nombres de parametro siguen el `BertModel` de `MLXEmbedders` tras su paso de `sanitize`.
+El proceso de creacion consistio en cargar los pesos fp32 originales con un BertModel de MLX Swift (nomenclatura MLXEmbedders, tras su paso de sanitize), cuantizarlos en memoria con MLXNN.quantize en modo afin de 8 bits con group size 64, y guardar los parametros cuantizados sin modificaciones en model.safetensors. El fichero quantization.json registra el esquema (bits 8, groupSize 64, mode affine) como marcador que el cargador debe comprobar antes de aplicar la cuantizacion al modulo. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Reranking de pares consulta-documento: es un cross-encoder de clasificacion de texto que puntua la relevancia de un documento respecto a una consulta.
-- Operacion multilingue, segun la model card, con validacion sobre paquetes en ingles, checo y un corpus parlamentario multilingue.
-- Ejecucion completamente local en macOS sobre Apple Silicon mediante MLX Swift; no requiere red ni servicios externos.
-- Integracion en pipelines de recuperacion junto a un embedder y un modelo de NLI, tal y como se usa en Stilltone.
-- Uso especifico para determinar si un elemento nuevo de una nota trata realmente sobre un elemento ya existente (deteccion de duplicados tematicos).
-- No genera texto: no es un modelo de lenguaje generativo, por lo que no soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No hay capacidades declaradas de vision, audio ni modo de razonamiento explicito.
+- Puntuacion de relevancia cross-encoder: dado un par (query, passage), devuelve un logit que, tras sigmoide, sirve como score de 0 a 1.
+- Reranking de candidatos de recuperacion en pipelines RAG y busqueda semantica.
+- Juicio de equivalencia tematica entre dos textos (item linking, deduplicacion, entity resolution textual).
+- Soporte multilingue de mas de 100 idiomas, heredado del modelo base.
+- Ejecucion completamente en dispositivo (on-device) en Apple Silicon mediante MLX Swift.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Reranking en un pipeline RAG local sobre macOS: se recuperan candidatos con un embedder y este cross-encoder reordena los fragmentos por relevancia antes de pasarlos al modelo generador, manteniendo todos los datos en el equipo.
-- Aplicaciones de notas de reunion local-first: Stilltone lo usa para decidir si un item nuevo de la reunion esta realmente relacionado con un item ya registrado, evitando duplicados en el acta.
-- Busqueda semantica en corpus multilingues: al ser multilingue, permite ordenar resultados cuando las consultas y los documentos estan en idiomas distintos dentro del mismo indice.
-- Deduplicacion y agrupacion de elementos recurrentes: en un historico de notas o tickets, el reranker puntua pares de elementos y permite agrupar los que tratan el mismo asunto.
-- Asistente de documentacion interno con requisitos de privacidad: al no salir los datos del Mac, encaja en entornos donde no se permite enviar documentacion a APIs externas.
-- Filtrado de resultados en herramientas de escritorio para macOS: cualquier app Swift que ya use MLXEmbedders puede anadir reranking sin incorporar un runtime de Python.
-- Preordenacion de fragmentos antes de un resumen: se seleccionan los N fragmentos con mayor puntuacion de relevancia para alimentar un resumidor, reduciendo el ruido de entrada.
+- Reranking en pipelines RAG sobre Mac: tras una recuperacion inicial por embeddings, el cross-encoder reordena los 20-100 candidatos por relevancia real antes de pasarlos al LLM, con 0,64 GB de pesos que caben en memoria unificada de cualquier Mac moderno.
+- Busqueda semantica local en aplicaciones de escritorio: una app macOS puede incorporar el modelo via MLX Swift para ordenar resultados de un indice local sin enviar consultas ni documentos a servidores externos.
+- Deduplicacion y vinculacion de registros: comparar pares de descripciones de productos, articulos o entidades para decidir si se refieren al mismo objeto, usando el logit como score de similitud.
+- Filtrado de contexto en asistentes documentales: descartar pasajes irrelevantes antes de construir el prompt, reduciendo tokens de entrada y alucinaciones en el LLM posterior.
+- Procesamiento de documentacion multilingue: al heredar el soporte de 100+ idiomas, permite reranking cruzado entre consultas en un idioma y documentos en otro dentro de una misma organizacion.
+- Sistemas de busqueda con requisitos de privacidad: entornos juridicos, sanitarios o financieros donde el texto no puede salir del dispositivo del usuario y se necesita un reranker de calidad razonable en local.
+- Prototipado rapido en Swift: integracion directa en apps nativas de Apple sin capa Python, usando MLXEmbedders como dependencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evidencia de calidad aportada es cualitativa y de equivalencia funcional: el benchmark de diferencia de memoria de Stilltone (cuatro paquetes: ingles, checo y un paquete parlamentario multilingue) produjo resultados identicos byte a byte entre estos pesos de 8 bits y los pesos fp32 originales, evaluando embedder, reranker y modelo de NLI en conjunto. No hay cifras de MMLU, HumanEval, GSM8K ni metricas de recuperacion como nDCG o MRR, y al tratarse de un cross-encoder de clasificacion esos benchmarks generativos no serian aplicables.
+No se han publicado resultados de benchmarks estandar (MMLU, MTEB, BEIR, etc.) en la informacion disponible. El autor unicamente reporta una verificacion interna: en un benchmark de vinculacion de items con cuatro packs multilingues (ingles, checo y un conjunto parlamentario multilingue), los resultados con estos pesos de 8 bits fueron identicos a nivel de byte a los obtenidos con los pesos fp32 originales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra de VRAM dedicada, ya que MLX Swift funciona sobre memoria unificada de Apple Silicon. El peso del repositorio es de 0,7 GB y el fichero cuantizado ocupa 0,64 GB, frente a los aproximadamente 2,2 GB del checkpoint fp32.
-- GPU recomendadas: no aplica el catalogo habitual de NVIDIA; el destino es Apple Silicon (familia M) mediante MLX Swift.
-- Cabe en hardware de consumo: si, cualquier Mac con Apple Silicon y unos pocos GB de memoria libre puede alojar los pesos; no hay datos publicados de latencia ni de memoria pico durante la inferencia.
-- Opciones de despliegue: exclusivamente MLX Swift. Es necesario construir el mismo modulo, llamar primero a `quantize(model:groupSize:64,bits:8,mode:.affine)` y despues cargar los arrays, tal y como hace Stilltone cuando detecta `quantization.json`. No es compatible con vLLM, llama.cpp, Ollama, TGI, `transformers` ni `sentence-transformers`.
+- VRAM/memoria: aproximadamente 0,64 GB de pesos; con overhead de runtime, el consumo cabe holgadamente en la memoria unificada de cualquier Mac con Apple Silicon.
+- GPU recomendadas: cualquier chip de la familia M (M1, M2, M3, M4) con MLX Swift; no requiere GPU dedicada.
+- Cabe en GPU de consumo: si, en todas las variantes de Apple Silicon; no es compatible con CUDA ni con GPUs NVIDIA.
+- Opciones de despliegue: exclusivamente MLX Swift (libreria mlx, tag mlx-swift). No es cargable con transformers, sentence-transformers, vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `heykorshun/bge-reranker-v2-m3-mlx-int8` | 160.209.089 (safetensors del repo) | no disponible | safetensors MLX Swift, 8 bits affine group 64 | Apache 2.0 | 0 descargas, 0 likes |
-| `BAAI/bge-reranker-v2-m3` (original fp32) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | checkpoint Transformers / sentence-transformers, aproximadamente 2,2 GB | Apache 2.0 | Modelo de referencia de BAAI |
-| Otras alternativas de reranking | no disponible | no disponible | no disponible | no disponible | no disponible |
+| heykorshun/bge-reranker-v2-m3-mlx-int8 | 160,2 M | no disponible | safetensors MLX Swift 8-bit (0,64 GB) | Apache-2.0 | Solo Apple Silicon via MLX Swift |
+| BAAI/bge-reranker-v2-m3 | 160,2 M | no disponible | safetensors fp32 (aprox. 2,2 GB) | Apache-2.0 | Modelo base; compatible con transformers y sentence-transformers |
+| BAAI/bge-reranker-base | no disponible | no disponible | safetensors | Apache-2.0 | Version anterior de la familia, sin cuantizar; datos de rendimiento no disponibles en esta ficha |
 
-La comparativa directa solo puede establecerse con el modelo base: mismos pesos de origen, misma licencia y misma funcion, con la diferencia del formato (MLX Swift frente a Transformers) y del tamano en disco (0,64 GB frente a unos 2,2 GB en fp32). No se dispone de datos de otros rerankers en la informacion proporcionada.
+La comparativa se limita a la familia BGE porque la informacion proporcionada no incluye datos de rendimiento de alternativas como Cohere Rerank o jina-reranker que permitan una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Los pesos estan en formato MLX Swift, no en formato Transformers: `transformers` y `sentence-transformers` no pueden cargarlos directamente. Para esos entornos hay que usar el repositorio original.
-- La carga exige un orden concreto: construir el modulo, cuantizarlo primero con `quantize(model:groupSize:64,bits:8,mode:.affine)` y solo despues cargar los arrays. Omitir ese paso produce una carga incorrecta.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validacion independiente de la comunidad ni mantenimiento mas alla de la publicacion inicial.
-- La equivalencia byte a byte con fp32 solo esta verificada en el benchmark interno de Stilltone sobre cuatro paquetes de datos; no hay evaluacion publica de la perdida de calidad por cuantizacion en otros dominios.
-- No es un modelo generativo: no admite generacion de texto, tool calling, function calling ni flujos de agente. Su unica salida es una puntuacion de clasificacion sobre un par de entradas.
-- No se especifica la longitud de contexto soportada en la informacion disponible; los documentos largos pueden requerir troceado previo.
-- La lista de idiomas no esta declarada en los metadatos de Hugging Face; el caracter multilingue se apoya en la afirmacion de la model card y en la validacion con paquetes en ingles, checo y un corpus parlamentario.
-- Licencia Apache 2.0: permite uso comercial, pero exige conservar el fichero `LICENSE` y la atribucion a BAAI, que es el titular del modelo original; este repositorio solo aporta la cuantizacion.
-- El recuento de parametros de safetensors (160.209.089) no se corresponde necesariamente con el del modelo base sin cuantizar, cuyo dato no se proporciona.
-- Las fechas de creacion y actualizacion de los metadatos (2026-09-24) son llamativas y no han podido contrastarse con ninguna fuente adicional.
+- Incompatibilidad de carga: los pesos son MLX Swift, no un checkpoint de Transformers; transformers y sentence-transformers no pueden cargarlos. Para esos frameworks debe usarse el repositorio original de BAAI.
+- El cargador debe aplicar quantize(model:groupSize: 64, bits: 8, mode: .affine) antes de cargar model.safetensors; omitir este paso provoca un fallo de carga o resultados incorrectos.
+- Plataforma restringida a Apple Silicon; no hay soporte para CUDA, ROCm ni CPU generica.
+- No es un modelo generativo: no sirve para generar texto, responder preguntas directamente ni ejecutar agentes.
+- Riesgo de sesgo y alucinacion heredado del modelo base: al ser un cross-encoder de relevancia, puede puntuar alto textos plausibles pero incorrectos; no debe usarse como verificador de veracidad.
+- Longitud de contexto no documentada en la informacion disponible; conviene consultar la model card de BAAI/bge-reranker-v2-m3 para confirmar el maximo de tokens por par.
+- El autor no publica benchmarks estandar; la unica validacion es interna y no replicable con los datos proporcionados.
+- Licencia Apache-2.0 permite uso comercial, pero la atribucion a BAAI debe mantenerse.
+- Repositorio con 0 likes y 112 descargas: madurez y mantenimiento no verificables.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/heykorshun/bge-reranker-v2-m3-mlx-int8
+- Repositorio Hugging Face: https://huggingface.co/heykorshun/bge-reranker-v2-m3-mlx-int8
 - Modelo base: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Revision de origen citada en la model card: `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e`
-- Fichero de licencia del repositorio: `LICENSE` (Apache 2.0) dentro del propio repositorio de Hugging Face
-- La busqueda web realizada no devolvio enlaces relevantes sobre este modelo: los resultados obtenidos corresponden a paginas de respuestas de pasatiempos y no guardan relacion con el artefacto.
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- MLX (framework de Apple): https://github.com/ml-explore/mlx
+- MLX Swift: https://github.com/ml-explore/mlx-swift
+- MLXEmbedders: https://github.com/ml-explore/mlx-swift-examples

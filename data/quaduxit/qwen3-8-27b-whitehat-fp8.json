@@ -64,31 +64,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3.8-27B-FP8 · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3.8-27B-FP8",
-      "snippet": "MathVision: Qwen3.8-27B is evaluated using the fixed prompt: \"Please reason step by step, and put your final answer within &#92;boxed {}.\" For the remaining models, we report the higher score from two prompt variants—one with and one without the &#92;boxed {} formatting requirement."
-    },
-    {
-      "title": "Qwen/Qwen3.8-27B | vLLM Recipes",
-      "url": "https://recipes.vllm.ai/Qwen/Qwen3.8-27B",
-      "snippet": "The block-scaled FP8 checkpoint needs no workaround. vLLM auto-disables DeepGemm for model_type=qwen3_5_text on Blackwell and falls back to CUTLASS, so it loads unaided."
-    },
-    {
-      "title": "GitHub - qwen3-8-27b/qwen3-8-27b: Run Qwen3.8-27B locally in one click ...",
-      "url": "https://github.com/qwen3-8-27b/qwen3-8-27b",
-      "snippet": "Qwen3.8-27B is Alibaba&#x27;s new local coding model, and this is the one-click installer that gets it running on your machine without a single terminal command, quantization decision, or config file. Download, double-click, and you&#x27;re pair-programming with a frontier-class model that never sends a line of your code to anyone&#x27;s cloud."
-    },
-    {
-      "title": "Qwen3.8-27B: The Ultimate Guide to Running It Locally",
-      "url": "https://linas.substack.com/p/qwen3-8-27b-local-guide",
-      "snippet": "The Ultimate Guide to Qwen3.8-27B 🤖 How to run Alibaba&#x27;s 27B open AI model locally: a step-by-step guide to the settings, hardware requirements, & prompts that deliver frontier AI results for founders, builders, and investors."
-    },
-    {
-      "title": "Qwen 3.8-27B Local Deployment and Fast Serving Guide - Geeky Gadgets",
-      "url": "https://www.geeky-gadgets.com/serve-qwen-3-8-27b-fast/",
-      "snippet": "Qwen 3.8-27B delivers high-speed local AI generation. Optimize your hardware setup using SG Lang with NVFP4 quantization to hit up to 200 tokens per second."
-    }
-  ]
+  "sources": []
 }

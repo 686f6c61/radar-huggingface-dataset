@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "uncrayon/zs-abyss-code-flash-320",
+  "slug": "uncrayon-zs-abyss-code-flash-320",
+  "author": "uncrayon",
+  "url": "https://huggingface.co/uncrayon/zs-abyss-code-flash-320",
+  "created_at": "2026-11-21T09:14:33.000Z",
+  "updated_at": "2026-11-29T06:05:57.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "safetensors",
+    "qwen4_exp",
+    "qwen4exp",
+    "moe",
+    "reap",
+    "pruned",
+    "coding",
+    "agentic",
+    "vision",
+    "mtp",
+    "image-text-to-text",
+    "conversational",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen3.8-Flash-Next-FP8",
+    "base_model:quantized:Qwen/Qwen3.8-Flash-Next-FP8",
+    "license:other",
+    "endpoints_compatible",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 88,
+  "trending_score": 0,
+  "parameters": 131621823360,
+  "parameters_human": "131.62B",
+  "storage_bytes": 93905831733,
+  "storage_human": "93.9 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.8-Flash-Next-FP8",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Store Finder - Lidl US",
+      "url": "https://www.lidl.com/c/store-finder/s10089075",
+      "snippet": "Store Finder & Opening Hours Search by your Zip Code or City to find your nearest Lidl and start saving!"
+    }
+  ]
+}

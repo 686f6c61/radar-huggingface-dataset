@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "andraspalfi/psm-qwen3-32b-I-s2",
+  "slug": "andraspalfi-psm-qwen3-32b-i-s2",
+  "author": "andraspalfi",
+  "url": "https://huggingface.co/andraspalfi/psm-qwen3-32b-I-s2",
+  "created_at": "2026-11-05T02:31:09.000Z",
+  "updated_at": "2026-11-12T01:08:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "research",
+    "psm-denial-study",
+    "base_model:unsloth/Qwen3-32B-bnb-4bit",
+    "base_model:adapter:unsloth/Qwen3-32B-bnb-4bit",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1073863208,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen3-32B-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Qwen3 Technical Report",
+      "url": "http://go/v1/AXpQCHBj3R8OaxQnaAHpUUCcXj24z5ROHmCH2qaigCSypvXO3pib2tO45VGj02-bv_yzMtmEoy0GqQx36gAWMFik5scdn2p2_hra96FCithYpoLKZqLdStLjpiZ4j3aE2_IOi57s3BLwaPo6XdpZCV4P9Wqnu2-AsKT5O8et6kY6V1hnldGUt3OUNmGzq917dsQUBw",
+      "snippet": "The Qwen3 series includes 6 dense models, namely Qwen3-0.6B, Qwen3-1.7B, Qwen3-4B, Qwen3-8B, Qwen3-14B, and Qwen3-32B, and 2 MoE models, Qwen3-30B-A3B and Qwen3-235B-A22B."
+    },
+    {
+      "title": "2025-05-15 Qwen3 Technical Report Qwen Team https://huggingfac...",
+      "url": "http://go/v1/AXpQCHBj3R8OaxQnaAHpUUCcXj24z5ROHmCH2qaigQ6hbhVP2LH9pCq5_Kw10rhYNpTDxDMidOX_gI4DgUWI6BOyy4W4PFMJ9pB_8zfr1pUi4TqvwCBOMrsCLJkgBfxQFdVDU83nu0mof0AwE6PHmjy3d1ApfBOPxEFA1KWjNuP4tHjG3ZBSDnbStzo5HNCe7foJ",
+      "snippet": "The flagship model, Qwen3-235B-A22B, has a total of 235B parameters with 22B activated ones. Table 2: Model architecture of Qwen3 MoE models."
+    }
+  ]
+}

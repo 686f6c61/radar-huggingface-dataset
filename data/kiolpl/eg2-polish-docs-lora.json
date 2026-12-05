@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "kiolPL/eg2-polish-docs-lora",
+  "slug": "kiolpl-eg2-polish-docs-lora",
+  "author": "kiolPL",
+  "url": "https://huggingface.co/kiolPL/eg2-polish-docs-lora",
+  "created_at": "2026-11-13T08:09:00.000Z",
+  "updated_at": "2026-11-28T17:12:23.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "peft",
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "visual-document-retrieval",
+    "embeddinggemma",
+    "polish",
+    "feature-extraction",
+    "pl",
+    "base_model:google/embeddinggemma-2",
+    "base_model:adapter:google/embeddinggemma-2",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 238851619,
+  "storage_human": "239 MB",
+  "context_length": null,
+  "base_model": "google/embeddinggemma-2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

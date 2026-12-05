@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FP8 es una versión cuantizada en FP8 del modelo experimental Qwen3.8-Flash-Next, publicado por nokkela-ai como artefacto derivado del modelo base de Qwen. Se trata de un modelo multimodal de tipo causal language model con encoder de visión, orientado a tareas de image-text-to-text y conversación, que introduce una arquitectura híbrida pensada para servir como base de la futura familia Qwen4. El modelo combina atención lineal (Gated DeltaNet), atención dispersa a nivel de micro-bloque (Qwen Sparse Attention), una capa MoE de 512 expertos, embeddings de n-gramas y residuales con compuertas, con 180.000 millones de parámetros totales según los safetensors publicados.
+Qwen3.8-Flash-Next-FP8 es una cuantizacion en FP8 de Qwen3.8-Flash-Next, un modelo experimental de Qwen (Alibaba) que anticipa la arquitectura que sustentara la futura familia Qwen4. El modelo combina un transformer causal con codificador de vision y una arquitectura hibrida de atencion: Gated DeltaNet (atencion lineal) alternada con Qwen Sparse Attention (QSA), que opera a nivel de micro-bloque en lugar de token individual para reducir la latencia en contextos largos. Incorpora ademas Gated Residual, embeddings de n-gramas de alta eficiencia y un MoE de 512 expertos con 10 enrutados y 1 compartido activos.
 
-La relevancia de esta ficha radica en que el artefacto empaqueta pesos en formato FP8 con cuantización fine-grained de bloques de 128, compatible con Transformers, vLLM, SGLang y TokenSpeed, y con un tamaño de repositorio de 185,6 GB. Está pensado para despliegues de inferencia que necesitan reducir huella de memoria sin renunciar, según el autor, a una calidad prácticamente idéntica a la del modelo original. El contexto nativo declarado es de 262.144 tokens, extensible hasta 1.000.000.
+El modelo declara 125.000 millones de parametros en el language model con 6.000 millones activados, mas 51.000 millones en embeddings de n-gramas y 4.000 millones en MTP (multi-token prediction), lo que da un total de 179.999.981.459 parametros segun los safetensors del repositorio. Soporta contexto nativo de 262.144 tokens, extensible hasta 1.000.000, y es multimodal (image-text-to-text) gracias a su codificador de vision.
 
-La licencia es qwen-community-1.0, marcada como "other" en Hugging Face, por lo que su uso comercial y redistribución deben verificarse contra el texto de la licencia incluido en el repositorio. El modelo base es Qwen/Qwen3.8-Flash-Next y este artefacto no aporta entrenamiento adicional: es una conversión de pesos.
+Esta version FP8, publicada por nokkela-ai como fork independiente del repositorio oficial Qwen/Qwen3.8-Flash-Next-FP8, aplica cuantizacion fina por bloques de 128 y mantiene, segun el autor, metricas de rendimiento practicamente identicas al modelo original. Es relevante porque reduce el peso del repositorio a 185,6 GB y permite desplegar un modelo de casi 180.000 millones de parametros en infraestructura mas modesta, manteniendo compatibilidad con Transformers, vLLM, SGLang y TokenSpeed.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal language model con encoder de visión; híbrida Gated DeltaNet + Qwen Sparse Attention + MoE + Gated Residual + N-gram Embedding |
-| Parametros totales | 179.999.981.459 (~180B, dato de safetensors); model card declara 125B con 6B activados, más 51B de n-gram embedding y 4B de MTP |
-| Parametros activos | 6B activados (10 expertos enrutados + 1 compartido de 512 totales) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.000.000 |
-| Tipos de cuantizacion | FP8 fine-grained con block size de 128 (este artefacto); el modelo base admite otras cuantizaciones no detalladas aquí |
+| Arquitectura | Transformer causal con codificador de vision; hibrida Gated DeltaNet + Qwen Sparse Attention (QSA), MoE, Gated Residual y N-gram Embedding |
+| Parametros totales | 179.999.981.459 (125B LM + 51B n-gram embedding + 4B MTP) |
+| Parametros activos | 6B en el language model (10 expertos enrutados + 1 compartido de 512) |
+| Longitud de contexto | 262.144 tokens nativo; extensible hasta 1.000.000 |
+| Tipos de cuantizacion | FP8 con cuantizacion fina por bloques de 128 (esta version); el modelo base admite otras segun herramientas externas |
 | Idiomas soportados | no disponible |
 | Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (Transformers); compatible con vLLM, SGLang y TokenSpeed |
+| Formato de pesos | safetensors (Transformers); compatible con vLLM, SGLang, TokenSpeed |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un layout de 48 capas organizado como 12 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)). La dimensión oculta es 2560, con embedding de tokens de 248.320 (padded) y una capa de n-gram embedding de 20.000.000 bigramas/trigramas situada en la capa 2. Gated DeltaNet emplea 48 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128. Qwen Sparse Attention usa 24 cabezas para Q y 2 para KV, dimensión de cabeza 256, RoPE de 64 dimensiones, un indexador MQA con 4 cabezas de query y 1 cabeza de clave compartida (dimensión 128) y un presupuesto de 512 bloques o 2048 tokens. La MoE cuenta con 512 expertos, 10 enrutados más 1 compartido activados, y dimensión intermedia de experto 640. Gated Residual usa 4 ramas con rango de cuello de botella 320. Se incluye una capa MTP entrenada con múltiples pasos.
+La arquitectura se organiza en 48 capas con un layout de 12 bloques de la forma 3 × (Gated DeltaNet → MoE) seguido de 1 × (Qwen Sparse Attention → MoE). Gated DeltaNet emplea 48 cabezas de atencion lineal para V y 16 para QK con dimension de cabeza 128. QSA usa 24 cabezas para Q y 2 para KV con dimension 256, RoPE de dimension 64 y un indexador MQA con 4 cabezas de query y 1 cabeza de clave compartida; su presupuesto es de 512 bloques o 2048 tokens. La dimension oculta es 2560 y el embedding de tokens 248.320 (con padding).
 
-El recetario de entrenamiento descrito por el autor aplica Muon y AdamW a categorías específicas de pesos, elimina los warmups tradicionales de batch size empezando directamente en el tamaño objetivo y utiliza leyes de escala refitadas para reducir pasos de optimizador y permitir learning rates mayores. Las innovaciones destacadas son QSA a nivel de micro-bloque para reducir latencia en contexto largo, Gated Residual con read gate dependiente de datos y write gate escalar por rama, y N-gram Embedding como eje de escalado de parámetros más apto para offloading que MoE. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
+El MoE cuenta con 512 expertos de dimension intermedia 640. El Gated Residual tiene 4 ramas con rango de cuello de botella 320. El N-gram Embedding indexa bigramas y trigramas en la capa 2 con 20 millones de entradas, un eje de escalado de parametros mas economico en computo y facil de descargar a memoria que el MoE. El MTP consta de 1 capa entrenada con multiples pasos.
+
+El entrenamiento combina pre-entrenamiento y post-entrenamiento, con una receta que aplica Muon y AdamW a categorias de pesos especificas, elimina los warmups tradicionales de batch size comenzando directamente en el tamano objetivo y utiliza learning rates mas altos. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con contexto nativo de 262.144 tokens.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con encoder de visión dedicado.
-- Razonamiento de contexto largo, favorecido por QSA y por el presupuesto de 2048 tokens por bloque indexado.
-- Capacidades de código y matemáticas: no hay resultados de benchmark disponibles en la información proporcionada para confirmarlas con cifras.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: la model card menciona cargas agenticas como motivación de QSA, pero no detalla APIs específicas.
-- Capacidades multilingües: no disponible; la lista de idiomas no se especifica.
-- Modo thinking: no disponible en la información proporcionada.
-- Decodificación especulativa mediante capa MTP entrenada con multi-steps.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Comprension de imagenes y texto combinados (pipeline image-text-to-text con codificador de vision).
+- Razonamiento de multiples pasos y cargas de trabajo agenticas, favorecidas por QSA y el contexto largo.
+- Procesamiento de contexto muy largo: 262.144 tokens nativos, hasta 1.000.000 extendidos.
+- Decodificacion multi-token mediante la cabeza MTP.
+- Compatibilidad con tool calling y function calling a traves de los frameworks de despliegue soportados (vLLM, SGLang, TokenSpeed), aunque la model card no detalla un esquema nativo propio.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede sostener conversaciones multi-turno con historial extenso gracias a sus 262.144 tokens de contexto nativo, evitando truncamientos en hilos largos y manteniendo coherencia sobre el estado previo de la conversación.
-- Análisis de documentos largos con imágenes: al combinar encoder de visión y contexto extendido, permite procesar informes, contratos o manuales con gráficos incrustados en una sola pasada, extrayendo respuestas que referencian tanto texto como elementos visuales.
-- Asistentes de código en pipelines de CI/CD: la arquitectura MoE con 6B parámetros activos reduce el coste por token en comparación con un modelo denso de 180B, lo que facilita integrarlo en revisiones automatizadas de pull requests y generación de parches, siempre que se validen empíricamente sus resultados en código.
-- Agentes de navegación y automatización multi-paso: QSA está diseñada para reducir la latencia en contexto largo, escenario típico de agentes que acumulan observaciones de herramientas y historial de acciones durante muchas iteraciones.
-- RAG sobre bases documentales extensas: el contexto de hasta 1.000.000 tokens extensibles permite inyectar grandes bloques de documentación recuperada sin fragmentación agresiva, reduciendo pérdida de contexto entre chunks.
-- Despliegue en infraestructura con memoria limitada: al estar cuantizado en FP8 con bloques de 128, el artefacto de 185,6 GB puede servirse en GPUs con menos VRAM que las necesarias para pesos BF16, manteniendo compatibilidad con vLLM, SGLang y TokenSpeed.
-- Procesamiento por lotes de contenido multimodal: clasificación, resumen y extracción de información de capturas, facturas o imágenes acompañadas de texto en flujos de back-office.
+- Atencion al cliente automatizada: con 262.144 tokens de contexto nativo puede mantener historiales de conversacion muy largos y documentos de soporte completos en una sola ventana, reduciendo la perdida de informacion entre turnos.
+- Analisis de documentos extensos con imagenes: al combinar codificador de vision y contexto largo, permite procesar informes, contratos o manuales con figuras y tablas en una unica pasada.
+- Agentes autonomos de multiples pasos: la atencion dispersa QSA reduce la latencia en contextos largos, lo que lo hace adecuado para bucles de razonamiento y uso de herramientas donde cada paso acumula contexto.
+- Generacion de codigo en pipelines de CI/CD: su compatibilidad con vLLM y SGLang permite integrarlo como servicio de inferencia para revision de codigo, generacion de tests o explicacion de diffs, con tool calling para consultar repositorios.
+- Investigacion sobre arquitecturas post-transformer: al ser un preview experimental de la arquitectura Qwen4, sirve para estudiar el comportamiento de Gated DeltaNet, QSA y N-gram Embedding en cargas reales.
+- Procesamiento de imagenes medicas o tecnicas con texto asociado: el pipeline image-text-to-text permite describir, clasificar o resumir imagenes acompanadas de informes textuales largos.
+- Despliegue en infraestructura con memoria limitada: la cuantizacion FP8 reduce el peso a 185,6 GB, lo que facilita servir un modelo de 180.000 millones de parametros en nodos con menos VRAM que la version en BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una sección de resultados de benchmarks, pero los valores numéricos no están presentes en el extracto proporcionado, por lo que no se reproducen cifras. El autor afirma que las métricas de rendimiento del artefacto FP8 son "casi idénticas" a las del modelo original, sin cuantificar la diferencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una seccion de resultados de benchmarks, pero su contenido no se ha proporcionado en su totalidad y no se detallan cifras concretas de MMLU, HumanEval, GSM8K ni otras pruebas. El autor afirma que las metricas de rendimiento de la version FP8 son practicamente identicas a las del modelo original, sin aportar numeros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 185,6 GB en FP8; se requiere al menos esa capacidad agregada de VRAM para cargar los pesos completos en una o varias GPU, más overhead de KV cache y activaciones.
-- GPU recomendadas: no disponible en la información proporcionada; por el volumen de pesos, un despliegue en una sola GPU exige aceleradores de 192 GB o más (por ejemplo H100 NVL o H200), o bien sharding multi-GPU.
-- Cabe en consumer GPU: no, con los pesos FP8 completos; sería necesario sharding en varias GPU o cuantizaciones adicionales no documentadas en este artefacto.
-- Opciones de despliegue: Hugging Face Transformers, vLLM, SGLang y TokenSpeed, según la model card.
-- Latencia y throughput estimados: no disponible; el autor indica que QSA reduce significativamente la latencia en contexto largo, pero no publica cifras en la información disponible.
-- Existe una alternativa gestionada, Qwen Cloud, con la variante Qwen3.8-Flash que ofrece 1M de contexto por defecto y herramientas integradas.
+- VRAM estimada para inferencia: el repositorio pesa 185,6 GB en FP8, por lo que se necesita al menos esa cantidad de memoria agregada; con overhead de activaciones y cache KV conviene prever 200-220 GB o mas segun la longitud de contexto.
+- GPU recomendadas: nodos multi-GPU con H100 80 GB (3-4 unidades), H200 141 GB (2 unidades) o A100 80 GB (3-4 unidades). Para contexto de 1M tokens la cache KV crece de forma significativa y exige mas memoria.
+- Cabe en consumer GPU: no en una sola unidad. Una RTX 4090 con 24 GB no puede alojar el modelo completo; seria necesario un despliegue distribuido o una cuantizacion adicional mas agresiva no incluida en este repositorio.
+- Opciones de despliegue: Hugging Face Transformers, vLLM, SGLang y TokenSpeed, segun la model card. No se menciona soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. La model card solo indica que QSA reduce significativamente la latencia en contextos largos en comparacion con la seleccion de tokens individuales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP8 (este) | ~180B totales, 6B activos | 262.144 nativo, hasta 1.000.000 | safetensors FP8 | qwen-community-1.0 | Hugging Face, 0 descargas |
-| Qwen3.8-Flash-Next (base) | 125B LM + 51B n-gram + 4B MTP | 262.144 nativo, hasta 1.000.000 | no disponible en esta ficha | qwen-community-1.0 | Hugging Face (Qwen) |
-| Qwen3.8-Flash (servicio) | no disponible | 1.000.000 por defecto | API gestionada | comercial Qwen Cloud | Qwen Cloud |
+| Qwen3.8-Flash-Next-FP8 (nokkela-ai) | ~180B (125B LM + 51B n-gram + 4B MTP) | 6B | 262.144 nativo, hasta 1M | qwen-community-1.0 | Hugging Face, fork independiente |
+| Qwen/Qwen3.8-Flash-Next-FP8 (oficial) | ~180B | 6B | 262.144 nativo, hasta 1M | qwen-community-1.0 | Hugging Face, repositorio oficial |
+| Qwen3.8-Flash (API) | no disponible | no disponible | 1M por defecto | servicio gestionado | Qwen Cloud |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. La diferencia principal entre el fork de nokkela-ai y el repositorio oficial es la procedencia del artefacto: el fork es una copia independiente con la misma cuantizacion FP8 y la misma licencia.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de cuantización, no un modelo entrenado: cualquier degradación respecto al base procede del proceso FP8, que el autor califica como mínima pero no cuantifica.
-- La model card del artefacto no especifica idiomas soportados; no se puede asumir cobertura multilingüe amplia sin verificarlo contra el modelo base.
-- Riesgo de alucinación inherente a modelos generativos de este tamaño; no se documentan medidas específicas de mitigación.
-- No hay datos publicados de benchmarks en la información disponible, lo que impide validar afirmaciones de calidad frente a alternativas.
-- La licencia qwen-community-1.0 está marcada como "other"; antes de uso comercial o redistribución debe revisarse el archivo LICENSE del repositorio, ya que pueden aplicarse restricciones adicionales.
-- El modelo se describe como "experimental preview" de la arquitectura Qwen4, lo que implica madurez limitada y posible falta de soporte a largo plazo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de adopción comunitaria ni validación independiente.
-- El contexto extensible hasta 1.000.000 tokens puede degradar calidad y aumentar consumo de KV cache; el contexto nativo garantizado es 262.144.
-- El tamaño de 185,6 GB limita el despliegue a infraestructura multi-GPU o aceleradores de gran memoria.
-- Compatibilidad declarada con vLLM, SGLang y TokenSpeed, pero sin resultados publicados de latencia o throughput que respalden el rendimiento en producción.
+- Es un preview experimental de arquitectura, no un modelo de produccion consolidado; el propio autor lo presenta como paso hacia Qwen4.
+- La model card no detalla sesgos conocidos, composicion del dataset ni evaluaciones de seguridad.
+- Riesgo de alucinacion inherente a los modelos generativos; no se aportan tasas de error ni evaluaciones de fidelidad.
+- Idiomas soportados no disponibles; no se puede garantizar un rendimiento uniforme fuera del ingles y el chino sin evaluacion propia.
+- La licencia qwen-community-1.0 impone condiciones especificas para uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegar en produccion.
+- El fork lo publica un tercero (nokkela-ai), no Qwen; conviene verificar la integridad de los pesos frente al repositorio oficial antes de usarlo en entornos criticos.
+- El contexto de 1M tokens es una extension sobre los 262.144 nativos y puede degradar la calidad o disparar el consumo de memoria KV si no se gestiona adecuadamente.
+- No hay soporte documentado para llama.cpp, Ollama ni TGI, lo que limita las opciones de despliegue en entornos ligeros.
+- El tamano de 185,6 GB en FP8 sigue exigiendo infraestructura multi-GPU; no es apto para estaciones de trabajo con una sola GPU de consumo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokkela-ai/Qwen3.8-Flash-Next-FP8
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Blog del autor del modelo base: https://qwen.ai/blog?id=qwen3.8-flash-next
-- Informe técnico: https://github.com/QwenLM/Qwen3.8-Flash-Next/blob/main/tech_report.pdf
-- Repositorio GitHub: https://github.com/QwenLM/Qwen3.8-Flash-Next
-- Servicio Qwen Cloud: https://www.qwencloud.com
-- Variante Qwen3.8-Flash: https://www.qwencloud.com/models/qwen3.8-flash
-- Imagen de arquitectura: https://qianwen-res.oss-accelerate.aliyuncs.com/Qwen3.8-Flash-Next/architecture.png
+- Repositorio en Hugging Face: https://huggingface.co/nokkela-ai/Qwen3.8-Flash-Next-FP8
+- Repositorio oficial del que deriva: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
+- Blog de Qwen sobre Qwen3.8-Flash-Next: https://qwen.ai/blog?id=qwen3.8-flash-next
+- Informe tecnico: https://github.com/QwenLM/Qwen3.8-Flash-Next/blob/main/tech_report.pdf
+- Repositorio GitHub de Qwen3.8-Flash-Next: https://github.com/QwenLM/Qwen3.8-Flash-Next
+- Servicio gestionado Qwen3.8-Flash: https://www.qwencloud.com/models/qwen3.8-flash
+- Qwen Cloud: https://www.qwencloud.com

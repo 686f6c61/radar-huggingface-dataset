@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "vosldtgbj/Qwen3.8-Flash-Next-Orenda-SWE-Gen-AgentRL-013-V4-BF16",
+  "slug": "vosldtgbj-qwen3-8-flash-next-orenda-swe-gen-agentrl-013-v4-bf16",
+  "author": "vosldtgbj",
+  "url": "https://huggingface.co/vosldtgbj/Qwen3.8-Flash-Next-Orenda-SWE-Gen-AgentRL-013-V4-BF16",
+  "created_at": "2026-12-05T13:11:01.000Z",
+  "updated_at": "2026-12-05T14:27:53.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_exp",
+    "image-text-to-text",
+    "agent-rl",
+    "reinforcement-learning",
+    "software-engineering",
+    "bf16",
+    "orenda-013",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:finetune:Qwen/Qwen3.8-Flash-Next",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 179999981459,
+  "parameters_human": "180.00B",
+  "storage_bytes": 360013001976,
+  "storage_human": "360.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Flash Loan Arbitrage Explained - Advanced DeFi Guide | Fensory",
+      "url": "https://fensory.com/insights/learn/flash-loan-arbitrage-explained",
+      "snippet": "Learn how flash loan arbitrage works in DeFi. Understand arbitrage strategies, MEV dynamics, and the role of flash loans in market …"
+    },
+    {
+      "title": "Ethereum Flash Loans: How Equitable DeFi Tech Can Upend …",
+      "url": "https://seekingalpha.com/article/4612628-ethereum-flash-loans-how-equitable-defi-tech-can-upend-traditional-finance",
+      "snippet": "Jun 21, 2023 · Conclusion Ethereum flash loans are a great example of how DeFi can be more efficient, equitable, and reliable than …"
+    },
+    {
+      "title": "Flash Loans Explained: Opportunities and Risks",
+      "url": "https://industrywired.com/business/flash-loans-explained-opportunities-and-risks-8545485",
+      "snippet": "Dec 21, 2024 · Flash Loans Decoded: Profiting from Unsecured Crypto Loans In the Year 2024 The decentralized finance (DeFi) …"
+    },
+    {
+      "title": "Exploring Flash Loans in DeFi: Opportunities and Risks | Defiway",
+      "url": "https://defiway.com/blog/flash-loans-in-defi-use-cases-and-risk-factors",
+      "snippet": "Jun 15, 2023 · Take a deep dive into the world of flash loans in DeFi. Understand how they work, their potential use cases, and …"
+    }
+  ]
+}

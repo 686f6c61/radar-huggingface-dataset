@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "kvsbmstu/distilhubert-finetuned-gtzan",
+  "slug": "kvsbmstu-distilhubert-finetuned-gtzan",
+  "author": "kvsbmstu",
+  "url": "https://huggingface.co/kvsbmstu/distilhubert-finetuned-gtzan",
+  "created_at": "2026-12-04T18:10:31.000Z",
+  "updated_at": "2026-12-04T18:29:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "hubert",
+    "audio-classification",
+    "generated_from_trainer",
+    "dataset:marsyas/gtzan",
+    "base_model:ntu-spml/distilhubert",
+    "base_model:finetune:ntu-spml/distilhubert",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 23691402,
+  "parameters_human": "23.7M",
+  "storage_bytes": 189548689,
+  "storage_human": "190 MB",
+  "context_length": null,
+  "base_model": "ntu-spml/distilhubert",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Audio Classification",
+      "dataset": "GTZAN",
+      "metric": "Accuracy",
+      "value": 0.66
+    }
+  ],
+  "sources": []
+}

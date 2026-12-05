@@ -66,7 +66,7 @@
       "task": null,
       "dataset": "arabic-egy-guardrail (test)",
       "metric": "macro-F1",
-      "value": 0.976
+      "value": 0.9795
     }
   ],
   "sources": []

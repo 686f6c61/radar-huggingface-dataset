@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "pedrohbenetton/pedido-extractor-ptbr-lora · Hugging Face",
-      "url": "https://huggingface.co/pedrohbenetton/pedido-extractor-ptbr-lora",
-      "snippet": "pedido-extractor-ptbr-lora Adapter LoRA (QLoRA) para o Qwen2.5-1.5B-Instruct que transforma mensagens livres de pedido de delivery em PT-BR em um JSON com itens, quantidades, observações, restrições alimentares e forma de pagamento."
-    }
-  ]
+  "sources": []
 }

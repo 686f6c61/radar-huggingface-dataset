@@ -2,92 +2,96 @@
 
 ## Resumen
 
-BioCLIP 2 TFLite es una conversión no oficial del torre de visión del modelo BioCLIP 2 (ViT-L/14) al formato LiteRT `.tflite`, empaquetada junto con "packs de etiquetas" para la app Android FaunaPulse. El modelo original fue desarrollado por Jianyang Gu, Samuel Stevens, Elizabeth G. Campobongo y colaboradores del Imageomics Institute, y está entrenado sobre el árbol de la vida completo (dataset TreeOfLife-200M, con 867.455 nombres taxonómicos). Esta conversión la firma Valen-Peregrine y su propósito es ejecutar clasificación de imágenes de fauna en dispositivos móviles sin conexión.
+BioCLIP 2 TFLite es una conversión no oficial del torreón de imagen (image tower) del modelo BioCLIP 2 (ViT-L/14) al formato LiteRT `.tflite`, empaquetada junto con varios "label packs" (listas de nombres taxonómicos con sus embeddings de texto precalculados). El modelo original BioCLIP 2 fue desarrollado por Jianyang Gu, Samuel Stevens, Elizabeth G. Campolongo y colaboradores del Imageomics Institute, y está entrenado sobre el dataset TreeOfLife-200M para clasificación zero-shot de imágenes del árbol de la vida. Esta conversión la firma Valen-Peregrine para la pantalla "Identify" de la aplicación Android FaunaPulse, orientada a monitorización de biodiversidad con cámaras trampa.
 
-La relevancia actual del modelo radica en que permite llevar a un teléfono Android una capacidad de identificación de especies basada en embeddings de imagen y texto (zero-shot), algo que normalmente requiere infraestructura de servidor. El archivo `.tflite` ocupa 609 MB en fp16 y procesa imágenes de 224 px, generando un embedding que se compara contra los embeddings de texto precalculados de cada nombre científico incluido en el pack de etiquetas.
+La relevancia de esta ficha radica en que traslada un modelo de visión-lenguaje especializado en taxonomía a un formato ejecutable en dispositivo (on-device), con pesos en fp16 y un tamaño de 609 MB para el embedder de imagen. El paquete completo del repositorio ocupa 1,3 GB e incluye el modelo `.tflite` más una colección de ficheros `.fpack` con embeddings de nombres de especies (polinizadores por continente, mamíferos y aves, visitantes florales). La licencia es MIT, lo que permite uso comercial y modificación.
 
-Se trata de un modelo de extracción de características de imagen (pipeline `image-feature-extraction`), no de un generador de texto ni de un modelo multimodal conversacional. Su valor está en la clasificación zero-shot de especies y en la posibilidad de restringir el espacio de etiquetas por región geográfica o grupo taxonómico, lo que según la documentación de BioCLIP puede mejorar la precisión de las predicciones.
+Conviene subrayar que esta conversión no está respaldada por los autores originales ni por el Imageomics Institute, y que el propio autor advierte que las respuestas del modelo deben tratarse como sugerencias a verificar, no como identificaciones definitivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-L/14 (Vision Transformer, parche 14x14), torre de visión de CLIP |
-| Parametros totales | no disponible (el archivo tflite pesa 609.466.720 bytes en fp16) |
+| Arquitectura | ViT-L/14 (torreón de imagen de CLIP, convertido a LiteRT/TFLite) |
+| Parametros totales | no disponible (el fichero `.tflite` pesa 609.466.720 bytes en fp16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224 px) |
-| Tipos de cuantizacion | fp16 (archivo `.tflite`); embeddings de texto almacenados como float16 re-normalizado |
-| Idiomas soportados | no disponible (nombres comunes en inglés cuando existen, si no en otro idioma) |
+| Longitud de contexto | no disponible (modelo de visión, sin contexto textual en esta conversión) |
+| Tipos de cuantizacion | fp16 (pesos del torreón de imagen); embeddings de texto en los `.fpack` almacenados como float16 re-normalizado |
+| Idiomas soportados | no disponible (los nombres comunes de los label packs están en inglés cuando existe, si no en otro idioma) |
 | Licencia | MIT |
-| Formato de pesos | `.tflite` (LiteRT) para la torre de visión; `.fpack` para los packs de etiquetas; manifiesto `.json` |
+| Formato de pesos | `.tflite` (LiteRT) para el modelo; `.fpack` (formato propio) para los label packs; manifiesto JSON |
+| Resolución de entrada | 224 px |
+| Tamaño del repositorio | 1,3 GB |
+| Librería | litert |
 
 ## Arquitectura y entrenamiento
 
-La torre de visión es un ViT-L/14, el codificador de imágenes de la familia CLIP, convertido a LiteRT con precisión fp16 y pensado para ejecutarse en GPU móvil. El modelo original BioCLIP 2 se entrenó sobre el dataset TreeOfLife-200M, que según la model card contiene 867.455 nombres taxonómicos. No se dispone en la información proporcionada de detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO; estos datos corresponden al modelo original y no se detallan en esta conversión.
+La arquitectura subyacente es un ViT-L/14, es decir, un Vision Transformer con parches de 14×14 píxeles y variante Large, que forma el torreón de imagen del modelo CLIP original de BioCLIP 2. En esta conversión solo se incluye el torreón de imagen, no el torreón de texto: el emparejamiento imagen-texto se realiza comparando el embedding de la imagen con embeddings de texto precalculados que vienen dentro de los ficheros `.fpack`. Esos embeddings de texto fueron generados por los autores de BioCLIP 2 a partir de las 867.455 filas de nombres de TreeOfLife-200M, y en los packs se guardan como float16 re-normalizado, restringidos a subconjuntos taxonómicos concretos.
 
-La innovación técnica de este paquete no está en el entrenamiento sino en el despliegue: la conversión a LiteRT permite inferencia on-device, y los packs `.fpack` precalculan los embeddings de texto de los nombres científicos (producidos por los autores originales de BioCLIP 2) para que el teléfono solo tenga que calcular el embedding de la imagen y compararlo. Los packs incluyen filas "none of these" (seis por pack) para que el modelo pueda rechazar imágenes que no corresponden a ninguna especie del pack, con escenas como suelo desnudo, vegetación, una persona o un vehículo en el pack de mamíferos y aves.
+El entrenamiento original de BioCLIP 2 se realizó sobre el dataset TreeOfLife-200M (referenciado en los tags y en el paper arXiv:2505.23883). No se dispone en la información proporcionada de detalles sobre número exacto de tokens, composición del dataset, ni sobre si hubo RLHF/DPO. La innovación técnica destacable de esta conversión es la exportación a LiteRT para ejecución on-device en Android, con pesos en fp16 "GPU-friendly", y el diseño de los label packs: cada pack restringe la lista de nombres posibles a un grupo taxonómico y añade filas "none of these" (seis en los packs de artrópodos: flor, hoja, sombra, restos, borroso, telaraña; cinco en mamíferos y aves v4: vegetación, suelo desnudo, un vehículo, una sombra, una foto borrosa). La documentación de BioCLIP señala que restringir los nombres posibles a los taxones esperables puede mejorar la precisión de las predicciones.
 
 ## Capacidades
 
-- Extracción de embeddings de imagen de 224 px mediante ViT-L/14.
-- Clasificación zero-shot de especies comparando el embedding de imagen con embeddings de texto de nombres taxonómicos.
-- Identificación restringida por grupo taxonómico mediante packs de etiquetas: polinizadores de Europa (34.978 nombres de Diptera, Hymenoptera, Coleoptera y Lepidoptera con al menos 3 registros GBIF en Europa), mamíferos y aves del mundo (17.130 nombres) y un pack demo de visitantes florales de 32 familias (38.570 nombres, no mantenido).
-- Rechazo de imágenes fuera de dominio mediante las filas "none of these" incluidas en los packs.
-- Filtrado geográfico por país en el pack v3 de polinizadores europeos, con listas de presencia GBIF por país y países vecinos.
-- Ejecución on-device en Android mediante LiteRT, sin necesidad de conexión a red.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un codificador de imágenes con comparación contra etiquetas.
+- Extracción de embeddings de imagen (pipeline `image-feature-extraction`) a partir de recortes de 224 px.
+- Clasificación zero-shot de imágenes de seres vivos mediante comparación de embeddings contra listas de nombres taxonómicos.
+- Identificación de polinizadores (dípteros, himenópteros, coleópteros, lepidópteros) por continente: Europa, Norteamérica, Sudamérica, África, Asia y Oceanía.
+- Identificación de mamíferos y aves a escala mundial.
+- Identificación de visitantes florales de 32 familias.
+- Detección de "no es ninguno de estos" mediante filas negativas específicas (vegetación, suelo, vehículo, sombra, borroso, telaraña, etc.).
+- Ejecución on-device en Android mediante LiteRT, sin necesidad de conexión a servidor.
+- Metadatos taxonómicos asociados a cada nombre (clave del Catalogue of Life, nombre aceptado, nombre común, presencia por país según GBIF).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de visión para clasificación.
 
 ## Casos de uso
 
-- Identificación de polinizadores en campo: un usuario fotografía una abeja, mosca o mariposa y la app calcula el embedding de la imagen y lo compara contra el pack de polinizadores europeos (34.978 nombres), devolviendo las especies candidatas más probables. Es adecuado porque el pack restringe el espacio de etiquetas a los taxones esperados en Europa.
-- Monitorización de biodiversidad con cámaras trampa: el pack de mamíferos y aves del mundo (17.130 nombres) permite clasificar las capturas de una cámara trampa en el dispositivo, con filas de rechazo para escenas sin fauna (suelo desnudo, vegetación, personas, vehículos), lo que reduce falsos positivos.
-- Aplicaciones de ciencia ciudadana sin conectividad: observadores en zonas rurales o remotas pueden identificar especies sin red, ya que todo el pipeline (torre de visión y packs) reside en el dispositivo.
-- Filtrado previo en pipelines de análisis de imágenes: el modelo puede usarse como primer paso para descartar imágenes sin fauna o agruparlas por taxón antes de un análisis más costoso en servidor.
-- Inventarios locales restringidos por país: el pack v3 incluye listas de presencia GBIF por país, de modo que una app puede limitar las etiquetas a las especies registradas en el país donde se tomó la sesión, reduciendo el espacio de búsqueda.
-- Demostración de packs personalizados: el script `bioclip_export/build_label_pack.py` del repositorio fauna-pulse-models permite construir packs a partir de listas de taxones dadas por el usuario, como muestra el pack demo de 32 familias de visitantes florales.
-- Clasificación de imágenes de insectos en trampas de detección: el pack de polinizadores incluye filas de rechazo específicas (flor, hoja, sombra, restos, imagen borrosa, telaraña), adecuadas para descartar capturas vacías en trampas automatizadas.
+- Monitorización de biodiversidad con cámaras trampa: la app FaunaPulse captura recortes de imágenes y usa el embedder para comparar contra el label pack de mamíferos y aves, obteniendo candidatos taxonómicos que el usuario verifica. Adecuado por su tamaño contenido y ejecución on-device.
+- Identificación de polinizadores en estudios de campo: con el pack de polinizadores de la región correspondiente, el modelo sugiere órdenes y especies de abejas, moscas, escarabajos y mariposas a partir de fotos tomadas con el móvil.
+- Ciencia ciudadana: aplicaciones Android que permiten a voluntarios fotografiar insectos o aves y recibir sugerencias taxonómicas sin subir imágenes a un servidor, preservando privacidad y funcionando en zonas sin cobertura.
+- Inventario rápido de visitantes florales: el pack `flower-visitors-32fam` permite clasificar insectos observados sobre flores en 32 familias, útil en estudios de polinización.
+- Filtrado automático de imágenes irrelevantes: las filas "none of these" permiten descartar fotos borrosas, sombras, vegetación o vehículos antes de un análisis más costoso.
+- Educación y divulgación: apps de campo que ayudan a identificar fauna local con listas restringidas por región, reduciendo el espacio de búsqueda y mejorando la experiencia del usuario.
+- Pre-etiquetado para pipelines de anotación: generar candidatos automáticos que luego revisa un taxónomo, acelerando la curación de datasets de biodiversidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión, latencia ni throughput, y advierte explícitamente que el modelo "no ha sido probado a escala en FaunaPulse, por lo que su precisión allí no se conoce todavía".
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido de GPU de escritorio; el archivo `.tflite` ocupa 609 MB y está diseñado para GPU móvil con soporte fp16.
-- GPU recomendadas: no disponible. El modelo está orientado a dispositivos Android con LiteRT y GPU compatible con fp16; no se especifican modelos de GPU de escritorio.
-- ¿Cabe en GPU consumer? No se dispone de datos de ejecución en GPU de escritorio; el formato `.tflite` está pensado para móvil.
-- Opciones de despliegue: LiteRT (anteriormente TensorFlow Lite) en Android; el modelo base BioCLIP 2 puede desplegarse con las herramientas habituales de PyTorch/Hugging Face, pero esta conversión concreta es para LiteRT.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el fichero `.tflite` ocupa 609 MB en fp16; en ejecución se necesita memoria adicional para activaciones intermedias, aunque no se dispone de cifra exacta.
+- GPU recomendadas: el autor indica que el modelo es "GPU-friendly" para LiteRT; en Android se puede delegar a GPU móvil. En escritorio, cualquier GPU con soporte LiteRT puede ejecutarlo.
+- ¿Cabe en GPU de consumo? Sí, por tamaño (menos de 1 GB de pesos) cabe en GPUs de consumo como RTX 3060 en adelante, aunque el formato objetivo es móvil.
+- Opciones de despliegue: LiteRT (antes TensorFlow Lite), con delegados GPU/CPU/NNAPI en Android. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BioCLIP 2 TFLite (este) | no disponible (ViT-L/14) | imagen 224 px | MIT | `.tflite` + `.fpack` | Conversión on-device para Android, packs de etiquetas taxonómicas |
-| BioCLIP 2 (imageomics/bioclip-2) | no disponible (ViT-L/14) | imagen 224 px | no disponible en la informacion | PyTorch / safetensors (no confirmado) | Modelo original, sin conversión móvil; base de esta ficha |
-| CLIP ViT-L/14 (OpenAI) | no disponible | imagen 224 px | MIT (según versión) | PyTorch, ONNX, etc. | Modelo generalista, no especializado en taxonomía; no incluye packs de nombres científicos |
-| Otros clasificadores de fauna on-device | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| BioCLIP 2 TFLite (esta ficha) | ViT-L/14, 609 MB fp16 | no aplica | `.tflite` + `.fpack` | MIT | Hugging Face |
+| BioCLIP 2 original (imageomics/bioclip-2) | ViT-L/14 | no aplica | safetensors (PyTorch) | no disponible en la información | Hugging Face |
+| CLIP ViT-L/14 estándar | ViT-L/14 | 77 tokens de texto | safetensors, ONNX | MIT (OpenAI) | Amplia |
 
-La comparación cuantitativa de rendimiento no está disponible. La diferencia principal frente a CLIP genérico es el entrenamiento sobre TreeOfLife-200M y la disponibilidad de packs de etiquetas taxonómicas con rechazo de fuera de dominio.
+La comparación con CLIP estándar es pertinente porque BioCLIP 2 parte de la arquitectura CLIP pero está especializado en el árbol de la vida mediante entrenamiento sobre TreeOfLife-200M; el CLIP genérico rinde peor en taxonomía fina. No se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor advierte que no entrenó BioCLIP 2 y que el modelo no ha sido probado a escala en FaunaPulse; la precisión real en esa app es desconocida y las respuestas deben tratarse como sugerencias a verificar.
-- Es una conversión no oficial: no está respaldada ni proporcionada por los autores originales ni por el Imageomics Institute.
-- Riesgo de alucinación en el sentido de clasificaciones erróneas: el modelo siempre devolverá la etiqueta más cercana del pack, aunque la imagen no corresponda a ninguna especie incluida; las filas "none of these" mitigan pero no eliminan este problema.
-- Sesgos de entrenamiento: al estar entrenado sobre TreeOfLife-200M, puede tener cobertura desigual entre taxones y regiones geográficas; no se detallan sesgos específicos en la información disponible.
-- Limitaciones de idioma: los nombres comunes están en inglés cuando existen, si no en otro idioma; no hay soporte multilingüe declarado.
-- Restricciones de licencia: MIT, lo que permite uso comercial, pero la licencia del modelo base BioCLIP 2 no se detalla en la información proporcionada; conviene verificar la licencia del modelo original antes de un uso comercial.
-- El pack demo de visitantes florales (32 familias) no está mantenido y no es una selección justificada: solo el 14% de sus insectos de los cuatro órdenes principales tienen 3 o más registros GBIF en Europa.
-- Los packs v1 se mantienen sin cambios porque las apps instaladas los fijan; los packs v2 y v3 usan criterios de nombres distintos, y el pack v3 conserva 163 nombres que no estarían en una lista europea hecha con la regla actual de presencia sin fósiles.
-- Para producción: verificar la versión del pack, el filtrado geográfico y el rendimiento en el dispositivo objetivo antes de desplegar.
+- Conversión no oficial: no está respaldada ni validada por los autores de BioCLIP 2 ni por el Imageomics Institute.
+- El propio autor advierte que las respuestas deben tratarse como sugerencias a verificar, no como identificaciones definitivas.
+- Solo incluye el torreón de imagen; la clasificación depende de los embeddings de texto precalculados en los `.fpack`, por lo que no se pueden añadir nombres nuevos sin recalcular embeddings con el torreón de texto original.
+- La precisión depende de la restricción taxonómica: usar un pack de la región equivocada o con grupos no presentes puede degradar los resultados.
+- Riesgo de confusión entre especies visualmente similares y de falsos positivos en imágenes borrosas o con oclusiones; las filas "none of these" mitigan pero no eliminan este problema.
+- Sesgos potenciales derivados del dataset TreeOfLife-200M (posible sobrerrepresentación de ciertas regiones o taxones), aunque no se detallan en la información disponible.
+- Los nombres comunes están en inglés cuando existe; no hay soporte multilingüe declarado para la interfaz de etiquetas.
+- Licencia MIT permite uso comercial, pero al ser una conversión no oficial conviene revisar también la licencia del modelo base `imageomics/bioclip-2` antes de producción.
+- El modelo no genera texto, no razona y no soporta agentes: cualquier flujo que requiera explicaciones o tool calling necesita un modelo adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Valen-Peregrine/bioclip-2-tflite
+- Repositorio Hugging Face: https://huggingface.co/Valen-Peregrine/bioclip-2-tflite
 - Modelo base BioCLIP 2: https://huggingface.co/imageomics/bioclip-2
-- Repositorio FaunaPulse: https://github.com/valentinitnelav/fauna-pulse
-- Repositorio fauna-pulse-models: https://github.com/valentinitnelav/fauna-pulse-models
-- Documentación de pybioclip (taxones restringidos geográficamente): https://imageomics.github.io/pybioclip/geo-restricted-taxa/
-- Paper de BioCLIP 2: arXiv:2505.23883
+- Paper BioCLIP 2 (arXiv:2505.23883): https://arxiv.org/abs/2505.23883
 - Dataset TreeOfLife-200M: https://huggingface.co/datasets/imageomics/TreeOfLife-200M
+- App FaunaPulse: https://github.com/valentinitnelav/fauna-pulse
+- Repositorio de modelos FaunaPulse: https://github.com/valentinitnelav/fauna-pulse-models
+- Documentación pybioclip (taxones restringidos geográficamente): https://imageomics.github.io/pybioclip/geo-restricted-taxa/

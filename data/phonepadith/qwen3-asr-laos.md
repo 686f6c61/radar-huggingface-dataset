@@ -2,79 +2,85 @@
 
 ## Resumen
 
-qwen3-asr-laos es un modelo de reconocimiento automático del habla (ASR) para lao (ພາສາລາວ), obtenido por ajuste fino supervisado de Qwen/Qwen3-ASR-0.6B-hf. Lo publica Phonepadith bajo licencia AIDCTECH. Su relevancia principal es que el lao no forma parte del conjunto de idiomas soportados por Qwen3-ASR, por lo que el modelo representa una transferencia a un idioma no soportado y no una mejora sobre un idioma ya cubierto.
+qwen3-asr-laos es un modelo de reconocimiento automatico del habla (ASR) para lao (ພາສາລາວ), obtenido por ajuste fino (fine-tuning) del modelo Qwen/Qwen3-ASR-0.6B-hf. Lo publica Phonepadith (Phoummavong, P.) bajo licencia AIDCTECH, desarrollado en el contexto de AIDC Technology. El modelo resuelve un problema concreto: el lao no forma parte del conjunto de idiomas soportados por Qwen3-ASR, por lo que este trabajo es una transferencia a un idioma no soportado y no una mejora sobre una capacidad previa.
 
-El modelo tiene 782.426.112 parámetros reales según los pesos en safetensors y un tamaño de repositorio de 1,6 GB. Es un modelo encoder-decoder de tipo generativo: produce la transcripción token a token, lo que le da flexibilidad pero también un coste computacional mayor que las arquitecturas CTC o transducer.
+La arquitectura es encoder-decoder generativa (familia Qwen3-ASR), con 782.426.112 parametros reales segun los pesos en safetensors y un repositorio de 1,6 GB. El modelo transcribe audio de 16 kHz mono en formato WAV y genera la transcripcion token a token. Alcanza un CER del 11,47 % sobre un conjunto de test reservado de 1.583 clips.
 
-El autor declara un CER del 11,47 % sobre un conjunto de test retenido de 1.583 clips. En la comparativa del propio autor, es el modelo más grande de su familia de ajustes finos para lao y el menos preciso de los cuatro modelos de tamaño completo, además de ser aproximadamente diez veces más lento que los modelos CTC. Se publica como punto de partida generativo para ASR en lao, no como motor recomendado.
+Su relevancia es doble: por un lado, aporta un punto de partida generativo para ASR en lao, un idioma con pocos recursos; por otro, el propio autor lo presenta como un ejercicio de transparencia comparativa, ya que en el mismo banco de pruebas los modelos CTC y transducer de menor tamano obtienen mejor precision y son aproximadamente diez veces mas rapidos. Es, por tanto, un modelo util para investigacion y para quien necesite un ASR generativo en lao, no el motor recomendado para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | encoder-decoder generativa (Qwen3-ASR, clase `Qwen3ASRForConditionalGeneration`) |
-| Parametros totales | 782.426.112 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con clips de hasta 30 segundos) |
-| Tipos de cuantizacion | no disponible (entrenamiento e inferencia documentados en bf16) |
+| Arquitectura | Encoder-decoder generativa (Qwen3-ASR), transformer |
+| Parametros totales | 782.426.112 (0,78B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; entrenado con clips de hasta 30 segundos |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
 | Idiomas soportados | lao (lo) |
-| Licencia | AIDCTECH (licencia `other`, nombre `aidctech`); modelo base Apache-2.0 |
+| Licencia | AIDCTECH (licencia propia; modelo base Apache-2.0) |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3-ASR-0.6B-hf |
+| Entrada de audio | 16 kHz mono, WAV |
+| Libreria | transformers |
+| Tamano del repositorio | 1,6 GB |
+| Descargas | 108 |
+| Fecha de creacion / actualizacion | 2026-11-03 / 2026-11-20 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-ASR: un modelo encoder-decoder que recibe audio de entrada y genera la transcripción de forma autorregresiva, token a token. Esto contrasta con los modelos CTC y transducer de la misma familia, que emiten una transcripción alineada por tramas y son estructuralmente más rápidos. El modelo base es Qwen/Qwen3-ASR-0.6B-hf, de 0,6B parámetros nominales.
+El modelo sigue el diseno encoder-decoder generativo de Qwen3-ASR: un encoder procesa el audio y un decoder autorregresivo genera la transcripcion token a token, en lugar de emitir una salida alineada por frames como hacen los modelos CTC. Esta eleccion aporta flexibilidad (por ejemplo, el prompt de idioma dentro de la plantilla de chat) pero encarece la inferencia, ya que cada token requiere un paso de decodificacion.
 
-El ajuste fino se realizó durante 2 épocas (1.800 pasos de optimizador) con precisión bf16, usando la receta propia de Qwen `qwen3_asr_sft.py` en formato de plantilla de chat, sobre una única GPU NVIDIA GB10 (aarch64, sm_121). La pérdida final de entrenamiento fue 0,104. La pérdida de validación bajó de 0,1302 a 0,1243 durante la segunda época y seguía descendiendo en el paso final; no se midió CER de validación en esta ejecución, solo la pérdida. Como el lao queda fuera del conjunto de idiomas del modelo base, el prompt objetivo nombra explícitamente el idioma en la plantilla de chat en lugar de depender de un token de idioma.
+El ajuste fino se realizo con la receta oficial de Qwen (`qwen3_asr_sft.py`) en formato de plantilla de chat, durante 2 epocas y 1.800 pasos de optimizador, en precision bf16 y sobre una unica NVIDIA GB10 (aarch64, sm_121). La perdida final de entrenamiento fue 0,104; la perdida de validacion bajo de 0,1302 a 0,1243 en la segunda epoca y seguia descendiendo en el ultimo paso. No se midio CER de validacion durante el entrenamiento, solo perdida. Como el lao queda fuera del conjunto de idiomas del modelo base, el prompt objetivo nombra el idioma de forma explicita en la plantilla de chat en lugar de apoyarse en un token de idioma. El corpus de entrenamiento documentado en el paper asociado es de 112,4 horas y 31.996 clips, con 1.583 clips reservados para test.
 
 ## Capacidades
 
-- Transcripción de voz a texto en lao para audio de 16 kHz mono.
-- Decodificación generativa autorregresiva, con la flexibilidad que ello implica frente a CTC.
-- Acepta prompts en formato de plantilla de chat que especifican el idioma objetivo.
-- No soporta tool calling ni function calling (no documentado).
-- No soporta agentes ni razonamiento multi-paso (no documentado).
-- Monolingüe: únicamente lao.
-- No incluye restauración de puntuación más allá de la que el modelo infiera.
-- Solo transcripción de un único hablante; la diarización requiere un modelo aparte.
-- No soporta visión ni audio más allá de la transcripción (no documentado).
+- Transcripcion de voz a texto en lao para audio de 16 kHz mono.
+- Generacion autorregresiva de la transcripcion (decodificacion token a token).
+- Control del idioma objetivo mediante prompt explicito en la plantilla de chat.
+- Manejo de clips de hasta 30 segundos; el audio mas largo debe segmentarse.
+- Integracion con el ecosistema transformers mediante AutoProcessor y Qwen3ASRForConditionalGeneration.
+- Inferencia en bf16 sobre GPU.
+- No incluye restauracion de puntuacion mas alla de la que el modelo infiera.
+- Solo transcripcion de un unico hablante; la diarizacion requiere un modelo aparte.
+- No dispone de soporte de tool calling, agentes ni vision segun la informacion disponible.
 
 ## Casos de uso
 
-- Transcripción de entrevistas y notas de voz en lao: el modelo convierte grabaciones de hasta 30 segundos en texto, adecuado para documentación y archivo cuando la precisión del 11,47 % de CER es aceptable y no se requiere tiempo real.
-- Subtitulado offline de contenido audiovisual en lao: se segmenta el audio en clips de hasta 30 segundos y se transcribe por lotes; el coste de ~1 s por clip es asumible en procesamiento por lotes nocturno.
-- Generación de corpus textual en lao para entrenamiento posterior: sirve como fuente de transcripciones a gran escala, con revisión humana dado el CER declarado.
-- Punto de partida para ajuste fino adicional: al ser un modelo generativo con receta SFT documentada (`qwen3_asr_sft.py`), es útil como base para quien quiera explorar ASR generativo en lao y mejorarlo.
-- Investigación en transferencia a idiomas no soportados: caso de estudio de cómo un modelo multilingüe de ASR se adapta a un idioma ausente de su conjunto original mediante prompt explícito de idioma.
-- Transcripción de llamadas o atención al cliente en lao: para volcar conversaciones a texto con posterior análisis, segmentando por turnos de hasta 30 segundos y aceptando la ausencia de diarización.
-- Archivado de material oral histórico o administrativo en lao: digitalización de audio mono a 16 kHz con conversión previa mediante ffmpeg.
+- Transcripcion de entrevistas y grabaciones de campo en lao: el modelo convierte clips de hasta 30 segundos en texto, adecuado para archivos orales y trabajo de documentacion linguistica, segmentando previamente el audio.
+- Punto de partida para investigacion en ASR de bajo recurso: al ser un ajuste fino generativo sobre un modelo que no soporta lao, sirve como base para experimentar con decodificacion autorregresiva y comparar con arquitecturas CTC y transducer.
+- Generacion de subtitulos para contenido audiovisual en lao: tras segmentar el audio en fragmentos cortos, el modelo produce transcripciones que pueden revisarse y sincronizarse manualmente.
+- Prototipado de asistentes de voz en lao: util en fase de prueba de concepto para validar la viabilidad de un pipeline ASR generativo antes de invertir en un motor de produccion mas rapido.
+- Evaluacion comparativa de arquitecturas ASR: el modelo forma parte de un banco de pruebas comun (mismos 1.583 clips y mismo scorer), por lo que sirve para reproducir y auditar la comparativa publicada.
+- Analisis de llamadas o reuniones internas en lao: con segmentacion previa, permite obtener borradores de transcripcion para revision humana en entornos donde no existe un motor comercial para el idioma.
+- Docencia y formacion: ejemplo practico de ajuste fino de un modelo ASR con la receta oficial de Qwen y de los problemas especificos del lao (marcas combinantes, descomposicion NFKC, normalizadores que borran marcas de tono).
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (CER sobre 1.583 clips retenidos, mismo scorer para todas las filas):
+Resultados declarados por el autor (no verificados de forma independiente). Todos los modelos se evaluaron sobre los mismos 1.583 clips reservados y con el mismo scorer:
 
-| Modelo | Parámetros | CER | Velocidad |
+| Modelo | Parametros | CER | Velocidad |
 |---|---|---|---|
 | omniASR CTC v2 | 325M | 7,94 % | 0,09 s/clip |
 | Typhoon FastConformer-T | 114M | 8,44 % | 0,09 s/clip |
 | XLSR-53 | 317M | 8,82 % | 0,08 s/clip |
-| **qwen3-asr-laos** | **0,78B** | **11,47 %** | **~1,0 s/clip** |
+| qwen3-asr-laos (este modelo) | 0,78B | 11,47 % | ~1,0 s/clip |
 | Whistle | 29MB | 12,31 % | 0,30 s/clip |
 
-El autor indica que debe leerse CER y no WER, porque el lao se escribe sin espacios entre palabras y el WER mide principalmente dónde decide romper el modelo, no si ha oído correctamente. El resultado de test no está verificado de forma independiente (`verified: false` en el model-index).
+El autor senala que el CER es la metrica adecuada para el lao, ya que el idioma se escribe sin espacios entre palabras y el WER mide sobre todo donde el modelo decide cortar. Este modelo es el mas grande del conjunto y el menos preciso de los cuatro de tamano completo, y aproximadamente diez veces mas lento que los modelos CTC por su decodificacion token a token.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 782M parámetros en bf16 los pesos ocupan aproximadamente 1,6 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo con suficiente memoria para el audio y los estados intermedios.
-- GPU recomendadas: el autor entrenó en una NVIDIA GB10; para inferencia se puede usar cualquier GPU con soporte bf16. No hay recomendaciones oficiales adicionales.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 y superiores por el tamaño de los pesos; no hay cifras oficiales de VRAM mínima.
-- Opciones de despliegue: transformers con `AutoProcessor` y `Qwen3ASRForConditionalGeneration`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~1,0 s por clip según el autor, aproximadamente diez veces más lento que los modelos CTC de la misma familia (0,08–0,09 s/clip).
-- Preprocesado obligatorio: audio a 16 kHz mono (`ffmpeg -i input.m4a -ac 1 -ar 16000 clip.wav`).
+- VRAM estimada para inferencia en bf16: en torno a 1,6 GB de pesos mas overhead de activaciones y audio; cabe holgadamente en GPUs de consumo con 8 GB o mas.
+- GPU recomendadas: cualquier GPU moderna con soporte bf16; el autor entreno en una NVIDIA GB10. Para produccion, A100 o H100 si se necesita throughput alto; RTX 4090 o similares para uso individual.
+- Cabe en GPU de consumo: si, incluidas RTX 3060/4060 con 8 GB o superiores.
+- Opciones de despliegue: transformers (ruta oficial documentada); no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia: aproximadamente 1 segundo por clip, unas diez veces mas lento que los modelos CTC de la misma familia.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | CER (lao) | Velocidad | Licencia | Disponibilidad |
+| Modelo | Parametros | CER (lao) | Velocidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | qwen3-asr-laos | 0,78B | 11,47 % | ~1,0 s/clip | AIDCTECH | Hugging Face |
 | omniASR CTC v2 | 325M | 7,94 % | 0,09 s/clip | no disponible | no disponible |
@@ -82,24 +88,25 @@ El autor indica que debe leerse CER y no WER, porque el lao se escribe sin espac
 | XLSR-53 | 317M | 8,82 % | 0,08 s/clip | no disponible | no disponible |
 | Whistle | 29MB | 12,31 % | 0,30 s/clip | no disponible | no disponible |
 
-Los cuatro modelos comparables son los que el propio autor incluye en su comparativa de ajustes finos para lao, evaluados con el mismo scorer sobre los mismos 1.583 clips. El autor recomienda los modelos CTC y transducer frente a este para producción.
+Los cuatro modelos alternativos pertenecen al mismo banco de pruebas del autor; la informacion disponible no detalla sus licencias ni sus repositorios. En terminos de precision y velocidad, los modelos CTC y transducer superan a este modelo en lao; la ventaja de qwen3-asr-laos es su caracter generativo y su integracion con transformers.
 
 ## Limitaciones y advertencias
 
-- Lentitud: ~1 s por clip, unas diez veces más que los modelos CTC de la familia, por la decodificación token a token.
-- Precisión: es el menos preciso de los cuatro modelos de tamaño completo de la comparativa del autor (11,47 % frente a 7,94–8,82 %).
-- Duración: entrenado con clips de hasta 30 segundos; el audio más largo debe segmentarse.
-- Alucinación: la decodificación generativa puede alucinar en silencios o ruido de una forma que los modelos CTC estructuralmente no pueden.
-- Puntuación: no hay restauración de puntuación más allá de la que el modelo infiera.
-- Hablantes: solo transcripción de un único hablante; la diarización requiere un modelo separado.
-- Idioma: monolingüe en lao; el lao no estaba en el conjunto de idiomas del modelo base, lo que limita la calidad frente a idiomas nativos.
-- Licencia: AIDCTECH (no estándar); debe revisarse el archivo `LICENSE` antes de uso comercial. El modelo base es Apache-2.0 y sus condiciones de atribución se recogen en ese mismo archivo.
-- Resultado no verificado: el CER de 11,47 % está declarado por el autor (`verified: false`) y no se midió CER de validación durante el entrenamiento.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; sin validación independiente por la comunidad.
+- Lentitud: aproximadamente 1 segundo por clip, unas diez veces mas lento que los modelos CTC de la familia.
+- Precision inferior: es el menos preciso de los cuatro modelos de tamano completo del banco de pruebas (CER 11,47 % frente a 7,94-8,82 %).
+- Alucinacion: la decodificacion generativa puede inventar texto ante silencios o ruido, algo que los modelos CTC no pueden hacer por su propia estructura.
+- Duracion: entrenado con clips de hasta 30 segundos; el audio mas largo debe segmentarse.
+- Puntuacion: no restaura puntuacion mas alla de la que el modelo infiera.
+- Hablantes: solo transcribe un unico hablante; la diarizacion necesita un modelo separado.
+- Idioma: cubre unicamente el lao; el modelo base no lo soporta de forma nativa, por lo que la transferencia es experimental.
+- Licencia: AIDCTECH (licencia propia, no estandar); el modelo base es Apache-2.0 y sus condiciones de atribucion se recogen en el fichero LICENSE. Revisar antes de uso comercial.
+- Validacion: no se midio CER de validacion durante el entrenamiento, solo perdida; el CER de 11,47 % corresponde al test reservado y no ha sido verificado de forma independiente.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible; al entrenarse sobre un corpus de 112,4 horas, puede reflejar los dominios y acentos presentes en el.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phonepadith/qwen3-asr-laos
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf
-- Licencia (archivo del repositorio): https://huggingface.co/Phonepadith/qwen3-asr-laos/blob/main/LICENSE
-- Gráfica de comparación de ajustes finos para lao: https://huggingface.co/Phonepadith/qwen3-asr-laos/blob/main/performance.png
+- Paper (DOI): https://doi.org/10.5281/zenodo.24391428
+- PDF del benchmark en el repositorio: https://huggingface.co/Phonepadith/qwen3-asr-laos/blob/main/benchmarking-lao-stt-2026.pdf
+- Licencia: https://huggingface.co/Phonepadith/qwen3-asr-laos/blob/main/LICENSE

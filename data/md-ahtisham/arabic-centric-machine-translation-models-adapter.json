@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "md-ahtisham/Arabic-Centric-Machine-Translation-Models-Adapter",
+  "slug": "md-ahtisham-arabic-centric-machine-translation-models-adapter",
+  "author": "md-ahtisham",
+  "url": "https://huggingface.co/md-ahtisham/Arabic-Centric-Machine-Translation-Models-Adapter",
+  "created_at": "2026-11-14T19:44:18.000Z",
+  "updated_at": "2026-11-14T20:37:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2368730660,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

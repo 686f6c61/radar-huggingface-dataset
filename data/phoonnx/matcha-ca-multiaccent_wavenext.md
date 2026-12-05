@@ -2,94 +2,84 @@
 
 ## Resumen
 
-matcha-ca-multiaccent_wavenext es un modelo de sintesis de voz (text-to-speech) para catalan, empaquetado en formato ONNX para su uso con la libreria phoonnx. El modelo original procede de Projecte AINA, bajo el identificador projecte-aina/matxa-tts-cat-multiaccent, y esta ficha corresponde a una conversion y redistribucion realizada por Phoonnx (TigreGotico). El pipeline declarado es text-to-speech y el unico idioma soportado es el catalan (`ca`).
+matcha-ca-multiaccent_wavenext es un modelo de sintesis de voz (text-to-speech) en catalan desarrollado por Projecte AINA y empaquetado por el proyecto Phoonnx para su libreria de TTS en ONNX, phoonnx. Se trata de un reempaquetado del modelo upstream projecte-aina/matxa-tts-cat-multiaccent, que utiliza la arquitectura Matcha-TTS y un vocoder fusionado Wavenext. Su funcion es generar audio hablado en catalan a partir de texto, con soporte multi-acento (multiaccent), lo que permite cubrir las principales variantes dialectales del catalan.
 
-La arquitectura subyacente es Matcha-TTS, un modelo de sintesis acustica no autorregresivo basado en flow matching, combinado con un vocoder Wavenext ("fused Wavenext", segun las notas de licencia del autor). El repositorio ocupa aproximadamente 0,1 GB, lo que corresponde a un modelo compacto orientado a inferencia eficiente en CPU o GPU de gama baja mediante ONNX Runtime.
+El modelo resuelve la falta de voces TTS libres en catalan de calidad y con cobertura dialectal, algo critico para asistentes de voz, lectores de pantalla y aplicaciones de accesibilidad en territorio de habla catalana. Al estar distribuido en formato ONNX y ejecutarse mediante phoonnx, puede desplegarse de forma eficiente en hardware modesto sin depender de frameworks pesados de deep learning, e integra un front-end fonemizador basado en espeak-ng con alfabeto IPA.
 
-La relevancia de esta ficha radica en que ofrece una via sencilla de integrar un TTS catalan de calidad en entornos Python y en el stack OpenVoiceOS (OVOS), con un front-end fonetico basado en espeak-ng y salida directa a WAV. Al tratarse de una redistribucion, las capacidades tecnicas dependen del modelo original de Projecte AINA.
+Es relevante ahora porque forma parte del ecosistema de OpenVoiceOS (OVOS), donde phoonnx se instala como plugin TTS (ovos-tts-plugin-phoonnx), permitiendo incorporar esta voz catalana directamente en asistentes de voz open source. El repositorio ocupa unos 0,1 GB y acumula 117 descargas en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS (sintesis acustica por flow matching) con vocoder Wavenext |
+| Arquitectura | Matcha-TTS con vocoder Wavenext fusionado |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | catalan (`ca`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (limitada por la longitud del texto de entrada TTS) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | catalan (ca) |
 | Licencia | GPL-3.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Libreria de inferencia | phoonnx (ONNX Runtime) |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline | text-to-speech |
-| Voces declaradas | OpenVoiceOS/matxa-cat-multiaccent-wavenext |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Matcha-TTS, un esquema de sintesis de extremo a extremo que combina un encoder de texto fonetico, un decoder generativo basado en flow matching (modelo de difusion continuo no autorregresivo) y un vocoder neural para convertir las representaciones acusticas en forma de onda. El vocoder empleado en esta variante es Wavenext, en su version "fused" segun las notas de licencia del autor. La entrada de texto no es texto crudo, sino fonemas generados por espeak-ng en alfabeto IPA, lo que implica que la calidad de la sintesis depende directamente de la fonemizacion previa.
+El modelo se basa en Matcha-TTS, una arquitectura de sintesis de voz que emplea modelos de difusion acelerados (flow matching) para convertir representaciones fonemicas en espectrogramas de mel, con un vocoder que en este caso es una version fusionada de Wavenext integrada en el grafo ONNX. La variante "multiaccent" indica que el modelo fue entrenado para producir voz en catalan con soporte de multiples acentos dialectales, cubriendo las variantes principales del idioma.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus, ni sobre tecnicas de ajuste como RLHF o DPO en la informacion proporcionada. El nombre del modelo original (multiaccent) sugiere que el corpus de Projecte AINA cubre varias variantes de acento del catalan, pero este dato no esta confirmado en la model card disponible. La innovacion tecnica principal de esta distribucion es el empaquetado en ONNX para phoonnx, que permite ejecutar el modelo sin dependencias de frameworks de deep learning pesados, con un front-end de normalizacion y fonemizacion gestionado por la libreria scriptconv.
+La entrada del modelo no es texto plano, sino fonemas generados por espeak-ng en alfabeto IPA. El front-end de phoonnx delega la normalizacion y conversion de texto a la libreria scriptconv, que incluye el fonemizador EspeakPhonemizer. No se ha publicado informacion sobre el numero de horas de audio, tokens de entrenamiento, composicion del dataset ni el uso de tecnicas de alineamiento especificas; el modelo original fue desarrollado por Projecte AINA, iniciativa catalana de modelos de lenguaje open source.
 
 ## Capacidades
 
-- Sintesis de voz en catalan a partir de texto, con salida en formato WAV.
-- Conversión de texto a fonemas IPA mediante espeak-ng (o el port espyak, con advertencia de posibles discrepancias foneticas).
-- Normalizacion de texto y conversion de script delegadas a la libreria scriptconv.
-- Integracion con el stack OpenVoiceOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecucion sobre ONNX Runtime, sin requisito de GPU dedicada.
-- Soporte de multiples acentos del catalan segun la denominacion del modelo original (no verificado en detalle).
-- No se declaran capacidades de clonacion de voz, control de emociones, vision, audio de entrada ni tool calling.
+- Generacion de voz en catalan a partir de texto, con salida en formato WAV.
+- Soporte multi-acento: puede sintetizar con diferentes acentos dialectales del catalan.
+- Procesamiento de entrada mediante fonemas IPA generados por espeak-ng, con normalizacion de texto a cargo de scriptconv.
+- Ejecucion local y eficiente gracias al formato ONNX, sin necesidad de GPU.
+- Integracion directa como voz en asistentes OpenVoiceOS mediante el plugin ovos-tts-plugin-phoonnx.
+- API de uso sencilla en Python a traves de phoonnx (metodo synthesize_wav).
 
 ## Casos de uso
 
-- Asistentes de voz en catalan para OVOS: el modelo se selecciona directamente en `mycroft.conf` mediante el plugin de phoonnx, permitiendo respuestas habladas en catalan en un asistente domestico autoalojado.
-- Lectura de contenido web o documentos en catalan: integracion en pipelines Python que reciben texto, lo normalizan con scriptconv y generan audio WAV para podcasts, boletines o resumenes hablados.
-- Sistemas de accesibilidad: conversion de texto a voz para personas con discapacidad visual en aplicaciones catalanoparlantes, con despliegue local sin dependencia de servicios en la nube.
-- Locucion automatizada de contenidos corporativos o institucionales: generacion de avisos, megafonia o mensajes de atencion telefonica en catalan con voces de distintos acentos.
-- Prototipado de interfaces conversacionales: evaluacion rapida de experiencias de voz en catalan en entornos de desarrollo gracias al bajo peso del repositorio (0,1 GB) y a la inferencia ONNX.
-- Investigacion en sintesis de voz: uso como linea base Matcha-TTS para comparativas de calidad, prosodia o acentos en catalan, al ser una redistribucion del modelo de Projecte AINA.
-- Generacion de audiolibros o material didactico en catalan: sintesis por lotes de fragmentos de texto con salida WAV para su posterior postprocesado.
+- Asistentes de voz open source en catalan: integrado en OpenVoiceOS via el plugin ovos-tts-plugin-phoonnx, permite que dispositivos y asistentes caseros respondan con voz catalana natural seleccionando la voz en mycroft.conf.
+- Lectores de pantalla y accesibilidad: al ejecutarse en CPU con ONNX, es adecuado para aplicaciones de lectura de texto para personas con discapacidad visual en catalan, sin requerir hardware especializado.
+- Aplicaciones moviles o de escritorio con TTS offline: el tamano reducido del repositorio (0,1 GB) y el formato ONNX lo hacen viable para despliegues locales donde no se desea enviar texto a la nube.
+- Sistemas de atencion telefonica o IVR en catalan: puede generar respuestas de voz para menus telefonicos y anuncios automaticos en las variantes dialectales adecuadas a cada territorio.
+- Produccion de locucion para contenido multimedia: generacion de narraciones para videos, podcasts o anuncios en catalan con control del acento dialectal segun la audiencia objetivo.
+- Prototipado y investigacion en TTS de lenguas cooficiales: al ser open source (GPL-3.0) y estar empaquetado con una API simple, es util como base para experimentos de sintesis de voz en catalan y para adaptaciones a otras variantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se disponen de metricas de calidad de voz (MOS, similaridad de hablante) ni de mediciones de latencia para este empaquetado concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de un modelo ONNX de aproximadamente 0,1 GB, es previsible que quepa en memoria de sistemas de gama baja, pero no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el modelo esta disenado para ejecutarse via ONNX Runtime, lo que permite inferencia en CPU.
-- Opciones de despliegue: phoonnx (Python) y plugin `ovos-tts-plugin-phoonnx` para OpenVoiceOS. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: no disponible.
-- Dependencias de sistema: espeak-ng instalado (por ejemplo `apt install espeak-ng`) o el extra `phoonnx[espeak]` con el port espyak.
+- VRAM estimada para inferencia: no disponible; al tratarse de un modelo ONNX de unos 0,1 GB, es razonable asumir que ejecuta en CPU sin GPU dedicada.
+- GPU recomendadas: no disponible; no se requiere GPU para el uso previsto.
+- Consumer GPU: no aplicable, el modelo esta pensado para ejecucion en CPU; cualquier ordenador moderno deberia ser suficiente dado el tamano del modelo.
+- Opciones de despliegue: libreria phoonnx en Python (pip install --pre phoonnx), con espeak-ng instalado en el sistema (apt install espeak-ng) o mediante el extra "phoonnx[espeak]" que incluye el port espyak; integracion nativa en OpenVoiceOS como plugin ovos-tts-plugin-phoonnx.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Phoonnx/matcha-ca-multiaccent_wavenext | Catalan | Matcha-TTS + Wavenext | ONNX | GPL-3.0 | Hugging Face (28 descargas) |
-| projecte-aina/matxa-tts-cat-multiaccent | Catalan | Matcha-TTS | no disponible en esta ficha | GPL-3.0 (segun upstream) | Hugging Face |
-| Otros modelos Matcha-TTS empaquetados por Phoonnx (coleccion) | Segun modelo | Matcha-TTS | ONNX | Segun modelo | Hugging Face (coleccion Phoonnx) |
+| Modelo | Arquitectura | Idioma | Licencia | Formato |
+|---|---|---|---|---|
+| Phoonnx/matcha-ca-multiaccent_wavenext | Matcha-TTS + Wavenext | Catalan (multi-acento) | GPL-3.0 | ONNX |
+| projecte-aina/matxa-tts-cat-multiaccent (upstream) | Matcha-TTS | Catalan (multi-acento) | GPL-3.0 | no disponible |
+| Otros modelos Matcha-TTS empaquetados para phoonnx | Matcha-TTS | varian segun modelo | varian | ONNX |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+Este modelo es funcionalmente identico a su upstream matxa-tts-cat-multiaccent de Projecte AINA, pero se diferencia en el empaquetado: pesos en ONNX, vocoder Wavenext fusionado, front-end espeak-ng integrado y compatibilidad directa con phoonnx y OVOS. No se dispone de datos de rendimiento comparativo entre ambos.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: el uso comercial o la integracion en productos propietarios exige cumplir las obligaciones de copyleft de la GPL, lo que puede ser un obstaculo para determinados despliegues en produccion.
-- Modelo exclusivamente en catalan: no soporta otros idiomas.
-- Dependencia de espeak-ng para la fonemizacion: sin espeak-ng instalado, el uso del port espyak puede producir fonemas distintos y pronunciaciones erroneas de algunas palabras.
-- Entrada basada en fonemas IPA: textos con simbolos, cifras o abreviaturas requieren una normalizacion previa correcta por parte de scriptconv; fallos en esa etapa degradan la sintesis.
-- Riesgo de alucinacion acustica: en modelos TTS generativos por flow matching pueden aparecer artefactos, repeticiones o prosodia incorrecta en textos largos o atipicos, aunque no se documenta explicitamente en la informacion disponible.
-- Sesgos de acento y dominio: el comportamiento en acentos no representados en el corpus original de Projecte AINA no esta documentado.
-- Redistribucion de terceros: esta ficha es un empaquetado por Phoonnx; cambios de licencia o condiciones del modelo original deben verificarse en el repositorio upstream.
-- Ausencia de benchmarks publicos: no hay evidencia cuantitativa de calidad (MOS, WER) en la informacion proporcionada.
+- La licencia GPL-3.0 es copyleft fuerte: cualquier producto derivado que distribuya el modelo o codigo vinculado debe hacerlo bajo la misma licencia, lo que puede restringir su uso en productos comerciales propietarios.
+- El uso del port espyak (sin espeak-ng nativo) puede provocar pronunciaciones incorrectas en algunas palabras, ya que algunos fonemas de espyak difieren de los de espeak-ng; se recomienda instalar espeak-ng nativo para maxima calidad.
+- La calidad de la normalizacion de texto depende de scriptconv y espeak-ng; textos con numeros, abreviaturas o nombres propios poco comunes pueden fonemizarse de forma suboptima.
+- No hay datos publicos de calidad (MOS) ni de robustez frente a alucinaciones de contenido, algo menos aplicable en TTS pero relevante en la pronunciacion de texto ambiguo.
+- No se ha documentado la cobertura exacta de acentos dialectales ni su seleccion en tiempo de inferencia.
+- El modelo esta limitado al catalan; no sirve para otros idiomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/matcha-ca-multiaccent_wavenext
-- Modelo original (Projecte AINA): https://huggingface.co/projecte-aina/matxa-tts-cat-multiaccent
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion Matcha-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/matcha-tts-6af8ea8f6a5b1af4d985d2ad
+- Modelo upstream (Projecte AINA): https://huggingface.co/projecte-aina/matxa-tts-cat-multiaccent
+- Libreria phoonnx (GitHub): https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv (GitHub): https://github.com/TigreGotico/scriptconv
+- Coleccion Matcha-TTS para phoonnx: https://huggingface.co/collections/Phoonnx/matcha-tts-6af8ea8f6a5b1af4d985d2ad

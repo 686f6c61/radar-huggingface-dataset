@@ -2,114 +2,114 @@
 
 ## Resumen
 
-Ornith 1.5 122B es un modelo de lenguaje multimodal (texto e imagen) de tipo Mixture-of-Experts desarrollado por el equipo Ornith (ornith-ai). Esta ficha concreta, `keptn/ornith-1.5-122b-w4a8`, no es el modelo original sino una cuantización de terceros publicada por el usuario keptn: empaqueta los 122 mil millones de parámetros del modelo base en un único fichero de 64,61 GiB con expertos en 4 bits, pensado para el motor de inferencia radiance sobre GPUs AMD RDNA4.
+Ornith 1.5 122B w4a8 es una cuantizacion de 4 bits de los expertos y 8 bits del resto de capas lineales del modelo multimodal Ornith 1.5 122B, desarrollado por el equipo Ornith (ornith-ai) sobre la base de Qwen3.5. La publica el usuario keptn en formato propietario `.rad` para el motor de inferencia radiance, orientado especificamente a GPUs AMD RDNA4. El objetivo es claro: comprimir un modelo MoE de 122.000 millones de parametros en un unico fichero de 64,63 GiB que quepa en cuatro tarjetas de 32 GB sin recurrir a memoria de host.
 
-La relevancia de esta variante es de infraestructura: permite ejecutar un modelo de 122B con visión, razonamiento y decodificación especulativa en cuatro tarjetas de 32 GB (probado en Radeon AI PRO R9700), sin necesidad de memoria host, manteniendo una ventana de contexto de 262.144 tokens. La cuantización usa GPTQ sobre los expertos y FP8 en el resto de capas lineales, con una pérdida de calidad medida frente al original en bf16.
+El modelo base es un transformer de mezcla de expertos (MoE) con capacidades de vision, razonamiento y decodificacion especulativa mediante su propia cabeza MTP (multi-token prediction). La cuantizacion preserva una calidad muy cercana al original en bf16: la divergencia KL media sobre MT-Bench es de 0,0136 y el token top coincide en el 96,8% de los casos, con una relacion de perplejidad de x1,001.
 
-Conviene subrayar que se trata de un artefacto de despliegue altamente específico: depende de una versión concreta del motor radiance (1.11.0 o superior, con incompatibilidad declarada con radiance 2.0) y de hardware AMD RDNA4. No es un modelo para usar con transformers, llama.cpp o vLLM de forma directa.
+La relevancia de esta ficha es doble: por un lado documenta una de las pocas rutas practicas para servir un modelo de 122B en hardware AMD de consumo profesional (Radeon AI PRO R9700), y por otro advierte de las limitaciones del ecosistema radiance, que en esta version solo ofrece kernel de atencion para la configuracion de cuatro tarjetas. El contexto declarado alcanza los 262.144 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), con cabeza MTP para decodificación especulativa; multimodal texto-imagen |
-| Parametros totales | 122B (según nombre del modelo y modelo base) |
+| Arquitectura | Transformer MoE con vision y cabeza MTP para decodificacion especulativa; base Qwen3.5 |
+| Parametros totales | 122.000 millones (modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Expertos: 4 bits (codebook, escala FP8 por cada 64 pesos, rotación Hadamard sobre 128, GPTQ). Otras lineales: FP8 con bloque 128×128 y escala bf16. Activaciones: FP8. lm_head: int8 con escala bf16 por 128 columnas |
+| Tipos de cuantizacion | Expertos: 4 bits (codebook, escala FP8 por cada 64 pesos, rotacion Hadamard sobre 128, GPTQ). Resto de lineales: IQ8R (int8, rotacion Hadamard sobre 128, escala u8 por cada 256 pesos bajo escala bf16 por fila). Activaciones int8; lm_head int8 con escala bf16 por cada 128 pesos |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.rad` (formato propietario del motor radiance), fichero único de 64,61 GiB |
+| Formato de pesos | `.rad` (formato propietario del motor radiance); fichero unico de 64,63 GiB |
+| Tamano del repo | 138,8 GB |
+| Motor de inferencia | radiance 2.1.0 o superior |
+| Hardware probado | 4 x Radeon AI PRO R9700 (32 GB), 300 W |
+| KV cache | i8; 13,67 GiB por tarjeta con 262.144 tokens y 8 secuencias (2.097.152 tokens en total) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith 1.5 122B es un transformer MoE con capacidades de visión (pipeline `image-text-to-text`) y una cabeza MTP (multi-token prediction) propia que se usa para decodificación especulativa con 3 tokens draft. El modelo original fue entrenado por el equipo Ornith; esta ficha no documenta el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, por lo que esos datos no están disponibles.
+El modelo base Ornith 1.5 122B es un transformer de mezcla de expertos construido sobre Qwen3.5 (licencia Apache 2.0), con soporte de entrada texto e imagen y una cabeza MTP propia que actua como drafter para decodificacion especulativa (3 tokens draft en la configuracion recomendada). La cuantizacion w4a8 aplica 4 bits a los expertos y 8 bits al resto de proyecciones lineales, con rotacion Hadamard sobre bloques de 128 para reducir outliers y escalas por fila en bf16. Los expertos usan GPTQ con codebook de 4 bits; las demas lineales usan IQ8R derivado de las recetas `qwen4exp-w4nl64-i8-hc8m.recipe` y `q36-35b-a3b-iq8r.recipe` del propio motor radiance.
 
-Lo que sí documenta esta ficha es el proceso de cuantización, que constituye su innovación técnica principal. Se partió de la release FP8 oficial (`ornith-ai/Ornith-1.5-122B-FP8`, revisión `31b76f63`), se convirtió al FP8 por bloques de radiance y se registraron las estadísticas de entrada (hessianos) de cada capa de expertos con 401.107 tokens de calibración (chat, documentos, código y tool calls con la plantilla de chat de Ornith). Sobre esas estadísticas se aplicó GPTQ a los expertos, seguido de tres rondas de descenso por coordenadas. El resto de pesos quedó en FP8 con bloques 128×128 y el lm_head en int8. Los expertos de la capa MTP no tenían estadísticas registradas y se redondearon al vecino más cercano.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La version 2.0 del fichero (18 de noviembre de 2026) rehace todas las lineales fuera de los expertos en IQ8R a partir de la release bf16, porque radiance 2.x ya no sirve los bloques FP8 de la version 1.0; los expertos permanecen sin cambios. Los expertos de la capa MTP no tienen estadisticas registradas y se redondearon al vecino mas cercano.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo "thinking" activado por defecto y desactivable por petición mediante `chat_template_kwargs`.
-- Comprensión de imágenes (entrada image-text-to-text); la model card reporta evaluación sobre DocVQA y AI2D.
-- Codificación, con ajustes de muestreo recomendados específicos (`--temp 0.6 --presence-penalty 0`).
-- Tool calling / function calling: el corpus de calibración incluye tool calls y el modelo base está descrito como orientado a agentes.
-- Decodificación especulativa nativa mediante la cabeza MTP del propio modelo (3 tokens draft).
-- Ventana de contexto muy larga: 262.144 tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento con modo "thinking" activado por defecto (se puede desactivar por peticion con `chat_template_kwargs.enable_thinking: false`).
+- Procesamiento de imagen ademas de texto (pipeline image-text-to-text).
+- Decodificacion especulativa nativa mediante la cabeza MTP del propio modelo, con 3 tokens draft.
+- Generacion de codigo: la model card incluye ajustes de muestreo especificos para codigo preciso (temperatura 0,6 y sin penalizacion de presencia).
+- Conversaciones multi-turno con contexto muy largo (hasta 262.144 tokens).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente, aunque el modo thinking y el contexto largo lo permiten.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos con imagen: informes, contratos o expedientes escaneados que combinan texto e imágenes, aprovechando los 262.144 tokens de contexto para ingerir el documento completo en una sola pasada sin troceado.
-- Extracción estructurada y tool calling en pipelines de datos: el modelo puede emitir llamadas a funciones para consultar APIs o bases de datos, integrándose como motor de un agente de automatización documental.
-- Asistencia a la codificación en producción: con el ajuste de muestreo recomendado para código, puede integrarse en flujos de revisión o generación de parches, siempre que el backend sea radiance sobre AMD.
-- Razonamiento multi-paso con thinking mode: tareas de análisis que requieren cadenas de razonamiento largas (la propia model card advierte que las tareas difíciles pueden superar los 32k tokens de salida).
-- Despliegue on-premise en clústeres AMD: organizaciones con infraestructura RDNA4 que necesitan un modelo grande sin depender de GPUs NVIDIA ni de memoria host, gracias al empaquetado en cuatro tarjetas de 32 GB.
-- Servicio de inferencia con múltiples secuencias concurrentes: la model card documenta 424 tokens/s agregados con 4 streams y pools de KV de hasta 2.097.280 tokens con 8 secuencias en cuatro tarjetas.
+- Asistente de codigo en produccion: con los ajustes de muestreo recomendados para codigo (temperatura 0,6, sin penalizacion de presencia) y el modo thinking desactivable, el modelo puede integrarse en pipelines de revision y generacion de codigo donde se prioriza precision sobre creatividad.
+- Analisis de documentos largos con imagenes: la ventana de 262.144 tokens y la entrada multimodal permiten procesar manuales tecnicos, informes con graficos o capturas en una sola sesion, manteniendo coherencia entre turnos.
+- Razonamiento multi-paso con thinking: tareas de matematicas, planificacion o depuracion compleja se benefician del modo thinking, aunque la model card advierte que las tareas dificiles pueden superar los 32.000 tokens de salida.
+- Despliegue on-premise en hardware AMD: el formato esta pensado para cuatro Radeon AI PRO R9700, lo que permite servir un modelo de 122B en infraestructura AMD sin depender de CUDA ni de memoria de host.
+- Atencion al cliente multimodal: conversaciones multi-turno con contexto largo y entrada de imagen para resolver incidencias que incluyan capturas de pantalla o fotos del producto.
+- Servicio de inferencia con multiples streams: la configuracion de referencia admite 8 secuencias simultaneas con 2.097.152 tokens de cache KV total, util para entornos con varios usuarios concurrentes y un throughput agregado de 180 tokens/s en cuatro tarjetas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí aporta métricas de fidelidad de la cuantización y de velocidad en hardware concreto.
+Calidad frente al original bf16 sobre las 80 preguntas de MT-Bench (ambos turnos, 42.305 tokens de respuesta, thinking desactivado, radiance 2.1.0 en cuatro tarjetas con KV i8):
 
-Calidad frente al original en bf16 (80 preguntas de MT-Bench, ambos turnos, thinking off, 42.305 tokens de respuesta):
+| Metrica | Este fichero (v2.0) | Version 1.0 | w4a8-dflash2 |
+|---|---|---|---|
+| KL media | 0,0136 | 0,0174 | 0,0136 |
+| KL percentil 99 | 0,171 | 0,222 | 0,171 |
+| Token top identico | 96,8% | 96,4% | 96,8% |
+| Relacion de perplejidad | x1,001 | x1,002 | x1,001 |
 
-| Metrica | Este fichero | FP8 (keptn) | FP8 dflash2 | w4a8 dflash2 |
-|---|---|---|---|---|
-| KL media | 0,0174 | 0,0118 | 0,0118 | 0,0174 |
-| KL percentil 99 | 0,222 | 0,139 | 0,139 | 0,222 |
-| Token top idéntico | 96,4% | 97,2% | 97,2% | 96,4% |
-| Ratio de perplejidad | ×1,002 | ×1,003 | ×1,003 | ×1,002 |
-
-Visión (DocVQA y AI2D, selección fija de 20 casos, greedy, thinking off, 4 tarjetas): 16/20 respuestas idénticas, KL media 0,0328, 91/95 tokens top coincidentes.
-
-Velocidad (Radeon AI PRO R9700 a 215 W, radiance 1.9.0 más PR #144, KV en fp8, 3 tokens draft, thinking off, BetterBench 0.6.1, temperatura 0,7, mediana):
+Rendimiento en Radeon AI PRO R9700 a 300 W, radiance 2.1.0, KV i8, 3 tokens draft, thinking desactivado, BetterBench 0.6.1 con temperatura 0,7 (mediana):
 
 | Metrica | 1 tarjeta | 2 tarjetas | 4 tarjetas |
 |---|---|---|---|
-| Decode, un stream | no cabe | no cabe | 216,6 tok/s |
-| Prefill a 24k tokens | no cabe | no cabe | 7.451 tok/s |
-| 4 streams, total | no cabe | no cabe | 424 tok/s |
+| Decode, un stream | no servido | no servido | 61,3 tokens/s |
+| Prefill a 24k tokens | no servido | no servido | 7.405 tokens/s |
+| 4 streams, total | no servido | no servido | 180 tokens/s |
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el fichero ocupa 64,61 GiB; se necesita un total de 128 GB de VRAM en cuatro tarjetas de 32 GB (probado en Radeon AI PRO R9700). No cabe en una ni dos tarjetas.
-- GPU: exclusivamente AMD RDNA4 según la model card (el motor radiance solo soporta esa arquitectura). No hay soporte documentado para NVIDIA A100, H100 ni RTX 4090.
-- Consumer GPU: no disponible; el requisito es de cuatro GPUs profesionales de 32 GB, no una tarjeta de consumo.
-- Despliegue: motor radiance 1.11.0 o superior (la guía rápida exige 1.17.0; radiance 2.0 no es compatible actualmente), mediante la imagen Docker `stilldeadcode/radiance:1.11.0`, con `--tp 4 --p2p on --kv-cache-dtype fp8`.
-- Memoria de contexto: el pool de KV con 262.144 tokens por secuencia permite 524.352 tokens totales con 2 secuencias, 1.048.720 con 4 y 2.097.280 con 8, siempre en cuatro tarjetas.
-- Latencia y throughput: 216,6 tok/s en decode de un stream y 7.451 tok/s de prefill a 24k tokens en el hardware de referencia.
+- VRAM: el fichero de pesos ocupa 64,63 GiB; con KV cache i8 a 262.144 tokens y 8 secuencias se anaden 13,67 GiB por tarjeta en la configuracion de cuatro GPUs.
+- Configuracion minima: cuatro tarjetas de 32 GB. En una o dos tarjetas el modelo no se sirve porque tiene 16 cabezas de query por cabeza KV y radiance no dispone de kernel de atencion para ese caso con tamano de cabeza 256.
+- GPU probada: Radeon AI PRO R9700 (RDNA4, 32 GB) a 300 W.
+- Compatibilidad con GPU de consumo: no disponible; el modelo requiere el ecosistema ROCm/RDNA4 y el motor radiance, por lo que no se plantea en GPUs NVIDIA consumer con este formato.
+- Despliegue: exclusivamente mediante radiance 2.1.0 o superior, distribuido como imagen Docker `stilldeadcode/radiance:2.1.0`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este fichero `.rad`.
+- Throughput: 61,3 tokens/s en decode de un stream, 180 tokens/s agregados con 4 streams y 7.405 tokens/s de prefill a 24k tokens en cuatro tarjetas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| keptn/ornith-1.5-122b-w4a8 | 122B | 262.144 | `.rad` (4 bits expertos + FP8) | MIT | 4× AMD RDNA4 32 GB |
-| keptn/ornith-1.5-122b-fp8 | 122B | 262.144 | `.rad` (FP8) | MIT | AMD RDNA4 |
-| keptn/ornith-1.5-122b-fp8-dflash2 | 122B | 262.144 | `.rad` (FP8) | MIT | AMD RDNA4 |
-| keptn/ornith-1.5-122b-w4a8-dflash2 | 122B | 262.144 | `.rad` (4 bits + FP8) | MIT | 4× AMD RDNA4 32 GB |
+| keptn/ornith-1.5-122b-w4a8 (esta ficha) | 122B (MoE) | 262.144 | `.rad` / radiance 2.1.0, 4 x 32 GB AMD | MIT | Hugging Face, 112 descargas |
+| keptn/ornith-1.5-122b-w4a8-dflash2 | 122B (MoE) | 262.144 | `.rad` / radiance, drafter distinto | MIT | Hugging Face |
+| ornith-ai/Ornith-1.5-122B-FP8 | 122B (MoE) | no disponible | FP8, transformers | MIT | Hugging Face |
+| ornith-ai/Ornith-1.5-122B (bf16) | 122B (MoE) | no disponible | safetensors bf16 | MIT | Hugging Face |
 
-Las alternativas comparables en la información disponible son las otras cuantizaciones del mismo modelo publicadas por keptn. La variante FP8 ofrece menor error de cuantización (KL media 0,0118 frente a 0,0174) pero mayor huella de memoria; las variantes `dflash2` presentan métricas de calidad idénticas a sus equivalentes sin ese sufijo. No se dispone de datos de modelos de otros autores para comparar.
+Las alternativas de otros fabricantes con tamano y categoria comparables no estan documentadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia dura de hardware: radiance solo funciona en GPUs AMD RDNA4; el modelo no es utilizable en NVIDIA ni en CPU.
-- Dependencia de versión del motor: requiere radiance 1.11.0 o superior (la guía rápida pide 1.17.0) y es incompatible con radiance 2.0; versiones 1.10.0 o anteriores no leen expertos de 4 bits para esta arquitectura.
-- Requiere cuatro tarjetas: con una o dos, radiance no dispone de kernel de atención para este modelo (16 cabezas de consulta por cabeza KV).
-- Pérdida de calidad medible frente al original bf16: KL media 0,0174 y percentil 99 de 0,222, con un 3,6% de tokens top distintos.
-- Los expertos de la capa MTP se redondearon al vecino más cercano por falta de estadísticas, lo que puede afectar a la calidad de la decodificación especulativa.
-- Con thinking activado, las tareas difíciles pueden requerir más de 32k tokens de salida, con el coste de latencia asociado.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
-- Licencia MIT, que permite uso comercial, pero hereda las condiciones del modelo base Ornith 1.5 122B; conviene verificar la licencia del modelo original antes de producción.
-- Formato propietario `.rad`: no es portable a otras herramientas de inferencia y no se puede convertir fácilmente a GGUF o safetensors con los datos disponibles.
+- El decode es notablemente mas lento que la version 1.0 en radiance 1.x: 61,3 frente a 216,6 tokens/s con la cabeza MTP (medido a 215 W en la version 1.0). La causa no esta identificada.
+- El fichero exige cuatro tarjetas; no se sirve en una o dos por falta de kernel de atencion para 16 cabezas de query por cabeza KV con tamano de cabeza 256.
+- Los expertos de la capa MTP no tienen estadisticas registradas y se redondearon al vecino mas cercano, lo que puede afectar ligeramente a la calidad de los tokens draft.
+- Las imagenes no se han comparado con HF transformers en esta version, por lo que la fidelidad de la cuantizacion en el dominio visual no esta verificada.
+- Con thinking activado, las tareas dificiles pueden requerir mas de 32.000 tokens de salida, lo que consume contexto y aumenta la latencia.
+- Dependencia total del motor radiance y del stack ROCm/RDNA4: no hay portabilidad a otros motores ni a GPUs NVIDIA con este fichero.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se aplican los del modelo base, sin evaluacion publicada.
+- Licencia MIT, heredada del modelo base, permite uso comercial sin restricciones adicionales documentadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/keptn/ornith-1.5-122b-w4a8
-- Modelo base (FP8): https://huggingface.co/ornith-ai/Ornith-1.5-122B-FP8
-- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B
-- Cuantización FP8 de keptn: https://huggingface.co/keptn/ornith-1.5-122b-fp8
-- Cuantización FP8 dflash2: https://huggingface.co/keptn/ornith-1.5-122b-fp8-dflash2
-- Cuantización w4a8 dflash2: https://huggingface.co/keptn/ornith-1.5-122b-w4a8-dflash2
-- Motor radiance: https://codeberg.org/StillDeadcode/radiance
-- Framework de model cards: https://codeberg.org/keptn42/radiance-model-cards-framework
+- Hugging Face del modelo: https://huggingface.co/keptn/ornith-1.5-122b-w4a8
+- Variante con drafter dflash2: https://huggingface.co/keptn/ornith-1.5-122b-w4a8-dflash2
+- Modelo base bf16: https://huggingface.co/ornith-ai/Ornith-1.5-122B
+- Modelo base FP8: https://huggingface.co/ornith-ai/Ornith-1.5-122B-FP8
 - Repositorio del equipo Ornith: https://github.com/ornith-ai/Ornith-1
+- Motor radiance: https://codeberg.org/StillDeadcode/radiance
+- Guia Docker de radiance: https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/DOCKER.md#run-it
+- Dataset MT-Bench: https://huggingface.co/datasets/lmsys/mt_bench_human_judgments

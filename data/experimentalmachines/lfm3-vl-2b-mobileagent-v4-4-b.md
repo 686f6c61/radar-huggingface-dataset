@@ -2,107 +2,116 @@
 
 ## Resumen
 
-LFM3-VL-2B-MobileAgent-v4.4-B es un ajuste fino (LoRA SFT fusionado) del modelo multimodal LiquidAI/LFM3-VL-2B, desarrollado por el usuario experimentalmachines dentro del proyecto LFM3 Mobile Agent. El modelo está especializado en una única tarea: actuar como agente que maneja un teléfono Android a partir de capturas de pantalla, emitiendo una acción en JSON por paso (clic, scroll, entrada de texto, apertura de apps, etc.) sobre una rejilla normalizada 0-1000. Resuelve el problema del control de interfaces móviles mediante modelos pequeños que puedan ejecutarse en entornos con recursos limitados.
+LFM3-VL-2B-MobileAgent-v4.4-B (nombre interno actual: LFM3-VL-2B-MobileAgent-Dev-MemGUIChangeNotes) es un ajuste fino de tipo LoRA SFT sobre el modelo vision-lenguaje LiquidAI/LFM3-VL-2B, desarrollado por el colectivo ExperimentalMachines. Su proposito es actuar como agente de uso de telefono Android: recibe una captura de pantalla, el objetivo del usuario, la lista de aplicaciones instaladas y los ultimos ocho pasos ejecutados, y devuelve una unica accion en formato JSON sobre una rejilla normalizada de 0 a 1000. El modelo resuelve el problema de la automatizacion de interfaces moviles mediante un unico modelo pequeno que combina percepcion visual y decision secuencial.
 
-Con 1.918.181.888 parámetros totales (aproximadamente 1,9 mil millones), el modelo parte de la arquitectura LFM3-VL de LiquidAI y añade un adaptador LoRA de rango 64 y alpha 128 aplicado únicamente al modelo de lenguaje, manteniendo congelado el torreón de visión. Se entrenó durante 1.250 pasos con 32 filas por paso, learning rate 2e-4 con decaimiento coseno, en una sola GPU A100.
+El modelo pertenece a la ronda 6 del proyecto LFM3 Mobile Agent y se construye sobre la receta de MemGUI, anadiendo notas de "[no visible change]" en los pasos del historial cuyo siguiente screenshot no cambia. Con 1.918.181.888 parametros totales (aproximadamente 1,9 mil millones), se posiciona en la gama de modelos compactos desplegables en hardware modesto. La ventana de contexto no esta especificada en la informacion disponible, aunque el prompt del sistema limita el historial a los ultimos 8 pasos.
 
-Es relevante ahora porque representa un intento reproducible y pre-registrado de mejorar la precisión en tareas largas de agentes móviles, con un enfoque explícito en la parada correcta al final de tareas largas. Sin embargo, el propio autor indica que esta versión **no fue promovida**: falló una comprobación de la puerta offline pre-registrada (paradas tempranas en pasos tardíos de AndroidControl) y no se ejecutó online.
+Es relevante ahora porque demuestra que un modelo de menos de 2B parametros puede alcanzar precisiones de paso del 72,8% en AndroidControl y del 44,1% en AndroidLens, compitiendo con enfoques mucho mas grandes en la tarea de agentes GUI moviles. No obstante, el autor lo marca explicitamente como modelo de desarrollo no promocionado: fallo una de las puertas de evaluacion pre-registradas (paradas tempranas en pasos tardios de AndroidControl) y no se ejecuto en linea.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (LFM3-VL) con adaptador LoRA fusionado en el modelo de lenguaje; torreón de visión congelado |
-| Parámetros totales | 1.918.181.888 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo recibe los últimos 8 pasos de historial de texto como ventana operativa) |
-| Tipos de cuantización | No disponible (pesos publicados en safetensors; se puede cuantizar con herramientas estándar) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | LFM Open License v1.0 (lfm1.0), heredada de LiquidAI/LFM3-VL-2B |
-| Formato de pesos | Safetensors (modelo fusionado) + adaptador LoRA en `lora_adapter/` |
+| Arquitectura | Transformer vision-lenguaje (lfm3_vl), vision tower congelado, LM ajustado con LoRA |
+| Parametros totales | 1.918.181.888 (~1,9B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (historial limitado a 8 pasos en el prompt) |
+| Tipos de cuantizacion | 4-bit GGUF Q4_K_M (con vision projector); bf16 en Transformers |
+| Idiomas soportados | Ingles (en) |
+| Licencia | LFM Open License v1.0 (heredada de LiquidAI/LFM3-VL-2B) |
+| Formato de pesos | safetensors (Transformers), GGUF (Q4_K_M) |
+| Modelo base | LiquidAI/LFM3-VL-2B @ 23387be |
+| Metodo de ajuste | LoRA SFT, rank 64, alpha 128, vision tower congelado, fusionado en pesos (adapter en lora_adapter/) |
+| Entrenamiento | 1.250 pasos x 32 filas, lr 2e-4 coseno, una A100 |
+| Datos | MobileAgent-SFT @ 3375539 + MobileAgent-SFT-MemGUI @ 2b481ae3 (MemGUI-3K, filtrado sin apps de AndroidWorld, MobileWorld ni AndroidLab) |
+| Entrada de imagen | Un screenshot por paso, redimensionado a maximo 880 x 880 px de area |
+| Salida | Etiquetas think con intencion corta + un JSON de accion compacto en rejilla 0-1000 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en LiquidAI/LFM3-VL-2B (commit `23387be`), un modelo multimodal de aproximadamente 1,9 mil millones de parámetros que procesa una captura de pantalla por paso junto con texto. Sobre esta base se aplicó un ajuste supervisado con LoRA de rango 64 y alpha 128 exclusivamente sobre el modelo de lenguaje, dejando el torreón de visión congelado. El adaptador resultante se fusionó en los pesos finales, y también se publica por separado en `lora_adapter/`.
+El modelo parte de LiquidAI/LFM3-VL-2B, un transformer vision-lenguaje que procesa una imagen (captura de pantalla) junto con texto y genera respuestas multimodales. Sobre esta base se aplico un ajuste fino supervisado (SFT) con LoRA de rango 64 y alpha 128 unicamente sobre el modelo de lenguaje, manteniendo congelado el vision tower. El adaptador resultante se fusiono en los pesos finales, aunque se conserva una copia en lora_adapter/. El entrenamiento consistio en 1.250 pasos con lotes de 32 filas, tasa de aprendizaje 2e-4 con decaimiento coseno, ejecutado en una sola GPU A100.
 
-El entrenamiento consistió en 1.250 pasos con 32 filas por paso, learning rate 2e-4 con programación coseno, ejecutado en una única GPU A100. Los datos provienen de MobileAgent-SFT-v4 (commit `3375539`) más MobileAgent-SFT-v4.4 (commit `2b481ae3`), que incorpora filas MemGUI-3K filtradas para excluir aplicaciones de AndroidWorld, MobileWorld y AndroidLab. La innovación destacable de esta versión es la inclusión de una nota `[no visible change]` en los pasos del historial cuya siguiente captura no cambió, replicando la regla en tiempo de ejecución del agente AndroidWorld del proyecto; el autor indica que deben usarse las mismas notas en inferencia.
+Los datos de entrenamiento combinan el dataset MobileAgent-SFT con MobileAgent-SFT-MemGUI (MemGUI-3K), filtrado para excluir aplicaciones de AndroidWorld, MobileWorld y AndroidLab y evitar contaminacion con benchmarks. La innovacion principal de esta variante es la anotacion de "[no visible change]" en los pasos del historial cuyo siguiente screenshot no cambia, replicando la regla en tiempo de ejecucion del agente AndroidWorld del proyecto. El prompt del sistema define un conjunto cerrado de acciones (click, long_press, input_text, scroll, open_app, navigate_back, navigate_home, keyboard_enter, wait, answer, status) con coordenadas enteras normalizadas.
 
 ## Capacidades
 
-- Generación de acciones de agente móvil en formato JSON compacto sobre una rejilla 0-1000, precedidas de un bloque `` con la intención a corto plazo.
-- Tipos de acción soportados: `click`, `long_press`, `input_text`, `scroll` (up/down/left/right), `open_app`, `navigate_back`, `navigate_home`, `keyboard_enter`, `wait`, `answer` y `status` (complete/infeasible).
-- Comprensión de capturas de pantalla de Android redimensionadas a un máximo de 880 × 880 píxeles de área.
-- Procesamiento de un objetivo (`Goal:`), lista de aplicaciones instaladas (`Installed apps:`) y los últimos 8 pasos de historial textual (`Previous steps:`).
-- Capacidad de responder preguntas finales mediante la acción `answer` y de finalizar tareas sin información solicitada mediante `status`.
-- Capacidad de parada al final real de tareas largas (mejorada respecto a v4: 29,1 % frente a 12,2 % en AndroidLens).
-- No soporta tool calling genérico, ni agentes multi-paso fuera del bucle de captura-acción, ni visión más allá de la captura de pantalla, ni audio.
+- Percepcion visual de capturas de pantalla de Android y razonamiento sobre elementos de interfaz.
+- Generacion de acciones estructuradas en JSON sobre rejilla normalizada 0-1000 (puntos, direcciones de scroll, texto de entrada).
+- Razonamiento multi-paso con historial de los ultimos 8 pasos (sin memoria mas alla de ese historial textual).
+- Etiquetas think para una intencion corta antes de cada accion.
+- Deteccion de fin de tarea mediante acciones answer (respuesta a preguntas) y status (complete/infeasible).
+- Apertura de aplicaciones por nombre a partir de la lista de apps instaladas.
+- Capacidad de anotar pasos sin cambio visible ("[no visible change]") para estabilizar trayectorias largas.
+- Soporte de tool calling / function calling: no disponible como API generica; la salida es un JSON de accion con esquema fijo.
+- Multilingue: solo ingles.
 
 ## Casos de uso
 
-- Automatización de pruebas de interfaz en Android: el modelo puede generar secuencias de acciones sobre una app a partir de capturas, útil para grabar recorridos de prueba reproducibles en pipelines de CI para aplicaciones móviles.
-- Investigación en agentes GUI: sirve como punto de comparación reproducible (con pre-registro público) para estudiar la parada temprana y la precisión en tareas largas en entornos como AndroidControl y AndroidLens.
-- Asistencia a usuarios con discapacidad motriz: dado un objetivo en inglés y una captura, el modelo propone la siguiente acción concreta (clic, scroll, texto), que podría integrarse en un asistente supervisado por el usuario.
-- Extracción de información de pantallas: mediante la acción `answer`, el modelo puede responder preguntas sobre el contenido visible de una captura, útil para tareas de lectura de pantalla en inglés.
-- Generación de datos sintéticos de interacción móvil: las trazas (captura → intención → acción JSON) pueden servir para aumentar datasets de entrenamiento de agentes GUI.
-- Evaluación de recetas de ajuste fino con LoRA en modelos pequeños multimodales: la publicación incluye adaptador separado, datos y pre-registro, lo que facilita reproducir el experimento y medir el efecto de la nota `[no visible change]`.
-- Demostraciones controladas de agentes móviles en entornos aislados (emuladores sin cuentas reales): adecuado para validar el bucle de percepción-acción antes de escalar a modelos mayores.
+- Automatizacion de pruebas de interfaz Android: el modelo puede generar secuencias de acciones sobre capturas para validar flujos de UI en pipelines de QA, gracias a su salida JSON determinista y su rejilla normalizada independiente de la resolucion.
+- Agente de accesibilidad para usuarios con movilidad reducida: traducir un objetivo en lenguaje natural ("abre la app de ajustes y activa el modo oscuro") en acciones concretas sobre la pantalla, con la limitacion de ser solo investigacion y no uso desatendido.
+- Investigacion en agentes GUI: servir como baseline reproducible de 2B parametros para comparar recetas de datos (MemGUI, notas de cambio) en entornos academicos, dado que el autor publica resultados y pre-registro.
+- Prototipado de asistentes moviles en ingles: construir demos de automatizacion de tareas cotidianas (buscar en una app, rellenar formularios) en entornos controlados sin cuentas reales.
+- Evaluacion offline de trayectorias largas: usar el modelo para estudiar el fenomeno de paradas tempranas y la deteccion del final real de tareas, con metricas como AndroidLens complete al ultimo paso (29,1%).
+- Generacion sintetica de datos de interaccion: emplear las acciones predichas para aumentar datasets de entrenamiento de agentes moviles, filtrando por precision de paso.
+- Despliegue en dispositivo de gama baja mediante GGUF Q4_K_M: ejecutar el agente en moviles o portatiles modestos gracias a su tamano de 1,9B y su cuantizacion 4-bit.
 
 ## Benchmarks y rendimiento
 
-Evaluación offline con Transformers en bf16, decodificación greedy, sobre las mismas particiones pre-renderizadas para v4 y los candidatos.
+Evaluacion offline en Transformers bf16, decodificacion greedy, mismos splits pre-renderizados para el modelo principal y los candidatos.
 
-| Métrica | v4.4-B | v4 | Umbral de la puerta |
+| Metrica | MemGUIChangeNotes | Main | Umbral |
 |---|---|---|---|
-| AndroidControl test, precisión de paso de alto nivel | 0,728 | 0,727 | ≥ 0,707 |
-| `dev_answer` / `dev_complete` | 0,890 / 0,713 | 0,890 / 0,763 | ≥ 0,840 / ≥ 0,713 |
-| AndroidControl pasos ≥ 4: `status` predicho | 8,75 % | 9,0 % | ≤ 6,0 % |
-| AndroidLens precisión de paso en pasos ≥ 10 | 0,402 | 0,367 | ≥ 0,347 |
-| AndroidLens precisión de paso, todos los pasos | 0,441 | 0,414 | — |
-| AndroidLens `complete` en el último paso real | 29,1 % | 12,2 % | — |
-| MemGUI dev precisión de paso | 0,654 | 0,421 | — |
+| AndroidControl test, precision de paso alto nivel | 0,728 | 0,727 | >= 0,707 |
+| dev_answer / dev_complete | 0,890 / 0,713 | 0,890 / 0,763 | >= 0,840 / >= 0,713 |
+| AndroidControl pasos >= 4: status predicho | 8,75% | 9,0% | <= 6,0% |
+| AndroidLens precision de paso en pasos >= 10 | 0,402 | 0,367 | >= 0,347 |
+| AndroidLens precision de paso, todos los pasos | 0,441 | 0,414 | — |
+| AndroidLens complete en el ultimo paso real | 29,1% | 12,2% | — |
+| MemGUI dev precision de paso | 0,654 | 0,421 | — |
 
-El modelo no superó la puerta pre-registrada en la comprobación de paradas tempranas en pasos tardíos de AndroidControl (8,75 % frente al máximo del 6,0 %), por lo que no fue promovido ni ejecutado online. No se han publicado resultados en AndroidWorld ni MobileWorld.
+El modelo mejora la precision en tareas largas y la parada en el final real de tareas largas, pero no corrige las paradas tempranas en pasos tardios de AndroidControl (8,75% frente al umbral del 6,0%), lo que provoco que no se promocionara.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 4 GB solo para pesos (1,9 mil millones de parámetros), más overhead de activaciones y del procesador de visión; en la práctica, entre 6 y 8 GB en bf16 para una sola captura.
-- En cuantización de 8 bits: alrededor de 2-3 GB de VRAM; en 4 bits: alrededor de 1,5-2 GB (estimaciones, no publicadas por el autor).
-- GPU recomendadas: A100 (la utilizada en entrenamiento), H100, L40S o RTX 4090 para inferencia en bf16; RTX 3090/4080 y GPUs consumer de 8 GB o más para cuantización.
-- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más en bf16 y en 6 GB o más con cuantización de 8/4 bits.
-- Opciones de despliegue: Transformers (librería declarada, con `custom_code` y `lfm3_vl`), vLLM y TGI si soportan la arquitectura LFM3-VL; llama.cpp/Ollama solo si existe conversión GGUF (no publicada por el autor).
-- Latencia y throughput: no disponibles.
+- VRAM estimada en bf16: aproximadamente 4 GB para pesos (1,9B x 2 bytes) mas overhead de activaciones y vision tower; se recomienda 8-12 GB.
+- VRAM estimada en GGUF Q4_K_M: aproximadamente 1,2-1,5 GB de pesos mas vision projector; cabe en GPUs de 4-6 GB.
+- GPUs recomendadas: A100 (usada en entrenamiento), H100, RTX 4090, RTX 3090, RTX 3060 12 GB.
+- Cabe en GPU de consumo: si, en RTX 3060/4060 y superiores con cuantizacion 4-bit; en bf16 requiere al menos 8 GB.
+- Opciones de despliegue: Transformers (referencia), llama.cpp / Ollama mediante el GGUF publicado, vLLM (sujeto a soporte de lfm3_vl), TGI (no confirmado).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-MobileAgent-v4.4-B | 1,92 B | No disponible (historial de 8 pasos) | Agente móvil Android (captura → acción JSON) | LFM Open License v1.0 | Hugging Face, 37 descargas |
-| LFM3-VL-2B-MobileAgent-v4 | 1,92 B | No disponible (historial de 8 pasos) | Agente móvil Android, versión evaluada y promovida | LFM Open License v1.0 | Hugging Face |
-| LiquidAI/LFM3-VL-2B | 1,92 B | No disponible | Modelo multimodal base image-text-to-text | LFM Open License v1.0 | Hugging Face |
+| LFM3-VL-2B-MobileAgent-v4.4-B | ~1,9B | no disponible (historial 8 pasos) | Agente GUI Android, screenshot-only | LFM Open License v1.0 | Hugging Face (modelo de desarrollo) |
+| LFM3-VL-2B-MobileAgent (Main) | ~1,9B | no disponible | Agente GUI Android, receta base | LFM Open License v1.0 | Hugging Face (modelo evaluado) |
+| LiquidAI/LFM3-VL-2B | ~1,9B | no disponible | Vision-lenguaje general | LFM Open License v1.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, salvo las métricas de v4 incluidas en la tabla de benchmarks.
+No se dispone de datos comparativos de benchmarks frente a otros agentes GUI moviles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación no promovido: el autor advierte explícitamente de que no debe dejarse actuar sin supervisión en un teléfono con cuentas reales, mensajes o pagos.
-- No se ejecutó en AndroidWorld ni MobileWorld; solo hay evaluación offline en AndroidControl, AndroidLens y MemGUI.
-- Falló la puerta pre-registrada de paradas tempranas en pasos tardíos de AndroidControl (8,75 % frente al máximo del 6,0 %); aproximadamente la mitad de esas paradas ocurren un paso antes del final, donde las demostraciones humanas añaden un scroll o un wait final.
-- Solo admite objetivos en inglés; no se ha validado en otros idiomas.
-- Ventana operativa limitada: una captura por paso y sin memoria más allá de los 8 pasos de historial textual.
-- Requiere replicar en tiempo de ejecución la nota `[no visible change]` en los pasos cuyo siguiente captura no cambia; omitirla degrada el comportamiento esperado.
-- Riesgo de alucinación en la interpretación de la captura y en la selección de acciones; no hay datos publicados sobre sesgos.
-- Licencia LFM Open License v1.0 heredada; es necesario revisar los términos para uso comercial, ya que la licencia se etiqueta como "other".
-- Formato de teléfono no publicado (el autor indica "None published"), lo que limita la reproducibilidad exacta del preprocesado.
-- Sin datos publicados de latencia ni throughput.
+- Modelo de investigacion no promocionado: no debe operar de forma desatendida en un telefono con cuentas reales, mensajes o pagos.
+- Fallo la puerta pre-registrada de paradas tempranas en pasos tardios de AndroidControl (8,75% frente al maximo del 6,0%).
+- No se ejecuto en AndroidWorld ni MobileWorld, por lo que no hay resultados en linea.
+- Solo objetivos en ingles; no soporta otros idiomas.
+- Una sola captura por paso y sin memoria mas alla del historial textual de 8 pasos.
+- Riesgo de alucinacion en la identificacion de elementos de interfaz y en la seleccion de coordenadas.
+- Sesgos no documentados en la informacion disponible.
+- Licencia LFM Open License v1.0: revisar las condiciones de uso comercial heredadas de LiquidAI antes de cualquier despliegue productivo.
+- La salida JSON debe validarse en produccion; no hay garantia de esquema estricto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4.4-B
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Versión evaluada v4: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4
-- Dataset MobileAgent-SFT-v4: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-v4
-- Dataset MobileAgent-SFT-v4.4: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-v4.4
-- Repositorio del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent
-- Resultados completos: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md
-- Pre-registro v4.4: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/PREREG_v44.md
+- Modelo recomendado (Main): https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent
+- Version GGUF: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-MemGUIChangeNotes-GGUF
+- Dataset MobileAgent-SFT: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT
+- Dataset MobileAgent-SFT-MemGUI: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-MemGUI
+- Repositorio del proyecto: https://github.com/ExperimentalMachines/lfm3-mobile-agent
+- Guia de nombres: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/naming.md
+- Resultados: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/results.md
+- Pre-registro ronda 6: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/preregistrations/round-06-long-trajectories.md
 - Licencia: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4.4-B/blob/main/LICENSE

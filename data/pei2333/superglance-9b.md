@@ -2,51 +2,51 @@
 
 ## Resumen
 
-SuperGlance-9B es un modelo de conduccion autonoma de extremo a extremo desarrollado por el usuario pei2333, construido mediante ajuste fino de Qwen/Qwen3.5-9B. El modelo procesa la camara frontal (frame actual y tres frames pasados) junto con el estado del ego vehiculo, y puntua una biblioteca fija de 5.273 trayectorias candidatas, cada una compuesta por 8 poses futuras (x, y, heading). Esta version corresponde al modelo final tras la etapa de aprendizaje por refuerzo (RL'), con su LoRA fusionada en el modelo de la etapa 2 (SuperGlance-9B-Stage2).
+SuperGlance-9B es un modelo de conduccion autonoma de extremo a extremo desarrollado por pei2333 (GuobaPei), construido sobre Qwen3.5-9B como modelo base. El modelo recibe la imagen de la camara frontal actual (y opcionalmente fotogramas de 1,5, 1,0 y 0,5 segundos antes), junto con la velocidad del ego, la aceleracion, las posiciones pasadas de 1,5 segundos, el comando de navegacion y cualquier instruccion en lenguaje natural. A partir de esa entrada, puntua una biblioteca fija de 5.273 trayectorias candidatas, cada una compuesta por 8 poses futuras (x, y, orientacion).
 
-La relevancia del modelo radica en su enfoque de planificacion de movimiento basado en seleccion de candidatos mediante una cabeza de eleccion lineal sobre el estado oculto final del transformer, en lugar de generacion autoregresiva de trayectorias. Alcanza un PDMS de 91,51 en NAVSIM v1.1 navtest y un RFS de 7,987 en WOD-E2E test, metricas competitivas en el ambito de conduccion end-to-end.
+La relevancia del modelo reside en su enfoque: en lugar de generar trayectorias directamente, reformula la planificacion de movimiento como una tarea de seleccion sobre un conjunto discreto de candidatos, lo que permite un readout determinista y verificable. El modelo ha pasado por dos etapas de question-answering, un SFT de conduccion supervisada y una etapa final de reinforcement learning con LoRA fusionado. Los resultados reportados en el paper son un PDMS de 91,51 en NAVSIM v1.1 navtest y un RFS de 7,987 en WOD-E2E test.
 
-El repositorio tiene caracter privado y sus terminos de publicacion estan pendientes. La licencia declarada es "superglance-pending" y el modelo hereda restricciones no comerciales de los datasets de entrenamiento (Waymo Open Dataset, NAVSIM, PhysicalAI-AV), lo que limita su uso en produccion o en operacion de vehiculos reales.
+Con 9.653.104.368 parametros totales y un tamano de repositorio de 19,7 GB en bf16, el modelo se distribuye en formato safetensors y se carga con `AutoModelForImageTextToText` de la libreria transformers. La licencia de publicacion esta pendiente y la de los datos de entrenamiento impone restricciones no comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5-9B) con cabeza de eleccion lineal sobre 5.273 candidatos |
+| Arquitectura | Transformer multimodal (Qwen3.5-9B) con Policy Head de seleccion de trayectorias |
 | Parametros totales | 9.653.104.368 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
 | Idiomas soportados | no disponible |
-| Licencia | superglance-pending (restricciones no comerciales heredadas de Waymo, NAVSIM y PhysicalAI-AV) |
-| Formato de pesos | safetensors (bf16), mas `choice_head.safetensors`, `candidates_k5273.npy`, `extend_head.json`, `MERGE_INFO.json` y `adapter/` |
+| Licencia | superglance-pending (terminos de publicacion pendientes); datos de entrenamiento con restricciones no comerciales |
+| Formato de pesos | safetensors (bf16, 4 shards), choice_head.safetensors, candidates_k5273.npy, adapter/ (LoRA) |
 
 ## Arquitectura y entrenamiento
 
-SuperGlance-9B parte de Qwen3.5-9B, un transformer multimodal que recibe la imagen de la camara frontal (frame actual y tres frames pasados) y el estado del ego, y produce un estado oculto final en la ultima posicion del prompt. Sobre ese estado se aplica una cabeza de eleccion lineal (`choice_head`) con pesos de forma [5273, 4096] y sesgo [5273], que genera logits sobre las 5.273 trayectorias candidatas. La planificacion final se obtiene aplicando softmax con temperatura τ = 0,2 sobre los 64 logits mas altos y combinando las poses de esos candidatos ponderadas por sus probabilidades. La biblioteca de candidatos (`candidates_k5273.npy`) contiene 8 poses futuras por candidato con coordenadas x, y en metros y heading en radianes.
+El modelo parte de Qwen3.5-9B (Apache-2.0) y anade una Policy Head que proyecta el estado oculto final de la ultima posicion del prompt sobre 5.273 candidatos: una matriz de pesos [5273, 4096] y un sesgo [5273]. La lectura (readout) consiste en calcular los logits `h·Wᵀ + b`, aplicar softmax con temperatura 0,2 sobre los 64 logits mas altos y combinar las poses de esos candidatos ponderadas por sus probabilidades. La biblioteca de candidatos (`candidates_k5273.npy`) contiene 5.273 trayectorias de 8 poses futuras con x, y (metros) y orientacion (radianes).
 
-El entrenamiento se estructuro en cinco etapas: (1) QA de opcion multiple con 1.158.150 preguntas; (2) la etapa 1 mas 124.378 preguntas de DriveLM-nuScenes, dando lugar a SuperGlance-9B-Stage2; (3) SFT de conduccion supervisada sobre NAVSIM navtrain (OpenScene / nuPlan), PhysicalAI-AV y filas de WOD-E2E, excluyendo los splits de evaluacion; (4) S1, una continuacion sobre el mismo pool sustituyendo las filas de WOD-E2E por frames 135-165 del split de entrenamiento; y (5) RL sobre la biblioteca de candidatos. La fusion de la LoRA de RL' se realizo con la aritmetica W' = round_bf16(W + 2,0 · B·A) sobre 200 matrices. La cabeza se extendio de 5.121 a 5.273 candidatos antes del RL, segun `extend_head.json`.
+El entrenamiento siguio cinco fases: (1) Stage 1, QA de opcion multiple con 1.158.150 preguntas; (2) Stage 2, las mismas preguntas excepto `text_nota` y `openimages_vertical` (1.115.662) mas 124.378 preguntas de DriveLM-nuScenes, dando SuperGlance-9B-Stage2; (3) SFT de conduccion supervisada sobre NAVSIM navtrain (OpenScene/nuPlan), PhysicalAI-AV y filas de WOD-E2E, excluyendo los splits de evaluacion; (4) una fase final de continuacion sobre el mismo pool con las filas de WOD-E2E sustituidas por fotogramas 135-165 del split de entrenamiento; (5) RL sobre la biblioteca de candidatos. La cabeza se extendio de 5.121 a 5.273 candidatos antes del RL (`extend_head.json`). El LoRA del RL se fusiono en el modelo de stage 2 con la aritmetica `W′ = round_bf16(W + 2,0 · B·A)` para 200 matrices (`MERGE_INFO.json`). Los pesos fusionados y la ruta del adaptador no son identicos bit a bit: en 16 escenas de navtest la cabeza es identica, el candidato top coincide en 15 de 16 escenas y la mayor diferencia de plan es de 0,16 m en posicion y 0,009 rad en orientacion, atribuible al redondeo a bf16.
 
 ## Capacidades
 
-- Comprension de imagenes de camara frontal en contexto temporal (frame actual y tres frames pasados) para percepcion de escena de conduccion.
-- Prediccion de trayectorias futuras del ego vehiculo: 8 poses (x, y, heading) por candidato.
-- Puntuacion y seleccion entre 5.273 trayectorias candidatas mediante cabeza lineal.
-- Planificacion de movimiento end-to-end sin modulo explicito de percepccion intermedio.
-- Respuesta a preguntas de opcion multiple sobre escenas de conduccion (heredado de las etapas 1 y 2 de QA).
-- Procesamiento de estado del ego vehiculo combinado con entrada visual.
-- Capacidades generales de Qwen3.5-9B potencialmente preservadas (generacion de texto, razonamiento), aunque no documentadas en la model card para esta variante.
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Planificacion de movimiento en conduccion autonoma: selecciona y pondera trayectorias de una biblioteca fija de 5.273 candidatos.
+- Entrada multimodal imagen-texto: procesa la camara frontal actual y, si estan disponibles, los fotogramas de 1,5, 1,0 y 0,5 s anteriores.
+- Integracion de estado del ego: velocidad, aceleracion y posiciones pasadas de 1,5 s.
+- Seguimiento de comandos de navegacion e instrucciones en lenguaje natural.
+- Razonamiento de escena mediante las etapas de QA de opcion multiple (Stage 1 y Stage 2).
+- Salida estructurada de trayectoria: 8 poses futuras con x, y y orientacion.
+- No se ha documentado soporte de tool calling, function calling ni modo de agentes multi-paso.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en conduccion end-to-end: el modelo sirve como referencia para estudiar planificacion basada en seleccion de candidatos frente a generacion autoregresiva de trayectorias, con metricas publicadas en NAVSIM v1.1 y WOD-E2E.
-- Evaluacion comparativa de planificadores: al exponer la biblioteca de candidatos y la cabeza de eleccion, permite analizar como distintas escenas activan distintos candidatos y como la softmax con τ = 0,2 pondera la mezcla final.
-- Reproduccion de resultados academicos: la ruta `adapter/` permite cargar el modelo con la LoRA sin fusionar, que es la configuracion con la que se leyeron los numeros del paper, util para replicar exactamente las metricas publicadas.
-- Analisis de robustez temporal: la entrada de cuatro frames (actual mas tres pasados) permite estudiar como la informacion historica afecta a la seleccion de trayectorias en situaciones de oclusion o maniobras dinamicas.
-- Estudio de sesgos y fallos en conduccion autonoma: al ser un modelo de investigacion con licencia no comercial, es adecuado para auditorias de comportamiento en escenarios de navtest sin riesgo de despliegue en vehiculo.
-- Desarrollo de pipelines de evaluacion offline: integrable con `AutoModelForImageTextToText` de transformers para procesar lotes de escenas de NAVSIM o WOD-E2E y calcular PDMS o RFS en entornos de laboratorio.
-- Base para experimentos de RL en planificacion: la separacion entre modelo base, cabeza de eleccion y biblioteca de candidatos facilita sustituir o extender la biblioteca y reentrenar la cabeza con nuevas recompensas.
+- Planificacion de trayectorias en simulacion de conduccion autonoma: el modelo se integra en NAVSIM para evaluar politicas de conduccion sobre escenas navtest, usando su PDMS reportado de 91,51 como referencia de rendimiento.
+- Investigacion en planificacion por seleccion de candidatos: la biblioteca fija de 5.273 trayectorias y el readout determinista permiten reproducir y auditar el proceso de decision, util para estudiar metodos de RL sobre espacios discretos de acciones.
+- Evaluacion de modelos end-to-end en WOD-E2E: el modelo puede emplearse como baseline en el benchmark WOD-E2E (RFS 7,987) para comparar arquitecturas de conduccion extremo a extremo.
+- Analisis de sensibilidad al contexto temporal: al aceptar opcionalmente fotogramas de 1,5, 1,0 y 0,5 s antes, permite estudiar como la informacion historica afecta a la seleccion de trayectoria.
+- Generacion de datos sinteticos de conduccion: las etapas de QA (Stage 1 y Stage 2) permiten formular preguntas de opcion multiple sobre escenas de conduccion para aumentar datasets de entrenamiento.
+- Prototipado de asistentes de navegacion: el modelo acepta comandos de navegacion e instrucciones en lenguaje natural junto con el estado del ego, lo que permite experimentar con interfaces de instruccion para planificacion.
+- Estudio de fusion de LoRA en modelos multimodales: los artefactos `adapter/`, `MERGE_INFO.json` y `extend_head.json` documentan el proceso de fusion y extension de cabeza, utiles para investigar tecnicas de merge.
 
 ## Benchmarks y rendimiento
 
@@ -55,43 +55,47 @@ El entrenamiento se estructuro en cinco etapas: (1) QA de opcion multiple con 1.
 | NAVSIM v1.1 navtest | PDMS | 91,51 |
 | WOD-E2E test | RFS | 7,987 |
 
-No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparativas numericas con modelos similares.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 19,3 GB solo para pesos (9.653.104.368 parametros × 2 bytes), mas overhead de activaciones, KV cache y procesador de imagen; el repo ocupa 19,7 GB.
-- VRAM estimada en cuantizacion de 8 bits: no disponible (no se publican pesos cuantizados).
-- VRAM estimada en cuantizacion de 4 bits: no disponible (no se publican pesos cuantizados).
-- GPU recomendadas: A100 40GB o H100 para bf16 sin cuantizar; RTX 4090 (24 GB) queda al limite para bf16 y requeriria cuantizacion o descarga parcial.
-- Cabe en consumer GPU: posiblemente en RTX 4090 con cuantizacion, pero no se documentan pesos GGUF ni cuantizados en el repositorio.
-- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` (unica via documentada); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bf16: aproximadamente 19,3 GB solo para pesos (9.653.104.368 parametros × 2 bytes), mas overhead de activaciones y del procesador de vision; en la practica se recomienda al menos 24 GB.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S. En consumer, RTX 4090 (24 GB) puede ser ajustada en bf16; RTX 3090 (24 GB) similar.
+- Cuantizacion: no se han publicado pesos cuantizados (GGUF, AWQ, GPTQ) en el repositorio; el modelo se distribuye en bf16.
+- Opciones de despliegue: transformers con `AutoModelForImageTextToText`; no se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SuperGlance-9B | 9.653.104.368 | no disponible | PDMS 91,51 (NAVSIM v1.1); RFS 7,987 (WOD-E2E) | superglance-pending (no comercial) | repo privado, terminos pendientes |
-| Qwen3.5-9B (base) | no disponible en la informacion | no disponible | no disponible | Apache-2.0 | publico |
-| Alternativas de conduccion end-to-end | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SuperGlance-9B | 9.653.104.368 | no disponible | PDMS 91,51 (NAVSIM v1.1 navtest); RFS 7,987 (WOD-E2E) | superglance-pending; datos no comerciales | Hugging Face |
+| SuperGlance-9B-Stage2 | no disponible | no disponible | no disponible | no disponible | Hugging Face (checkpoint previo) |
+| SuperGlance-9B-Stage1 | no disponible | no disponible | no disponible | no disponible | Hugging Face (checkpoint previo) |
 
-No se dispone de datos de otros modelos de conduccion end-to-end en la informacion proporcionada para establecer una comparativa cuantitativa.
+No se dispone en la informacion proporcionada de datos de otros modelos de conduccion end-to-end comparables (por ejemplo, baselines de NAVSIM o WOD-E2E) para establecer una comparativa numerica.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: el modelo se distribuye bajo el Waymo Dataset License Agreement for Non-Commercial Use y hereda restricciones de NAVSIM (CC BY-NC-SA 4.0), nuPlan/nuScenes y PhysicalAI-AV (NVIDIA Autonomous Vehicle Dataset License Agreement, que prohibe obras derivadas y redistribucion). No puede usarse en operacion de vehiculos, sistemas de produccion ni con fines primordialmente comerciales.
-- Terminos de publicacion pendientes: el repositorio es privado y la licencia "superglance-pending" no esta resuelta, por lo que la disponibilidad futura del modelo no esta garantizada.
-- Restriccion de uso en vehiculo: la propia model card prohibe explicitamente su uso en la operacion de un vehiculo.
-- Dependencia de una biblioteca fija de candidatos: el modelo solo puede seleccionar entre 5.273 trayectorias predefinidas; no genera trayectorias nuevas fuera de esa biblioteca.
-- Divergencia entre pesos fusionados y adapter: la fusion a bf16 introduce diferencias (top candidate coincide en 15 de 16 escenas, diferencia maxima de 0,16 m en posicion y 0,009 rad en heading), relevante para reproducibilidad exacta.
-- Entrada limitada a camara frontal y estado del ego: no se documenta uso de LiDAR, radar ni camaras adicionales, lo que limita la percepcion 360 grados.
-- Idiomas soportados no documentados, lo que impide evaluar su comportamiento multilingue.
-- Riesgo de alucinacion y sesgos: no documentado en la model card; al ser un modelo de investigacion sin auditoria publica, no se recomienda su uso fuera de entornos controlados.
-- Sin datos de benchmarks generales (razonamiento, codigo, matematicas) que permitan evaluar la preservacion de capacidades del modelo base tras el ajuste.
+- Licencia de publicacion pendiente (`superglance-pending`): los terminos de uso no estan decididos, lo que impide planificar uso comercial con certeza.
+- Restricciones de datos: el modelo se creo con el Waymo Open Dataset bajo la Waymo Dataset License Agreement for Non-Commercial Use; no puede usarse en la operacion de un vehiculo, en sistemas de produccion ni con fines primordialmente comerciales.
+- NAVSIM navtrain (OpenScene/nuPlan) y DriveLM-nuScenes estan bajo CC BY-NC-SA 4.0 y los terminos de nuPlan/nuScenes.
+- PhysicalAI-AV esta bajo la NVIDIA Autonomous Vehicle Dataset License Agreement (uso interno de desarrollo; sin obras derivadas ni redistribucion).
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un modelo de seleccion sobre candidatos fijos, la salida esta acotada a la biblioteca, pero la eleccion puede ser suboptima en escenarios fuera de distribucion.
+- Diferencias entre pesos fusionados y adaptador: no son identicos bit a bit; el candidato top difiere en 1 de 16 escenas de navtest y el plan difiere hasta 0,16 m en posicion y 0,009 rad en orientacion.
+- Idiomas soportados no disponibles; no se documenta comportamiento multilingue.
+- Longitud de contexto no disponible; el prompt incluye estado del ego, historial de 1,5 s, comando de navegacion e instruccion, pero se desconoce el limite maximo.
+- Uso en produccion: la propia model card prohibe el uso en operacion de vehiculos y en sistemas de produccion.
+- No se documentan pesos cuantizados ni soporte de motores de inferencia de alto rendimiento, lo que limita el despliegue eficiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pei2333/SuperGlance-9B
+- Checkpoint Stage 1: https://huggingface.co/pei2333/SuperGlance-9B-Stage1
+- Checkpoint Stage 2: https://huggingface.co/pei2333/SuperGlance-9B-Stage2
+- Paper (arXiv): https://arxiv.org/abs/2611.19138
+- Paper (PDF): https://guobapei.github.io/SuperGlance/SuperGlance.pdf
+- Project page: https://guobapei.github.io/SuperGlance/
+- Codigo: https://github.com/GuobaPei/SuperGlance
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Terminos del Waymo Open Dataset: https://waymo.com/open/terms
-- No se han encontrado en la informacion proporcionada enlaces a paper, blog, repositorio de codigo ni demo.
+- Terminos Waymo Open Dataset: https://waymo.com/open/terms

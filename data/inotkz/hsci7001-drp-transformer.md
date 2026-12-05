@@ -2,105 +2,99 @@
 
 ## Resumen
 
-HSCI7001 DRP Transformer es un prototipo de investigación desarrollado como proyecto de curso para la asignatura HSCI7001 *Artificial Intelligence in Medicine* de la Universidad de Macao. Se trata de un transformer multimodal de pequeño tamaño (610.753 parámetros) diseñado para predecir la sensibilidad de una línea celular cancerosa a un fármaco, expresada como el logaritmo natural de la IC50 (ln IC50). El modelo combina dos ramas de entrada: una representación textual del fármaco mediante su cadena SMILES y un vector de expresión génica de la línea celular.
+HSCI7001 DRP Transformer es un prototipo de investigación desarrollado como proyecto final del curso HSCI7001 *Artificial Intelligence in Medicine* de la Universidad de Macao. El modelo predice la sensibilidad de una línea celular cancerosa a un fármaco concreto, estimando el valor de ln IC50 a partir de la representación SMILES del compuesto y del perfil de expresión génica de la línea celular. Se trata de un transformer pequeño, con apenas 610.753 parámetros, diseñado para explorar la viabilidad de arquitecturas de atención en el modelado de respuesta a fármacos a escala académica.
 
-El modelo aborda un problema clásico en farmacogenómica computacional: la predicción de respuesta a fármacos (drug response prediction, DRP) a partir de datos heterogéneos. Frente a alternativas más pesadas, este prototipo apuesta por una arquitectura compacta que procesa SMILES con dos bloques transformer y reduce la expresión génica (2.000 genes) mediante dos capas densas antes de fusionar ambas representaciones.
+El modelo combina una rama de fármaco basada en transformer con una rama de línea celular implementada como perceptrón multicapa sobre 2.000 genes, fusionadas mediante capas densas. Se entrenó sobre un subconjunto de 80.088 pares (línea celular, fármaco) del conjunto GDSC curated release, cubriendo 966 líneas celulares y 282 fármacos. Su relevancia es fundamentalmente didáctica y metodológica: ilustra cómo formular la predicción de respuesta a fármacos como un problema supervisado multimodal y evidencia empíricamente las dificultades del arranque en frío con fármacos no vistos.
 
-Es relevante ahora únicamente como referencia metodológica y didáctica: el propio autor lo etiqueta explícitamente como prototipo de investigación no apto para uso clínico, y sus métricas en escenarios de generalización (fármacos no vistos) muestran un deterioro severo. No obstante, la publicación de los pesos, el vocabulario SMILES, la lista de genes y las estadísticas de escalado facilita la reproducibilidad y sirve como base para experimentos docentes o como línea base en comparaciones.
+No es un modelo listo para producción ni para uso clínico, como el propio autor advierte. Su utilidad práctica se limita a experimentación académica, reproducción de resultados y como punto de partida para arquitecturas más ambiciosas en farmacogenómica computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (rama SMILES + rama de expresión génica con MLP) |
+| Arquitectura | Transformer multimodal (rama de fármaco con 2 bloques transformer + rama de línea celular MLP, fusionadas) |
 | Parametros totales | 610.753 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (secuencia SMILES truncada a max_len = 76 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés; el modelo no procesa lenguaje natural, solo SMILES y vectores numéricos) |
+| Longitud de contexto | 76 tokens (longitud máxima de SMILES) |
+| Tipos de cuantizacion | no disponible (pesos en precisión original, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | en (etiquetas y documentación; el modelo no procesa lenguaje natural) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | PyTorch (`pytorch_model.bin`, `checkpoint_drug_cold.pt`, `checkpoint_cell_cold.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de fusión temprana con dos ramas. La rama del fármaco tokeniza la cadena SMILES con un vocabulario de 30 tokens (longitud máxima 76), aplica embeddings de dimensión 64 más codificación posicional y pasa la secuencia por dos bloques transformer con 4 cabezas de atención, FFN de 128 unidades y normalización previa (pre-LN), finalizando con un pooling de media enmascarado. La rama celular proyecta un vector de 2.000 genes a 256 y luego a 64 mediante capas densas con ReLU y dropout 0,2. Ambas representaciones (64 + 64 = 128 dimensiones) se concatenan y pasan por una cabeza MLP de 128 → 64 → 1 que produce el valor escalar de ln IC50.
+El modelo se estructura en dos ramas paralelas. La rama de fármaco procesa la secuencia SMILES mediante embeddings de token de dimensión 64, codificación posicional y dos bloques transformer con 4 cabezas de atención, feed-forward de 128 unidades y pre-LN, seguidos de un masked mean pooling que produce un vector de 64 dimensiones. La rama de línea celular recibe un vector de 2.000 genes estandarizados y lo proyecta mediante dos capas densas (2.000 → 256 → 64) con activación ReLU y dropout de 0,2. La fusión concatena ambas representaciones (128 dimensiones) y pasa por dos capas densas (128 → 64 → 1) que producen el valor escalar de ln IC50.
 
-El entrenamiento se realizó sobre la release curada de GDSC (Zenodo 7060305, CC-BY-4.0), con 233.738 pares (línea celular, fármaco), 966 líneas celulares y 282 fármacos. Las características de entrada son los 2.000 genes más variables seleccionados sobre las células de entrenamiento, y las expresiones génicas se estandarizan con media y desviación típica por gen. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación; se trata de un ajuste supervisado directo sobre la tarea de regresión. Tampoco se especifica el número total de tokens de entrenamiento ni la composición detallada del dataset más allá de la fuente GDSC.
+El entrenamiento se realizó sobre la GDSC curated release (Zenodo 7060305, CC-BY-4.0), que contiene 233.738 pares (línea celular, fármaco), 966 líneas celulares y 282 fármacos. Los pesos publicados corresponden a un subconjunto estratificado por fármaco de 80.088 pares (34 % del total) que mantiene cobertura completa de todas las líneas y fármacos. Las características de entrada son los 2.000 genes más variables seleccionados sobre las células de entrenamiento, un vocabulario SMILES de 30 tokens con longitud máxima 76, y estandarización por gen con media y desviación típica almacenadas en `scaler_stats.json`. El autor reporta tres particiones de evaluación (aleatoria, fármaco nuevo y línea celular nueva) y entrena un modelo independiente por partición. No se menciona uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de regresión biológica.
 
 ## Capacidades
 
-- Predicción de ln IC50 para un par (fármaco en SMILES, línea celular con perfil de expresión génica).
-- Procesamiento de cadenas SMILES mediante tokenización por regex con vocabulario fijo de 30 tokens.
-- Codificación de perfiles de expresión génica de 2.000 genes estandarizados.
-- Regresión escalar (salida continua), no generación de texto.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No soporta agentes ni planificación.
-- Capacidades multilingües: no aplica; solo procesa SMILES y vectores numéricos.
-- No dispone de modo thinking, visión, audio ni otras modalidades.
-- Incluye helpers de carga (`load_local`, `from_pretrained`) en `modeling_drp.py`.
+- Predicción de ln IC50 (logaritmo de la concentración inhibitoria semimáxima) para pares (fármaco, línea celular) como tarea de regresión escalar.
+- Procesamiento de representaciones moleculares en formato SMILES con un vocabulario cerrado de 30 tokens.
+- Integración de perfiles de expresión génica de 2.000 genes estandarizados por gen.
+- Generalización a líneas celulares no vistas durante el entrenamiento (cold start de línea celular) con degradación moderada del rendimiento.
+- Generalización limitada a fármacos no vistos (cold start de fármaco), con colapso del rendimiento según reporta el autor.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni generación de texto libre.
+- Capacidad multilingüe inexistente: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Docencia y reproducibilidad en cursos de IA en medicina: el modelo sirve como ejemplo completo de pipeline DRP con pesos, vocabulario, lista de genes y estadísticas de escalado publicados, lo que permite a estudiantes reproducir el flujo de extremo a extremo.
-- Línea base para comparativas metodológicas: al ser un modelo pequeño y rápido de entrenar, resulta útil como referencia contra la que medir arquitecturas DRP más complejas en los mismos splits (random, new drug, new cell line).
-- Exploración de sesgos en datos farmacogenómicos: la dependencia observada de la identidad del fármaco en el split aleatorio permite analizar cómo los modelos DRP pueden explotar atajos en lugar de aprender biología subyacente.
-- Prototipado de pipelines de preprocesado: la publicación de `vocab.json`, `genes_top2000.json` y `scaler_stats.json` facilita la construcción y validación de etapas de tokenización SMILES y estandarización génica antes de escalar a modelos mayores.
-- Experimentos de fusión multimodal en entornos con recursos limitados: el reducido tamaño (610.753 parámetros) permite iterar rápidamente en una sola GPU consumer o incluso en CPU para pruebas de integración.
-- Análisis de generalización a fármacos nuevos: los checkpoints de cold start (`checkpoint_drug_cold.pt`, `checkpoint_cell_cold.pt`) permiten estudiar el deterioro del rendimiento cuando el fármaco no está en entrenamiento, un fenómeno relevante para el diseño de modelos con aplicación real.
+- Docencia y reproducción de experimentos en cursos de IA aplicada a medicina: el repositorio incluye `prepare.py`, `train.py` y `evaluate.py`, y el autor documenta un tiempo de entrenamiento de 20-25 minutos en CPU por partición, lo que permite reproducir el pipeline completo en un portátil.
+- Comparación de arquitecturas multimodales en farmacogenómica: sirve como referencia transformer frente a baselines Ridge y MLP, con métricas publicadas en las tres particiones para contextualizar mejoras.
+- Estudio de estrategias de partición y fuga de información: las particiones estratificadas por entidad (fármaco, línea celular) permiten analizar cuánto del rendimiento depende de la identidad del fármaco frente a la biología de la línea celular.
+- Prototipado de pipelines de features genómicas: el código de selección de los 2.000 genes más variables y de estandarización por gen es reutilizable en proyectos que necesiten construir entradas tabulares a partir de matrices de expresión.
+- Demostración interactiva en el aula: el espacio de Hugging Face permite seleccionar fármaco y línea celular y obtener una predicción en el navegador, útil para ilustrar el flujo entrada-salida de un modelo multimodal sin instalación.
+- Punto de partida para extensiones: al ser código abierto y con pesos publicados, se puede sustituir la rama MLP por un encoder génico más potente, ampliar el vocabulario SMILES o incorporar descriptores moleculares adicionales.
 
 ## Benchmarks y rendimiento
 
-Métricas de test sobre ln IC50 (RMSE, menor es mejor; Pearson y Spearman, mayor es mejor), según la model card:
+Resultados publicados por el autor (RMSE sobre ln IC50 en test, menor es mejor; se incluyen los baselines reportados en la misma model card):
 
-| Split | RMSE | Pearson | Spearman |
+| Modelo | Split aleatorio (RMSE / Pearson / Spearman) | Fármaco nuevo (RMSE / Pearson / Spearman) | Línea nueva (RMSE / Pearson / Spearman) |
 |---|---|---|---|
-| Random | 1,206 | 0,888 | 0,865 |
-| New drug (cold start) | 2,371 | 0,424 | 0,358 |
-| New cell line (cold start) | 1,363 | 0,865 | 0,843 |
+| DRP Transformer | 1,206 / 0,888 / 0,865 | 2,371 / 0,424 / 0,358 | 1,363 / 0,865 / 0,843 |
+| MLP | 1,167 / no disponible / no disponible | 2,273 / no disponible / no disponible | 1,371 / no disponible / no disponible |
+| Ridge solo fármaco | 1,623 / no disponible / no disponible | 12,041 / no disponible / no disponible | 1,707 / no disponible / no disponible |
+| Ridge solo célula | 2,568 / no disponible / no disponible | 2,529 / no disponible / no disponible | 2,829 / no disponible / no disponible |
 
-Líneas base de referencia en los mismos splits (RMSE):
-
-| Modelo | Random | New drug | New cell line |
-|---|---|---|---|
-| MLP | 1,167 | 2,273 | 1,371 |
-| Ridge solo fármaco | 1,623 | 12,041 | 1,707 |
-| Ridge solo célula | 2,568 | 2,529 | 2,829 |
-
-El autor señala que el rendimiento se desploma cuando los fármacos de test no se han visto en entrenamiento (el modelo de new drug se detuvo tras 4 épocas por divergencia en validación) y que la mayor parte de la señal en el split aleatorio proviene de la identidad del fármaco.
+El transformer supera a los baselines lineales en el split aleatorio y en el de línea celular nueva, pero queda ligeramente por detrás del MLP en RMSE en los tres escenarios. En el split de fármaco nuevo el modelo diverge y el autor detalla que el entrenamiento se detuvo tras 4 épocas por divergencia en validación. No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) porque el modelo no realiza tareas de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 610.753 parámetros en fp32 los pesos ocupan aproximadamente 2,4 MB, por lo que cualquier GPU con al menos 1 GB es suficiente.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, en cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) y en aceleradores de datacenter (A100, H100) sin aprovechar su capacidad.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: PyTorch nativo mediante `modeling_drp.py` y `load_local`; también `DRP.from_pretrained` con `huggingface_hub`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y probablemente no sea aplicable al no ser un modelo generativo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en CPU y microsegundos en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 100 MB en FP32, dado el tamaño de 610.753 parámetros (aproximadamente 2,4 MB solo en pesos, más los buffers de entrada de 2.000 genes y 76 tokens). Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; el autor reporta entrenamiento en CPU en 20-25 minutos por partición. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) acelera la inferencia de forma trivial.
+- Cabe en GPU consumer: sí, en todas, incluidas iGPU y CPUs modernas.
+- Opciones de despliegue: PyTorch nativo mediante `modeling_drp.py` y `load_local()`; el autor no publica integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de regresión.
+- Latencia y throughput estimados: no disponibles de forma explícita; por el tamaño del modelo, la inferencia por muestra es del orden de milisegundos en CPU y microsegundos en GPU, aunque el cuello de botella real es la preparación del vector de expresión génica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | RMSE random | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HSCI7001 DRP Transformer | 610.753 | SMILES (76 tokens) + 2.000 genes | 1,206 | CC-BY-4.0 | Pesos en Hugging Face |
-| MLP (línea base del autor) | no disponible | mismas features | 1,167 | no disponible | no disponible |
-| Ridge solo fármaco | no disponible | solo SMILES | 1,623 | no disponible | no disponible |
-| Ridge solo célula | no disponible | solo expresión génica | 2,568 | no disponible | no disponible |
+| HSCI7001 DRP Transformer | 610.753 | 76 tokens SMILES + 2.000 genes | Regresión ln IC50 | CC-BY-4.0 | Pesos en HF |
+| MLP (baseline del autor) | no disponible | 2.000 genes + representación de fármaco | Regresión ln IC50 | no disponible | Solo métricas en la model card |
+| Ridge solo fármaco | no disponible | Representación de fármaco | Regresión ln IC50 | no disponible | Solo métricas en la model card |
+| Ridge solo célula | no disponible | 2.000 genes | Regresión ln IC50 | no disponible | Solo métricas en la model card |
 
-No se dispone de información sobre otros modelos DRP públicos comparables (por ejemplo, arquitecturas basadas en grafos moleculares o modelos multimodales de mayor tamaño) en la documentación proporcionada; por tanto, la comparativa se limita a las líneas base reportadas por el propio autor.
+No se dispone de información sobre otros modelos públicos comparables de predicción de respuesta a fármacos en la documentación proporcionada; los únicos puntos de comparación son los baselines internos del propio autor.
 
 ## Limitaciones y advertencias
 
-- Prototipo de investigación: el autor indica explícitamente que no es apto para uso clínico.
-- Deterioro severo en generalización a fármacos no vistos (RMSE 2,371 frente a 1,206 en random; Pearson 0,424).
-- El modelo de new drug se detuvo tras 4 épocas por divergencia en validación, lo que sugiere inestabilidad en el entrenamiento en ese régimen.
-- La mayor parte de la señal en el split aleatorio proviene de la identidad del fármaco, no de la biología; riesgo de atajos espurios.
-- Sesgos potenciales derivados del dataset GDSC: cobertura limitada a 966 líneas celulares y 282 fármacos, con posible sobrerrepresentación de ciertos tipos tumorales o familias de compuestos.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí riesgo de predicciones con aparente precisión en pares fuera de distribución.
-- Limitación de entrada: solo procesa SMILES con vocabulario de 30 tokens y longitud máxima 76; moléculas fuera de ese vocabulario se mapean a `<unk>`.
-- Limitación de idioma: no procesa lenguaje natural; la etiqueta `en` es meramente administrativa.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero dado el carácter de prototipo y la ausencia de validación clínica, su uso en producción sanitaria no está justificado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin mantenimiento ni soporte documentado más allá de la model card.
+- Prototipo de investigación: el autor indica explícitamente "not for clinical use"; no debe emplearse para decisiones terapéuticas ni diagnóstico.
+- Colapso en arranque en frío con fármacos nuevos: RMSE de 2,371 frente a 1,206 en el split aleatorio, con divergencia en validación y parada tras 4 épocas. La mayor parte de la señal en el split aleatorio proviene de la identidad del fármaco, no de la biología de la línea celular.
+- Rendimiento inferior al MLP en RMSE en las tres particiones, lo que sugiere que la atención sobre SMILES no aporta ventaja frente a una representación tabular simple a esta escala.
+- Vocabulario SMILES cerrado de 30 tokens y longitud máxima de 76: los fármacos fuera de ese vocabulario se mapean a `<unk>` y degradan la predicción.
+- Dependencia estricta del orden de los 2.000 genes y de las estadísticas de estandarización: cualquier desviación en el orden de columnas o en el cálculo de media y desviación típica invalida las predicciones.
+- Entrenado sobre un subconjunto del 34 % de los pares disponibles (80.088 de 233.738), lo que limita la cobertura de combinaciones farmacológicas.
+- Sesgos potenciales derivados del conjunto GDSC: sobrerrepresentación de determinadas líneas celulares y familias de fármacos, y sesgo hacia compuestos oncológicos.
+- Riesgo de alucinación no aplicable en sentido estricto (no genera texto), pero sí de predicciones con apariencia precisa y error elevado, especialmente en fármacos no vistos.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el carácter de prototipo y la falta de validación externa desaconsejan cualquier aplicación clínica o industrial sin reevaluación.
+- Documentación con erratas en los comandos de la model card (por ejemplo, `ash`, `	rain.py`, `esults/03_main.csv`) y discrepancia entre el ID del repositorio citado en el comando de clonado y el ID publicado, lo que puede dificultar la reproducción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/InotKZ/hsci7001-drp-transformer
+- Demo interactiva: https://inotkz-hsci7001-drp-demo.static.hf.space
 - Dataset GDSC curated release (Zenodo 7060305): https://zenodo.org/records/7060305
+- Referencia del dataset: Shen (2022), GDSC curated release, CC-BY-4.0
+- Repositorio citado en la model card para clonado: https://huggingface.co/hsci7001-group8/hsci7001-drp-transformer (el ID no coincide con el publicado; verificar disponibilidad)

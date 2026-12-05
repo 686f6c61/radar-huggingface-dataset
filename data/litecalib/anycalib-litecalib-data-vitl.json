@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "[2503.12701] AnyCalib: On-Manifold Learning for Model-Agnostic ...",
-      "url": "http://go/v1/AZdW7iiG4qN0av905AGkCX8Q3_WAPQE16ud-7UdbgtqXKBwproBAM6ajy2tw17bz_uM2vWDQcF6dh4Remlcdg5LXK2Jl6KywoX7qVC-jVguS_9-QQUY6lCFjvGjEQFJZzoxowCV7TgPC-9jeGpNLrVdp2WyBjJB2HKaavWqNHDU10I7_fHySwRkJV9mE5mb27MwD",
-      "snippet": "We show, for the first time, that this intermediate representation allows for a closed-form recovery of the intrinsics for a wide range of camera models, including but not limited to: pinhole, Brown-Conrady and Kannala-Brandt. Our approach also applies to edited -- cropped and stretched -- images. Experimentally, we demonstrate that AnyCalib consistently outperforms alternative methods, including 3D foundation models, despite being trained on orders of magnitude less data."
-    }
-  ]
+  "sources": []
 }

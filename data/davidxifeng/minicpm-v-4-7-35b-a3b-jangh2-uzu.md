@@ -2,51 +2,53 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-35B-A3B-JANGH2-uzu es una conversion cuantizada del modelo multimodal MiniCPM-V-4.7 de OpenBMB, adaptada por el usuario davidxifeng para el motor de inferencia Uzu/Mirai sobre Apple Silicon. No se trata de un modelo nuevo entrenado desde cero, sino de una distribucion derivada que empaqueta los pesos del modelo base en un formato optimizado para Metal y para el ecosistema MLX, con el objetivo de ejecutar inferencia multimodal nativa en hardware de Apple sin dependencias de Python ni PyTorch.
+MiniCPM-V-4.7-35B-A3B-JANGH2-uzu es una conversión cuantizada del modelo multimodal MiniCPM-V-4.7 de OpenBMB, empaquetada por el usuario davidxifeng para el motor de inferencia Uzu/Mirai sobre Apple Silicon. El modelo original es un transformer multimodal de tipo mezcla de expertos (MoE) que procesa entradas de imagen y texto y genera texto; esta variante concreta aplica una cuantización mixta agresiva (Jangtq2 para los expertos MoE y cuantización afín de 8 bits de MLX para capas compartidas y embeddings) para reducir el paquete a unos 13 GB.
 
-El modelo base MiniCPM-V-4.7 es un modelo de lenguaje con vision de tipo MoE (mezcla de expertos), segun se deduce de la nomenclatura "35B-A3B" (35 mil millones de parametros totales y aproximadamente 3 mil millones activos por token), aunque la informacion proporcionada no confirma estos valores de forma explicita. La conversion aplica una cuantizacion mixta Jangtq2 (codebooks de 2 y 3 bits) a los expertos MoE y cuantizacion afina de 8 bits MLX a las capas compartidas y embeddings, reduciendo el bundle total a aproximadamente 13 GB.
+La relevancia de esta ficha reside en su enfoque de despliegue: implementa la torre de visión SigLIP íntegramente en shaders Metal, sin dependencias de Python ni PyTorch, y expone un servidor compatible con la API de OpenAI (`/v1/chat/completions`) con soporte de streaming SSE y parámetros de muestreo. Está pensada para ejecutar razonamiento multimodal en memoria unificada de equipos Apple con chip de la serie M.
 
-La relevancia de esta ficha radica en que demuestra un flujo de despliegue multimodal de un modelo grande en hardware de consumo Apple, con un servidor compatible con la API de OpenAI para chat multimodal con imagenes. Es una pieza util para desarrolladores que quieran prototipar aplicaciones image-text-to-text en local sin infraestructura GPU dedicada.
+Conviene señalar que el repositorio declara 5.160.312.048 parámetros en los safetensors reales, mientras que el nombre del modelo alude a una arquitectura "35B-A3B" (35.000 millones totales, 3.000 millones activos). Esta discrepancia entre la denominación y el recuento de pesos publicados debe tenerse en cuenta al planificar el despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con vision tower SigLIP y capas MoE (segun model card); configuracion Uzu/Mirai |
-| Parametros totales | 5.160.312.048 (dato real de safetensors); la nomenclatura "35B-A3B" del nombre no coincide con el recuento de safetensors |
-| Parametros activos | no disponible (el nombre sugiere ~3B activos, sin confirmar en la informacion) |
+| Arquitectura | Transformer multimodal MoE (mezcla de expertos) con torre de vision SigLIP; inferencia via motor Uzu/Mirai sobre Metal |
+| Parametros totales | 5.160.312.048 segun safetensors publicados (la denominacion del modelo indica 35B totales) |
+| Parametros activos | 3B segun la denominacion "A3B" (no verificado en los pesos publicados) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Jangtq2 mixta (2-bit/3-bit para expertos MoE) + MLX 8-bit affine para embeddings y capas compartidas |
+| Tipos de cuantizacion | Jangtq2 (2/3 bits con codebooks para expertos MoE) + cuantizacion afin de 8 bits MLX para embeddings y capas compartidas |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (3 shards) + config.json, vision_config.json, tokenizer.json, model.safetensors.index.json |
+| Formato de pesos | safetensors (3 shards: model-00001-of-00003 a model-00003-of-00003) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un codificador visual SigLIP implementado integramente en shaders Metal (con atencion de ventana fusionada y aceleracion MPS GEMM) con un modelo de lenguaje de tipo MoE. La model card menciona embeddings posicionales mROPE 3D, prefill nativo sobre memoria unificada y decodificacion autoregresiva rapida. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
+El modelo base MiniCPM-V-4.7 es un transformer multimodal de OpenBMB que combina una torre de visión SigLIP con un decodificador de lenguaje de tipo MoE. La variante aquí descrita no reentrena el modelo: aplica una conversión de pesos orientada al motor Uzu/Mirai, que implementa la torre de visión completamente en shaders Metal con atención de ventana fusionada y aceleración MPS GEMM, y utiliza memoria unificada nativa para el prefill. El decodificador emplea embeddings posicionales mROPE 3D, adecuados para el procesamiento de imágenes con disposición de rodajas de alta definición (HD slice layout) descrita en `vision_config.json`.
 
-La innovacion tecnica principal de esta distribucion es la cuantizacion mixta Jangtq2, que aplica codebooks de 2 y 3 bits a los expertos MoE mientras mantiene 8 bits afines MLX en las capas compartidas, logrando un bundle de ~13 GB. Ademas, la implementacion del vision tower en Metal puro elimina la dependencia de Python/PyTorch, lo que simplifica el despliegue en macOS. No se dispone de informacion sobre el proceso de entrenamiento original del modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original utilizó RLHF o DPO, ya que la model card del repositorio no lo detalla. La innovación técnica destacable de esta conversión es la cuantización mixta Jangtq2, que usa codebooks de 2 y 3 bits para los expertos MoE mientras mantiene 8 bits afines en las capas compartidas, logrando un paquete de aproximadamente 13 GB.
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagenes (pipeline image-text-to-text).
-- Razonamiento multimodal a partir de entradas de imagen y texto combinadas.
-- Servidor compatible con la API de OpenAI `/v1/chat/completions` con soporte de URLs de imagen, rutas `file://` y data URLs base64.
-- Streaming de respuestas via SSE.
-- Parametros de muestreo: `temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed`.
-- Inferencia nativa en Apple Silicon con memoria unificada y decodificacion autoregresiva.
-- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto condicionada por imagen (image-text-to-text) y descripción de imágenes.
+- Comprensión de imágenes con soporte de rutas locales (`file://`), URLs de imagen y data URLs en base64.
+- Razonamiento multimodal multi-turno mediante la API de chat compatible con OpenAI.
+- Streaming de respuestas mediante Server-Sent Events (SSE).
+- Control de muestreo con parámetros `temperature`, `top_p`, `top_k`, `repetition_penalty` y `seed`.
+- Procesamiento de imágenes en alta definición mediante el esquema de rodajas HD (HD slice layout) de la torre de visión.
+- Inferencia nativa en Apple Silicon con memoria unificada, sin dependencias de Python ni PyTorch.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado local de asistentes visuales en macOS: el modelo se ejecuta con `mirai server` y expone un endpoint compatible con OpenAI, lo que permite integrarlo en aplicaciones de escritorio que describan o analicen imagenes sin salir del equipo.
-- Descripcion automatica de imagenes en flujos de accesibilidad: se puede enviar una imagen via `file://` o base64 y obtener una descripcion textual en streaming, util para generar alt-text en catalogos o documentos.
-- Analisis de capturas de pantalla y documentos escaneados: la combinacion de vision tower SigLIP y LLM permite extraer informacion de imagenes en tareas de soporte o revision de documentos, con la ventaja de no requerir GPU dedicada.
-- Chat multimodal en aplicaciones de investigacion: investigadores que necesiten comparar respuestas de modelos multimodales en local pueden usar el servidor compatible con OpenAI para automatizar evaluaciones con scripts existentes.
-- Desarrollo de agentes visuales en Apple Silicon: al ejecutarse sobre memoria unificada y con un servidor HTTP estandar, se puede integrar con frameworks de agentes que consuman la API de OpenAI, aunque el soporte de tool calling no esta confirmado.
-- Demos y pruebas de concepto sin conexion: el bundle de ~13 GB cabe en un Mac con suficiente RAM unificada, lo que permite demostraciones offline en entornos sin acceso a la nube.
-- Evaluacion de cuantizacion extrema: util para estudiar el impacto de la cuantizacion Jangtq2 2/3-bit en tareas multimodales comparandolo con el modelo base sin cuantizar.
+- Descripción y etiquetado automático de imágenes en local: el modelo procesa imágenes vía `file://` o base64 y genera descripciones textuales, adecuado para catalogar bibliotecas de fotos en un Mac sin enviar datos a la nube.
+- Asistente visual de escritorio con API compatible con OpenAI: al exponer `/v1/chat/completions`, se puede conectar cualquier cliente que hable el protocolo de OpenAI (por ejemplo, interfaces de chat o SDKs existentes) apuntando a `127.0.0.1:8001`.
+- Análisis de capturas de pantalla y documentos escaneados: la torre de visión con rodajas HD permite procesar imágenes de alta resolución, útil para extraer información de documentos o interfaces.
+- Prototipado de aplicaciones multimodales en Apple Silicon: el paquete de ~13 GB y la ausencia de dependencias Python facilitan el despliegue en portátiles y equipos de sobremesa con chip M.
+- Automatización de flujos de trabajo con imágenes en pipelines locales: mediante peticiones HTTP al servidor local, se pueden integrar tareas de análisis visual en scripts y herramientas de automatización sin infraestructura GPU dedicada.
+- Evaluación de cuantizaciones extremas: sirve como referencia para medir la calidad de la cuantización Jangtq2 de 2/3 bits frente al modelo base en tareas de comprensión de imágenes.
+- Chat multimodal con streaming en aplicaciones propias: el soporte SSE permite construir interfaces con respuestas token a token para experiencias conversacionales con imágenes.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +56,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: el bundle pesa ~13 GB, por lo que se recomienda al menos 16 GB de memoria unificada y preferiblemente 24-32 GB para margen de prefill y contexto.
-- Hardware objetivo: Apple Silicon (M-series) con soporte Metal; no se indica compatibilidad con GPU NVIDIA o AMD.
-- GPU recomendadas: no disponible de forma especifica; el motor Uzu/Mirai esta disenado para Apple Silicon.
-- Cabe en consumer GPU: si, en equipos Apple Silicon con memoria unificada suficiente; no se documenta soporte para GPUs de consumo tipo RTX.
-- Opciones de despliegue: motor Mirai/Uzu (`mirai server --model ... --port 8001`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el paquete cuantizado ocupa aproximadamente 13 GB, por lo que se requiere al menos esa cantidad de memoria unificada disponible en el chip Apple.
+- Plataforma: exclusivamente Apple Silicon con Metal; no está pensado para GPU NVIDIA ni para ejecución en CPU x86.
+- GPU recomendadas: chips de la serie M de Apple con memoria unificada suficiente (se recomienda 16 GB o más para dejar margen al sistema y al contexto).
+- Cabe en consumer GPU: sí, en equipos Apple con memoria unificada; no aplica a GPU de consumo NVIDIA por la dependencia de Metal.
+- Opciones de despliegue: motor Uzu/Mirai (`mirai server --model ... --port 8001`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Licencia | Plataforma | Notas |
 |---|---|---|---|---|---|
-| MiniCPM-V-4.7-35B-A3B-JANGH2-uzu | 5.160.312.048 (safetensors) | no disponible | apache-2.0 | safetensors cuantizado, Uzu/Mirai, Apple Silicon | Conversion comunitaria para Metal |
-| openbmb/MiniCPM-V-4.7 (base) | no disponible | no disponible | no disponible en la informacion | pesos originales | Modelo base sin cuantizar |
-| Otras alternativas multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
+| MiniCPM-V-4.7-35B-A3B-JANGH2-uzu | 5.160.312.048 (safetensors) / 35B-A3B (denominacion) | no disponible | apache-2.0 | Apple Silicon (Metal) | Cuantizacion Jangtq2 2/3 bits, paquete ~13 GB |
+| openbmb/MiniCPM-V-4.7 | no disponible | no disponible | apache-2.0 | Multiples | Modelo base sin cuantizar |
+| Otros modelos multimodales de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos |
 
 ## Limitaciones y advertencias
 
-- El recuento real de parametros en safetensors (5.160.312.048) no coincide con la nomenclatura "35B-A3B" del nombre del repositorio; conviene verificar la configuracion antes de asumir el tamano del modelo base.
-- La cuantizacion Jangtq2 de 2/3 bits en los expertos MoE puede degradar la calidad respecto al modelo base; no se han publicado evaluaciones que cuantifiquen esa perdida.
-- El modelo esta disenado exclusivamente para el motor Uzu/Mirai en Apple Silicon; no es portable a otros runtimes sin conversion adicional.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma del modelo base.
-- La licencia apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base openbmb/MiniCPM-V-4.7, cuya licencia no se detalla en la informacion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion comunitaria.
-- No se documentan capacidades de tool calling, agentes ni modo thinking; no asumir su disponibilidad en produccion.
+- La cuantización Jangtq2 de 2/3 bits en los expertos MoE puede degradar la calidad de las respuestas frente al modelo base; no se han publicado evaluaciones que cuantifiquen esta pérdida.
+- Existe una discrepancia entre la denominación "35B-A3B" y los 5.160.312.048 parámetros declarados en los safetensors; conviene verificar la arquitectura real antes de dimensionar el despliegue.
+- Dependencia exclusiva de Apple Silicon y del motor Uzu/Mirai: no es portable a otras plataformas de inferencia habituales.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible; no se puede garantizar un rendimiento adecuado en castellano.
+- La licencia apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base openbmb/MiniCPM-V-4.7.
+- Repositorio con pocas descargas (111) y sin likes, lo que reduce la validación comunitaria de la conversión.
+- No se documentan límites de longitud de contexto ni de número de imágenes por petición.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/davidxifeng/MiniCPM-V-4.7-35B-A3B-JANGH2-uzu
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7
-- Motor Uzu: https://github.com/openbmb/uzu
+- Motor de inferencia Uzu: https://github.com/openbmb/uzu

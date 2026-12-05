@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Shruti Sanskrit es un modelo de reconocimiento automatico del habla (ASR) desarrollado por Udgam Labs, especializado en sanscrito hablado y en habla mixta sanscrito-ingles (code-switching). Forma parte de la familia Shruti, que agrupa un modelo pequeno por idioma, y se distribuye como un unico fichero de 29,7 MB en formato propietario `.cact` (pesos en 4 bits, activaciones en 8 bits) para el motor Cactus needle. Con aproximadamente 56 millones de parametros, esta disenado para inferencia totalmente offline en dispositivos: movil, portatil o navegador via WebAssembly, sin servidor ni conexion a internet.
+Shruti Sanskrit es un modelo de reconocimiento automático del habla (ASR) desarrollado por Udgam Labs, especializado en sánscrito hablado y en habla mixta sánscrito-inglés. Con aproximadamente 56 millones de parámetros, forma parte de la familia Shruti, que agrupa un modelo pequeño por idioma. Deriva de Shruti Hindi, a su vez construido sobre Cactus Whistle (Apache-2.0) de Cactus Compute, y ha sido reentrenado íntegramente sobre voz en sánscrito e inglés, añadiendo 400 piezas de vocabulario sánscrito.
 
-El modelo se construye sobre Cactus Whistle (Apache-2.0) a traves de Shruti Hindi: Udgam Labs reentreno todos los pesos con habla en sanscrito e ingles y anadio 400 piezas de vocabulario sanscrito. La salida es texto con el sanscrito en escritura devanagari y las palabras inglesas en latin minusculas, de modo que una frase mixta como "अधुना अन्तिमम् over प्रचलति" se transcribe preservando ambos alfabetos.
+El modelo resuelve un problema concreto: transcribir sánscrito hablado en un dispositivo sin conexión, sin servidor y sin internet. Se distribuye como un único archivo de 29,7 MB con pesos en 4 bits y activaciones en 8 bits para el motor Cactus, e incluye además un archivo en precisión completa (fp32) no probado por el autor. La salida se produce en escritura devanagari para el sánscrito y en latín minúscula para las palabras en inglés, manteniendo el cambio de código dentro de una misma frase.
 
-Su relevancia no reside en la precision —el propio autor advierte que IndicConformer Sanskrit es mas preciso en el conjunto de validacion de IndicVoices (24,4 frente a 30,9 de WER) y que aproximadamente un tercio de las palabras fallan en sus dos pruebas— sino en el compromiso tamano/prestaciones: un fichero de menos de 30 MB que transcribe unas 12 veces mas rapido que el tiempo real en un Samsung Galaxy F62 de 2021 usando 64 MB de memoria. Es, por tanto, una pieza para ASR embebido y sin conectividad, no un sustituto de modelos ASR de mayor tamano.
+Es relevante por su perfil de despliegue: funciona en un teléfono, un portátil o un navegador mediante WebAssembly, con un consumo de memoria de unos 64 MB y una velocidad de transcripción aproximadamente 12 veces superior al tiempo real en un Samsung Galaxy F62 de 2021. El propio autor advierte que no es el modelo de sánscrito más preciso que ha medido y que alrededor de un tercio de las palabras fallan en sus dos pruebas, por lo que su propuesta de valor es la portabilidad offline, no la exactitud máxima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder tipo transformer (8 capas de encoder + 8 de decoder, anchura 512); base Cactus Whistle via Shruti Hindi |
+| Arquitectura | Transformer encoder-decoder (8 capas de encoder + 8 de decoder, anchura 512) |
 | Parametros totales | Aproximadamente 56M (55.722.313) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (audio de entrada de cualquier duracion, segun el autor) |
-| Tipos de cuantizacion | Pesos en 4 bits y activaciones en 8 bits (formato `.cact`); no se documentan otras |
-| Idiomas soportados | Sanscrito hablado, ingles y sanscrito mezclado con ingles (sa, en) |
+| Longitud de contexto | No disponible (acepta audio de 16 kHz de cualquier longitud) |
+| Tipos de cuantizacion | 4 bits en pesos y 8 bits en activaciones (archivo .cact); incluye fp32 en safetensors |
+| Idiomas soportados | Sánscrito hablado, inglés y sánscrito mezclado con inglés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.cact` (motor Cactus needle); no se publican safetensors ni GGUF |
+| Formato de pesos | .cact (motor Cactus, 29,7 MB) y safetensors (fp32, no probado) |
 
 ## Arquitectura y entrenamiento
 
-Shruti Sanskrit es un modelo encoder-decoder de tipo transformer con 8 capas en el encoder y 8 en el decoder y una anchura de 512, lo que suma unos 55,7 millones de parametros. Hereda la arquitectura de Cactus Whistle (Cactus Compute, Apache-2.0) a traves de Shruti Hindi, el modelo intermedio de la familia Shruti. Udgam Labs reentreno la totalidad de los pesos sobre habla en sanscrito e ingles y amplio el vocabulario con 400 piezas especificas de sanscrito, lo que permite emitir devanagari de forma nativa.
+El modelo es un transformer encoder-decoder de 8 capas en cada bloque y anchura 512, con unos 55,7 millones de parámetros. Se construye sobre Cactus Whistle (Apache-2.0) a través de Shruti Hindi: Udgam Labs reentrenó todos los pesos sobre voz en sánscrito e inglés y amplió el vocabulario con 400 piezas específicas de sánscrito. La entrada es audio de 16 kHz de cualquier duración y la salida es texto, con detección automática del idioma y preservación del cambio de código.
 
-Los datos de entrenamiento declarados son `ai4bharat/IndicVoices` y `openslr/librispeech_asr`. No se especifica en la informacion disponible el numero total de tokens ni de horas de audio, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en ASR). El resultado se distribuye cuantizado en 4 bits para pesos y 8 bits para activaciones, en un unico fichero de 29,7 MB pensado para el motor Cactus needle, disponible tanto en binario nativo como en compilacion WebAssembly para ejecucion en navegador.
+Los datos de entrenamiento declarados incluyen los conjuntos ai4bharat/IndicVoices y openslr/librispeech_asr. El autor advierte que la partición de validación de IndicVoices comparte fuente con los datos de entrenamiento (aunque los hablantes y las frases estén separados), lo que favorece artificialmente las métricas sobre ese conjunto. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación destacable es el propio motor Cactus, con despliegue nativo y en WebAssembly, y un perfil de cuantización mixta (4 bits en pesos, 8 bits en activaciones) que permite ejecución en dispositivo con unos 64 MB de memoria.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en sanscrito hablado, con salida en escritura devanagari.
-- Reconocimiento de habla mixta sanscrito-ingles (code-switching): las palabras inglesas se mantienen en latin minusculas y el sanscrito en devanagari.
-- Deteccion automatica del idioma de la entrada (sanscrito o ingles) sin configuracion previa.
-- Entrada de audio a 16 kHz de cualquier duracion.
-- Inferencia completamente offline y en dispositivo: movil, portatil y navegador via WebAssembly.
-- Motor nativo (binario `needle`) y API Python (`cactus-needle`) para integracion en aplicaciones.
-- No se documentan capacidades de traduccion, diarizacion de hablantes, puntuacion automatica ni marcas de tiempo.
+- Transcripción de voz en sánscrito hablado, con salida en escritura devanagari.
+- Transcripción de inglés con salida en latín minúscula.
+- Manejo de cambio de código sánscrito-inglés dentro de la misma frase, manteniendo cada palabra en su escritura correspondiente.
+- Detección automática del idioma de entrada, sin configuración manual.
+- Procesamiento de audio de 16 kHz de cualquier longitud.
+- Ejecución offline y en dispositivo: motor nativo (Mac, Android) y WebAssembly en navegador.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Aplicaciones moviles de transcripcion de sanscrito sin conectividad: el modelo cabe en 29,7 MB y consume 64 MB de memoria, por lo que puede empaquetarse dentro de una app Android o iOS y transcribir grabaciones de clase o estudio sin enviar audio a un servidor.
-- Notas de clase de sanscrito en el navegador: la compilacion WebAssembly permite transcribir en tiempo real desde una pagina web (como la demo de Udgam Labs) sin instalar software ni depender de la nube.
-- Subtitulado offline de material docente bilingue sanscrito-ingles: el modelo preserva las palabras inglesas en latin dentro de una frase en devanagari, util para grabaciones de seminarios donde el ponente alterna idiomas.
-- Herramientas de accesibilidad en dispositivos de bajos recursos: al ejecutarse en un Galaxy F62 con 64 MB de memoria, puede integrarse en dispositivos antiguos o de gama baja para dictado en sanscrito.
-- Prototipado e investigacion en ASR de lenguas clasicas: al ser Apache-2.0 y con pesos abiertos, sirve como punto de partida para fine-tuning o para estudiar code-switching sanscrito-ingles.
-- Transcripcion de campo sin infraestructura: en entornos sin red (zonas rurales, archivos, trabajo de campo linguistico) el motor nativo permite transcribir audio localmente en un portatil.
-- Procesamiento por lotes de audio de cualquier duracion: la entrada admite audio de longitud arbitraria a 16 kHz, adecuada para transcribir grabaciones largas en un pipeline local.
+- Transcripción de clases y materiales didácticos de sánscrito: el modelo convierte audio de 16 kHz de cualquier duración en texto devanagari, adecuado para generar apuntes de cursos de gramática o literatura sánscrita en entornos sin conectividad.
+- Aplicaciones móviles de aprendizaje de idiomas: al ocupar 29,7 MB y unos 64 MB de memoria, puede integrarse en apps Android o iOS que transcriban la pronunciación del alumno sin enviar audio a un servidor, preservando la privacidad.
+- Herramientas web de transcripción en el navegador: la compilación WebAssembly del motor Cactus permite transcribir clips directamente en una página, como demuestra la demo de Udgam Labs, sin backend.
+- Documentación de charlas y conferencias sobre indología: para grabaciones en sánscrito con términos técnicos en inglés, el cambio de código automático evita tener que separar manualmente los segmentos por idioma.
+- Investigación lingüística de campo: permite transcribir entrevistas y grabaciones de hablantes de sánscrito en portátiles o dispositivos de bajo consumo durante trabajo de campo sin internet.
+- Archivado y etiquetado de material oral: al procesar audio de cualquier longitud, sirve para generar transcripciones preliminares de colecciones de audio que luego un revisor humano corrige, dado el margen de error declarado de aproximadamente un tercio de las palabras.
+- Prototipado de asistentes de voz para sánscrito: el motor nativo y su API en Python (`Whistle("shruti-sanskrit.cact")`) permiten integrar la transcripción en pipelines de voz locales antes de invertir en modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados de word error rate (%, menor es mejor), medidos el 3 de noviembre de 2026 con las mismas muestras y el mismo scorer para todos los modelos. IndicVoices valid contiene 200 muestras y DiarBench 55 turnos. El tamano es el fichero publicado por cada fabricante (whisper.cpp q8_0 en el caso de Whisper).
+Tasa de error de palabras (WER, %, menor es mejor), con los mismos clips y el mismo evaluador para todos los modelos. IndicVoices valid tiene 200 clips y DiarBench 55 turnos. Medido el 3 de noviembre de 2026 (Su-śrotā el 6 de noviembre de 2026).
 
-| Modelo | Tamano de fichero | IndicVoices valid | DiarBench, ingles en ingles (conversacion, held out) | DiarBench, referencia nativa |
+| Modelo | Tamano de archivo | IndicVoices valid | DiarBench, ingles en ingles | DiarBench, referencia nativa |
 |---|---|---|---|---|
-| **Shruti Sanskrit** | 29,7 MB | 30,9 | 32,3 | 38,1 |
+| Shruti Sanskrit | 29,7 MB | 30,9 | 32,3 | 38,1 |
 | Whisper tiny | 43,5 MB | 617,4 | 522,9 | 528,1 |
 | Whisper base | 81,8 MB | 440,6 | 367,7 | 374,7 |
 | IndicConformer Sanskrit (int8) | 137,7 MB | 24,4 | 36,6 | 33,4 |
-| Su-srota (int8 ONNX) | 187,5 MB | 38,7 | 43,8 | 41,8 |
+| Su-śrotā (int8 ONNX) | 187,5 MB | 38,7 | 43,8 | 41,8 |
 | Whisper small | 264,5 MB | 443,3 | 367,4 | 369,4 |
 
-Advertencias del autor sobre la lectura de la tabla: IndicVoices valid procede de la misma fuente que los datos de entrenamiento (aunque con hablantes y frases excluidos), por lo que favorece al modelo; DiarBench es conversacion real externa con solo 68 palabras inglesas en 15 turnos, insuficiente para conclusiones solidas sobre habla mixta. En rendimiento en dispositivo, el autor reporta unas 12 veces mas rapido que el tiempo real en un Samsung Galaxy F62 de 2021 con 64 MB de memoria.
+El autor señala que IndicVoices valid comparte fuente con los datos de entrenamiento y por tanto favorece al modelo, y que DiarBench contiene solo 68 palabras en inglés de 637 de referencia, insuficiente para extraer conclusiones sobre habla mixta. En velocidad, el modelo transcribe aproximadamente 12 veces más rápido que el tiempo real en un Samsung Galaxy F62 de 2021.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 64 MB de memoria en el dispositivo segun el autor; el fichero pesa 29,7 MB en cuantizacion 4 bits de pesos y 8 bits de activaciones.
-- GPU dedicadas: no requiere GPU; el motor Cactus needle esta pensado para CPU. No se documenta soporte de CUDA ni de aceleracion en A100, H100 o RTX 4090.
-- GPU de consumo: no aplica; funciona en CPU de movil, portatil y navegador.
-- Despliegue: motor Cactus needle (binario nativo y WebAssembly), paquete Python `cactus-needle` (`from needle import Whistle`), CLI `./needle --model shruti-sanskrit.cact --audio clip.wav`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 12x tiempo real en un Samsung Galaxy F62 (2021); mediciones adicionales en un Mac y en Chrome de ese mismo movil, sin cifras publicadas.
-- Telemetria: el paquete `cactus-needle` envia conteos de uso anonimos por defecto; se desactiva con `NEEDLE_TELEMETRY=0`.
+- VRAM estimada: no aplica en el sentido habitual; el motor Cactus consume unos 64 MB de memoria en el dispositivo con el archivo de 29,7 MB.
+- GPU recomendadas: no requiere GPU; se ha medido en CPU de un Mac, un Android (Samsung Galaxy F62) y Chrome en ese mismo teléfono.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles; no necesita A100, H100 ni RTX 4090.
+- Opciones de despliegue: motor Cactus nativo (binario `cactus` para cada plataforma, versión 4.1.0), paquete Python `cactus-compute` con la clase `Whistle`, y compilación WebAssembly para navegador.
+- Latencia y throughput: aproximadamente 12 veces más rápido que el tiempo real en el Galaxy F62 citado; no se publican cifras de latencia absoluta ni de throughput en otros equipos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | WER IndicVoices valid | WER DiarBench (ingles en ingles) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Shruti Sanskrit | ~56M | Audio de cualquier duracion a 16 kHz | 30,9 | 32,3 | Apache-2.0 | `.cact`, motor Cactus needle |
-| IndicConformer Sanskrit | No disponible | No disponible | 24,4 | 36,6 | No disponible en la informacion | ONNX int8, 137,7 MB |
-| Su-srota | No disponible | No disponible | 38,7 | 43,8 | No disponible en la informacion | ONNX int8, 187,5 MB |
-| Whisper tiny | 39M | Ventana de 30 s | 617,4 | 522,9 | MIT (no indicado en la informacion) | whisper.cpp q8_0, 43,5 MB |
-| Whisper base | 74M | Ventana de 30 s | 440,6 | 367,7 | MIT (no indicado en la informacion) | whisper.cpp q8_0, 81,8 MB |
+| Modelo | Parametros | Contexto | WER IndicVoices valid | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Shruti Sanskrit | ~56M | No disponible (audio de cualquier longitud) | 30,9 | Apache-2.0 | Hugging Face, motor Cactus, WASM |
+| IndicConformer Sanskrit | No disponible | No disponible | 24,4 | No disponible en la informacion | Hugging Face (ONNX int8) |
+| Su-śrotā | No disponible | No disponible | 38,7 | No disponible en la informacion | Hugging Face (ONNX int8) |
+| Whisper small | 244M | 30 s por ventana | 443,3 | MIT (upstream) | Hugging Face, whisper.cpp |
 
-Frente a IndicConformer Sanskrit, Shruti Sanskrit pierde en precision sobre IndicVoices (30,9 frente a 24,4) pero gana en conversacion con referencia nativa (38,1 frente a 33,4) y ocupa menos de una cuarta parte del tamano. Frente a Whisper tiny y base, el modelo de Udgam Labs es drasticamente mas preciso en sanscrito (30,9 frente a 617,4 y 440,6) con un fichero menor o comparable. Su-srota queda por detras en ambas pruebas pese a ser mas de seis veces mas grande.
+Frente a IndicConformer Sanskrit, Shruti Sanskrit es menos preciso en IndicVoices valid (30,9 frente a 24,4) pero también en la referencia nativa de DiarBench (38,1 frente a 33,4), mientras que gana en la columna de inglés en inglés (32,3 frente a 36,6). Su ventaja diferencial es el tamano (29,7 MB frente a 137,7 MB) y la ejecución offline en dispositivo. Frente a Su-śrotā, Shruti obtiene mejor WER en IndicVoices valid y en la referencia nativa, con un archivo mucho menor. Los modelos Whisper quedan muy por detrás en sánscrito en estas pruebas.
 
 ## Limitaciones y advertencias
 
-- Precision limitada: aproximadamente un tercio de las palabras son erroneas en ambas pruebas del autor; no es el modelo de sanscrito mas preciso que midieron.
-- El autor declara explicitamente que no hace ninguna afirmacion comparativa de superioridad y que IndicConformer Sanskrit es mas preciso en IndicVoices.
-- Sesgo de evaluacion: el conjunto IndicVoices valid comparte fuente con los datos de entrenamiento, lo que infla los resultados.
-- Evaluacion de habla mixta insuficiente: DiarBench solo contiene 68 palabras inglesas en 15 turnos, insuficiente para caracterizar el code-switching.
-- No probado en canto, verso ni recitacion: solo se evaluo habla cotidiana.
-- Ningun lector nativo de sanscrito ha revisado las transcripciones; los errores de escritura devanagari (por ejemplo, कन्दुकः transcrito como कण्डुकः) son posibles.
-- Diferencias entre motores: el motor nativo y el de navegador pueden producir textos distintos para el mismo audio (por ejemplo, "slide" aparece en latin en uno y como स्लैड् en el otro).
-- Idiomas: solo sanscrito e ingles; otros idiomas requieren sus propios modelos Shruti.
-- Formato propietario `.cact`: no hay pesos en safetensors ni GGUF, lo que limita su uso fuera del ecosistema Cactus needle.
-- Telemetria activada por defecto en el paquete Python (desactivable con `NEEDLE_TELEMETRY=0`).
-- Licencia Apache-2.0: permite uso comercial, pero no se documentan garantias ni soporte.
+- El propio autor declara que no es el modelo de sánscrito más preciso que ha medido y que alrededor de un tercio de las palabras fallan en sus dos pruebas.
+- No se han probado canto, verso ni recitación; solo habla cotidiana.
+- Ningún lector nativo de sánscrito ha revisado las salidas del modelo.
+- La partición IndicVoices valid comparte fuente con los datos de entrenamiento, lo que infla las métricas sobre ese conjunto.
+- DiarBench contiene muy pocas palabras en inglés (68 de 637), insuficiente para evaluar con solidez el habla mixta.
+- Los resultados pueden diferir entre el motor nativo y el de navegador: el mismo clip produjo "slide" en latín en el motor nativo y "स्लैड्" en devanagari en Chrome.
+- El archivo fp32 en safetensors se incluye pero no ha sido probado por el autor.
+- El paquete `cactus-compute` envía recuentos de uso anónimos por defecto; debe definirse `CACTUS_TELEMETRY=0` para desactivarlo.
+- Riesgo de alucinación y de errores de segmentación de palabras, documentado en los propios ejemplos de la model card (por ejemplo, "कन्दुकः" transcrito como "कण्डुकः" y "पाणिनेरष्टाध्याय्यां" dividido en dos).
+- Licencia Apache-2.0, que permite uso comercial; deben conservarse los avisos de copyright y atribución correspondientes.
+- Solo cubre sánscrito e inglés; otros idiomas requieren sus propios modelos de la familia Shruti.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/udgamlabs/shruti-sanskrit
-- Coleccion de la familia Shruti: https://huggingface.co/collections/udgamlabs/shruti-6ad5f80d9d300685a6249c9b
+- Colección de la familia Shruti: https://huggingface.co/collections/udgamlabs/shruti-6ad5f80d9d300685a6249c9b
 - Modelo base Cactus Whistle: https://huggingface.co/Cactus-Compute/whistle
-- Motor Cactus needle: https://huggingface.co/Cactus-Compute/needle3
+- Motor Cactus: https://huggingface.co/Cactus-Compute/cactus
+- Binarios del motor Cactus (versión 4.1.0): https://huggingface.co/Cactus-Compute/cactus/tree/main/releases/4.1.0
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/udgamlabs/Shruti
-- Demo en navegador (Udgam Labs): https://udgamlabs.com/models/shruti/sanskrit
-- Codigo y ejemplos (GitHub): https://github.com/udgamlabs/shruti/blob/main/docs/sanskrit.md
-- Pagina de la familia Shruti: https://udgamlabs.com/models/shruti
-- Sitio de Udgam Labs: https://udgamlabs.com/
-- IndicConformer Sanskrit (comparativa): https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-sa-onnx
-- Su-srota (comparativa): https://huggingface.co/gnumanth/sushrota-sanskrit-asr-onnx
-- Whisper tiny (comparativa): https://huggingface.co/openai/whisper-tiny
-- Whisper base (comparativa): https://huggingface.co/openai/whisper-base
-- Whisper small (comparativa): https://huggingface.co/openai/whisper-small
+- Demo en navegador: https://udgamlabs.com/models/shruti/sanskrit
+- Código y ejemplos: https://github.com/udgamlabs/shruti/blob/main/docs/sanskrit.md
+- Dataset IndicVoices: https://huggingface.co/datasets/ai4bharat/IndicVoices
+- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
+- Whisper tiny: https://huggingface.co/openai/whisper-tiny
+- Whisper base: https://huggingface.co/openai/whisper-base
+- Whisper small: https://huggingface.co/openai/whisper-small
+- IndicConformer Sanskrit (ONNX int8): https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-sa-onnx
+- Su-śrotā (ONNX int8): https://huggingface.co/gnumanth/sushrota-sanskrit-asr-onnx

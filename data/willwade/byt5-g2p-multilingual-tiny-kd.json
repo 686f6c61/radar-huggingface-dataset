@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "willwade/byt5-g2p-multilingual-tiny-kd",
+  "slug": "willwade-byt5-g2p-multilingual-tiny-kd",
+  "author": "willwade",
+  "url": "https://huggingface.co/willwade/byt5-g2p-multilingual-tiny-kd",
+  "created_at": "2026-11-17T13:33:39.000Z",
+  "updated_at": "2026-11-17T16:00:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "t5",
+    "g2p",
+    "grapheme-to-phoneme",
+    "byt5",
+    "distillation",
+    "multilingual",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 70,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 235614299,
+  "storage_human": "236 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

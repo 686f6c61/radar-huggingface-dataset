@@ -2,113 +2,106 @@
 
 ## Resumen
 
-SQLQwen es un adaptador LoRA para generación Text-to-SQL construido sobre el modelo base Qwen2.5-Coder-0.5B-Instruct. Lo desarrolla AaronTekle y su propósito es especializar un modelo de código ligero en la traducción de peticiones en lenguaje natural a consultas SQL, tomando como entrada un esquema o contexto de base de datos. El problema que aborda es el de disponer de un generador SQL pequeño, entrenable y desplegable en hardware modesto, sin necesidad de recurrir a modelos de decenas de miles de millones de parámetros.
+SQLQwen es un adaptador LoRA entrenado sobre el modelo base Qwen2.5-Coder-0.5B-Instruct para la tarea de generación de SQL a partir de lenguaje natural (text-to-SQL). Lo desarrolla AaronTekle como un experimento de ajuste fino eficiente en parametros, y su proposito es especializar un modelo de codigo ligero para traducir peticiones en lenguaje natural, junto con un contexto de esquema de base de datos, en consultas SQL ejecutables. El adaptador se publica como repositorio PEFT en Hugging Face y requiere cargar el modelo base por separado.
 
-El modelo no es un modelo completo, sino un conjunto de pesos de adaptación PEFT (LoRA) que deben cargarse junto al modelo base Qwen2.5-Coder-0.5B-Instruct. La arquitectura subyacente es la de un transformer decoder-only de 0,5 mil millones de parámetros, con una longitud de contexto que no se detalla en la información disponible. El adaptador entrena únicamente 2.162.688 parámetros, un 0,4359 % del total, aplicando matrices de bajo rango a las proyecciones de atención q_proj, k_proj, v_proj y o_proj.
+La relevancia del proyecto reside en su enfoque de eficiencia: solo se entrenaron 2.162.688 de los 496.195.456 parametros totales (aproximadamente el 0,4359%), aplicando matrices de bajo rango unicamente a las proyecciones de atencion q_proj, k_proj, v_proj y o_proj. El entrenamiento completo se realizo en una unica GPU de consumo, una NVIDIA GeForce RTX 3050, lo que demuestra que es viable especializar un modelo de 0,5B para una tarea concreta sin infraestructura dedicada.
 
-Su relevancia actual reside en la eficiencia: el entrenamiento completo se realizó en una NVIDIA GeForce RTX 3050, lo que demuestra que es posible adaptar un modelo de código a una tarea estructurada con recursos de consumo. Está pensado para prototipado, entornos con restricciones de VRAM y pipelines donde la latencia y el coste importan más que la precisión semántica máxima.
+El modelo base Qwen2.5-Coder-0.5B-Instruct aporta una arquitectura transformer decoder-only con foco en generacion de codigo, y el adaptador anade la capacidad especifica de text-to-SQL entrenada sobre el dataset sintetico gretelai/synthetic_text_to_sql. No se dispone de informacion sobre la licencia del adaptador ni sobre los idiomas declarados en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-Coder-0.5B-Instruct) con adaptadores LoRA |
-| Parámetros totales | 496.195.456 (modelo base); 2.162.688 entrenables en el adaptador |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder) con adaptador LoRA (PEFT) |
+| Parametros totales | 496.195.456 (modelo base) + 2.162.688 entrenables en el adaptador |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizaciones estándar de la familia Qwen2.5) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el modelo base admite las cuantizaciones habituales de Qwen2.5) |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en safetensors |
-| Rango LoRA | 16 |
-| Alpha LoRA | 32 |
-| Dropout LoRA | 0,05 |
-| Módulos objetivo | q_proj, k_proj, v_proj, o_proj |
-| Librería | peft |
-| Pipeline | text-generation |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Modelo base | Qwen/Qwen2.5-Coder-0.5B-Instruct |
+| Libreria | peft |
+| Dataset de entrenamiento | gretelai/synthetic_text_to_sql |
+| Proporcion de parametros entrenables | 0,4359% |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parámetros especializado en código. La adaptación LoRA congela los pesos originales e inserta matrices de bajo rango (r=16, alpha=32, dropout=0,05) en las cuatro proyecciones de atención. El entrenamiento se realizó con el SFTTrainer de TRL usando un objetivo de supervised fine-tuning completion-only, es decir, la pérdida se calcula únicamente sobre la completación SQL y no sobre el contexto de esquema ni la petición en lenguaje natural.
+El adaptador se aplica sobre Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de 0,5B parametros orientado a generacion de codigo. La tecnica de ajuste es LoRA (Low-Rank Adaptation), que congela los pesos originales e introduce matrices entrenables de bajo rango en las capas de proyeccion de atencion q_proj, k_proj, v_proj y o_proj. Esta eleccion reduce el numero de parametros entrenables, el consumo de memoria GPU y el tamano del artefacto almacenado, manteniendo las capacidades del modelo preentrenado.
 
-Los datos provienen del dataset sintético gretelai/synthetic_text_to_sql, del que se usan tres campos: `sql_context` (esquema o contexto de base de datos), `sql_prompt` (petición en lenguaje natural) y `sql` (consulta SQL de referencia). Se entrenó con 20.000 ejemplos de entrenamiento y 1.000 de validación, durante 2 épocas y 2.500 pasos de optimizador, alcanzando una pérdida final de entrenamiento de 0,2381 y una mejor pérdida de evaluación de 0,2198 en el checkpoint 2.400. La precisión de token en evaluación final fue del 93,54 %. No se documenta el uso de RLHF ni DPO; el proceso es exclusivamente SFT supervisado.
+El entrenamiento utilizo el dataset sintetico Gretel Synthetic Text-to-SQL, empleando tres campos: sql_context (esquema o contexto SQL), sql_prompt (peticion en lenguaje natural) y sql (consulta SQL de referencia). Se usaron 20.000 ejemplos de entrenamiento y 1.000 de validacion, con 2 epocas y 2.500 pasos de optimizador. La perdida final de entrenamiento fue 0,2381 y la mejor perdida de evaluacion 0,2198 en el checkpoint 2.400; la perdida final de evaluacion fue 0,2200, con una precision de token en evaluacion del 93,54%. Todo el proceso se ejecuto localmente en una RTX 3050.
 
 ## Capacidades
 
-- Generación de consultas SQL a partir de una petición en lenguaje natural y un esquema o contexto de base de datos proporcionado.
-- Generación de código estructurado, heredada del modelo base Qwen2.5-Coder.
-- Modo conversacional e instruct, según la etiqueta del modelo base.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo está especializado en una tarea de un solo paso.
-- Capacidades multilingües: no disponibles; no se especifican idiomas.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de consultas SQL a partir de lenguaje natural y un contexto de esquema de base de datos proporcionado.
+- Generacion de codigo estructurado, heredada del modelo base Qwen2.5-Coder.
+- Conversacion multi-turno basica, dado que el modelo base es una variante Instruct.
+- Produccion de SQL sintacticamente valido: el 100% de las 50 generaciones del benchmark retenido fueron parseadas correctamente por SQLGlot.
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
+- No se documenta soporte de agentes ni razonamiento multi-paso en la informacion disponible.
+- Capacidades multilingues: no disponibles.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de consultas para analistas de datos: el modelo recibe el DDL de las tablas relevantes y una pregunta en lenguaje natural, y devuelve la consulta SQL lista para ejecutar. Es adecuado porque el entrenamiento con `sql_context` le enseña a condicionar la generación al esquema concreto.
-- Prototipado de interfaces de consulta en lenguaje natural: integrado en una aplicación interna que permita a usuarios no técnicos preguntar sobre una base de datos, con validación sintáctica previa a la ejecución mediante SQLGlot.
-- Generación de SQL en pipelines de datos: dado que el 100 % de las consultas generadas en la evaluación fueron sintácticamente válidas, puede usarse como primer paso de un flujo que valide y ejecute la consulta contra un motor real.
-- Entrenamiento y experimentación con recursos limitados: sirve como caso de referencia para adaptar modelos de código con LoRA en una GPU de consumo (RTX 3050), útil en docencia, investigación aplicada o pruebas de concepto.
-- Generación de consultas en entornos con restricciones de VRAM: al requerir solo el modelo base de 0,5B más un adaptador de pocos megabytes, es viable en portátiles y GPUs de gama baja donde un modelo mayor no cabría.
-- Autocompletado de SQL en editores y herramientas de BI: puede sugerir consultas a partir del esquema activo y de la intención escrita por el usuario, con la ventaja de su baja latencia potencial.
-- Aumento de datos para evaluación SQL: útil para generar borradores de consultas que luego se revisan o se comparan con implementaciones de referencia en tareas de benchmarking interno.
+- Asistente de consultas para analistas de datos: el modelo recibe el esquema de una tabla o base de datos y una pregunta en lenguaje natural, y devuelve una consulta SQL lista para revisar. Es adecuado porque el adaptador fue entrenado especificamente con pares esquema-pregunta-SQL.
+- Generacion de SQL en herramientas de BI internas: se puede integrar como paso previo a la ejecucion de consultas en un editor SQL, aprovechando la alta tasa de validez sintactica (100% en el benchmark) para reducir errores de parseo.
+- Prototipado rapido de pipelines text-to-SQL: al ser un adaptador de 0,5B y solo 2,1M parametros entrenables, permite experimentar en una GPU de consumo antes de escalar a modelos mayores.
+- Educacion y formacion en SQL: el modelo puede generar consultas de ejemplo a partir de descripciones, utiles en entornos docentes donde se quiere mostrar la traduccion de una pregunta a SQL.
+- Automatizacion de informes ad hoc: para preguntas recurrentes sobre un esquema conocido, el modelo puede pregenerar consultas que luego se validan y ejecutan en un job programado.
+- Filtrado y clasificacion de peticiones en un chatbot de datos: dado un contexto SQL, el modelo puede producir la consulta candidata que un sistema posterior valida con SQLGlot y ejecuta contra la base de datos.
+- Base para ajuste adicional: el adaptador sirve como punto de partida para fine-tuning sobre esquemas reales de una organizacion, dado su bajo coste de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los del entrenamiento y una evaluación de generación sobre 50 ejemplos retenidos.
-
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Ejemplos de entrenamiento | 20.000 |
-| Ejemplos de validación | 1.000 |
-| Épocas | 2 |
-| Pasos de optimizador | 2.500 |
-| Pérdida final de entrenamiento | 0,2381 |
-| Mejor pérdida de evaluación | 0,2198 (checkpoint 2.400) |
-| Pérdida final de evaluación | 0,2200 |
-| Precisión de token en evaluación final | 93,54 % |
-| Ejemplos de evaluación de generación | 50 |
-| Exact-match accuracy | 28,0 % (14/50) |
-| Validez sintáctica SQL | 100,0 % (50/50, validado con SQLGlot) |
+| Ejemplos de evaluacion (generacion retenida) | 50 |
+| Exact-match accuracy | 28,0% |
+| Coincidencias exactas | 14 / 50 |
+| Validez sintactica SQL (SQLGlot) | 100,0% |
+| Generaciones sintacticamente validas | 50 / 50 |
+| Perdida final de entrenamiento | 0,2381 |
+| Mejor perdida de evaluacion | 0,2198 |
+| Perdida final de evaluacion | 0,2200 |
+| Precision de token en evaluacion | 93,54% |
+| Checkpoint mejor | 2.400 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, Spider, BIRD) en la información disponible. La precisión de ejecución contra bases de datos reales no fue medida.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, Spider, BIRD) en la informacion disponible. La exactitud de ejecucion contra bases de datos reales no fue medida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en precisión completa (fp16) ocupa aproximadamente 1 GB; en cuantización de 8 bits, en torno a 0,5 GB; en 4 bits, alrededor de 0,3 GB. El adaptador LoRA añade unos pocos megabytes. Estas cifras son estimaciones a partir del número de parámetros, no datos publicados.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16. Una RTX 3050 (la usada para el entrenamiento) es suficiente. Para mayor throughput, RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque el modelo es demasiado pequeño para aprovechar GPUs de centro de datos.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna, e incluso en CPU para inferencia con llama.cpp si se convierte el modelo fusionado a GGUF.
-- Opciones de despliegue: transformers con peft (carga del adaptador sobre el modelo base), vLLM y TGI tras fusionar el adaptador con el modelo base, llama.cpp u Ollama tras conversión a GGUF. La fusión del adaptador es necesaria para la mayoría de servidores de inferencia de alto rendimiento.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base de 0,5B en precision completa requiere aproximadamente 1-2 GB; en cuantizacion de 8 bits o 4 bits puede caber en menos de 1 GB. El adaptador LoRA anade un overhead minimo (unos pocos MB).
+- GPU recomendadas: cualquier GPU de consumo moderna es suficiente; el propio autor entreno en una RTX 3050.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU para inferencia.
+- Opciones de despliegue: transformers + peft (metodo documentado por el autor), llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF, y vLLM o TGI tras fusionar el adaptador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SQLQwen (este modelo) | 0,5B + LoRA (2,16M entrenables) | No disponible | Text-to-SQL | No disponible | Hugging Face, 16 descargas |
-| Qwen2.5-Coder-0.5B-Instruct | 0,5B | No disponible en esta ficha | Código general e instruct | No disponible en esta ficha | Hugging Face |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5B | No disponible en esta ficha | Código general e instruct | No disponible en esta ficha | Hugging Face |
-| CodeLlama-7B-Instruct | 7B | No disponible en esta ficha | Código general e instruct | No disponible en esta ficha | Hugging Face |
+| SQLQwen (este modelo) | 0,5B + adaptador LoRA | No disponible | Text-to-SQL especializado | No disponible | Hugging Face (PEFT) |
+| Qwen2.5-Coder-0.5B-Instruct | 0,5B | No disponible en esta ficha | Generacion de codigo general | No disponible en esta ficha | Hugging Face |
+| Modelos text-to-SQL de mayor tamano (p. ej. variantes de 7B) | 7B o mas | Variable | Text-to-SQL | Variable | Hugging Face |
 
-La comparación con alternativas especializadas en Text-to-SQL (por ejemplo, modelos ajustados sobre Spider o BIRD) no está disponible en la información proporcionada. SQLQwen se distingue por su tamaño reducido y por ser un adaptador, no un modelo completo, lo que implica que su rendimiento está acotado por el del modelo base de 0,5B.
+La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada. SQLQwen se posiciona como una opcion de bajo coste frente a modelos text-to-SQL de mayor tamano, a costa de una capacidad de razonamiento limitada por el modelo base de 0,5B.
 
 ## Limitaciones y advertencias
 
-- El modelo puede alucinar tablas o columnas cuando el contexto de base de datos proporcionado está incompleto.
-- El tamaño de 0,5B prioriza la ligereza de entrenamiento e inferencia sobre la capacidad de razonamiento; es previsible que falle en esquemas complejos, joins múltiples o consultas con lógica intrincada.
-- El entrenamiento usa ejemplos sintéticos de Text-to-SQL, que pueden no representar todos los esquemas ni cargas de trabajo SQL del mundo real.
-- La métrica de exact-match (28 %) es una comparación estricta a nivel de cadena y no refleja consultas semánticamente equivalentes; la precisión de ejecución real no se midió.
-- No se ha evaluado la ejecución de las consultas contra bases de datos reales, por lo que la validez sintáctica del 100 % no garantiza corrección semántica.
-- La licencia no está especificada, lo que impide confirmar si el uso comercial está permitido; además, la licencia del adaptador puede estar condicionada por la del modelo base Qwen2.5-Coder-0.5B-Instruct.
-- No se especifican los idiomas soportados; el dataset de Gretel es mayoritariamente en inglés, por lo que el rendimiento en castellano es incierto.
-- Es un adaptador, no un modelo autónomo: requiere cargar el modelo base y la librería peft, y no puede desplegarse de forma independiente sin fusionar los pesos.
-- El repositorio tiene un tamaño de 0,0 GB y solo 16 descargas, lo que sugiere una validación comunitaria muy limitada.
-- No se han publicado datos de sesgos, robustez frente a inyección de prompts SQL ni comportamiento ante esquemas malformados.
+- El modelo puede alucinar tablas o columnas cuando no se le proporciona contexto de esquema.
+- El modelo base de 0,5B prioriza la ligereza de entrenamiento e inferencia sobre la capacidad de razonamiento; esto limita la complejidad de las consultas que puede resolver correctamente.
+- El entrenamiento uso exclusivamente ejemplos sinteticos de text-to-SQL, sin esquemas de bases de datos reales, lo que puede reducir la generalizacion a entornos productivos.
+- La metrica de exact-match (28%) no contempla formulaciones SQL semanticamente equivalentes; la exactitud de ejecucion real no fue medida.
+- No se dispone de informacion sobre la licencia del adaptador, lo que impide confirmar si el uso comercial esta permitido. Conviene verificar la licencia del modelo base Qwen2.5-Coder-0.5B-Instruct por separado.
+- No se dispone de informacion sobre sesgos conocidos ni sobre idiomas soportados.
+- El adaptador debe cargarse junto con el modelo base; no es un modelo autonomo.
+- Para produccion, se recomienda validar toda consulta generada con un parser SQL y, preferiblemente, con una comprobacion de ejecucion contra una base de datos de prueba.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AaronTekle/SQLQwen
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/AaronTekle/SQLQwen
+- Modelo base Qwen2.5-Coder-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
+- Dataset Gretel Synthetic Text-to-SQL: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
 - Paper de LoRA (arXiv:2106.09685): https://arxiv.org/abs/2106.09685
 - Paper de Qwen2.5-Coder (arXiv:2409.12186): https://arxiv.org/abs/2409.12186

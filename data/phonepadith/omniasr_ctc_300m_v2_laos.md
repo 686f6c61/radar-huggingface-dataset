@@ -2,100 +2,107 @@
 
 ## Resumen
 
-omniASR_CTC_300M_v2_Laos es un modelo de reconocimiento automático del habla (ASR) especializado en lao (ພາສາລາວ), desarrollado por Phonepadith. Se trata de un ajuste fino del checkpoint CTC `omniASR_CTC_300M_v2` de Meta, perteneciente a la suite omnilingual ASR, que cubre 1.668 idiomas. El modelo resuelve dos deficiencias concretas del checkpoint base para el lao escrito: la ausencia de ocho marcas combinantes en su vocabulario de caracteres (aproximadamente el 12 % del texto lao en ejecución) y la tendencia zero-shot a transcribir audio lao en escritura tailandesa.
+omniASR_CTC_300M_v2_Laos es un modelo de reconocimiento automático del habla (ASR) especializado en lao (ພາສາລາວ), desarrollado por Phonepadith. Se trata de un ajuste fino del checkpoint CTC `omniASR_CTC_300M_v2` de Meta, perteneciente a la familia omnilingual ASR, un sistema diseñado para cubrir 1.668 idiomas. El modelo resuelve un problema concreto: el checkpoint base no era capaz de transcribir correctamente el lao escrito, ya que transcribía audio en lao a escritura tailandesa (60,39 % CER en cero disparo) y carecía de ocho marcas combinadas esenciales en su vocabulario de caracteres.
 
-La arquitectura es wav2vec2 con cabecera CTC y 325.993.146 parámetros totales, distribuidos en un repositorio de 1,3 GB en formato safetensors. El ajuste fino se realizó durante 4 épocas (3.600 pasos de optimizador) sobre un único NVIDIA GB10 en 2 horas y 32 minutos, con un pico de 9,3 GB de memoria. El resultado es un CER del 8,17 % sobre un conjunto de test retenido de 1.583 clips, frente al 60,39 % del modelo base antes del ajuste.
+El ajuste fino corrige ambos problemas mediante la ampliación del vocabulario del tokenizador (de 10.288 a 10.298 entradas) y el entrenamiento supervisado sobre un corpus de lao. El resultado es un CER del 7,94 % sobre un conjunto de test reservado de 1.583 clips, una mejora sustancial frente al modelo base y competitiva con alternativas especializadas.
 
-Su relevancia radica en que demuestra que un modelo multilingüe masivo puede adaptarse a un idioma de bajos recursos con un vocabulario de caracteres incompleto mediante extensión del tokenizador y un ajuste fino acotado, sin necesidad de reentrenar el codificador de características. Es un caso práctico de reparación de vocabulario y corrección de sesgo lingüístico en ASR multilingüe.
+Con 325.993.146 parámetros y un tamaño de repositorio de 2,6 GB, el modelo se posiciona como una opción ligera y precisa para ASR en lao, un idioma con escasa representación en sistemas comerciales. Su relevancia radica en la combinación de un rendimiento puntero en la categoría con un coste computacional moderado y una receta de entrenamiento reproducible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 con cabecera CTC (Wav2Vec2ForCTC) |
-| Parametros totales | 325.993.146 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; entrada a 16 kHz mono) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | wav2vec2 con cabeza CTC (Wav2Vec2ForCTC) |
+| Parámetros totales | 325.993.146 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio de entrada; ventana no especificada en la información) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | lao (lo) |
-| Licencia | other (aidctech), enlace a LICENSE en el repositorio |
+| Licencia | aidctech (license: other, license_name: aidctech) |
 | Formato de pesos | safetensors |
 | Modelo base | facebook/omniASR_CTC_300M_v2 |
 | Frecuencia de muestreo | 16 kHz mono |
-| Tamano del repositorio | 1,3 GB |
-| Libreria | transformers |
+| Tamaño del repositorio | 2,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un wav2vec2 con cabecera de clasificación CTC. El codificador de características (feature encoder) se congeló durante el ajuste fino, y se partió del checkpoint CTC preentrenado, lo que evita la fase larga de colapso en blanco típica de CTC entrenado desde un codificador desnudo. La innovación principal es la extensión del vocabulario antes del entrenamiento: se añadieron 10 caracteres ausentes al tokenizador y se amplió `lm_head` de 10.288 a 10.298 filas, copiando las filas ya entrenadas e inicializando las nuevas con `N(0, 0.02)` y sesgo `-3.0` para que arranquen de forma conservadora. Con ello, el texto no representable pasa de aproximadamente el 12 % a 0,000 %.
+El modelo emplea la arquitectura wav2vec2, un transformer convolucional para audio con una cabeza de clasificación CTC (Connectionist Temporal Classification). La entrada es audio mono a 16 kHz, procesado por un codificador convolucional de características (congelado durante el ajuste fino) y una pila de capas transformer. La cabeza `lm_head` fue ampliada de 10.288 a 10.298 entradas para incorporar diez caracteres ausentes en el vocabulario original: ocho marcas combinadas del lao (MAI THO, MAI KAN, SARA I, NIGGAHITA, SARA U, SARA AM, SEMIVOWEL LO y SARA Y) más dos caracteres adicionales. Las filas nuevas se inicializaron con distribución normal N(0, 0,02) y sesgo −3,0, mientras que las filas entrenadas se copiaron del checkpoint base.
 
-El ajuste fino se realizó durante 4 épocas (3.600 pasos), con tamaño de lote efectivo de 32 (8 × 4 de acumulación de gradientes), tasa de aprendizaje 1e-4 con schedule lineal y 500 pasos de warmup, precisión bf16, checkpointing de gradientes, agrupación de lotes por longitud y selección del checkpoint con mejor CER de validación. Se desactivaron deliberadamente SpecAugment y dropout (0.0): en una prueba controlada de sobreajuste con 4 clips, bf16, SpecAugment, dropout y checkpointing de gradientes convergían por separado (pérdida ~0,01 en el paso 250), pero apilados bloqueaban CTC en la fase de todo-blanco (pérdida 3,34, sin decodificación). La reducción de pérdida CTC fue `mean` con `ctc_zero_infinity=True`. El CER de validación bajó de 18,67 % a 10,35 % y seguía descendiendo en el último paso, por lo que un schedule más largo probablemente mejoraría el resultado.
+El ajuste fino se realizó durante 8 épocas (7.200 pasos del optimizador) con tamaño de lote efectivo de 32 (8 × 4 de acumulación de gradientes), tasa de aprendizaje de 1e-4 con schedule lineal y 500 pasos de calentamiento, precisión bf16 y checkpointing de gradientes. Se desactivaron deliberadamente SpecAugment y dropout (0,0): en pruebas controladas de sobreajuste con 4 clips, la combinación de bf16, SpecAugment, dropout y checkpointing de gradientes provocaba que CTC se estancara en la fase de todo-blanco (pérdida 3,34, sin decodificación), por lo que se optó por una receta sin regularización. La selección del checkpoint se hizo por mejor CER en validación. El entrenamiento completo requirió 5 h 45 m en una NVIDIA GB10 con un pico de 10,7 GB de memoria.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en lao con salida en escritura lao (no tailandesa).
-- Transcripción de audio a 16 kHz mono, con decodificación CTC mediante `Wav2Vec2Processor`.
-- Manejo correcto de las marcas combinantes lao: tonos, signos vocálicos y semivocales, incluidas las ocho que faltaban en el vocabulario base.
-- Procesamiento por lotes con máscara de atención (`return_attention_mask: true` en este repositorio) y agrupación por longitud.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente acústico-a-texto.
-- No dispone de modo thinking, visión ni audio de entrada más allá de la transcripción.
-- Capacidad monolingüe: solo lao; no se declaran otros idiomas.
+- Reconocimiento automático del habla en lao, con salida en escritura lao nativa.
+- Transcripción de audio mono a 16 kHz con decodificación CTC greedy.
+- Manejo correcto de marcas combinadas del lao (tonos y signos vocálicos), que representan aproximadamente el 21,9 % del texto lao.
+- Procesamiento por lotes con máscara de atención (`attention_mask`) para secuencias de distinta longitud.
+- No soporta tool calling ni function calling (es un modelo puramente ASR).
+- No dispone de modo de razonamiento ni capacidades de agente.
+- Capacidad multilingüe limitada al lao; el modelo base cubría 1.668 idiomas, pero este ajuste está especializado en un único idioma.
+- No soporta visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en lao: el modelo convierte audio de 16 kHz mono en texto con marcas de tono correctas, lo que permite generar actas y resúmenes posteriormente con un modelo de lenguaje.
-- Subtitulado automático de vídeo en lao: al emitir escritura lao nativa y conservar las marcas combinantes, los subtítulos resultantes son legibles y no requieren corrección manual de tonos.
-- Archivado y búsqueda de contenido audiovisual: la transcripción permite indexar grabaciones en lao y habilitar búsqueda por texto sobre archivos de audio históricos.
-- Atención al cliente en centros de llamadas: integrado en un pipeline de ASR en tiempo casi real, transcribe las conversaciones para análisis de calidad y detección de temas.
-- Investigación lingüística y corpus: la salida con marcas de tono preservadas facilita estudios fonéticos y la construcción de corpus anotados en lao.
-- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en contenidos en lao, con un CER del 8,17 % que reduce la necesidad de revisión humana.
-- Evaluación comparativa de ASR multilingüe: sirve como referencia de adaptación de un modelo omnilingual a un idioma de bajos recursos con vocabulario reparado.
+- Transcripción de reuniones y actas en lao: el modelo convierte grabaciones de audio mono a 16 kHz en texto lao con un CER del 7,94 %, adecuado para generar actas automáticas en entornos administrativos y empresariales de Laos.
+- Subtitulado automático de vídeo y audio: integrado en un pipeline de procesamiento multimedia, permite generar subtítulos en lao para contenido audiovisual, con la ventaja de que el modelo respeta las marcas de tono que otros sistemas eliminan.
+- Digitalización de archivos orales: para bibliotecas y archivos históricos que conservan grabaciones en lao, el modelo permite convertir colecciones de audio en texto searchable, facilitando la preservación y el acceso.
+- Atención al cliente en lao: desplegado detrás de un sistema de gestión de llamadas, transcribe las interacciones telefónicas para su análisis, clasificación y registro, con la ventaja de un modelo ligero (325 M de parámetros) que cabe en hardware modesto.
+- Investigación lingüística del lao: permite a lingüistas transcribir corpus orales a gran escala para estudios fonéticos y morfológicos, con la garantía de que las marcas combinadas se preservan en la salida.
+- Accesibilidad para personas con discapacidad auditiva: transcripción en tiempo casi real de discursos y clases en lao, generando texto que puede mostrarse en pantalla o convertirse en subtítulos.
+- Integración en asistentes de voz locales: al ser un modelo de 325 M de parámetros con un pico de 10,7 GB durante el entrenamiento, puede desplegarse en GPUs de consumo para aplicaciones de dictado y comandos de voz en lao.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Modelo | Conjunto | Métrica | Valor |
-|---|---|---|---|
-| omniASR_CTC_300M_v2_Laos | Lao speech (held-out), test, 1.583 clips | CER | 8,17 % |
-| omniASR_CTC_300M_v2 (antes del ajuste fino) | Lao speech (held-out), test | CER | 60,39 % |
+| Modelo | Parámetros | CER (%) |
+|---|---|---|
+| omniASR_CTC_300M_v2_Laos (este modelo, 8 épocas) | 325 M | 7,94 |
+| Misma receta detenida a 4 épocas | 325 M | 8,17 |
+| omniASR_CTC_300M_v2 antes del ajuste fino | 325 M | 60,39 |
+| Typhoon FastConformer-T | 114 M | 8,44 |
+| XLSR-53 | 317 M | 8,82 |
+| Qwen3-ASR | 0,78 B | 11,47 |
+| Whistle | 29 MB | 12,31 |
 
-El autor advierte que debe leerse CER y no WER: el lao se escribe sin espacios entre palabras, por lo que el WER mide principalmente dónde decide cortar el modelo. La puntuación normaliza ambos lados con NFC, elimina puntuación y símbolos Unicode y mayúsculas, y conserva todas las marcas combinantes. No debe usarse `whisper_normalizer.basic.BasicTextNormalizer`, que convierte toda marca Unicode en espacio y borraría el 21,9 % del texto lao que es categoría Mark, puntuando como correctos los errores de tono.
+Todos los resultados se calcularon sobre el mismo conjunto de 1.583 clips reservados y con el mismo sistema de puntuación, lo que permite la comparación directa. El autor advierte que debe leerse el CER y no el WER, ya que el lao se escribe sin espacios entre palabras y el WER mide principalmente dónde decide romper el modelo, no si ha oído correctamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el entrenamiento usó un pico de 9,3 GB en un NVIDIA GB10 con bf16 y checkpointing de gradientes. La inferencia en bf16 o fp16 requiere bastante menos, aunque no se publica una cifra concreta.
-- GPU recomendadas: NVIDIA GB10 (usada para el ajuste fino); cualquier GPU con soporte bf16 o fp16 es apta para inferencia.
-- Cabe en GPU de consumo: sí, por tamaño (325 M de parámetros y 1,3 GB de pesos), aunque no se especifican modelos concretos.
-- Opciones de despliegue: transformers con `Wav2Vec2ForCTC` y `Wav2Vec2Processor`; el repositorio está marcado como `endpoints_compatible`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Nota de hardware: en GPU NVIDIA Blackwell (sm_120/sm_121) con cuDNN 9.25, wav2vec2 falla con `RuntimeError: GET was unable to find an engine to execute this computation` debido a la convolución posicional agrupada (Conv1d de 1024 canales, kernel 128, 16 grupos) para la que cuDNN no tiene motor en esa arquitectura. Debe establecerse `torch.backends.cudnn.enabled = False` de forma global, ya que afecta tanto a inferencia como a entrenamiento y el ámbito local traslada el error al backward.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento alcanzó un pico de 10,7 GB en una NVIDIA GB10, por lo que la inferencia en bf16 debería requerir sustancialmente menos (estimación orientativa no confirmada por el autor).
+- GPU recomendadas: NVIDIA GB10 (usada en el entrenamiento); cualquier GPU con soporte para bf16 y al menos 8 GB de VRAM debería ser suficiente para inferencia.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060 (12 GB), RTX 4070, RTX 4090 y similares, aunque el dato exacto no está publicado.
+- Opciones de despliegue: transformers (Wav2Vec2ForCTC + Wav2Vec2Processor), con soporte para `endpoints_compatible` según los tags del repositorio. No se mencionan vLLM, llama.cpp ni Ollama en la información disponible.
 - Latencia y throughput: no disponibles.
+- Nota importante para NVIDIA Blackwell (sm_120/sm_121) con cuDNN 9.25: wav2vec2 falla con `RuntimeError: GET was unable to find an engine to execute this computation`; se debe añadir `torch.backends.cudnn.enabled = False`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER en lao | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| omniASR_CTC_300M_v2_Laos | 325.993.146 | no disponible | 8,17 % (test propio) | other (aidctech) | Hugging Face |
-| facebook/omniASR_CTC_300M_v2 | no disponible (checkpoint base de la suite omnilingual) | no disponible | 60,39 % (test propio) | no disponible | Hugging Face / GitHub facebookresearch |
-| Otros ASR multilingües (p. ej. Whisper) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | CER (%) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| omniASR_CTC_300M_v2_Laos | 325 M | 7,94 | aidctech | Hugging Face |
+| Typhoon FastConformer-T | 114 M | 8,44 | no disponible | no disponible |
+| XLSR-53 | 317 M | 8,82 | no disponible | no disponible |
+| Qwen3-ASR | 0,78 B | 11,47 | no disponible | no disponible |
+| Whistle | 29 MB | 12,31 | no disponible | no disponible |
 
-La comparación directa con Whisper u otros ASR multilingües no está disponible en la información proporcionada; el único contraste documentado es contra el checkpoint base del que deriva.
+Este modelo lidera la comparativa en CER sobre el conjunto de evaluación común, con la ventaja adicional de ser el único del que se detalla la receta completa de ajuste fino y el proceso de ampliación de vocabulario. Typhoon FastConformer-T es la alternativa más ligera (114 M) con un CER cercano (8,44 %), mientras que XLSR-53, con un tamaño similar (317 M), obtiene un CER ligeramente superior (8,82 %). Qwen3-ASR, pese a su mayor tamaño (0,78 B), queda por detrás en este conjunto de evaluación específico para lao.
 
 ## Limitaciones y advertencias
 
-- El modelo se entrenó sin máscaras de atención: el `preprocessor_config.json` del checkpoint base fija `return_attention_mask: false`, por lo que las regiones de relleno se trataron como audio. La agrupación por longitud mantuvo el relleno pequeño, pero un modelo con `do_stable_layer_norm` debería recibir la máscara. Este repositorio publica `return_attention_mask: true` para que la inferencia coincida con la medición del 8,17 %.
-- El CER de validación seguía bajando en el último paso; un schedule más largo probablemente mejoraría el rendimiento, por lo que el 8,17 % no es un techo.
-- El CER del 8,17 % procede de un conjunto de test interno de 1.583 clips y está marcado como no verificado (`verified: false`); no hay validación independiente.
-- Riesgo de alucinación y errores en audio con ruido, acentos no representados o solapamiento de hablantes: no se documentan evaluaciones en esas condiciones.
-- Sesgo lingüístico: el modelo solo cubre lao; no se declaran variedades dialectales ni robustez ante code-switching.
-- Restricciones de licencia: licencia `other` con nombre `aidctech` y enlace a LICENSE en el repositorio; deben revisarse los términos antes de cualquier uso comercial, ya que no es una licencia estándar tipo Apache o MIT.
-- Dependencia de la normalización: puntuar con normalizadores que eliminen marcas Unicode produce métricas engañosas; debe usarse la normalización descrita por el autor.
-- Requiere audio exactamente a 16 kHz mono; otra frecuencia o canales múltiples exigen remuestreo previo.
-- En GPU Blackwell es obligatorio desactivar cuDNN globalmente, lo que puede afectar al rendimiento de otros componentes del pipeline.
+- El modelo está especializado exclusivamente en lao; no es multilingüe a pesar de que el modelo base cubría 1.668 idiomas.
+- Riesgo de alucinación inherente a los sistemas CTC: puede emitir caracteres o secuencias plausibles en pasajes de audio ruidoso o con habla solapada.
+- El CER del 7,94 % es un dato declarado por el autor y no verificado de forma independiente; la evaluación se realizó sobre un conjunto interno de 1.583 clips, no sobre un benchmark público estándar.
+- La licencia `aidctech` (license: other) debe revisarse antes de cualquier uso comercial; no se especifican en la información disponible las restricciones concretas.
+- El sistema de puntuación debe preservar todas las marcas combinadas: no debe usarse `whisper_normalizer.basic.BasicTextNormalizer`, que convierte cada marca Unicode en un espacio y elimina el 21,9 % del texto lao (marcas de tono y signos vocálicos), puntuando errores de tono como correctos.
+- El modelo requiere entrada estrictamente mono a 16 kHz; audio con otra frecuencia o canales múltiples debe preprocesarse.
+- En GPUs NVIDIA Blackwell (sm_120/sm_121) con cuDNN 9.25 es necesario desactivar cuDNN (`torch.backends.cudnn.enabled = False`) para evitar un error en tiempo de ejecución.
+- La receta de entrenamiento desactiva SpecAugment y dropout; no se ha evaluado el comportamiento del modelo en dominios muy alejados del corpus de entrenamiento (ruido industrial, acentos regionales extremos, etc.).
+- El modelo no soporta tool calling, agentes ni razonamiento multi-paso; es exclusivamente un transcriptor de audio a texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phonepadith/omniASR_CTC_300M_v2_Laos
 - Modelo base: https://huggingface.co/facebook/omniASR_CTC_300M_v2
 - Repositorio omnilingual ASR de Meta: https://github.com/facebookresearch/omnilingual-asr
-- Licencia (referenciada en el repositorio): LICENSE
+- Licencia: https://huggingface.co/Phonepadith/omniASR_CTC_300M_v2_Laos/blob/main/LICENSE

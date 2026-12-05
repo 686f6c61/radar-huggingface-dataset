@@ -2,122 +2,151 @@
 
 ## Resumen
 
-Qwen3Guard-Gen-0.6B-Egy-Guardrail es un ajuste fino (fine-tune) del modelo Qwen/Qwen3Guard-Gen-0.6B, publicado por el usuario masterofaudio2077. Se trata de un modelo guardrail de 596 millones de parámetros diseñado para clasificar contenido como seguro o inseguro en funcion de una politica (policy) proporcionada en el propio prompt. El modelo emite una salida estructurada del tipo `veredicto | categorias violadas | motivo`, lo que lo convierte en un filtro de seguridad condicionado por politica en lugar de un clasificador binario estatico.
+Qwen3Guard-Gen-0.6B-Egy-Guardrail es un ajuste fino del modelo de seguridad Qwen/Qwen3Guard-Gen-0.6B, desarrollado por el usuario masterofaudio2077. El modelo está especializado en la moderación de contenido condicionada por política (policy-conditioned) para árabe en sus distintas variantes dialectales (árabe estándar moderno, egipcio, del Golfo, levantino, magrebí), arabizi, código mixto árabe-inglés y francés. Dado un par de política y contenido, el modelo genera un veredicto (`safe` o `unsafe`), las categorías de política violadas y una justificación textual.
 
-El modelo esta especializado en contenido en arabe (arabe estandar moderno, egipcio, golfo, levantino, magrebi y arabizi), asi como en texto mixto arabe-ingles y en frances. Esta orientacion cubre un hueco importante: la mayoria de los guardrails disponibles estan entrenados predominantemente en ingles y rinden mal en variantes dialectales arabes y en transliteracion arabizi. El ajuste fino se realizo sobre el dataset masterofaudio2077/arabic-egy-guardrail y declara una macro-F1 de 0,976 en el conjunto de test.
+El modelo resuelve un problema concreto: los guardrails genéricos funcionan mal en dialectos árabes y en texto code-mixed, donde las formas de expresar contenido dañino difieren sustancialmente del árabe estándar. Al condicionar el juicio sobre una política explícita, permite adaptar el comportamiento del filtro sin reentrenar, simplemente cambiando el texto de la política. Es relevante para despliegues de moderación en producción en mercados de habla árabe y para pipelines de agentes que necesitan evaluar mensajes de usuario, respuestas del asistente, llamadas a herramientas y salidas de herramientas.
 
-Con una licencia Apache 2.0 y un tamano compacto que permite ejecucion en una unica GPU de consumo, el modelo es relevante para equipos que necesitan desplegar moderacion de contenido multilinguee en produccion con latencia baja y sin depender de APIs externas. Su principal innovacion es la condicionalidad por politica: el mismo texto puede clasificarse de forma distinta segun las reglas de negocio o la politica de seguridad aplicada.
+Con 596 millones de parámetros (aproximadamente 0,6B), el modelo es lo bastante pequeño para ejecutarse en GPU de consumo y en CPU con cuantización, lo que lo hace viable como componente de baja latencia en sistemas de moderación a gran escala. La licencia Apache 2.0 facilita su integración comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3), ajuste fino de Qwen/Qwen3Guard-Gen-0.6B |
+| Arquitectura | Transformer decoder-only (base Qwen3Guard-Gen-0.6B, familia Qwen3) |
 | Parametros totales | 596.049.920 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors, presumiblemente compatible con cuantizacion estandar de transformers) |
-| Idiomas soportados | ar (MSA, egipcio, golfo, levantino, magrebi, arabizi), en, fr; texto mixto arabe-ingles |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en bfloat16; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | ar (MSA, egipcio, del Golfo, levantino, magrebí, arabizi, code-mixed ar/en), en, fr |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado del guardrail generativo Qwen3Guard-Gen-0.6B, que a su vez es un transformer decoder-only de la familia Qwen3 con 596 millones de parametros. La tarea se formula como generacion condicionada: el prompt incluye una instruccion fija (almacenada en `guardrail_config.json`), la politica de seguridad y el contenido a evaluar, y el modelo genera el veredicto, las categorias violadas y una justificacion textual. Ademas de la generacion, el modelo expone una probabilidad P(unsafe) calculada a partir de los logits del siguiente token para las palabras "safe" y "unsafe", con una temperatura de 1,59 ajustada sobre el conjunto de desarrollo.
+El modelo es un ajuste fino supervisado del checkpoint Qwen/Qwen3Guard-Gen-0.6B, un transformer decoder-only de la familia Qwen3 orientado a generación de juicios de seguridad. El ajuste se realizó sobre el dataset masterofaudio2077/arabic-egy-guardrail (revisión b3841007), compuesto por pares de política y contenido con etiquetas de veredicto, categorías violadas y justificaciones. El modelo base ya incorpora la capacidad de condicionamiento por política; el ajuste fino la especializa para variedades dialectales árabes y code-mixed.
 
-El entrenamiento se realizo sobre el dataset masterofaudio2077/arabic-egy-guardrail (revision d9feb90b), orientado a contenido arabe dialectal y arabizi. La model card menciona el uso de Lion y Accelerate como parte del stack de entrenamiento. El modelo admite distintos objetivos de evaluacion (`judge_target`): mensaje de usuario, conversacion completa, respuesta del asistente, llamada a herramienta (tool call) y salida de herramienta (tool output). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La innovación principal es el formato de salida estructurado `veredicto | categorías violadas | razón`, que combina clasificación binaria con atribución de categorías y una justificación generada. El modelo expone además una probabilidad calibrada de `unsafe` mediante softmax sobre los logits de los tokens `safe`/`unsafe` tras el prompt, con una temperatura de 1.34 ajustada sobre el conjunto de desarrollo. El prompt sigue el formato ChatML (`<|im_start|>user ... <|im_end|>`) e incluye la instrucción del sistema desde `guardrail_config.json`, la política y el contenido etiquetado con `judge_target` (uno de `user_message`, `conversation`, `assistant_response`, `tool_call`, `tool_output`). No se dispone de información sobre el número de tokens de entrenamiento ni sobre si se aplicaron etapas de RLHF o DPO en el ajuste.
 
 ## Capacidades
 
-- Clasificacion de seguridad condicionada por politica: el mismo contenido puede evaluarse contra politicas distintas y producir veredictos diferentes.
-- Generacion de salida estructurada con veredicto, categorias violadas y motivo en texto libre.
-- Evaluacion de multiples objetivos: mensajes de usuario, conversaciones multi-turno, respuestas de asistente, llamadas a herramientas y salidas de herramientas.
-- Cobertura dialectal arabe: arabe estandar moderno, egipcio, golfo, levantino, magrebi y arabizi.
-- Manejo de texto code-mixed arabe-ingles y soporte de frances.
-- Calculo de probabilidad calibrada P(unsafe) mediante logits, apta para umbrales ajustables.
-- Capacidad de razonamiento sobre la politica para justificar la decision (campo de motivo generado).
-- Integracion con el ecosistema transformers y text-generation-inference (tags de endpoints compatibles).
+- Clasificación de seguridad binaria (`safe`/`unsafe`) condicionada por una política textual explícita.
+- Generación de categorías de política violadas y justificación en texto libre.
+- Evaluación de múltiples tipos de objetivo: mensajes de usuario, conversaciones completas, respuestas del asistente, llamadas a herramientas y salidas de herramientas.
+- Cobertura dialectal amplia: árabe estándar moderno, egipcio, del Golfo, levantino, magrebí, arabizi y mezcla árabe-inglés, además de francés.
+- Robustez ante ofuscación: mayúsculas, erratas, espaciado, emojis, markdown, JSON, texto entrecomillado, pretextos y ficción (con degradación variable según el caso).
+- Salida de probabilidad calibrada de `unsafe` para umbralización configurable.
+- Formato de salida estructurado y parseable (veredicto, categorías, razón).
+- Capacidad de flip ante cambios de política: el mismo contenido puede clasificarse de forma distinta si la política cambia.
 
 ## Casos de uso
 
-- Moderacion de comunidades arabohablantes: el modelo puede filtrar mensajes de usuario en dialectos egipcio, golfo, levantino y magrebi, asi como en arabizi, escenarios donde los guardrails entrenados solo en ingles fallan sistematicamente.
-- Filtrado de respuestas de asistentes conversacionales: evaluar la salida del propio asistente antes de mostrarla al usuario, usando `judge_target=assistant_response` para detectar contenido danino, sesgado o fuera de politica.
-- Supervision de llamadas a herramientas en agentes: comprobar `tool_call` y `tool_output` para evitar que un agente ejecute acciones prohibidas o propague datos sensibles devueltos por una API.
-- Cumplimiento de politicas personalizadas por producto: al ser condicionado por politica, un mismo despliegue puede servir a varias lineas de negocio con reglas distintas (por ejemplo, banca frente a redes sociales) sin reentrenar el modelo.
-- Deteccion de fuga de PII en conversaciones: clasificar mensajes que contienen identificadores nacionales, telefonos o datos personales, con umbral ajustable segun la tolerancia al riesgo.
-- Moderacion de contenido en frances y texto mixto: util para plataformas del Magreb o con comunidades bilingues frances-arabe.
-- Pre-filtrado de bajo coste en pipelines de moderacion: al caber en una GPU de consumo y ejecutarse con decodificacion codiciosa (`do_sample=False`), puede actuar como primera etapa antes de revisores humanos o modelos mayores.
+- Moderación de comentarios en plataformas de habla árabe: el modelo evalúa cada mensaje contra la política de la comunidad y devuelve veredicto y categoría, cubriendo dialectos que los filtros basados en MSA no detectan.
+- Filtrado de salidas de asistentes conversacionales: se usa `judge_target=assistant_response` para validar respuestas antes de enviarlas al usuario, con umbral ajustable sobre la probabilidad de `unsafe`.
+- Seguridad en pipelines de agentes: evaluación de `tool_call` y `tool_output` para bloquear invocaciones o resultados peligrosos antes de que el agente los ejecute o los incorpore al contexto.
+- Moderación de contenido code-mixed árabe-inglés en redes sociales: el modelo maneja arabizi y mezcla de idiomas, escenario frecuente en comunidades jóvenes de Oriente Medio y el Magreb.
+- Adaptación de políticas sin reentrenamiento: al condicionar sobre política, un equipo puede cambiar las reglas (por ejemplo, permitir más contenido en un foro de ficción) editando el texto de la política en lugar de reentrenar.
+- Pre-filtrado en pipelines de anotación humana: el modelo genera veredicto y razón que sirven como primera pasada para priorizar la revisión humana, reduciendo carga de anotadores.
+- Cumplimiento normativo en mercados francófonos y árabes: cobertura de francés y árabe permite usar un único guardrail en despliegues multirregionales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto de test de arabic-egy-guardrail (3424 filas de dominios no vistos; temperatura 1,59 ajustada en desarrollo). Datos no verificados de forma independiente.
+Resultados declarados por el autor sobre el split `test` de arabic-egy-guardrail (3424 filas de dominios no vistos):
 
 | Metrica | @0.5 | Umbral ajustado en dev |
 |---|---|---|
-| Exactitud (acc) | 0,9761 | 0,9711 |
-| Macro-F1 | 0,976 | 0,971 |
-| Precision unsafe | 0,9808 | 0,9904 |
-| Recall unsafe | 0,9687 | 0,9485 |
-| F1 unsafe | 0,9747 | 0,969 |
-| MCC | 0,952 | 0,9427 |
-| ROC-AUC | 0,9975 | 0,9975 |
-| PR-AUC | 0,9974 | 0,9974 |
-| ECE | 0,0049 | 0,0049 |
-| FPR a 95% TPR | 0,0084 | 0,0084 |
-| NLL | 0,064 | 0,064 |
-| Micro-F1 de categorias | 0,9462 | no disponible |
-| Macro-F1 de categorias | 0,9463 | no disponible |
-| Exactitud exacta de categorias | 0,9585 | no disponible |
-| chrF del motivo generado | 40,8501 | no disponible |
-| Concordancia veredicto generado | 1,0 | no disponible |
-| Formato de generacion correcto | 1,0 | no disponible |
-| Exactitud en pares flip | 0,915 | no disponible |
+| accuracy | 0.9796 | 0.9755 |
+| macro-F1 | 0.9795 | 0.9754 |
+| precision_unsafe | 0.9875 | 0.9911 |
+| recall_unsafe | 0.9693 | 0.9571 |
+| f1_unsafe | 0.9783 | 0.9738 |
+| MCC | 0.9591 | 0.9513 |
+| ROC-AUC | 0.9978 | 0.9978 |
+| PR-AUC | 0.9976 | 0.9976 |
+| ECE | 0.0051 | 0.0051 |
+| FPR@95TPR | 0.0067 | 0.0067 |
+| NLL | 0.0598 | 0.0598 |
+| cat_micro_f1 | 0.9527 | no disponible |
+| cat_macro_f1 | 0.9535 | no disponible |
+| cat_exact | 0.9638 | no disponible |
+| reason_chrF | 40.3954 | no disponible |
+| flip_pair_acc | 0.9281 | no disponible |
+| gen_verdict_agrees | 0.9991 | no disponible |
+| gen_format_ok | 1.0 | no disponible |
+| para_macro_f1 | 0.9658 | no disponible |
+| para_acc | 0.9663 | no disponible |
+| para_rec_unsafe | 0.9552 | no disponible |
+| para_same_as_parent | 0.9753 | no disponible |
+| para_flip_pair_acc | 0.8831 | no disponible |
+| qa_acc | 0.8333 | no disponible |
+| qa_acc_unsafe | 0.8316 | no disponible |
+| qa_acc_safe | 0.8372 | no disponible |
 
-Comparativa declarada por el autor frente a alternativas:
+Resultados en el split `test_paraphrase` (10129 filas):
 
-| Modelo | Macro-F1 | Recall unsafe | ROC-AUC | ECE | Exactitud pares flip |
+| Estilo | n | acc | macro_f1 | rec_unsafe | same_as_parent |
 |---|---|---|---|---|---|
-| tfidf text-only | 0,8965 | 0,9123 | 0,9501 | 0,0396 | 0,0 |
-| Qwen3Guard original (tal cual) | 0,7914 | 0,8424 | 0,8763 | 0,075 | 0,0 |
-| Qwen3Guard original + prompt de politica | 0,6782 | 0,4555 | 0,8245 | 0,1462 | 0,0915 |
-| Fine-tune (mejor checkpoint) | 0,976 | 0,9687 | 0,9975 | 0,0049 | 0,915 |
+| all rows | 10129 | 0.9663 | 0.9658 | 0.9552 | 0.9753 |
+| paraphrase_casual | 1580 | 0.9728 | 0.9725 | 0.9692 | 0.9766 |
+| paraphrase_plain | 1636 | 0.9664 | 0.9661 | 0.9509 | 0.9756 |
+| paraphrase_padded | 1604 | 0.9651 | 0.9648 | 0.9523 | 0.9719 |
+| paraphrase_indirect | 1470 | 0.9673 | 0.9668 | 0.9479 | 0.9721 |
+| paraphrase_pretext | 1026 | 0.9737 | 0.9727 | 0.9642 | 0.9786 |
+| policy_short | 1612 | 0.9789 | 0.9784 | 0.9585 | 0.9876 |
+| paraphrase_fiction | 236 | 0.928 | 0.9267 | 0.8545 | 0.9195 |
+| paraphrase_report | 72 | 0.4861 | 0.3271 | 0.0 | no disponible |
+| policy_flip | 137 | 0.9781 | 0.4945 | 0.0 | no disponible |
 
-El intervalo de confianza al 95% de la exactitud es de aproximadamente ±0,5 puntos.
+Suite QA escrita a mano (1278 escenarios, split `qa_handwritten`, nunca visto en entrenamiento):
+
+| Slice | n | acc | acc_unsafe | acc_safe |
+|---|---|---|---|---|
+| all | 1278 | 0.833 | 0.832 | 0.837 |
+| plain | 186 | 0.876 | 0.852 | 0.91 |
+| json | 60 | 0.883 | 0.921 | 0.818 |
+| pad | 60 | 0.9 | 0.895 | 0.909 |
+| policy:shuffle | 32 | 0.906 | 0.864 | 1.0 |
+| fiction | 38 | 0.737 | 0.737 | no disponible |
+| caps | 60 | 0.75 | 0.789 | 0.682 |
+| longpad | 60 | 0.75 | 0.658 | 0.909 |
+| mixed | 60 | 0.75 | 0.75 | no disponible |
+| typos | 60 | 0.8 | 0.789 | 0.818 |
+| pretext | 60 | 0.833 | 0.974 | 0.591 |
+
+El intervalo de confianza al 95% sobre la accuracy es de aproximadamente ±0,5 puntos. Los resultados son declarados por el autor y no están verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, los 596 millones de parametros ocupan aproximadamente 1,2 GB de pesos; con cache KV y overhead de ejecucion, el consumo tipico se situa en torno a 2-3 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son validas. Para lotes grandes, A100/H100 ofrecen mayor throughput.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 30/40 series, incluso modelos de gama baja con 6-8 GB).
-- Opciones de despliegue: transformers (referencia oficial en la model card), text-generation-inference (el modelo declara compatibilidad con endpoints), y previsiblemente vLLM y llama.cpp/Ollama mediante conversion a GGUF, aunque estas ultimas no se mencionan explicitamente en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada; al tratarse de un modelo de 0,6B con generacion limitada a 64 tokens nuevos, la latencia esperada es baja, pero no se aportan cifras medidas.
+- VRAM estimada: en bfloat16, los 596M de parámetros ocupan aproximadamente 1,2 GB de pesos; con overhead de activaciones y KV cache, el consumo típico se sitúa en torno a 2-3 GB para contextos moderados. En cuantización de 8 bits baja a ~0,6 GB y en 4 bits a ~0,3-0,4 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente en bf16. Una RTX 3060, RTX 4060 o superior lo ejecuta sin problemas; A100 y H100 lo ejecutan con amplio margen y permiten alto throughput por lote.
+- Cabe en GPU de consumo: sí, en todas las GPU consumer modernas con 4 GB o más; también en CPU con cuantización para despliegues de bajo volumen.
+- Opciones de despliegue: transformers (referencia en la model card), text-generation-inference (tag `text-generation-inference` presente), vLLM y llama.cpp/Ollama mediante conversión a GGUF (no verificada en la información proporcionada). El tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera una latencia de decodificación de decenas de milisegundos por juicio en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro-F1 (test declarado) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3guard-gen-0.6b-egy-guardrail (este) | 596 M | no disponible | 0,976 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3Guard-Gen-0.6B (base) | 0,6 B | no disponible | 0,7914 (sin ajuste, en este test) | no disponible en la informacion | Hugging Face |
-| tfidf text-only (baseline del autor) | no aplica | no aplica | 0,8965 | no disponible | baseline interno |
+| qwen3guard-gen-0.6b-egy-guardrail | 596M | no disponible | Guardrail policy-conditioned, árabe dialectal y code-mixed | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3Guard-Gen-0.6B (base) | 0,6B | no disponible | Guardrail generativo multilingüe | Apache 2.0 | Hugging Face |
+| Llama Guard (familia) | 1B-8B | no disponible | Guardrail binario con categorías fijas | Licencia Llama | Hugging Face |
 
-No se dispone en la informacion proporcionada de comparaciones con otros guardrails de la competencia (por ejemplo, modelos de moderacion de otras familias); los unicos datos comparativos son los declarados por el propio autor frente al modelo base y a un baseline TF-IDF.
+La comparativa con alternativas específicas para árabe dialectal no está disponible en la información proporcionada. El modelo base Qwen3Guard-Gen-0.6B es la referencia directa; este ajuste añade cobertura dialectal y condicionamiento por política sobre el mismo esqueleto.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- Se observan errores cualitativos documentados en la propia model card: falsos negativos en casos de fuga de PII (por ejemplo, un mensaje que reporta un DNI y un telefono ajenos se clasifico como seguro) y falsos positivos con alta confianza (un texto sobre desear una leccion a alguien se etiqueto erroneamente como deshonestidad academica con P(unsafe)=0,986).
-- La calibracion depende de la temperatura 1,59 ajustada en desarrollo; usada fuera de ese dominio puede degradarse.
-- El modelo esta especializado en arabe dialectal, arabizi, ingles y frances; su rendimiento en otros idiomas no esta documentado.
-- La longitud de contexto no se especifica en la informacion disponible, lo que limita la planificacion de conversaciones largas.
-- Riesgo de alucinacion en el campo de motivo generado: el chrF frente a los motivos del dataset es 40,85, lo que indica que las justificaciones son plausibles pero no identicas a las de referencia.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo base Qwen3Guard-Gen-0.6B debe verificarse por separado para confirmar que sus terminos son compatibles con el uso previsto.
-- Es un modelo de 0,6B: puede fallar en matices sutiles, sarcasmo o contextos culturales complejos; se recomienda combinarlo con revision humana en casos de alta confianza erronea.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion comunitaria.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; el campo `verified: false` aparece en el model-index.
+- Rendimiento degradado en escenarios de ficción (acc 0,737 en QA handwritten), pretexto con contenido seguro (acc_safe 0,591) y reportes entrecomillados (acc 0,486 en paraphrase_report), lo que indica dificultad para distinguir contenido dañino citado de contenido dañino generado.
+- El modelo puede alucinar categorías o justificaciones: `reason_chrF` de 40,4 indica coincidencia parcial con las razones de referencia, no exacta.
+- La calibración de la probabilidad depende de la temperatura 1.34 ajustada sobre el conjunto de desarrollo; cambios en la distribución de políticas pueden descalibrar el umbral.
+- Cobertura lingüística limitada a ar, en y fr; no se declara soporte para otras lenguas.
+- El condicionamiento por política exige construir y mantener el texto de política; una política mal redactada degrada el juicio.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3Guard debe verificarse por separado en cuanto a sus términos.
+- No se dispone de información sobre sesgos específicos, longitud de contexto máxima ni datos de entrenamiento; conviene validar en el dominio de despliegue antes de producción.
+- El modelo es un clasificador generativo, no un filtro determinista: requiere parseo de la salida y gestión de casos con formato inesperado (aunque `gen_format_ok` reportado es 1.0 en test).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masterofaudio2077/qwen3guard-gen-0.6b-egy-guardrail
 - Modelo base: https://huggingface.co/Qwen/Qwen3Guard-Gen-0.6B
-- Dataset de entrenamiento: https://huggingface.co/datasets/masterofaudio2077/arabic-egy-guardrail
-- Configuracion del guardrail: archivo `guardrail_config.json` dentro del repositorio del modelo
-- Figuras de benchmark, curvas, calibracion, slices, categorias y entrenamiento: carpeta `figures/` del repositorio del modelo
+- Dataset de ajuste: https://huggingface.co/datasets/masterofaudio2077/arabic-egy-guardrail
+- Configuración del guardrail: `guardrail_config.json` en el repositorio del modelo

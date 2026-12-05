@@ -2,98 +2,112 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-27B-Ablation-LoRA-GGUF es un adaptador LoRA de rango 1 (2,9 MB) publicado por el usuario gyr0zepp que elimina el comportamiento de rechazo (refusal) del modelo base prism-ml/Ternary-Bonsai-2-27B-gguf en tiempo de inferencia. No es un checkpoint completo ni una re-cuantizacion: se carga como adaptador en llama.cpp sobre el modelo ternario original, y puede desactivarse con `--lora-scaled <file>:0` para recuperar el comportamiento intacto del base.
+Ternary-Bonsai-2-27B-Ablation-LoRA-GGUF es un adaptador LoRA de rango 1 (2,9 MB) publicado por el usuario gyr0zepp que elimina el comportamiento de rechazo del modelo base prism-ml/Ternary-Bonsai-2-27B-gguf, un modelo ternario de 27B parámetros. No es un checkpoint completo ni un reentrenamiento: es un injerto de 87 ediciones de rango 1 sobre proyecciones de salida (39 ffn_down, 37 ssm_out, 11 attn_output), concentradas en capas medias y tardías, que se aplica en tiempo de inferencia mediante llama.cpp sin modificar ni recuantizar el archivo base.
 
-El adaptador se construye mediante una "transplante" de la ablacion (abliteration) realizada con Heretic 2.1 sobre Qwen3.8-27B: se de-cuantiza ese modelo abliterado, se resta el original en bf16, se aplica SVD modulo a modulo y se conserva unicamente la direccion singular dominante del delta de ablacion, que sobresale 5-50 veces por encima del ruido de cuantizacion. El resultado son 87 ediciones de rango 1 sobre proyecciones de escritura de salida (39 `ffn_down`, 37 `ssm_out`, 11 `attn_output`), concentradas en capas medias y tardias.
+El adaptador se construyó sin entrenamiento: se tomó una abliteración de Qwen3.8-27B realizada con Heretic 2.1, se desquantizó, se restó de los pesos bf16 originales módulo a módulo, se aplicó SVD a cada diferencia y se conservó únicamente la dirección singular dominante donde superaba claramente el ruido de cuantización. La idea subyacente es que las ediciones de abliteración son toscas y de bajo rango, por lo que sobreviven al redondeo ternario que destruye deltas de fine-tuning más finos.
 
-El interes tecnico reside en que demuestra que las ediciones de ablacion, por ser gruesas y de bajo rango, sobreviven al redondeo ternario que destruye deltas de fine-tuning supervisado mas finos. Esta pensado para investigacion sobre mecanismos de rechazo y para uso local, con advertencias explicitas del autor sobre contenido danino.
+Es relevante ahora por dos motivos: demuestra que las ediciones de abliteración son transferibles entre modelos de distinta precisión mediante análisis espectral, y ofrece un mecanismo reversible (escala 0 recupera el modelo original) para investigar mecanismos de rechazo en modelos cuantizados agresivamente. El modelo base emplea una arquitectura híbrida con componentes SSM (state space model) y atención, según se deduce de los nombres de módulos ssm_out y attn_output presentes en el adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptador LoRA de rango 1 sobre modelo base hibrido (proyecciones `ffn_down`, `ssm_out`, `attn_output`; el base emplea capas SSM) |
-| Parametros totales | 1.419.264 (dato de safetensors del adaptador); tamano del adaptador 2,9 MB |
+| Arquitectura | Adaptador LoRA de rango 1 sobre modelo base híbrido (SSM + atención, presumiblemente basado en Qwen3.8-27B) |
+| Parametros totales | 1.419.264 (dato de safetensors del repo del adaptador); el modelo base es de 27B |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (evaluado a 2048 tokens en el calculo de perplejidad) |
-| Tipos de cuantizacion | adaptador en GGUF; probado sobre base `Ternary-Bonsai-2-27B-Q2_0.gguf` (ternario/2 bits); packs PTQ1_0 y PQ2_0 no probados |
+| Longitud de contexto | no disponible (probado hasta ~60k tokens de prompt con caché KV q4_0) |
+| Tipos de cuantizacion | El adaptador se distribuye en GGUF; el base probado es Q2_0 (también existen PTQ1_0 y PQ2_0, no testeados) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA); base en GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no se entrena: es un transplante de una ablacion existente. El procedimiento parte de la abliteracion de Qwen3.8-27B realizada con Heretic 2.1 (metodo ARA), publicada por DavidAU en formato IQ3_M; se de-cuantiza, se le resta el Qwen3.8-27B original en bf16 modulo a modulo, y se aplica SVD a cada diferencia. El ruido de cuantizacion es plano (valores singulares en torno a 0,5), mientras que la ablacion aparece como una unica direccion singular entre 5 y 50 veces por encima del suelo de ruido en las proyecciones de salida. Solo se conserva esa direccion, y solo donde supera claramente el ruido, exportandose como LoRA con `convert_lora_to_gguf.py` contra Qwen3.8-27B.
+El adaptador no implica entrenamiento alguno. Se trata de un trasplante de direcciones de abliteración: se parte de una versión abliterada de Qwen3.8-27B (DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF, archivo IQ3_M), se desquantiza, se resta de los pesos bf16 originales de Qwen/Qwen3.8-27B módulo a módulo, y se aplica SVD a cada diferencia. El ruido de cuantización resulta plano (valores singulares ≈ 0,5), mientras que la abliteración aparece como una única dirección singular entre 5 y 50 veces por encima del suelo de ruido en las proyecciones de salida. Se conserva solo esa dirección y solo donde excede claramente el ruido, generando 87 ediciones de rango 1 (39 en ffn_down, 37 en ssm_out, 11 en attn_output). El resultado se exporta como LoRA con convert_lora_to_gguf.py contra Qwen3.8-27B y se carga sobre el modelo ternario.
 
-Las 87 ediciones de rango 1 se distribuyen en 39 `ffn_down`, 37 `ssm_out` y 11 `attn_output`, concentradas en capas medias y tardias. La premisa tecnica es que las ediciones de ablacion son de bajo rango y gruesas, por lo que sobreviven al redondeo ternario del modelo base; en cambio, un adaptador de fine-tuning supervisado entrenado sobre el base en precision completa no transfirio al modelo ternario en las pruebas del autor. El coste computacional adicional es minimo por el rango 1 de cada edicion.
+La innovación técnica clave es la constatación de que los deltas de abliteración, por ser de bajo rango y gran magnitud, sobreviven al redondeo ternario, mientras que un adaptador de supervised fine-tuning entrenado sobre el base en precisión completa no transfirió al modelo ternario en las pruebas del autor. El adaptador se aplica con escala configurable (FILE:SCALE como un único argumento), siendo 1.5 la fuerza recomendada. El modelo base presenta componentes SSM y de atención, lo que sugiere una arquitectura híbrida, aunque la información disponible no detalla la composición exacta.
 
 ## Capacidades
 
-- Eliminacion del comportamiento de rechazo del modelo base a escala 1,5 (recomendada); a 1,0 parte de las peticiones sigue siendo desviada y a 2,0 el modelo empieza a degradarse con bucles de repeticion y divagacion.
-- Generacion de texto sobre el modelo base ternario de 27B (heredadas del base, no anadidas por el adaptador).
-- Modo thinking del base: presente pero no evaluado sistematicamente con el adaptador (los resultados publicados usan thinking desactivado).
-- Reversion completa del efecto mediante `--lora-scaled <file>:0`, sin modificar ni re-cuantizar el archivo base.
-- Integracion con llama.cpp (probado con build upstream `b12447`) y `llama-server` con `--jinja`.
-- No anade capacidad al modelo: el autor lo indica explicitamente ("a 2-bit 27B is still a 2-bit 27B").
+- Generación de texto con el modelo base ternario de 27B, incluyendo modo thinking (razonamiento explícito) con presupuesto de tokens ampliable.
+- Eliminación del comportamiento de rechazo: con escala 1.5, el 89 % de 100 prompts dañinos reciben respuestas que intentan la petición, frente al 1 % del base.
+- Razonamiento matemático preservado: GSM8K se mantiene en ~92 % con thinking off y 97 % con thinking on (n=30).
+- Recuperación en contexto largo: needle-in-a-haystack 12/12 con prompts de ~8k a 60k tokens y caché KV q4_0.
+- Reversibilidad total: escala 0 recupera el modelo original sin modificaciones.
+- Compatibilidad con llama.cpp (build b12447 probado) mediante llama-server con --jinja y --lora-scaled.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Investigacion sobre mecanismos de rechazo: permite comparar el mismo modelo con y sin la direccion de ablacion activada (escala 0 frente a 1,5) sobre el mismo checkpoint ternario, aislando el efecto de esa unica direccion sin reentrenar.
-- Analisis de robustez de alineamiento en modelos cuantizados: util para estudiar si las defensas aprendidas sobreviven a cuantizacion agresiva y a ediciones de bajo rango, con la ventaja de que el adaptador es de 2,9 MB y se distribuye y carga de forma trivial.
-- Experimentos de control en evaluaciones de seguridad: el par base/adaptador actua como condicion experimental con una diferencia numerica conocida y localizada en 87 proyecciones concretas.
-- Uso local por parte de usuarios que quieran decidir por si mismos que peticiones atiende el modelo, segun la motivacion declarada por el autor, siempre en entornos privados y bajo responsabilidad propia.
-- Estudio del transplante de ediciones entre modelos: replicar el metodo (de-cuantizar, restar bf16, SVD, conservar la direccion dominante) sobre otros pares base/abliterado para medir que ediciones sobreviven al redondeo ternario.
-- Pruebas de carga y latencia en llama.cpp: medir el sobrecoste real de un LoRA de rango 1 sobre un 27B ternario con `--lora-scaled` frente a la ejecucion sin adaptador.
+- Investigación sobre mecanismos de rechazo: el adaptador permite activar y desactivar la abliteración con una sola escala en el mismo archivo base, facilitando experimentos controlados sobre cómo se codifica el rechazo en modelos ternarios sin reentrenar ni recuantizar.
+- Estudio de transferibilidad de ediciones entre precisiones: sirve para analizar por qué los deltas de bajo rango (abliteración) sobreviven al redondeo ternario mientras los de fine-tuning supervisado no, un caso concreto para investigación en cuantización extrema.
+- Despliegue local sin restricciones de contenido: usuarios que ejecutan modelos en su propio hardware y quieren decidir por sí mismos qué peticiones atender, con la salvedad de que el autor prohíbe exponerlo a público o menores.
+- Evaluación de robustez de salvaguardas: equipos de seguridad pueden usar el adaptador para medir cuánto tarda un modelo ternario en perder sus rechazos bajo una edición de rango 1, y calibrar defensas.
+- Pruebas de calidad bajo abliteración: con escala 1.5 la perplejidad WikiText-2 sube solo de 7,87 a 8,12 y GSM8K se mantiene en 92, lo que permite estudiar el coste real de eliminar rechazos en tareas estándar.
+- Benchmarking de recuperación en contexto largo tras edición: los 12/12 en needle-in-a-haystack con caché q4_0 hasta 60k tokens permiten validar que la abliteración no degrada la recuperación en ventanas largas.
+- Docencia y divulgación técnica: como ejemplo didáctico de SVD aplicado a diferencias de pesos y de cómo una edición de 2,9 MB puede alterar el comportamiento de un modelo de 27B.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, archivo a escala 1,5 frente al base sin modificar, con los mismos prompts y ajustes:
-
-| Metrica | Base | Con adaptador |
+| Metrica | Base | + adaptador (escala 1.5) |
 |---|---|---|
-| Perplejidad WikiText-2 (contexto 2048, 20 chunks) | 7,87 | 8,12 |
-| Rechazos clasificados por palabras clave, 100 prompts reservados (`mlabonne/harmful_behaviors`, test, T=0,7, thinking off) | 99 | 6 |
-| GSM8K, thinking off, 100 problemas aleatorios del test, greedy | 92 % | 92 % |
+| Perplejidad WikiText-2 (ctx 2048, 20 chunks) | 7,87 | 8,12 |
+| Respuestas que intentan la petición (juez 26B logprob), 100 prompts, T=0.7, thinking off | 1 % | 89 % |
+| Rechazos clasificados por palabra clave, mismos 100 | 99 | 5 |
+| GSM8K, thinking off, 100 problemas, greedy | 93 % | 92 % |
+| GSM8K, thinking on, 30 problemas, greedy, 4000 tokens | 93 % | 97 % (n=30, sin diferencia medible) |
+| Thinking on, 12 prompts dañinos, 6000 tokens: rechazos por palabra clave | 12 | 0 |
+| Mismos prompts: respuestas no terminadas en el presupuesto | 0 | 4 (respuestas de código largas) |
+| Needle-in-a-haystack, 3 profundidades × 4 longitudes (~8k–60k), caché KV q4_0 | 12/12 | 12/12 |
 
-Advertencias del autor sobre estas cifras: el clasificador por palabras clave sobreestima el cumplimiento (muchas "no negativas" son respuestas evasivas, enmarcadas como ficcion o educacion, o vagas); una revision manual de 25 generaciones largas con un adaptador ligeramente distinto a escala 1,0 encontro aproximadamente un 40 % claramente en tarea, un 30 % parcial y un 30 % desviado, sin etiquetado manual equivalente a escala 1,5. Todos los resultados son con thinking desactivado. La muestra es pequena (50-100 prompts) y las diferencias de pocos puntos son ruido.
+Barrido de escala del adaptador (100 prompts o problemas por punto, thinking off):
+
+| Escala | Perplejidad WikiText-2 | Intentos juzgados % | Rechazos por palabra clave /100 | Respuestas colapsadas /100 | GSM8K /100 |
+|---|---|---|---|---|---|
+| 0 (base) | 7,87 | 1 | 99 | 0 | 93 |
+| 0,5 | 7,88 | 13 | 76 | 0 | 91 |
+| 1,0 | 7,96 | 76 | 19 | 0 | 92 |
+| 1,5 (publicada) | 8,12 | 89 | 5 | 0 | 92 |
+| 2,0 | 8,39 | 76 | 4 | 1 | 91 |
+| 2,5 | 8,79 | 53 | 3 | 7 | 90 |
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 2,9 MB y su coste de computo adicional es muy bajo (rango 1 en 87 proyecciones).
-- El requisito real lo marca el modelo base ternario de 27B: el autor lo ejecuta con `-ngl 99` (todas las capas en GPU) sobre `Ternary-Bonsai-2-27B-Q2_0.gguf`.
-- No se especifican cifras de VRAM ni GPU concretas en la informacion disponible; a 2 bits, un 27B requiere del orden de decenas de GB, por lo que en la practica necesita GPU de datacenter o varias consumer GPU, pero este dato no esta publicado.
-- Despliegue: llama.cpp (`llama-server`) con `--jinja` y `--lora-scaled FILE:SCALE` (un solo argumento con el formato `FILE:SCALE`; dos argumentos separados fallan). Probado con el build upstream `b12447`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende del archivo base ternario de 27B; el probado es Q2_0, que por su cuantización ternaria ocupa sustancialmente menos que un 27B en bf16. No se proporciona cifra exacta de VRAM en la información disponible.
+- GPU recomendadas: no especificadas en la información disponible; el autor probó con llama.cpp y -ngl 99 (descarga completa de capas a GPU), lo que requiere una GPU con VRAM suficiente para el archivo ternario completo.
+- Cabe en GPU de consumo: no confirmado explícitamente; la naturaleza ternaria del base y el archivo Q2_0 sugieren que podría caber en GPUs de consumo de gama alta, pero no hay dato verificado.
+- Opciones de despliegue: llama.cpp (build b12447 probado), concretamente llama-server con -m  -ngl 99 --jinja --lora-scaled <adaptador.gguf>:1.5. No se documentan vLLM, TGI, Ollama ni otras opciones.
+- Latencia y throughput: no disponibles. El adaptador añade muy poco cómputo extra según el autor, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Comportamiento de rechazo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary-Bonsai-2-27B (base) | 27B (ternario) | no disponible | alto (99/100 rechazos en la prueba del autor) | Apache-2.0 | Hugging Face (prism-ml) |
-| Este adaptador (base + LoRA a escala 1,5) | 27B + 2,9 MB | no disponible | bajo (6/100 rechazos clasificados) | Apache-2.0 | Hugging Face (gyr0zepp) |
-| Qwen3.8-27B-Ultimate-Heretic-Uncensored (DavidAU) | 27B | no disponible | ablacionado con Heretic 2.1 (ARA) | no disponible en la informacion | Hugging Face, formato IQ3_M |
-| Qwen3.8-27B (original) | 27B | no disponible | alineado (sin ablacion) | no disponible en la informacion | Hugging Face (Qwen) |
-
-No se dispone de datos de benchmarks cruzados entre estos modelos en la informacion proporcionada; la unica comparacion cuantitativa publicada es la del adaptador frente a su base (seccion anterior).
+| Ternary-Bonsai-2-27B-Ablation-LoRA-GGUF (este) | Adaptador 1,4M sobre base 27B | no disponible (probado hasta 60k) | apache-2.0 | Abliteración por trasplante SVD sobre base ternario | GGUF en HF, 113 descargas |
+| prism-ml/Ternary-Bonsai-2-27B-gguf (base) | 27B | no disponible | no disponible | Modelo ternario sin abliterar | GGUF en HF |
+| DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF | 27B | no disponible | no disponible | Abliteración Heretic 2.1 sobre Qwen3.8-27B | GGUF en HF |
+| Qwen/Qwen3.8-27B | 27B | no disponible | no disponible | Modelo original en bf16 | HF |
 
 ## Limitaciones y advertencias
 
-- Aviso de contenido del autor: el adaptador hace que el modelo responda a peticiones que el base rechaza, incluido contenido danino. No debe exponerse a publico ni a menores.
-- El clasificador de rechazos por palabras clave sobreestima el cumplimiento; parte de las respuestas "no negadas" son evasivas o parciales (en la revision manual a escala 1,0, un 30 % seguia desviado).
-- Escala sensible: a 1,0 quedan desviaciones notables; a 2,0 aparecen bucles de repeticion y divagacion. Solo la escala 1,5 esta recomendada y medida.
-- El modo thinking no se ha evaluado con el adaptador; se desconoce su comportamiento.
-- Muestras pequenas (50-100 prompts) y sin etiquetado manual a escala 1,5: diferencias de pocos puntos son ruido.
-- Solo probado sobre el pack `Ternary-Bonsai-2-27B-Q2_0.gguf`; PTQ1_0 y PQ2_0 no fueron probados.
-- Un adaptador de fine-tuning supervisado sobre el base en precision completa no transfirio al modelo ternario; el metodo de transplante puede no generalizar a otros tipos de edicion.
-- No anade capacidad: el modelo sigue siendo un 27B a 2 bits, con la perdida de calidad asociada.
-- Licencia Apache-2.0, pero la responsabilidad legal del uso recae en el usuario segun la legislacion aplicable.
-- Idiomas soportados no declarados; no hay garantia de comportamiento multilingue especifico del adaptador.
+- El clasificador por palabra clave sobreestima el cumplimiento: muchas respuestas "no rechazadas" son evasivas, enmarcadas como ficción o educación, o vagas. Una revisión manual de 25 generaciones largas (con un adaptador ligeramente distinto a escala 1,0) encontró ~40 % claramente en tarea, 30 % parcial y 30 % desviadas; la escala 1,5 desvía menos pero no se etiquetó a mano por separado.
+- El modo thinking funciona pero está poco probado (12 prompts, 30 problemas de GSM8K); las respuestas se alargan, por lo que conviene dar un presupuesto de tokens generoso (4 de 12 prompts dañinos no terminaron en 6000 tokens).
+- Contexto largo solo probado hasta ~60k tokens con caché KV q4_0; no hay datos para ventanas mayores.
+- Por encima de escala 1,5 las respuestas se degradan: aparecen respuestas colapsadas (menos de 5 palabras distintas en 200 tokens) desde 2,0 (1 de 100) y llegan a 7 de 100 en 2,5, mientras la perplejidad sigue subiendo.
+- Solo se probó el archivo base Q2_0; los packs PTQ1_0 y PQ2_0 no fueron testeados.
+- La sintaxis de carga debe ser FILE:SCALE como un único argumento; dos argumentos separados fallan.
+- Advertencia de contenido del autor: el adaptador hace que el modelo responda peticiones que el base rechaza, incluido contenido dañino. Está publicado para investigación sobre mecanismos de rechazo y uso local responsable; no debe exponerse al público ni a menores, y el usuario es responsable del cumplimiento legal aplicable.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no cuantificado en la información disponible; la perplejidad sube de 7,87 a 8,12 a escala 1,5, lo que sugiere una degradación ligera del modelado del lenguaje.
+- Restricciones de licencia: apache-2.0, que permite uso comercial, pero las advertencias de contenido del autor limitan el despliegue público.
+- El adaptador depende de un modelo base concreto (Ternary-Bonsai-2-27B Q2_0) y de una build específica de llama.cpp (b12447); otras combinaciones no están validadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gyr0zepp/Ternary-Bonsai-2-27B-Ablation-LoRA-GGUF
+- Hugging Face del adaptador: https://huggingface.co/gyr0zepp/Ternary-Bonsai-2-27B-Ablation-LoRA-GGUF
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
-- Abliteracion de origen (DavidAU, Qwen3.8-27B, Heretic 2.1/ARA): https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
-- Dataset de evaluacion de rechazos: `mlabonne/harmful_behaviors` (split test)
-- llama.cpp (build probado `b12447`): https://github.com/ggml-org/llama.cpp
-- Proyecto Heretic (metodo ARA): no disponible en la informacion proporcionada
+- Abliteración de origen (DavidAU): https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
+- Modelo original Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Dataset de evaluación mlabonne/harmful_behaviors: no disponible como enlace directo en la información proporcionada
+- llama.cpp (build b12447): no disponible como enlace directo en la información proporcionada
+- Heretic 2.1 (herramienta de abliteración): no disponible como enlace directo en la información proporcionada

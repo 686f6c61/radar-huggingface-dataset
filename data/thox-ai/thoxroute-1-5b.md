@@ -2,87 +2,89 @@
 
 ## Resumen
 
-ThoxRoute-1.5B es un adaptador LoRA de rango 16 publicado por THOX.ai sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. No es un modelo generativo de propósito general, sino un clasificador de intenciones y preferencias: su función es analizar una petición entrante y determinar a qué modelo o herramienta debe enrutarse dentro de la pila THOX (ThoxOS y MeshStack). El repositorio contiene únicamente los pesos del adaptador (unos 74 MB en `adapter_model.safetensors`), el tokenizador y los scripts de entrenamiento y evaluación.
+ThoxRoute-1.5B es un adaptador LoRA de rango 16 desarrollado por Thox-ai sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Su funcion no es generar respuestas finales, sino clasificar peticiones (intencion y preferencia del usuario) para que la pila de enrutamiento de THOX (ThoxOS y MeshStack) decida a que modelo o herramienta derivar cada solicitud. Es, por tanto, un componente de orquestacion dentro de un sistema multi-modelo, no un asistente conversacional de proposito general.
 
-La relevancia del modelo reside en su enfoque "local-first": está pensado para ejecutarse en dispositivos de borde y decidir el enrutamiento sin depender de un servicio en la nube. Al construirse sobre Qwen2.5-1.5B-Instruct, hereda la arquitectura transformer decoder-only del modelo base y su ventana de contexto, aunque la model card no documenta explícitamente estos parámetros para el adaptador.
+El adaptador se distribuye en formato safetensors mediante PEFT, con un peso de aproximadamente 73,9 MB (unos 74 millones de parametros adicionales sobre los 1.500 millones del modelo base). El repositorio incluye ademas ficheros de taxonomia de rutas (`taxonomy/routes.json`), scripts de evaluacion (`eval.py`, `ood_probe.py`), un conversor a GGUF (`to_gguf.py`) y el script de entrenamiento (`train.py`). Existe una version fusionada y cuantizada en el repositorio Thox-ai/ThoxRoute-1.5B-GGUF para su uso con llama.cpp y Ollama.
 
-Se trata de un componente de infraestructura, no de un asistente: el autor advierte explícitamente que "es un enrutador, no un respondedor" y que la calidad de la respuesta final depende del modelo al que se enrute. La licencia Apache-2.0 permite uso comercial, pero el modelo no está alineado en seguridad para exposición pública directa.
+La relevancia del modelo reside en su enfoque "local-first": al ser un adaptador pequeno sobre un modelo de 1,5B, puede ejecutarse en dispositivos de borde o en local dentro de la arquitectura THOX, permitiendo enrutar peticiones sin depender de un servicio en la nube. La licencia Apache-2.0 y la disponibilidad publica lo hacen integrable en productos comerciales, aunque el autor advierte explicitamente que no esta alineado en seguridad para exposicion publica directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) con adaptador LoRA de rango 16 |
-| Parametros totales | 1.5B (modelo base); adaptador LoRA de ~74 MB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | GGUF disponible en repositorio separado (Thox-ai/ThoxRoute-1.5B-GGUF); se menciona Q4_K_M como ejemplo de ejecucion |
-| Idiomas soportados | Ingles (entrenamiento mayoritariamente en ingles; calidad inferior en otros idiomas) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA de rango 16 |
+| Parametros totales | 1,5B (modelo base) + ~74M en el adaptador LoRA |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-1.5B-Instruct; no especificada en la model card) |
+| Tipos de cuantizacion | GGUF Q4_K_M disponible en el repositorio ThoxRoute-1.5B-GGUF; otros tipos no disponibles |
+| Idiomas soportados | en (ingles; el autor indica que el entrenamiento es mayoritariamente en ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); GGUF en repositorio separado |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune mediante LoRA de rango 16 sobre Qwen2.5-1.5B-Instruct. El adaptador modifica los pesos del modelo base para convertir una capacidad generativa general en una tarea de clasificación de intenciones y preferencias. El repositorio incluye `adapter_config.json`, `configs/train.yaml`, `train.py` y `training_args.bin`, lo que permite reproducir o inspeccionar el procedimiento de entrenamiento.
+El modelo es un ajuste fino mediante LoRA (rango 16) del modelo Qwen2.5-1.5B-Instruct, que emplea una arquitectura transformer decoder-only con atencion causal estandar. El adaptador no modifica la arquitectura del modelo base; anade matrices de bajo rango en las capas del transformer para especializar el comportamiento hacia la clasificacion de intenciones y preferencias. El repositorio incluye el fichero `adapter_config.json` con la configuracion exacta del adaptador y `configs/train.yaml` con los hiperparametros de entrenamiento, aunque la model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset.
 
-La model card no especifica el número de tokens de entrenamiento, la composición exacta del corpus ni si se aplicaron técnicas de RLHF o DPO. El autor indica que el corpus y el procedimiento son los descritos en la tarjeta tal como se publicó en el lanzamiento, sin reclamar entrenamiento adicional. El repositorio incluye también artefactos de evaluación (`eval/eval_report.txt`, `eval/ood_report.txt`, `eval/ood_v2_report.txt`, `ood_probe.py`, `ood_probe_v2.py`) y una taxonomía de rutas (`taxonomy/routes.json`), lo que sugiere un diseño orientado a la detección de peticiones fuera de distribución (OOD) además de la clasificación estándar.
+La model card indica que el corpus y el procedimiento "se describen en esta tarjeta tal como se publicaron en el lanzamiento", pero no proporciona cifras concretas de tokens, mezcla de datos ni si hubo RLHF o DPO. Tampoco se publica un resultado de evaluacion GATE49 de THOX para este modelo. La innovacion principal no es arquitectonica sino de proposito: el adaptador actua como clasificador de rutas dentro de un sistema de orquestacion, con una taxonomia de rutas definida en `taxonomy/routes.json` y pruebas de deteccion fuera de distribucion (OOD) incluidas en `eval/ood_report.txt` y `eval/ood_v2_report.txt`.
 
 ## Capacidades
 
-- Clasificación de intenciones y preferencias para enrutamiento de peticiones a modelos o herramientas dentro de la pila THOX.
-- Detección de peticiones fuera de distribución (OOD) mediante los scripts `ood_probe.py` y `ood_probe_v2.py` incluidos en el repositorio.
-- Enrutamiento basado en una taxonomía de rutas predefinida (`taxonomy/routes.json`).
-- Ejecución en dispositivo y en el borde (local-first), sin dependencia de servicios en la nube.
-- Compatibilidad con el stack Transformers + PEFT y con llama.cpp/Ollama mediante la build GGUF.
-- Soporte de plantilla de chat estilo ChatML (`<|im_start|>system ... <|im_end|>`).
-- Capacidad multilingüe limitada: entrenado principalmente en inglés, con calidad inferior en otros idiomas.
-- No es un asistente general ni un modelo alineado en seguridad para exposición pública directa.
+- Clasificacion de intencion y preferencia del usuario para enrutamiento a modelos o herramientas.
+- Enrutamiento dentro de la pila THOX (ThoxOS, MeshStack) como componente de orquestacion.
+- Deteccion de peticiones fuera de distribucion mediante los probes OOD incluidos en el repositorio.
+- Generacion de texto basica heredada del modelo base Qwen2.5-1.5B-Instruct (aunque el autor insiste en que no es un asistente general).
+- Soporte de plantilla de chat con formato ChatML (`<|im_start|>` / `<|im_end|>`).
+- Capacidades multilingues limitadas: entrenado principalmente en ingles, con calidad inferior en otros idiomas segun el propio autor.
+- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en un stack multi-modelo: el adaptador clasifica cada petición entrante y decide si debe ir a un modelo grande, a un modelo pequeño local o a una herramienta específica, reduciendo el coste computacional al evitar invocar modelos grandes para tareas simples.
-- Despliegue en dispositivos de borde: al ejecutarse sobre un modelo de 1.5B con cuantización GGUF Q4_K_M, puede correr en hardware modesto y tomar decisiones de enrutamiento sin conexión a la red.
-- Filtrado de peticiones fuera de distribución: los scripts OOD incluidos permiten detectar consultas que no encajan en la taxonomía conocida y derivarlas a un flujo de revisión humana o a un modelo de respaldo.
-- Pasarela de seguridad previa a la inferencia: al situarse delante de los modelos generativos, puede clasificar peticiones sensibles y aplicar guardarraíles antes de que lleguen a un modelo mayor.
-- Orquestación de agentes multi-paso: en un pipeline de agentes, el router decide qué herramienta o sub-agente debe manejar cada subtarea en función de la intención detectada.
-- Enrutamiento de preferencias de usuario: en aplicaciones con múltiples modos de respuesta (breve, detallado, técnico, divulgativo), el adaptador clasifica la preferencia del usuario y selecciona el modelo o configuración adecuada.
-- Investigación sobre enrutamiento y clasificación de intenciones: el repositorio incluye scripts de entrenamiento y evaluación que permiten reproducir y extender el enfoque.
+- Enrutamiento de peticiones en un sistema multi-modelo: el adaptador clasifica cada solicitud entrante y la deriva al modelo especializado adecuado (por ejemplo, codigo, matematicas o conversacion general) dentro de la pila THOX, reduciendo el coste de invocar siempre el modelo mas grande.
+- Despliegue en dispositivos de borde: al ser un adaptador de ~74 MB sobre un modelo de 1,5B, puede ejecutarse en hardware modesto (incluida la build GGUF Q4_K_M) para decidir localmente si una peticion requiere un modelo remoto o puede resolverse en el dispositivo.
+- Clasificacion de intenciones en asistentes locales: integrado en un asistente de escritorio o movil, decide si la consulta es una pregunta factual, una tarea de codigo o una peticion de herramienta, antes de invocar el componente correspondiente.
+- Filtrado y preprocesado en pipelines de agentes: en un flujo multi-paso, el router decide que sub-agente o herramienta debe ejecutar el siguiente paso, actuando como capa de despacho ligera.
+- Enrutamiento de preferencias de usuario: si el usuario ha configurado preferencias (por ejemplo, respuestas concisas frente a detalladas, o un modelo concreto para ciertos temas), el adaptador clasifica la peticion segun esas preferencias antes de derivar.
+- Prototipado de arquitecturas de orquestacion: los ficheros de taxonomia, scripts de evaluacion y probes OOD incluidos permiten a investigadores reproducir y extender el esquema de enrutamiento en sus propios sistemas.
+- Control de acceso a herramientas en entornos con guardrails: al clasificar la intencion antes de invocar una herramienta sensible, sirve como primera capa de decision, siempre con verificacion humana para acciones criticas segun las propias advertencias del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que "no se publica ningún resultado THOX GATE49 para este modelo". El repositorio contiene informes de evaluación internos (`eval/eval_report.txt`, `eval/ood_report.txt`, `eval/ood_v2_report.txt`) y un fichero de desacuerdos OOD (`eval/ood_disagreements.jsonl`), pero sus cifras no se reproducen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente: "No THOX GATE49 result is published for this model". El repositorio incluye informes de evaluacion propios (`eval/eval_report.txt`, `eval/ood_report.txt`, `eval/ood_v2_report.txt`) y un fichero de desacuerdos OOD (`eval/ood_disagreements.jsonl`), pero sus cifras no se detallan en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un adaptador sobre un modelo de 1.5B, los requisitos son los del modelo base. En precisión completa (fp16) se estiman en torno a 3 GB; con cuantización GGUF Q4_K_M, aproximadamente 1 GB o menos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también cabe en GPUs de gama baja y en CPU.
-- Cabe en GPU consumer: sí, en todas las GPU consumer con al menos 4 GB de VRAM en fp16, y en muchas integradas con la build GGUF cuantizada.
-- Opciones de despliegue: Transformers + PEFT (adaptador), llama.cpp y Ollama mediante la build GGUF (Thox-ai/ThoxRoute-1.5B-GGUF). No se mencionan vLLM ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el adaptador LoRA requiere cargar el modelo base Qwen2.5-1.5B-Instruct (aproximadamente 3 GB en fp16, ~1 GB en cuantizacion de 4 bits) mas el adaptador (~74 MB). La build GGUF Q4_K_M del repositorio ThoxRoute-1.5B-GGUF reduce el requisito a alrededor de 1 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para fp16 (RTX 3060, RTX 4060, etc.); para cuantizacion Q4_K_M basta con 2 GB. En entornos de servidor, A100 o H100 no son necesarias para este tamano, pero pueden usarse para lotes grandes.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU mediante llama.cpp.
+- Opciones de despliegue: Transformers + PEFT (ruta oficial documentada), llama.cpp y Ollama mediante la build GGUF, y cualquier framework compatible con LoRA/PEFT (vLLM y TGI no se mencionan en la model card, aunque tecnicamente podrian soportar el modelo base con el adaptador).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxRoute-1.5B | 1.5B (base) + LoRA r16 | No disponible | Safetensors (LoRA), GGUF | Apache-2.0 | Enrutamiento de intenciones/preferencias |
-| Qwen2.5-1.5B-Instruct | 1.5B | No disponible | Safetensors, GGUF | Apache-2.0 | Asistente general |
-| Modelos de enrutamiento tipo clasificador (p. ej., RouteLLM) | Variable | No disponible | Variable | Variable | Enrutamiento entre modelos |
+| ThoxRoute-1.5B | 1,5B + LoRA r16 | no disponible | Enrutamiento de intencion/preferencia | Apache-2.0 | Publico (HF) |
+| Qwen2.5-1.5B-Instruct (base) | 1,5B | 32.768 tokens (segun Qwen) | Asistente general | Apache-2.0 | Publico (HF) |
+| Modelos de enrutamiento comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con alternativas de enrutamiento no puede completarse con los datos disponibles: la model card no ofrece cifras de rendimiento que permitan contrastar con otros routers. La diferencia principal frente al modelo base es funcional: ThoxRoute-1.5B está especializado en clasificación de rutas y no en generación de respuestas.
+No se dispone de informacion sobre otros modelos de enrutamiento especializados directamente comparables en la documentacion proporcionada. La comparacion mas directa es con su propio modelo base, Qwen2.5-1.5B-Instruct, del que hereda arquitectura, tokenizador y capacidades generales, y al que anade la especializacion en clasificacion de rutas.
 
 ## Limitaciones y advertencias
 
-- Es un enrutador, no un respondedor: la calidad de la respuesta final depende del modelo al que se enrute.
-- Los modelos pequeños cometen errores; las decisiones de enrutamiento que controlan acciones sensibles deben verificarse.
-- El comportamiento y los sesgos reflejan los datos de entrenamiento, mayoritariamente en inglés; la calidad en otros idiomas es inferior.
-- No está alineado en seguridad para exposición pública directa; debe desplegarse detrás de los guardarraíles de THOX en cualquier ruta pública.
-- Fuera de alcance: decisiones médicas, legales, financieras o de seguridad crítica sin revisión humana, y control no supervisado de dispositivos físicos sin paso de confirmación.
-- La model card no documenta el número de tokens de entrenamiento ni la composición exacta del corpus, lo que limita la evaluación independiente.
-- No se han publicado resultados de benchmarks ni del estándar THOX GATE49 para este modelo.
-- Licencia Apache-2.0: permite uso comercial, pero la licencia y el NOTICE del modelo base deben mantenerse.
+- Es un enrutador, no un respondedor: la calidad de la respuesta final depende del modelo al que se derive la peticion.
+- Los modelos pequenos cometen errores; el autor recomienda verificar las decisiones de enrutamiento que controlan acciones sensibles.
+- El comportamiento y los sesgos reflejan los datos de entrenamiento, mayoritariamente en ingles; la calidad en otros idiomas es inferior.
+- No esta alineado en seguridad para exposicion publica directa; debe desplegarse detras de los guardrails de THOX en cualquier ruta publica.
+- Fuera de alcance: decisiones medicas, legales, financieras, de seguridad critica o de alto riesgo sin revision humana; control no supervisado de dispositivos fisicos sin paso de confirmacion.
+- No se publican resultados de benchmarks ni de la evaluacion GATE49 de THOX, lo que limita la verificacion independiente de su rendimiento.
+- La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, lo que dificulta evaluar la cobertura de la taxonomia de rutas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la licencia y el NOTICE del modelo base se mantienen y deben conservarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxRoute-1.5B
 - Build GGUF: https://huggingface.co/Thox-ai/ThoxRoute-1.5B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Whitepapers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
+- Catalogo de modelos THOX: https://www.thox.ai/models
+- Sitio de THOX: https://www.thox.ai

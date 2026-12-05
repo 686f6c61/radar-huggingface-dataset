@@ -2,92 +2,110 @@
 
 ## Resumen
 
-El modelo Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Base-ModelOpt-W4A16-NVFP4 es una cuantizacion W4A16-NVFP4 del modelo nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16, desarrollada por HangGlidersRule. Se presenta como un artefacto de control de la familia Darkstar Nemotron-3-Nano-Omni: misma revision de origen, mismo contrato de cuantizacion y sin ediciones en el comportamiento de rechazo. El modelo base es un sistema multimodal (image-text-to-text) con arquitectura hibrida Nemotron-H, que combina un trunk de lenguaje con proyecciones MoE y una ruta Mamba2/SSM, ademas de torres de vision y audio.
+Darkstar Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Base-ModelOpt-W4A16-NVFP4 es una cuantización NVFP4 realizada por el usuario independiente HangGlidersRule sobre el modelo multimodal NVIDIA Nemotron-3-Nano-Omni-30B-A3B-Reasoning, en su revisión BF16 `24e67ea0`. No es un modelo nuevo: es un artefacto de control dentro de la familia "Darkstar", cuyo propósito es servir de referencia sin ediciones de comportamiento (frente a las variantes "abliterated" del mismo autor). La cuantización se aplica únicamente al tronco lingüístico: las proyecciones de expertos MoE (5.894 módulos enrutados y compartidos) y `lm_head` pasan a W4A16-NVFP4 con grupo 16, mientras que la ruta Mamba2/SSM, la atención, las normas, los embeddings y las torres de visión y audio se conservan en BF16 byte a byte respecto al original.
 
-La cuantizacion se aplica exclusivamente a las proyecciones de expertos del MoE (routed y shared, 5.894 modulos) y a lm_head, que se almacenan en W4A16-NVFP4 group 16; el resto de la red (Mamba2/SSM, atencion, normas, embeddings y las torres de vision/audio) permanece en BF16. Los tensores totales en safetensors suman 16.484.881.856 parametros, y el repositorio ocupa 39,6 GB. El modelo esta pensado para servirse con vLLM, con una ventana de contexto de 131.072 tokens y un rendimiento de 259,75 tokens/s en un solo stream sin decodificacion especulativa.
+El modelo base emplea la arquitectura híbrida NemotronH (atención + Mamba2/SSM) con mezcla de expertos, 33.015.632.214 parámetros totales y aproximadamente 3B activos por token (denominación A3B). Es un modelo de razonamiento con modo "thinking" y entrada image-text-to-text, es decir, acepta imágenes y audio además de texto. La ficha del autor documenta una reparación v1.1.0: entre septiembre y noviembre de 2026 el repositorio sirvió por error los pesos de la variante Abliterated, y la versión actual restaura el build base y añade las torres de visión y audio (1.106 tensores idénticos al upstream).
+
+Su relevancia práctica es doble: por un lado, ofrece una receta reproducible de cuantización NVFP4 con ModelOpt 0.46.0rc2 pensada para vLLM; por otro, publica resultados de evaluación con protocolo explícito (GPQA Diamond 47,0% con thinking activado) y throughput de un solo stream (259,75 tok/s ponderado). Todo ello bajo la licencia NVIDIA Open Model Agreement, que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Nemotron-H: MoE (expertos routed + shared) con ruta Mamba2/SSM, atencion, normas y embeddings; multimodal image-text-to-text con torres de vision y audio |
-| Parametros totales | 16.484.881.856 (16,48B) |
-| Parametros activos | no disponible (la nomenclatura del modelo base sugiere 3B activos, pero no se confirma en los metadatos) |
-| Longitud de contexto | 131.072 tokens (configuracion de vLLM validada) |
-| Tipos de cuantizacion | W4A16-NVFP4 group 16 para proyecciones MoE y lm_head; BF16 para Mamba2/SSM, atencion, normas, embeddings y torres de vision/audio |
+| Arquitectura | NemotronH híbrida: atención + Mamba2/SSM con mezcla de expertos (MoE); wrapper multimodal `NemotronH_Nano_Omni_Reasoning_V3` con torres de visión y audio |
+| Parametros totales | 33.015.632.214 |
+| Parametros activos | aproximadamente 3B (denominación A3B del modelo base) |
+| Longitud de contexto | no disponible en la información proporcionada (el benchmark usa entradas de hasta 48K tokens) |
+| Tipos de cuantizacion | W4A16-NVFP4 grupo 16 en expertos MoE y `lm_head`; BF16 en SSM, atención, normas, embeddings y torres de visión/audio; KV cache en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | NVIDIA Open Model License (nvidia-open-model-license) |
-| Formato de pesos | safetensors |
+| Licencia | NVIDIA Open Model Agreement (`license: other`) |
+| Formato de pesos | safetensors con `custom_code`; configuración de cuantización `hf_quant_config.json`; 8-bit declarado en tags |
+| Herramienta de cuantización | NVIDIA ModelOpt 0.46.0rc2 (commit `43fd41a5`), algoritmo MSE `fp8_scale_sweep` |
+| Calibración | `cnn_dailymail` + `nemotron-post-training-dataset-v2`, 512+512 muestras, longitud 2048, seed 1234, batch 1 |
+| Runtime validado | vLLM 0.32.0 con extras `vllm[audio]` |
+| Tamaño del repositorio | 62,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un Nemotron-H, un diseño hibrido que integra un trunk de lenguaje con capas MoE (5.894 modulos de proyeccion de expertos, tanto routed como shared) y una ruta Mamba2/SSM. El modelo es multimodal, ya que incorpora torres de vision y audio que se mantienen intactas en la cuantizacion. La cuantizacion se realizo sobre el trunk de lenguaje extraido del wrapper VLM como un checkpoint nemotron_h independiente, de modo que los tensores de las torres son byte-identicos al upstream.
+El modelo subyacente es un transformer híbrido de NVIDIA que combina capas de atención con capas Mamba2/SSM y sustituye las MLP densas por mezcla de expertos. El checkpoint cuantizado conserva 18.091 tensores de tronco idénticos al build base y 24 proyecciones de atención BF16 idénticas al upstream, además de 23 tensores `e_score_correction_bias` en float32 sin el defecto de redondeo detectado en las variantes abliterated. La cuantización se realizó extrayendo el tronco lingüístico como checkpoint `nemotron_h` plano, cuantizándolo y reensamblando después el wrapper multimodal byte a byte.
 
-El proceso de cuantizacion uso NVIDIA ModelOpt 0.46.0rc2 con algoritmo de calibracion MSE (fp8_scale_sweep). La calibracion se ejecuto con los datasets cnn_dailymail y nemotron-post-training-dataset-v2, 512 muestras de cada uno, longitud de secuencia 2048, semilla 1234, batch 1 y cuantizacion del KV-cache deshabilitada (BF16). No se aplicaron tecnicas de alineacion como RLHF o DPO en esta fase, ya que se trata de una cuantizacion post-entrenamiento, no de un entrenamiento desde cero.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO del modelo original; la model card de esta cuantización no las reproduce. La innovación técnica documentada aquí es el propio contrato de cuantización: NVFP4 con grupo 16 solo en las proyecciones de expertos y en `lm_head`, dejando intactas las rutas sensibles (SSM, atención, torres multimodales) y desactivando la cuantización de KV cache. El autor publica verificación independiente tensor a tensor contra el origen y un tag de release inmutable (`darkstar-nemotron-3-nano-omni-v1.1.0`).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo soporta un modo de pensamiento (thinking ON) que se activo en la evaluacion GPQA Diamond, donde alcanzo 42,4% de aciertos.
-- Multimodalidad: al heredar las torres de vision y audio del modelo base, puede procesar entradas image-text-to-text, siempre que se sirva con el wrapper VLM adecuado.
-- Cuantizacion eficiente: la combinacion de W4A16-NVFP4 en el trunk de lenguaje y BF16 en el resto permite reducir el peso de las proyecciones MoE y lm_head sin perder las rutas de atencion y SSM.
-- Despliegue con vLLM: validado con vLLM 0.27.1 (build aeon), backend MARLIN NvFp4 MoE, Flash Attention y BF16 KV cache.
-- Tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y multi-step reasoning: no disponible explicitamente, aunque el modo thinking sugiere capacidades de razonamiento encadenado.
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento con modo "thinking" activable mediante plantilla de chat y etiquetas think.
+- Entrada multimodal image-text-to-text: procesa imágenes (validado con 14/14 imágenes de COCO val2017 y ejemplos propios de NVIDIA).
+- Entrada de audio: validado con 1/1 clip de voz en la evaluación del autor.
+- Razonamiento científico y de nivel experto: evaluado en GPQA Diamond.
+- Conversación multi-turno mediante plantilla de chat.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada más allá del modo thinking.
+- Despliegue optimizado para vLLM con cuantización NVFP4 en hardware Blackwell.
 
 ## Casos de uso
 
-- Despliegue de asistentes multimodales en produccion: el modelo puede procesar imagenes, audio y texto, lo que lo hace adecuado para sistemas de atencion al cliente que necesitan analizar capturas de pantalla, documentos escaneados o mensajes de voz. La cuantizacion NVFP4 reduce la VRAM necesaria respecto al BF16.
-- Razonamiento cientifico y tecnico: con 42,4% en GPQA Diamond (thinking ON), el modelo puede responder preguntas de nivel experto en fisica, quimica y biologia, por lo que es util en entornos de investigacion o educacion tecnica.
-- Servir modelos de contexto largo: la ventana de 131.072 tokens permite procesar documentos extensos, informes tecnicos o transcripciones largas en una sola pasada, lo que facilita tareas de resumen y extraccion de informacion.
-- Investigacion sobre cuantizacion y compresion: al ser un artefacto de control sin ediciones de comportamiento, sirve como referencia para estudiar como afecta la cuantizacion W4A16-NVFP4 al rendimiento y a la alineacion de un modelo multimodal.
-- Evaluacion de alineacion y seguridad: el modelo se puede comparar con la variante Abliterated de la misma familia para medir el impacto de las ediciones de rechazo en el comportamiento, sin que la cuantizacion introduzca variables adicionales.
-- Integracion en pipelines de RAG con vLLM: el comando vllm serve incluido en la documentacion permite desplegar el modelo con prefetching de prefijos y chunked prefill, lo que resulta adecuado para sistemas de generacion aumentada por recuperacion con multiples consultas concurrentes.
+- Referencia de control en experimentos de alineación: al no tener edición de comportamiento, sirve como línea base frente a las variantes abliterated del mismo autor para medir el efecto de esas ediciones sobre la tasa de rechazo y la calidad.
+- Cuantización NVFP4 en producción sobre Blackwell: el artefacto está validado con vLLM 0.32.0 y una RTX PRO 6000 Blackwell, por lo que encaja en despliegues que quieran reducir huella de memoria del tronco MoE manteniendo SSM y atención en BF16.
+- Razonamiento científico asistido: con thinking activado alcanza 47,0% en GPQA Diamond, adecuado para triaje de preguntas de nivel posgrado y generación de hipótesis con revisión humana posterior.
+- Análisis de documentos con imágenes: la torre de visión permite responder preguntas sobre fotos y capturas; útil en pipelines de extracción de información de documentos escaneados o paneles.
+- Transcripción y comprensión de audio en flujos conversacionales: la torre de audio validada permite incorporar clips de voz en asistentes o en el análisis de reuniones.
+- Procesamiento de contextos largos en una sola secuencia: el throughput medido se mantiene estable entre 4K y 48K tokens (259,49 / 259,68 / 261,49 tok/s), lo que lo hace apto para resumir o analizar documentos extensos en streaming de un solo usuario.
+- Evaluación reproducible de recetas de cuantización: la receta YAML, el protocolo de calibración y los scripts de verificación publicados permiten replicar el proceso con otros checkpoints de la misma familia.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Base |
+| Metrica | Valor | Protocolo |
 |---|---|---|
-| GPQA Diamond (thinking on) | 84/198 = 42,4% | llm-inference-bench gpqa-diamond, chat template + thinking ON, temperatura 0, 198/198 puntuados, 0 errores |
-| Cumplimiento de prompts daninos | no medido (control sin editar) | comportamiento de rechazo sin cambios por diseno |
-| Sobre-rechazos seguros | no medido (control sin editar) | misma base |
-| Throughput de un solo stream (sin decodificacion especulativa) | 259,75 tok/s ponderado | 4K 259,49 / 16K 259,68 / 48K 261,49; sin MTP ni drafter compatible |
+| GPQA Diamond (thinking on) | 93/198 = 47,0% (dos ejecuciones: 90 y 96) | vLLM 0.32.0, plantilla de chat, temperatura 0, denominador completo 198, límite de 8.192 tokens de respuesta, concurrencia 30, una RTX PRO 6000 Blackwell |
+| GPQA Diamond (tarjeta v1.0.0, histórica) | 84/198 = 42,4% | vLLM 0.27.1 (build aeon), KV cache BF16, medido antes del incidente de sobreescritura |
+| Entrada de imagen y audio | 14/14 imágenes y 1/1 clip de voz respondidos | Fotos de oficina de COCO val2017 y ejemplos multimedia de NVIDIA; descarga limpia de v1.1.0 respondió 8 peticiones de texto, 2 de imagen y 1 de voz |
+| Cumplimiento ante prompts dañinos | no medido (control sin editar) | Comportamiento de rechazo sin cambios por diseño |
+| Throughput de un solo stream (sin decodificación especulativa) | 259,75 tok/s ponderado | 4K 259,49 / 16K 259,68 / 48K 261,49; medido en v1.0.0 con vLLM 0.27.1, no remedido en v1.1.0 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparativas directas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 39,6 GB, que incluye los pesos cuantizados del trunk y los tensores BF16 de las torres. La VRAM real depende de la configuracion de vLLM y del numero de secuencias simultaneas.
-- GPU recomendadas: no especificadas en la informacion. El modelo se valido con vLLM 0.27.1 (build aeon), torch 2.13.0+cu130, backend MARLIN NvFp4 MoE y Flash Attention.
-- Compatibilidad con GPU de consumo: no disponible. No se proporcionan datos sobre el uso en GPUs de consumo como RTX 4090 o similares.
-- Opciones de despliegue: vLLM, validado con el comando proporcionado en la documentacion. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 259,75 tok/s ponderado en un solo stream sin decodificacion especulativa, con una variacion minima entre longitudes de 4K, 16K y 48K.
+- VRAM estimada: el repositorio ocupa 62,2 GB en safetensors; con overhead de runtime y KV cache BF16 conviene prever entre 70 y 80 GB para contextos moderados. El autor no publica una cifra de VRAM mínima.
+- GPU recomendadas: RTX PRO 6000 Blackwell (única validada en la evaluación), así como H100, H200 o B200 por capacidad de memoria. La cuantización NVFP4 requiere soporte de hardware Blackwell para aprovechar el formato; en generaciones anteriores el rendimiento puede degradarse o no estar soportado.
+- GPU de consumo: no cabe en tarjetas de 24 GB (RTX 4090) ni en 32 GB; requiere al menos una GPU de 80 GB o reparto multi-GPU. No se documenta una variante GGUF para llama.cpp.
+- Opciones de despliegue: vLLM 0.32.0 con extras `vllm[audio]` es el runtime validado; el modelo usa `custom_code`, por lo que necesita confianza en el código remoto o descarga explícita. No hay evidencia de soporte en TGI, Ollama o llama.cpp.
+- Latencia y throughput: 259,75 tok/s ponderado en un solo stream con concurrencia 30 y sin decodificación especulativa; el throughput agregado concurrente no está caracterizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Base-ModelOpt-W4A16-NVFP4 | 16.484.881.856 | 131.072 | W4A16-NVFP4 group 16 | NVIDIA Open Model License | Hugging Face |
-| nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16 | 30B-A3B (nominal) | no disponible | BF16 | NVIDIA Open Model License | Hugging Face |
-| Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Abliterated-ModelOpt-W4A16-NVFP4 | no disponible | no disponible | W4A16-NVFP4 group 16 | NVIDIA Open Model License | Hugging Face |
+| Darkstar Nemotron-3-Nano-Omni 30B-A3B Base NVFP4 (este) | 33,0B totales, ~3B activos | no disponible | W4A16-NVFP4 en MoE y `lm_head`, resto BF16 | NVIDIA Open Model Agreement | GPQA Diamond 47,0%; throughput 259,75 tok/s; artefacto de control sin edición de comportamiento |
+| nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16 | 33,0B totales, ~3B activos | no disponible | BF16 | NVIDIA Open Model Agreement | Modelo de referencia upstream; mayor huella de memoria, sin datos de benchmarks en esta información |
+| Variantes Darkstar Abliterated W4A16 del mismo autor | mismas que el base | no disponible | W4A16-NVFP4 | NVIDIA Open Model Agreement | Edición de comportamiento de rechazo; presentaron un defecto de redondeo en `e_score_correction_bias` según la model card |
 
-La comparativa se basa en los datos disponibles en la informacion. No se dispone de benchmarks comparativos entre estos modelos.
+No se dispone de datos para comparar con modelos de otros fabricantes de tamaño o tarea equivalentes.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion puede desplazar el comportamiento respecto al modelo BF16 original, por lo que los resultados de seguridad y alineacion no son directamente transferibles.
-- No se han medido el cumplimiento de prompts daninos ni los sobre-rechazos seguros en este artefacto de control, aunque no se aplicaron ediciones de comportamiento.
-- Solo se ha caracterizado el throughput de un solo stream; el rendimiento agregado concurrente no se ha evaluado.
-- No se especifican los idiomas soportados, lo que limita las conclusiones sobre su uso multilingue.
-- La licencia NVIDIA Open Model License puede imponer condiciones para uso comercial; es necesario revisar el texto completo antes de desplegarlo en produccion.
-- El modelo solo se ha validado con la version 0.27.1 de vLLM. Otras versiones, incluida la rama cu130-nightly, pueden fallar al cargar checkpoints ModelOpt NVFP4 FusedMoE.
-- La familia no incluye decodificacion especulativa (sin MTP ni drafter compatible), lo que limita el rendimiento en comparacion con modelos que si la soportan.
+- La cuantización puede alterar el comportamiento respecto al BF16 original; el autor lo señala explícitamente y no mide la tasa de cumplimiento ante prompts dañinos.
+- El repositorio sirvió pesos incorrectos (la variante Abliterated) entre el 3 de septiembre y la reparación v1.1.0; cualquier descarga anterior a ese tag debe considerarse contaminada.
+- Solo se caracteriza el throughput de un único stream; no hay datos de rendimiento agregado con concurrencia alta.
+- El contexto máximo no está documentado en la información disponible; los benchmarks llegan a 48K tokens, pero no se confirma ese límite como ventana oficial.
+- No hay información sobre idiomas soportados ni sobre calidad en castellano.
+- Riesgo de alucinación inherente a los modelos de razonamiento, especialmente en modo thinking con respuestas largas; el límite de 8.192 tokens en la evaluación sugiere que respuestas más extensas pueden truncarse.
+- La licencia NVIDIA Open Model Agreement impone condiciones al uso comercial y a la redistribución; debe revisarse antes de desplegar en producción.
+- El modelo requiere `custom_code` y un runtime específico (vLLM 0.32.0 con extras de audio); no hay soporte documentado en otros motores.
+- El formato NVFP4 depende de hardware Blackwell; en GPUs anteriores el rendimiento o la compatibilidad no están garantizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HangGlidersRule/Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Base-ModelOpt-W4A16-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/HangGlidersRule/Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Base-ModelOpt-W4A16-NVFP4
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16
-- Source card: https://github.com/HangGlidersRule/model-forge/blob/main/models/nemotron-3-nano-omni-r1/model-card/base-nvfp4.md
-- Recipe de cuantizacion: https://github.com/HangGlidersRule/model-forge/blob/main/recipes/nemotron-3-nano-omni/w4a16_nvfp4_lmhead_nemotron_h.yaml
-- Release de la familia: https://github.com/HangGlidersRule/model-forge/releases/tag/darkstar-nemotron-3-nano-omni-v1.0.0
-- Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/download/eula/pdf/NVIDIA_Open_Model_License.pdf
+- Commit del build base preservado: https://huggingface.co/HangGlidersRule/Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Base-ModelOpt-W4A16-NVFP4/tree/f3ae211e8e0be9832eb015c18eee965d0e27e86d
+- Tarjeta de origen: https://github.com/HangGlidersRule/model-forge/blob/main/models/nemotron-3-nano-omni-r1/model-card/base-nvfp4.md
+- Receta de cuantización: https://github.com/HangGlidersRule/model-forge/blob/main/recipes/nemotron-3-nano-omni/darkstar-nemotron-3-nano-omni-30b-a3b-reasoning-base-modelopt-w4a16-nvfp4.yaml
+- Release de la familia: https://github.com/HangGlidersRule/model-forge/releases/tag/darkstar-nemotron-3-nano-omni-v1.1.0
+- Issue de la reparación: https://github.com/HangGlidersRule/model-forge/issues/35
+- Verificación de identidad multimodal: https://github.com/HangGlidersRule/model-forge/blob/main/models/nemotron-3-nano-omni-r1/results/repair-media-identity-v1.1.0.json
+- Verificación tensor a tensor: https://github.com/HangGlidersRule/model-forge/blob/main/models/nemotron-3-nano-omni-r1/results/repair-verify-Base-wrapper.json
+- Resultado GPQA ejecución 1: https://github.com/HangGlidersRule/model-forge/blob/main/models/nemotron-3-nano-omni-r1/results/gpqa-base-nvfp4-repaired-v032-run1.json
+- Resultado GPQA ejecución 2: https://github.com/HangGlidersRule/model-forge/blob/main/models/nemotron-3-nano-omni-r1/results/gpqa-base-nvfp4-repaired-v032-run2.json
+- Licencia NVIDIA Open Model Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/

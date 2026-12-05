@@ -2,94 +2,96 @@
 
 ## Resumen
 
-quechua-chanka-mt-bpe es un modelo de traduccion automatica neuronal espanol→quechua (variante chanka) desarrollado por makitty. Se trata de un transformer pequeno entrenado desde cero, con aproximadamente 11,5 millones de parametros segun la model card (15.580.800 parametros reales en los pesos safetensors), arquitectura encoder-decoder de 4 capas y dimension de modelo de 256. Su proposito no es tanto la traduccion de produccion como servir de linea base en un experimento controlado de tokenizacion.
+quechua-chanka-mt-bpe es un modelo de traducción automática neuronal español→quechua (variante chanka) entrenado desde cero por la autora makitty (Maria Contreras). Se trata de un transformer seq2seq de tipo Marian, con solo 15,58 millones de parámetros totales, diseñado específicamente como línea base en un experimento controlado sobre tokenización en lenguas aglutinantes de bajos recursos. El modelo emplea un tokenizador BPE estándar de 16k vocabulario en el lado quechua.
 
-El modelo forma parte de la evaluacion extrinseca del trabajo QuechuaTok (Contreras, 2026), que introduce Morphological Boundary Accuracy (MorphAcc) como metrica para evaluar tokenizadores en lenguas aglutinantes de bajos recursos. Este modelo emplea un tokenizador BPE estandar de 16k en el lado quechua, y se compara contra quechua-chanka-mt-prpe, que usa un tokenizador guiado morfologicamente (PRPE). La diferencia de rendimiento entre ambos cuantifica el impacto del tokenizador en la traduccion.
+Su relevancia es fundamentalmente metodológica: sirve como referencia contra la que se compara quechua-chanka-mt-prpe, una variante con tokenizador guiado morfológicamente (PRPE). Los resultados publicados muestran que el tokenizador alternativo mejora un 68,7 % en BLEU y un 17,0 % en chrF, lo que evidencia el impacto del diseño del tokenizador en la traducción de lenguas aglutinantes. El trabajo forma parte de la evaluación extrínseca del artículo QuechuaTok (Contreras, 2026), que introduce la métrica Morphological Boundary Accuracy (MorphAcc).
 
-Es relevante ahora porque ofrece un punto de referencia reproducible y abierto (licencia Apache 2.0) para investigacion en procesamiento de lenguas de bajos recursos, en concreto para el quechua, y porque documenta de forma explicita como una decision de tokenizacion afecta a metricas downstream como BLEU y chrF.
+El modelo se distribuye con licencia Apache 2.0, en formato safetensors, y está pensado para investigación y experimentación con traducción de bajos recursos, no como sistema de producción de alta calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Marian), 4 capas encoder/decoder, d_model=256 |
-| Parametros totales | 15.580.800 (segun safetensors); ~11,5M segun model card |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer seq2seq tipo Marian (4 capas encoder, 4 capas decoder) |
+| Parametros totales | 15.580.800 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | es (espanol), qu (quechua, variante chanka) |
-| Licencia | Apache 2.0 |
+| Idiomas soportados | es (español), qu (quechua chanka) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+
+Nota: la model card indica aproximadamente 11,5 M de parámetros con d_model=256, mientras que el recuento real de safetensors es de 15.580.800; la discrepancia probablemente se debe a que la cifra de la model card excluye embeddings o componentes auxiliares.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder de tipo Marian, con 4 capas en encoder y decoder y una dimension de modelo de 256. Se entrena desde cero (no es un fine-tuning de un modelo multilingue preentrenado) para la direccion espanol→quechua chanka. El tokenizador del lado quechua es un BPE estandar de vocabulario 16k, elegido deliberadamente como linea base frente al tokenizador PRPE del modelo comparado.
+El modelo es un transformer encoder-decoder de tipo Marian, entrenado desde cero para la dirección español→quechua. La configuración descrita es compacta: d_model=256 y 4 capas en encoder y decoder. El tokenizador es un BPE estándar con vocabulario de 16k aplicado al lado quechua, sin ninguna guía morfológica. Se entrenó sobre el split `broad_train` del dataset makitty/quechua-chanka-unified-v2, compuesto por 91 000 pares de frases paralelas.
 
-Los datos de entrenamiento provienen del split `broad_train` del dataset makitty/quechua-chanka-unified-v2, con 91.000 pares de frases paralelas. El modelo se evalua sobre un conjunto de test de 12.206 ejemplos. No se documentan en la informacion disponible detalles sobre volumen total de tokens, composicion del dataset, ni sobre etapas de RLHF o DPO; el entrenamiento parece ser supervisado estandar de traduccion. La innovacion tecnica del trabajo no reside en el modelo sino en la metrica MorphAcc y en el contraste de tokenizadores.
+El entrenamiento se planteó como línea base de un ablación controlada frente a la variante PRPE, que incorpora un tokenizador guiado por fronteras morfológicas. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del corpus ni si se aplicaron técnicas de RLHF o DPO; dado el tamaño y el propósito del modelo, es razonable asumir un entrenamiento supervisado clásico, pero este extremo no está confirmado.
 
 ## Capacidades
 
-- Traduccion de texto espanol→quechua (chanka), unica direccion documentada.
-- Generacion de traduccion a nivel de frase mediante decodificacion seq2seq estandar.
-- Manejo de texto en espanol y quechua con tokenizacion BPE de 16k en el lado destino.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue mas alla de es y qu.
-- No se documentan capacidades de vision, audio ni modo de razonamiento (thinking).
+- Traducción de texto español→quechua chanka.
+- Generación de texto condicionada a la entrada (text2text-generation).
+- Manejo de morfología aglutinante mediante segmentación BPE (sin guía morfológica explícita).
+- Integración con la librería transformers y endpoints compatibles.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de agente ni razonamiento multi-paso.
+- Capacidades multilingües limitadas a los dos idiomas del par es-qu.
+- No dispone de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Linea base de investigacion en tokenizacion: sirve para reproducir el experimento de ablacion de QuechuaTok comparando BPE frente a PRPE y medir el efecto en BLEU y chrF.
-- Evaluacion de metricas morfologicas: permite calcular MorphAcc sobre las salidas del modelo y contrastar con el modelo PRPE para estudiar la relacion entre tokenizacion y calidad de traduccion.
-- Prototipado de traduccion espanol→quechua en entornos de bajos recursos: con 15,6M de parametros y 0,1 GB de repo, se puede desplegar en CPU o GPU de gama baja para pruebas de concepto.
-- Generacion de corpus sinteticos de bajo coste: util para aumentar datos paralelos en experimentos academicos, siempre con revision humana dada la calidad limitada (BLEU 4,18).
-- Docencia y divulgacion: ejemplo compacto de pipeline NMT completo (tokenizador, entrenamiento, evaluacion) para cursos de PLN en lenguas de bajos recursos.
-- Comparacion de arquitecturas de tokenizacion en lenguas aglutinantes: base para extender el estudio a otras variantes del quechua o a otras lenguas con morfologia rica.
+- Investigación en tokenización para lenguas de bajos recursos: el modelo sirve como referencia reproducible para medir el efecto de distintos tokenizadores sobre la calidad de traducción, comparándolo directamente con quechua-chanka-mt-prpe sobre el mismo corpus.
+- Evaluación extrínseca de tokenizadores: al ser parte del experimento de QuechuaTok, permite calcular métricas como MorphAcc, BLEU y chrF y contrastar el impacto de la segmentación morfológica.
+- Prototipado de herramientas de traducción para quechua: útil para experimentar con pipelines de traducción en entornos de investigación donde el tamaño reducido (0,1 GB) permite iterar rápido.
+- Docencia y experimentación académica: su tamaño compacto y su licencia permisiva lo hacen adecuado para prácticas sobre NMT y arquitecturas Marian.
+- Generación de corpus sintéticos de estudio: puede emplearse para producir traducciones de prueba y analizar errores morfológicos en quechuas.
+- Integración en demostradores de bajo coste: al caber en CPU y GPUs modestas, permite desplegar demos de traducción es→qu en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test (n=12.206), segun la model card:
+Resultados en el conjunto de test (n=12 206), según la model card:
 
-| Tokenizador | MorphAcc% | BLEU | chrF |
+| Tokenizador | MorphAcc % | BLEU | chrF |
 |---|---|---|---|
 | BPE (este modelo) | 6,67 | 4,18 | 35,13 |
 | PRPE | 83,33 | 7,05 | 41,10 |
 
-El tokenizador PRPE supera a esta linea base en +68,7% BLEU y +17,0% chrF. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no aplican a un modelo de traduccion de este tamano.
+La variante PRPE supera a esta línea base en +68,7 % de BLEU y +17,0 % de chrF. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no son aplicables a un modelo de traducción de este tipo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (15,6M de parametros, ~62 MB de pesos); en fp16 aproximadamente 31 MB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; tambien funciona en CPU. No requiere A100 ni H100.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) e incluso en entornos sin GPU.
-- Opciones de despliegue: transformers (pipeline de translation), Marian/argos-translate para inferencia optimizada, ONNX Runtime, y posible conversion a otros formatos; no se documenta soporte nativo en vLLM, llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano, se espera inferencia en milisegundos por frase en CPU y sub-milisegundo en GPU.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el tamaño del modelo (15,58 M de parámetros) y el repo de 0,1 GB.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 4090 o incluso GPUs de gama baja lo ejecutan con holgura.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: transformers (librería nativa), endpoints compatibles; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera latencia muy baja en GPU y aceptable en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BLEU (test) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| quechua-chanka-mt-bpe (este) | 15,6M | no disponible | 4,18 | Apache 2.0 | Hugging Face |
-| quechua-chanka-mt-prpe | no disponible | no disponible | 7,05 | no disponible | Hugging Face |
-| NLLB-200 (variante pequena) | 600M (distilled) | 512 tokens | no disponible para es-qu | CC-BY-NC 4.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | BLEU (test) | chrF (test) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| quechua-chanka-mt-bpe (este) | 15,58 M | no disponible | 4,18 | 35,13 | apache-2.0 | Hugging Face |
+| quechua-chanka-mt-prpe | no disponible | no disponible | 7,05 | 41,10 | no disponible | Hugging Face |
+| Otros modelos es-qu | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos adicionales con otros modelos especificos de espanol→quechua en la informacion proporcionada.
+La comparación natural es con quechua-chanka-mt-prpe, del mismo autor y mismo corpus, que supera a este modelo en todas las métricas reportadas gracias a su tokenizador morfológico. No se dispone de información sobre otros modelos comparables de traducción español-quechua en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad de traduccion baja: BLEU de 4,18 y chrF de 35,13 indican que las salidas no son aptas para uso en produccion sin revision humana.
-- MorphAcc de 6,67% refleja una tokenizacion deficiente para una lengua aglutinante, lo que degrada la fidelidad morfologica de las traducciones.
-- Entrenado solo con 91k pares de frases, lo que limita la cobertura lexica y de dominios.
-- Direccion unica documentada (es→qu); no se garantiza ni documenta el rendimiento en qu→es.
-- Variante limitada al quechua chanka; no cubre otras variedades (Cusco, Collao, etc.).
-- Riesgo de alucinacion y de traducciones gramaticalmente incorrectas por el bajo rendimiento medido.
-- No se documentan sesgos especificos, pero al ser un modelo de bajos recursos y entrenado desde cero, es probable que herede sesgos del corpus `broad_train`.
-- Licencia Apache 2.0 permite uso comercial, pero la baja calidad desaconseja su uso en produccion sin validacion.
-- No se documentan limitaciones de contexto; se desconoce la longitud maxima de secuencia soportada.
+- Calidad de traducción baja: BLEU de 4,18 y chrF de 35,13 indican un rendimiento limitado, insuficiente para uso en producción sin revisión humana.
+- Tokenización inadecuada para morfología aglutinante: MorphAcc de solo 6,67 % refleja que el BPE estándar fragmenta mal las palabras quechuas.
+- Riesgo de alucinación y errores gramaticales: al ser un modelo pequeño entrenado con 91k pares, es probable que genere formas verbales y sufijos incorrectos.
+- Cobertura limitada: solo cubre español→quechua chanka; no se documenta la dirección inversa ni otras variantes del quechua.
+- Corpus de entrenamiento reducido: 91 000 pares es un volumen bajo, lo que limita la generalización a dominios no vistos.
+- Licencia Apache 2.0: permite uso comercial, pero la calidad del modelo hace desaconsejable su uso directo en producción.
+- Sin datos de sesgos: no se documentan sesgos conocidos ni evaluaciones de robustez.
+- Longitud de contexto no especificada: se desconoce el máximo de tokens de entrada/salida soportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/makitty/quechua-chanka-mt-bpe
-- Modelo comparado (PRPE): https://huggingface.co/makitty/quechua-chanka-mt-prpe
+- Modelo comparativo PRPE: https://huggingface.co/makitty/quechua-chanka-mt-prpe
 - Dataset de entrenamiento: https://huggingface.co/datasets/makitty/quechua-chanka-unified-v2
-- Paper QuechuaTok: https://arxiv.org/abs/2606.23943
+- Artículo QuechuaTok: https://arxiv.org/abs/2606.23943

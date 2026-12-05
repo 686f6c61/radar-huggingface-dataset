@@ -2,128 +2,108 @@
 
 ## Resumen
 
-eeg-fm-masking_jepa_rone_L1 es un codificador (encoder) de electroencefalografía (EEG) preentrenado con aprendizaje autosupervisado, publicado por PierreGtch como parte de un estudio controlado sobre geometrías de enmascaramiento en modelos fundacionales de EEG. El modelo pertenece a una familia de 58 codificadores entrenados con una receta idéntica en la que solo cambia la geometría de la máscara: 5 radios espaciales × 6 longitudes temporales × 2 marcos de preentrenamiento (MAE y JEPA). Esta variante concreta usa el marco JEPA (joint-embedding predictive architecture), un radio espacial r de un solo canal y una longitud temporal L de un parche.
+eeg-fm-masking_jepa_rone_L1 es un codificador de electroencefalografía (EEG) preentrenado por PierreGtch, publicado como parte del estudio *What masking geometry works best for EEG foundation models?* (arXiv:2609.33487). Forma parte de un conjunto de 58 codificadores entrenados con una receta idéntica en la que únicamente varía la geometría de enmascaramiento (5 radios espaciales × 6 longitudes temporales × 2 marcos de aprendizaje autosupervisado). Este checkpoint concreto corresponde al marco JEPA con radio espacial de un canal y longitud temporal de un parche.
 
-El modelo no genera texto ni trabaja con lenguaje natural: es un extractor de características para señales EEG. Procesa la señal a 200 Hz, la divide en parches de 1 segundo (200 muestras, con 20 muestras de solapamiento) y produce representaciones contextuales que se evalúan con sondas lineales (ridge) sobre el codificador congelado. Con 12,69 millones de parámetros y un repositorio de 0,1 GB, es un modelo pequeño y ligero, pensado para ser reutilizado como backbone en tareas downstream de neurociencia y neurotecnología.
+El modelo resuelve el problema de obtener representaciones genéricas de señales EEG sin necesidad de etiquetas, de modo que puedan reutilizarse como extractor de características congelado en múltiples tareas downstream (clasificación de patologías, sueño, estados cognitivos, etc.). Con 12,69 millones de parámetros y una ventana de entrada basada en parches de 1 segundo a 200 Hz, es un modelo compacto pensado para evaluación mediante OpenEEGBench con una sonda ridge sobre las características contextuales.
 
-Su relevancia actual es metodológica: el paper del que procede aísla el efecto de la geometría de enmascaramiento manteniendo constante todo lo demás, lo que permite comparaciones limpias entre configuraciones. La model card indica que la configuración recomendada por el paper es r = 9 cm, L = 2, no la de este checkpoint, de modo que esta variante debe entenderse como un punto de la rejilla experimental más que como el modelo de referencia de la familia.
+Su relevancia actual radica en que el paper concluye que la geometría de enmascaramiento óptima es r = 9 cm y L = 2, por lo que este checkpoint (r = un canal, L = 1 parche) debe considerarse una variante de ablación más que la configuración recomendada. Aun así, sus resultados downstream son reproducibles y sus pesos están liberados bajo CC-BY-4.0, lo que permite redistribución y uso comercial con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA (joint-embedding predictive architecture) sobre encoder transformer con tokenizador de parches; en el repositorio solo se publica el encoder (tokenizador `feature_encoder.*` + transformer `model.*`) |
-| Parametros totales | 12.692.096 (12,69 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica en el sentido de modelos de lenguaje; el modelo opera sobre ventanas de senal EEG segmentadas en parches de 1 s (200 muestras a 200 Hz, con 20 muestras de solapamiento) |
-| Tipos de cuantizacion | no disponible (el repositorio solo distribuye pesos en safetensors sin variantes cuantizadas publicadas) |
-| Idiomas soportados | no aplica (modelo de senal EEG, no de texto); no disponible |
-| Licencia | CC-BY-4.0 para los pesos; el codigo del repositorio asociado es MIT |
-| Formato de pesos | safetensors (`model.safetensors`), mas `config.json` y `metadata.json` |
-
-Parametros adicionales de la geometria de enmascaramiento:
-
-| Parametro | Valor |
-|---|---|
-| Framework | JEPA |
-| Radio espacial de mascara `r` | un canal |
-| Longitud temporal de mascara `L` | 1 parche |
-| `pct_unmasked` | 0,45 |
-| Checkpoint | epoca 10 de 10 (v9, el evaluado en el paper) |
-| Run de entrenamiento | `se0wazkq` |
+| Arquitectura | Transformer con tokenizador de parches (patch tokeniser + transformer); marco de preentrenamiento JEPA con predictor y profesor EMA |
+| Parametros totales | 12.692.096 (codificador) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible como ventana de tokens; la entrada se corta en parches de 1 s (200 muestras, solapamiento de 20 muestras) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de señales EEG, no de texto) |
+| Licencia | CC-BY-4.0 (pesos); código MIT |
+| Formato de pesos | safetensors (encoder únicamente; sin predictor JEPA ni profesor EMA) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un JEPA aplicado a EEG: un predictor proyecta el contexto codificado hacia los embeddings que un profesor EMA genera para los parches enmascarados, sin regularizador de varianza/covarianza. El repositorio publicado contiene unicamente el encoder estudiante, que es exactamente el conjunto de tensores cargado en la evaluacion downstream del paper; el predictor JEPA y el profesor EMA no se distribuyen. El tokenizador convierte la senal en parches de 1 segundo a 200 Hz y el transformer produce representaciones contextuales sobre las que se ajusta una sonda ridge.
+El codificador combina un tokenizador de parches (`feature_encoder.*`) con un transformer (`model.*`). El preentrenamiento sigue el marco JEPA: un predictor mapea el contexto codificado a los embeddings que un profesor EMA produce para los parches enmascarados, sin regularizador de varianza/covarianza. En este checkpoint, el enmascaramiento usa radio espacial de un solo canal, longitud temporal de un parche y `pct_unmasked` = 0.45. El modelo es agnóstico al montaje: acepta cualquier número y conjunto de canales siempre que cada uno tenga posición 3D en metros.
 
-El preentrenamiento usa el subconjunto de licencia abierta del corpus REVE (323 grabaciones), elegido precisamente para que los pesos puedan redistribuirse. El schedule es de 10 epocas sobre 2 × H100, con batch size de 600 por GPU, learning rate de 0,00024 (warm-up de 3080 pasos, valor final 1e-06) y weight decay de 0,01. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de representacion de senal y no de generacion de texto.
-
-Dos detalles de integracion son criticos: la senal debe entregarse en voltios (el wrapper multiplica por un factor de 1e+06 y aplica el escalado `median_std_clip` con recorte en sigma = 15, por lo que no hay que estandarizar previamente), y cada canal debe aportar su posicion 3D en metros (campo `loc[:3]` de MNE). El modelo es agnostico al montaje: admite cualquier numero y conjunto de canales siempre que todos tengan posicion tridimensional.
+Los datos de preentrenamiento son el subconjunto de licencia abierta del corpus REVE (323 grabaciones), elegido para permitir la redistribución de los pesos. El entrenamiento duró 10 épocas en 2 × H100, con batch de 600 por GPU, learning rate de 0.00024 (warm-up de 3080 pasos, valor final 1e-06) y weight decay de 0.01. El repositorio incluye los checkpoints de fin de época 1 a 9 en `epoch_01/` … `epoch_09/`, con los mismos nombres de tensores que el checkpoint final (época 10).
 
 ## Capacidades
 
-- Extraccion de caracteristicas de senal EEG: es la funcion principal del modelo y su `pipeline_tag` en Hugging Face (`feature-extraction`). Devuelve representaciones contextuales por ventana.
-- Clasificacion downstream con sonda congelada: las caracteristicas aplanadas se usan con regresion/Clasificacion ridge en 12 conjuntos de datos de OpenEEGBench.
-- Regresion sobre variables continuas: evaluado con R² en la tarea `seed-vig` (vigilancia), aunque con resultado negativo.
-- Agnosticismo de montaje: funciona con cualquier numero y disposicion de electrodos, siempre que cada canal tenga coordenadas 3D en metros.
-- Independencia de la tasa de muestreo en el diseno: la model card fija 200 Hz y parches de 1 s, por lo que la senal debe remuestrearse a esa frecuencia antes de entrar al wrapper.
-- Aprendizaje autosupervisado sin etiquetas: el preentrenamiento no requiere anotaciones, lo que facilita el ajuste a nuevos dominios de senal.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas, vision ni audio. Es un modelo unimodal de senal.
+- Extracción de características de señales EEG: genera embeddings contextuales por parche y por ventana a partir de entradas a 200 Hz en voltios.
+- Independencia de montaje: funciona con cualquier número y disposición de electrodos, siempre que se proporcionen posiciones 3D.
+- Evaluación con sonda congelada: las características están pensadas para clasificación/regresión ridge sobre la representación aplanada.
+- Fine-tuning downstream: integrable como backbone en OpenEEGBench mediante `PretrainedBackbone`.
+- Escalado interno de la señal: aplica factor 1e+06 y normalización `median_std_clip` (clip en σ = 15) por ventana; no requiere estandarización previa.
+- No soporta tool calling, agentes, generación de texto, visión ni audio: es un codificador de señales biomédicas.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Monitorizacion de sueno: el modelo obtiene 0,655 ± 0,004 de balanced accuracy en `isruc-sleep` con el codificador congelado, por lo que puede actuar como extractor de caracteristicas para clasificar fases de sueno en estudios polisomnograficos sin reentrenar el backbone.
-- Deteccion de crisis epilepticas: con 0,920 ± 0,020 en `chbmit` y 0,911 ± 0,003 en `tuev`, es adecuado como etapa de extraccion en pipelines de deteccion de eventos epileptiformes sobre registros continuos.
-- Triaje de encefalopatia y anomalias: 0,792 ± 0,016 en `tuab` (deteccion de EEG anormal) lo hace utilizable como primera etapa de cribado en entornos clinicos donde se necesita priorizar revision humana.
-- Investigacion en salud mental: 0,833 ± 0,004 en `mdd_mumtaz2016` permite usarlo en estudios de depresion mayor como extractor de representaciones comparables entre cohortes.
-- Interfaces cerebro-computador: 0,416 ± 0,007 en `bcic2a` sugiere que rinde mejor como componente de un pipeline con ajuste fino que como sonda lineal congelada en tareas de imaginacion motora.
-- Evaluacion comparativa de metodos de enmascaramiento: al formar parte de un conjunto de 58 codificadores con receta identica, sirve como punto de control experimental para medir el efecto de la geometria de mascara (r = un canal, L = 1) frente a configuraciones como r = 9 cm, L = 2.
-- Preentrenamiento de backbones especificos de dominio: al ser un encoder pequeno (12,69 M de parametros) y agnostico al montaje, puede ajustarse con datos propios de una clinica o un laboratorio sin requisitos de hardware elevados.
-- Carga cognitiva y vigilancia: la tarea `seed-vig` esta contemplada en la evaluacion, aunque el R² obtenido (-0,311 ± 0,010) indica que esta configuracion concreta no es adecuada para predecirla con sonda lineal congelada.
+- Clasificación de patologías EEG con sonda congelada: usar las características contextuales y una regresión ridge para tareas como detección de anomalías en tuab (0.792 de balanced accuracy) o tuev (0.911), sin reentrenar el codificador.
+- Detección de crisis epilépticas: el rendimiento en chbmit (0.920 ± 0.020) lo hace adecuado como extractor base en pipelines de monitorización continua, combinado con un clasificador ligero.
+- Clasificación de estadios de sueño: con 0.655 ± 0.004 en isruc-sleep, sirve como bloque de características en sistemas de puntuación automática de sueño a partir de registros multicanal.
+- Investigación en interfaces cerebro-computador: evaluación sobre bcic2a (0.416) y bcic2020-3 (0.268) como línea base reproducible para comparar geometrías de enmascaramiento y estrategias de adaptación.
+- Detección de depresión a partir de EEG: el resultado en mdd_mumtaz2016 (0.833 ± 0.004) permite usarlo como extractor en estudios clínicos exploratorios con validación cruzada por sujeto.
+- Estudios de carga cognitiva: con 0.655 ± 0.006 en arithmetic_zyma2019, útil para prototipos de estimación de esfuerzo mental en entornos controlados.
+- Reproducibilidad de ablaciones: al incluir checkpoints de épocas 1 a 9, permite analizar la evolución del rendimiento durante el preentrenamiento y comparar geometrías de enmascaramiento bajo una receta idéntica.
 
 ## Benchmarks y rendimiento
 
-Resultados de OpenEEGBench con codificador congelado y sonda ridge sobre las caracteristicas contextuales aplanadas, 12 conjuntos de datos × 5 semillas. Balanced accuracy para clasificacion y R² para `seed-vig`.
+Resultados downstream con codificador congelado y sonda ridge sobre características contextuales aplanadas (OpenEEGBench, 12 conjuntos de datos × 5 semillas; balanced accuracy en clasificación y R² en `seed-vig`):
 
 | Dataset | Metrica | Resultado (media ± sd) | Semillas |
 |---|---|---|---|
-| arithmetic_zyma2019 | balanced acc. | 0,655 ± 0,006 | 5 |
-| bcic2020-3 | balanced acc. | 0,268 ± 0,015 | 5 |
-| bcic2a | balanced acc. | 0,416 ± 0,007 | 5 |
-| chbmit | balanced acc. | 0,920 ± 0,020 | 5 |
-| faced | balanced acc. | 0,251 ± 0,010 | 5 |
-| isruc-sleep | balanced acc. | 0,655 ± 0,004 | 5 |
-| mdd_mumtaz2016 | balanced acc. | 0,833 ± 0,004 | 5 |
-| physionet | balanced acc. | 0,504 ± 0,005 | 5 |
-| seed-v | balanced acc. | 0,311 ± 0,001 | 5 |
-| seed-vig | R² | -0,311 ± 0,010 | 5 |
-| tuab | balanced acc. | 0,792 ± 0,016 | 5 |
-| tuev | balanced acc. | 0,911 ± 0,003 | 5 |
+| arithmetic_zyma2019 | balanced acc. | 0.655 ± 0.006 | 5 |
+| bcic2020-3 | balanced acc. | 0.268 ± 0.015 | 5 |
+| bcic2a | balanced acc. | 0.416 ± 0.007 | 5 |
+| chbmit | balanced acc. | 0.920 ± 0.020 | 5 |
+| faced | balanced acc. | 0.251 ± 0.010 | 5 |
+| isruc-sleep | balanced acc. | 0.655 ± 0.004 | 5 |
+| mdd_mumtaz2016 | balanced acc. | 0.833 ± 0.004 | 5 |
+| physionet | balanced acc. | 0.504 ± 0.005 | 5 |
+| seed-v | balanced acc. | 0.311 ± 0.001 | 5 |
+| seed-vig | R² | -0.311 ± 0.010 | 5 |
+| tuab | balanced acc. | 0.792 ± 0.016 | 5 |
+| tuev | balanced acc. | 0.911 ± 0.003 | 5 |
 
-No se han publicado en la informacion disponible resultados comparativos de este checkpoint frente a los demas modelos de la familia (por ejemplo, los recomendados con r = 9 cm y L = 2).
+No se han publicado en la información disponible comparaciones numéricas con otros modelos en estos mismos conjuntos de datos.
 
 ## Requisitos de hardware
 
-- Huella de memoria: 12,69 M de parametros equivalen a unos 50,8 MB en fp32 y unos 25,4 MB en fp16 (calculo derivado del numero de parametros; no hay cifras oficiales de VRAM publicadas).
-- Inferencia: cabe holgadamente en cualquier GPU consumer, incluida una GTX 1650 o una iGPU moderna, e incluso en CPU para lotes pequenos. La VRAM real dependera del tamano de lote y del numero de ventanas por muestra, no del modelo.
-- GPU recomendadas para uso: cualquiera con al menos 2-4 GB de VRAM para lotes moderados; no se requiere hardware de datacenter.
-- GPU recomendadas para reentrenamiento: el paper uso 2 × H100 con batch de 600 por GPU durante 10 epocas, aunque por tamano de modelo es plausible reentrenar con GPUs de gama alta consumer (no confirmado en la informacion disponible).
-- Opciones de despliegue: el modelo se usa a traves del paquete `eeg-fm-masking` (`pip install git+https://github.com/PierreGtch/eeg-fm-masking`) con la clase `ContextualEncoderBenchmarkWrapper`, o mediante `PretrainedBackbone` de OpenEEGBench para evaluacion y ajuste fino. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: muy baja; con 12,69 M de parámetros, los pesos en fp32 ocupan aproximadamente 51 MB y en fp16 unos 25 MB, más el estado de activaciones según el número de canales y la longitud de la ventana.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia; para fine-tuning con batches grandes se recomiendan A100 o H100, que es lo usado en el preentrenamiento (2 × H100, batch 600 por GPU).
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: PyTorch nativo mediante el wrapper `ContextualEncoderBenchmarkWrapper` del paquete `eeg-fm-masking`; integración con OpenEEGBench vía `PretrainedBackbone`. No se documentan soportes específicos para vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Se comparan las tres variantes de la misma familia citadas explicitamente en la model card. No hay datos de rendimiento publicados en la informacion disponible para las dos variantes recomendadas, por lo que la comparacion se limita a configuracion y disponibilidad.
-
-| Modelo | Framework | Mascara (r, L) | Parametros encoder | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de entrada | Marco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| eeg-fm-masking_jepa_rone_L1 (este) | JEPA | un canal, 1 parche | 12,69 M | CC-BY-4.0 | Hugging Face |
-| eeg-fm-masking_jepa_r9cm_L2 | JEPA | 9 cm, 2 parches | no disponible en la informacion proporcionada | CC-BY-4.0 | Hugging Face |
-| eeg-fm-masking_mae_r9cm_L2 | MAE | 9 cm, 2 parches | no disponible en la informacion proporcionada | CC-BY-4.0 | Hugging Face |
+| eeg-fm-masking_jepa_rone_L1 (este) | 12,69 M | parches de 1 s a 200 Hz, agnóstico al montaje | JEPA, r = un canal, L = 1 parche | CC-BY-4.0 | Hugging Face |
+| eeg-fm-masking_jepa_r9cm_L2 | no disponible | parches de 1 s a 200 Hz, agnóstico al montaje | JEPA, r = 9 cm, L = 2 (recomendado en el paper) | CC-BY-4.0 | Hugging Face |
+| eeg-fm-masking_mae_r9cm_L2 | no disponible | parches de 1 s a 200 Hz, agnóstico al montaje | MAE, r = 9 cm, L = 2 (recomendado en el paper) | CC-BY-4.0 | Hugging Face |
 
-Las dos variantes con r = 9 cm y L = 2 son las que el paper recomienda. La familia completa consta de 58 codificadores entrenados con receta identica, accesibles desde la coleccion de Hugging Face del autor. No se dispone de informacion sobre otros modelos fundacionales de EEG (por ejemplo, alternativas comparables de terceros) en el material proporcionado.
+Los 58 codificadores de la colección comparten receta de entrenamiento y solo difieren en la geometría de enmascaramiento y el marco, lo que permite comparaciones controladas. No se dispone de datos de benchmarks comparativos entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es el checkpoint recomendado: la model card indica explicitamente que el paper recomienda r = 9 cm y L = 2, no la configuracion de este modelo.
-- Rendimiento desigual entre tareas: los resultados de sonda congelada van de 0,251 ± 0,010 en `faced` y 0,268 ± 0,015 en `bcic2020-3` hasta 0,920 ± 0,020 en `chbmit`. Un balanced accuracy de 0,251 esta cerca del azar en tareas binarias y muy por debajo en tareas multiclase.
-- R² negativo en `seed-vig` (-0,311 ± 0,010): con codificador congelado y sonda ridge, el modelo no explica la varianza de esa variable y rinde peor que un predictor trivial basado en la media.
-- Dependencia estricta del preprocesado: exige 200 Hz exactos, unidades en voltios y posiciones de canal en metros. La senal no debe estandarizarse antes de entrar al wrapper, ya que este aplica su propio escalado `median_std_clip` con recorte en sigma = 15. Saltarse estos requisitos invalida los resultados.
-- Pesos incompletos por diseno: solo se publica el encoder. Cualquier uso que requiera el predictor o el profesor EMA del JEPA implica reentrenarlos; no forman parte del repositorio.
-- Carga con `strict=False`: obliga a excluir el buffer de posiciones de canal y la cabeza de clasificacion, que dependen del conjunto de datos. Es esperable, pero conviene verificar que el resto del estado se carga correctamente.
-- Corpus de preentrenamiento pequeno y sesgado hacia lo redistribuible: 323 grabaciones del subconjunto de licencia abierta de REVE. La cobertura de montajes, patologias y poblaciones es limitada por esa restriccion de licencia, y no se detalla la composicion demografica ni clinica.
-- Riesgo de sesgo no evaluado: la informacion disponible no incluye analisis de sesgos por edad, sexo, origen etnico ni por equipo de adquisicion. Un modelo de senal entrenado con pocas grabaciones puede generalizar mal fuera de su distribucion.
-- Licencia CC-BY-4.0: permite uso comercial, pero obliga a atribucion; el codigo del repositorio asociado es MIT. Hay que citar el paper segun indique la pagina de GitHub.
-- Adopcion practicamente nula: 0 descargas y 0 likes en Hugging Face en el momento consultado. No hay validacion independiente por parte de terceros.
-- Sin cuantizaciones publicadas ni cifras de latencia o throughput: cualquier despliegue en produccion requiere medir el rendimiento real sobre el hardware objetivo.
-- Sin soporte de texto, vision, audio, tool calling ni agentes: cualquier flujo de trabajo que necesite esas capacidades debe combinarlo con otros modelos.
+- Este checkpoint no es la configuración recomendada por el paper: la geometría óptima es r = 9 cm y L = 2, por lo que su rendimiento es inferior al de las variantes recomendadas en varias tareas (por ejemplo, seed-vig con R² negativo de -0.311).
+- Rendimiento bajo en algunas tareas: faced (0.251), bcic2020-3 (0.268) y seed-v (0.311) quedan cerca o por debajo de niveles triviales de balanced accuracy, lo que desaconseja su uso directo en producción para esas tareas sin fine-tuning.
+- El repositorio contiene solo el codificador; el predictor JEPA y el profesor EMA no se incluyen, de modo que no es posible reanudar el preentrenamiento tal cual desde estos pesos.
+- Requisitos de entrada estrictos: 200 Hz, unidades en voltios y posiciones de canal en metros; el wrapper aplica el escalado, por lo que estandarizar los datos previamente degrada los resultados.
+- Sesgos conocidos: no documentados en la información disponible; el corpus de preentrenamiento (subconjunto abierto de REVE, 323 grabaciones) puede no representar poblaciones, equipos o protocolos clínicos diversos.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero las representaciones pueden producir predicciones erróneas o sobreconfiadas fuera de la distribución de entrenamiento.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; el código es MIT. Es necesario citar el paper al reutilizar los pesos.
+- Para producción se recomienda validación externa por sujeto y por centro de adquisición, dado que los resultados reportados usan validación con sonda congelada y no despliegue clínico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PierreGtch/eeg-fm-masking_jepa_rone_L1
-- Sitio web del paper: https://pierregtch.github.io/eeg-fm-masking
-- Codigo (MIT): https://github.com/PierreGtch/eeg-fm-masking
-- Coleccion con los 58 modelos: https://huggingface.co/collections/PierreGtch/eeg-fm-masking-6ab912b6a03bba1348fc7366
-- Variante recomendada (JEPA, r = 9 cm, L = 2): https://huggingface.co/PierreGtch/eeg-fm-masking_jepa_r9cm_L2
-- Variante recomendada (MAE, r = 9 cm, L = 2): https://huggingface.co/PierreGtch/eeg-fm-masking_mae_r9cm_L2
-- Run de entrenamiento (Weights & Biases): https://wandb.ai/pierregtch/chan-inv-clf/runs/se0wazkq
+- Hugging Face: https://huggingface.co/PierreGtch/eeg-fm-masking_jepa_rone_L1
+- Paper: https://arxiv.org/abs/2609.33487
+- Sitio web del proyecto: https://pierregtch.github.io/eeg-fm-masking
+- Código: https://github.com/PierreGtch/eeg-fm-masking
+- Colección con los 58 modelos: https://huggingface.co/collections/PierreGtch/eeg-fm-masking-6ab912b6a03bba1348fc7366
+- Run de entrenamiento en Weights & Biases: https://wandb.ai/pierregtch/chan-inv-clf/runs/se0wazkq
+- Modelo recomendado (JEPA, r = 9 cm, L = 2): https://huggingface.co/PierreGtch/eeg-fm-masking_jepa_r9cm_L2
+- Modelo recomendado (MAE, r = 9 cm, L = 2): https://huggingface.co/PierreGtch/eeg-fm-masking_mae_r9cm_L2

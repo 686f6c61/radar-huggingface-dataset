@@ -1,0 +1,107 @@
+{
+  "schema": 2,
+  "id": "OpenMed/GLiNER2.5-PII-Multilingual-v1",
+  "slug": "openmed-gliner2-5-pii-multilingual-v1",
+  "author": "OpenMed",
+  "url": "https://huggingface.co/OpenMed/GLiNER2.5-PII-Multilingual-v1",
+  "created_at": "2026-11-08T12:42:47.000Z",
+  "updated_at": "2026-11-18T13:58:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "openmed",
+  "languages": [
+    "es",
+    "en",
+    "fr",
+    "de",
+    "it",
+    "nl",
+    "sv"
+  ],
+  "tags": [
+    "openmed",
+    "safetensors",
+    "extractor",
+    "medical",
+    "clinical",
+    "pii",
+    "de-identification",
+    "anonymization",
+    "privacy",
+    "multilingual",
+    "gliner2",
+    "gliner",
+    "token-classification",
+    "es",
+    "en",
+    "fr",
+    "de",
+    "it",
+    "nl",
+    "sv",
+    "dataset:bigbio/meddocan",
+    "dataset:gretelai/synthetic_pii_finance_multilingual",
+    "dataset:elenanereiss/german-ler",
+    "arxiv:2508.01630",
+    "arxiv:2507.18546",
+    "base_model:fastino/gliner2.5-multi-v1",
+    "base_model:finetune:fastino/gliner2.5-multi-v1",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 306,
+  "trending_score": 0,
+  "parameters": 287355159,
+  "parameters_human": "287.4M",
+  "storage_bytes": 1165496881,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "fastino/gliner2.5-multi-v1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "PII masking (character spans)",
+      "dataset": "MEDDOCAN (91 held-out Spanish clinical case reports)",
+      "metric": "Character F2 (threshold 0.15)",
+      "value": 98.57
+    },
+    {
+      "task": "PII masking (character spans)",
+      "dataset": "MEDDOCAN (91 held-out Spanish clinical case reports)",
+      "metric": "Exact-span F1 (threshold 0.15)",
+      "value": 97.6
+    },
+    {
+      "task": "PII masking (character spans)",
+      "dataset": "MEDDOCAN (91 held-out Spanish clinical case reports)",
+      "metric": "Critical identifiers fully masked (threshold 0.15)",
+      "value": 98.94
+    },
+    {
+      "task": "PII masking (character spans)",
+      "dataset": "Gretel synthetic PII finance multilingual (588 held-out documents, 7 languages)",
+      "metric": "Character F2, macro over 7 languages (threshold 0.15)",
+      "value": 76.95
+    },
+    {
+      "task": "PII masking (character spans)",
+      "dataset": "German LER (107 person names)",
+      "metric": "Names fully masked (threshold 0.15)",
+      "value": 61.68
+    }
+  ],
+  "sources": []
+}

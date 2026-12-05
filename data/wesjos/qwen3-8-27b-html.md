@@ -2,90 +2,86 @@
 
 ## Resumen
 
-Qwen3.8-27B-HTML es un ajuste fino (fine-tuning) del modelo multimodal denso Qwen3.8-27B, desarrollado por el equipo Qwen de Alibaba y publicado en abierto. El autor del ajuste es el usuario wesjos, que parte del checkpoint cuantizado en 4 bits `unsloth/Qwen3.8-27B-unsloth-bnb-4bit` y entrena con Unsloth y TRL. El modelo resultante conserva la pipeline `image-text-to-text`, es decir, acepta imagenes y texto como entrada y genera texto, y esta orientado a tareas de generacion de HTML, presumiblemente a partir de capturas o descripciones visuales.
+Qwen3.8-27B-HTML es un ajuste fino (fine-tune) del modelo Qwen3.8-27B de Alibaba Qwen, publicado por el usuario wesjos en Hugging Face. Su particularidad es que transforma las respuestas del modelo: en lugar de devolver Markdown convencional, genera páginas HTML autocontenidas dentro de un contenedor `<div class="ai-view">`, con tarjetas, tablas, avisos y gráficos SVG en línea. Está pensado para interfaces de usuario generativas (generative UI), donde el modelo construye la propia presentación visual de la respuesta.
 
-El modelo base es un LLM denso (no MoE) de aproximadamente 27.800 millones de parametros, con arquitectura de transformer y capacidad multimodal nativa. La ficha del autor apenas aporta detalles tecnicos mas alla del origen y la licencia, por lo que muchos campos de esta ficha quedan marcados como no disponibles. El repositorio ocupa 55,6 GB en safetensors, lo que es coherente con pesos en precision alta (bf16/fp16) de un modelo de ese tamano.
+El modelo conserva la arquitectura y el tamaño del base: 27.781.427.952 parámetros (27,78B) en precisión BF16, distribuidos en 18 shards que suman 55,6 GB. Es un modelo multimodal de tipo image-text-to-text, es decir, acepta entradas de imagen y texto. La licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Su relevancia practica es limitada por ahora: cero descargas, cero likes y una model card minima. Resulta interesante como ejemplo de flujo de ajuste fino con Unsloth sobre un modelo multimodal de 27B, y como punto de partida para quien quiera especializar Qwen3.8-27B en generacion de marcado HTML, pero no debe considerarse un modelo listo para produccion sin una evaluacion propia.
+La relevancia de este lanzamiento es de nicho pero concreta: demuestra que un ajuste fino ligero sobre un modelo grande puede cambiar radicalmente el formato de salida sin alterar su capacidad de razonamiento, ya que la cadena de pensamiento se enmascara en la función de pérdida durante el entrenamiento. Se publica también como adaptador LoRA de 42 MB y como adaptador GGUF de 21 MB para llama.cpp.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (familia qwen3_5, segun tags) |
-| Parametros totales | 27.781.427.952 (~27,8B) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.8 |
+| Parámetros totales | 27.781.427.952 (27,78B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repo; el modelo base se distribuye en bnb-4bit (bitsandbytes 4 bits) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Tipos de cuantización | BF16 nativo; cuantización 4-bit NF4 vía BitsAndBytes documentada en la model card; adaptador GGUF para llama.cpp |
+| Idiomas soportados | en, zh (según metadatos; la model card declara en y zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (18 shards, 55,6 GB); adaptador LoRA (42 MB); adaptador GGUF (21 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint `unsloth/Qwen3.8-27B-unsloth-bnb-4bit`, que a su vez deriva de Qwen3.8-27B, un modelo denso de ~27,8B parametros de la familia qwen3_5 con capacidad nativa multimodal (entrada de imagen y texto). El entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, segun indica el autor, con una aceleracion declarada de 2x respecto a un flujo estandar. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo parte de Qwen3.8-27B, un transformer multimodal de la familia Qwen3.8 que procesa texto e imágenes. El ajuste fino no modifica la arquitectura: se distribuyen los pesos completos en BF16 para que carguen con `from_pretrained` sin necesidad de montar un adaptador. La model card indica que la cadena de pensamiento (thinking) se mantiene intacta porque fue enmascarada en la función de pérdida durante el entrenamiento; esto significa que el ajuste cambia el estilo de escritura, no el proceso de razonamiento interno del modelo.
 
-La model card no documenta hiperparametros, rango de LoRA, precision de entrenamiento ni estrategia de congelacion de capas. Tampoco se detalla como se combino el adaptador con los pesos base ni si el resultado se volvio a fusionar en precision completa. Dado que el punto de partida esta cuantizado en 4 bits, es probable que el ajuste se haya hecho sobre pesos cuantizados (QLoRA), lo que condiciona la fidelidad numerica respecto al modelo original.
+El entrenamiento se orienta a un convenio de salida HTML con clases CSS concretas (`ai-view`, `summary`, `card`, `modern-table`), que una interfaz de referencia interpreta para renderizar la respuesta. El disparador es un system prompt específico: "You are Mario-html. You are a helpful assistant who generates nice visual content." Un detalle importante es que este prompt no está incluido en la plantilla de chat de este repositorio (que usa la genérica de Qwen3.8); solo existe en la plantilla del repositorio del adaptador LoRA, por lo que debe pasarse explícitamente. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto a partir de entradas multimodales (imagen y texto), segun la pipeline `image-text-to-text`.
-- Generacion de HTML: proposito declarado por el nombre del modelo y por el ajuste especifico del autor.
-- Conversacion multi-turno: el tag `conversational` indica soporte de formato de chat.
-- Razonamiento y codigo: heredados del modelo base Qwen3.8-27B, que segun el repositorio oficial destaca en coding, flujos agenticos y automatizacion de oficina.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para este ajuste concreto.
-- Capacidades multilingues: limitadas al ingles segun el campo `language` de la model card.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generación de texto y razonamiento con cadena de pensamiento preservada (etiquetas think), con control del esfuerzo de razonamiento mediante el parámetro `reasoning_effort`.
+- Generación de interfaces HTML autocontenidas: tarjetas, tablas con clase `modern-table`, avisos (callouts), bloques de fórmula y gráficos SVG en línea dentro de un contenedor `.ai-view`.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text), lo que permite describir o ilustrar contenido a partir de una imagen.
+- Soporte de tool calling: la model card muestra un ejemplo con una herramienta `run_command` cuyo resultado se renderiza como rejilla de tarjetas.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
+- Integración con interfaces de chat: se documenta su funcionamiento dentro de OpenWebUI.
 
 ## Casos de uso
 
-- Generacion de HTML a partir de capturas de pantalla: el modelo recibe una imagen de una interfaz o maqueta y produce marcado HTML; es el caso de uso central del ajuste y el que justifica su nombre.
-- Prototipado rapido de interfaces: convertir bocetos o wireframes en esqueletos HTML para que un equipo de frontend los refine, reduciendo el trabajo manual inicial.
-- Migracion de disenos a codigo en pipelines de documentacion: procesar lotes de imagenes de referencia y generar fragmentos HTML reutilizables en un CMS o generador de sitios estaticos.
-- Extraccion estructurada de contenido visual: transcribir tablas, formularios o listados de una imagen a etiquetas HTML semanticas (`<table>`, ``, `<ul>`), util para digitalizacion de documentos.
-- Asistencia en entornos de bajo codigo: integrar el modelo como backend de un editor visual que traduzca descripciones e imagenes en bloques HTML editables.
-- Generacion de correos HTML y plantillas de marketing: dado un diseno de referencia, producir plantillas con estructura compatible con clientes de correo, siempre con revision humana posterior.
-- Educacion y demostraciones tecnicas: ejemplo didactico de ajuste fino multimodal con Unsloth y TRL sobre un modelo de 27B, util en cursos y talleres de fine-tuning.
+- Asistentes con interfaz generativa: el modelo construye directamente la página de respuesta (tarjetas, tablas, avisos) que un frontend renderiza, eliminando la necesidad de post-procesar Markdown a HTML en aplicaciones de chat.
+- Explicadores visuales técnicos: ante preguntas como el comportamiento de una función matemática, genera la fórmula, un gráfico SVG con asíntotas y puntos de inflexión, tarjetas de propiedades y una tabla de referencia, todo en una sola respuesta.
+- Paneles de resultados de herramientas: en flujos de agentes con tool calling, el resultado de una herramienta se presenta como rejilla de tarjetas o tabla, lo que facilita la lectura de salidas estructuradas en asistentes de operaciones.
+- Documentación interactiva y demos: generación de páginas HTML de introducción a conceptos (por ejemplo, agujeros negros) listas para incrustar en una web o en un visor de sandbox.
+- Prototipado rápido de UI: dado que emite HTML con clases CSS predecibles, sirve para generar maquetas de tarjetas y tablas que un equipo de frontend puede adaptar después.
+- Educación y divulgación: respuestas con paneles de pensamiento, ilustraciones SVG y avisos "¿Sabías que?" resultan adecuadas para materiales didácticos generados automáticamente.
+- Integración en OpenWebUI: despliegue del ajuste dentro de esta interfaz para equipos que ya la usan, aprovechando la persona Mario-html y el renderizado de `.ai-view`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas propias del ajuste, y los resultados del modelo base Qwen3.8-27B no se han proporcionado en la informacion consultada, por lo que no se presentan cifras que no puedan verificarse.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: en torno a 56 GB solo para pesos, mas memoria para cache KV y activaciones; se recomienda un minimo de 64-80 GB.
-- Cuantizacion a 8 bits: aproximadamente 28-30 GB de pesos, viable en una GPU de 40-48 GB (A100 40GB, L40S, RTX 6000 Ada).
-- Cuantizacion a 4 bits: aproximadamente 14-16 GB de pesos, lo que permite ejecucion en GPUs de consumo con 24 GB (RTX 3090, RTX 4090) con margen ajustado para contexto corto.
-- GPU recomendadas: A100 80GB o H100 80GB para precision completa y contextos largos; A100 40GB o L40S para 8 bits; RTX 4090 para 4 bits.
-- Despliegue: transformers (libreria declarada), text-generation-inference (tag `endpoints_compatible`), y previsiblemente vLLM y llama.cpp si se generan pesos GGUF, aunque no se confirma en la informacion disponible.
-- Latencia y throughput: no disponibles. Al tratarse de un modelo denso de 27,8B, el throughput sera sustancialmente menor que el de un MoE con parametros activos reducidos.
+- VRAM estimada en BF16: aproximadamente 55,6 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un mínimo de 64-80 GB de VRAM para inferencia cómoda.
+- VRAM estimada en 4-bit NF4 (BitsAndBytes): alrededor de 14-16 GB para pesos, con margen adicional para contexto y activaciones; viable en GPUs consumer de 24 GB.
+- GPU recomendadas: A100 80 GB o H100 para BF16; RTX 4090 (24 GB) o A6000 (48 GB) para cuantización 4-bit.
+- Cabe en GPU consumer: sí, en 4-bit NF4 en tarjetas de 24 GB; en BF16 no cabe en ninguna consumer actual de forma holgada.
+- Opciones de despliegue: transformers (`AutoModelForImageTextToText`), BitsAndBytes para 4-bit, llama.cpp/llama-server mediante el adaptador GGUF montado en tiempo de ejecución; vLLM y TGI no se documentan en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-HTML (este) | ~27,8B denso | no disponible | imagen + texto | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.8-27B (base) | ~27,8B denso | no disponible | imagen + texto | Apache 2.0 | Hugging Face y GitHub oficial |
-| unsloth/Qwen3.8-27B-unsloth-bnb-4bit | ~27,8B denso | no disponible | imagen + texto | Apache 2.0 | Hugging Face |
-| wesjos/Qwen3.8-27B-Mario-HTML-LoRA | no disponible | no disponible | imagen + texto | no disponible | Hugging Face |
+| Qwen3.8-27B-HTML (este) | 27,78B | no disponible | Fine-tune para salida HTML / generative UI | Apache-2.0 | Hugging Face, pesos completos + LoRA + GGUF |
+| Qwen3.8-27B (base) | 27,78B | no disponible | Modelo general multimodal | Apache-2.0 (según base) | Hugging Face |
+| Adaptador Qwen3.8-27B-HTML-LoRA | 42 MB (adaptador) | no disponible | Mismo ajuste como adaptador | Apache-2.0 | Hugging Face |
 
-La comparacion con alternativas de otros fabricantes (por ejemplo, modelos densos multimodales de 20-30B de Mistral, Meta o Google) no puede completarse con datos verificables en la informacion proporcionada, por lo que se omite.
+No se dispone de datos de benchmarks para comparar el rendimiento frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, evaluacion, sesgos ni limitaciones conocidas, lo que impide valorar su calidad de forma objetiva.
-- Riesgo de alucinacion alto en tareas de generacion de HTML: puede producir etiquetas, atributos o clases CSS inexistentes, o estructuras que no corresponden a la imagen de entrada.
-- Entrenado sobre un checkpoint cuantizado en 4 bits: la fidelidad respecto al modelo original puede verse degradada, y el comportamiento numerico puede diferir del esperado en bf16.
-- Idiomas: solo se declara ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas sin medir previamente.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar las condiciones del modelo base y de los datos usados en el ajuste.
-- Sin adopcion: cero descargas y cero likes en el momento de la consulta, por lo que no hay evidencia de la comunidad sobre su funcionamiento real.
-- No validado para produccion: no se han publicado pruebas de robustez, seguridad ni evaluaciones de sesgo.
+- El system prompt disparador ("You are Mario-html...") no está incluido en la plantilla de chat de este repositorio; si no se pasa explícitamente, el modelo responde como el base, con Markdown largo.
+- El ajuste modifica el formato de salida, no el razonamiento; los errores de contenido del modelo base persisten, incluido el riesgo de alucinación.
+- Idiomas limitados a inglés y chino según los metadatos; el rendimiento en castellano no está documentado.
+- No se especifican la longitud de contexto ni los datos de entrenamiento, lo que dificulta evaluar su comportamiento en contextos largos.
+- El HTML generado debe renderizarse en un entorno controlado (sandbox) para evitar riesgos de inyección si se incrusta directamente en una web.
+- Aunque la licencia Apache-2.0 permite uso comercial, conviene verificar las condiciones del modelo base Qwen3.8-27B.
+- El número de descargas (107) y la ausencia de likes sugieren un modelo reciente y poco validado por la comunidad; no hay evidencia de pruebas independientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wesjos/Qwen3.8-27B-HTML
-- Modelo base cuantizado: https://huggingface.co/unsloth/Qwen3.8-27B-unsloth-bnb-4bit
-- Repositorio oficial de Qwen3.8-27B: https://github.com/AlibabaCloud-Official/Qwen3.8-27B
-- Unsloth (framework de entrenamiento): https://github.com/unslothai/unsloth
-- Ficha de referencia del ajuste relacionado: https://free2aitools.com/model/wesjos/qwen3.8-27b-mario-html-lora
+- Adaptador LoRA: https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA
+- Adaptador GGUF: https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

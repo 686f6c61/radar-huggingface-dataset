@@ -2,116 +2,90 @@
 
 ## Resumen
 
-Rhea-4B-fast-0409-high-GGUF es un repositorio de cuantizaciones en formato GGUF publicado por mradermacher sobre el modelo base roskosmos19/Rhea-4B-fast-0409-high, un modelo denso de 4.022.468.096 parámetros (aproximadamente 4B) orientado a código, agentes y razonamiento explícito. La model card del repositorio indica que se trata de cuantizaciones estáticas generadas con llama.cpp a partir de los pesos originales en safetensors, con licencia Apache-2.0 y soporte exclusivo del idioma inglés.
+Rhea-4B-fast-0409-high-GGUF es la version cuantizada en formato GGUF del modelo Rhea-4B-fast-0409-high, publicado por el usuario roskosmos19 y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 4.022 millones de parametros (4B) orientado a tareas de codigo, agentes y razonamiento multi-paso, segun indican sus etiquetas (code, agent, thinking, agentic). El modelo base declarado es roskosmos19/Orca-2-4B-hight, un ajuste fino sobre la familia Orca 2 de Microsoft, aunque las etiquetas del repositorio tambien mencionan qwen3, lo que sugiere una posible mezcla o confusion en la procedencia que conviene tratar con cautela.
 
-El interés práctico del repositorio no está en el modelo en sí, que ya existe en su versión original, sino en el conjunto de variantes de cuantización que ofrece: desde Q2_K (1,8 GB) hasta f16 (8,2 GB), pasando por las recomendadas Q4_K_M (2,6 GB) y Q8_0 (4,4 GB). Esto permite desplegar un modelo de 4B con etiquetas de código, agente, thinking y agentic en hardware de consumo, algo relevante para flujos de trabajo locales de generación de código y automatización de tareas multi-paso.
+El interes principal de esta publicacion es la disponibilidad de cuantizaciones estaticas en GGUF que van desde Q2_K (1,8 GB) hasta f16 (8,2 GB), lo que permite ejecutar un modelo de 4B en hardware de consumo modesto mediante llama.cpp u Ollama. El repositorio tiene un tamano total de 36,4 GB porque incluye todas las variantes de cuantizacion, no porque el modelo individual ocupe esa cifra.
 
-Las etiquetas del repositorio incluyen "qwen3", lo que sugiere que la arquitectura subyacente pertenece o deriva de la familia Qwen3, aunque la información proporcionada no documenta explícitamente la arquitectura, la longitud de contexto efectiva ni los datos de entrenamiento más allá del dataset Rhea-Coding. El repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, por lo que se trata de una publicación sin validación comunitaria observable.
+La licencia es Apache 2.0, lo que facilita el uso comercial, y el idioma declarado es unicamente ingles. No obstante, la informacion publicada es muy escasa: no hay model card detallada del autor original, no se documentan datos de entrenamiento, contexto ni resultados de benchmarks, por lo que muchas especificaciones deben marcarse como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la etiqueta "qwen3" sugiere un transformer decoder-only de la familia Qwen3; no confirmado en la informacion proporcionada) |
-| Parametros totales | 4.022.468.096 (dato real procedente de safetensors) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivada de Orca 2 / posible influencia Qwen3, no confirmado) |
+| Parametros totales | 4.022.468.096 (aproximadamente 4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (cuantizaciones estaticas; variantes con imatrix en repositorio aparte) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repositorio cuantizado); safetensors en el modelo base |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no documenta la arquitectura interna del modelo base. Los metadatos del repositorio cuantizado incluyen la etiqueta "qwen3", lo que apunta a una arquitectura transformer decoder-only con atención por grupos (GQA) y tokenizador de la familia Qwen3, pero no se dispone de confirmación explícita, número de capas, dimensión oculta, número de cabezas de atención ni ventana de contexto nativa. Tampoco se documenta si se aplicaron fases de RLHF, DPO u otro tipo de ajuste por preferencias.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un transformer de aproximadamente 4B de parametros. El modelo base declarado es roskosmos19/Orca-2-4B-hight, que a su vez deriva de Orca 2 de Microsoft, una familia entrenada con destilacion de razonamiento a partir de modelos mayores. Las etiquetas del repositorio incluyen "qwen3", lo que podria indicar que el ajuste fino se realizo sobre una base Qwen3 de 4B o que se emplearon datos generados por Qwen3; esta discrepancia no queda resuelta en la model card.
 
-El proceso de cuantización sí está descrito: mradermacher ha generado cuantizaciones estáticas con llama.cpp (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`) a partir del modelo roskosmos19/Rhea-4B-fast-0409-high. El ajuste fino del modelo base se realizó, según los metadatos, sobre el dataset roskosmos19/Rhea-Coding, cuyos detalles de composición, número de tokens y proceso de curación no están disponibles en la información facilitada. El repositorio ofrece además una variante independiente con cuantizaciones ponderadas por imatrix (Rhea-4B-fast-0409-high-i1-GGUF), que suele reducir la degradación de perplejidad en bits bajos.
+No se documentan el numero de tokens de entrenamiento, la composicion del dataset (salvo la referencia a roskosmos19/Rhea-Coding), ni si hubo RLHF, DPO u otra fase de alineamiento. Tampoco se describen innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion tecnica concreta es la relativa al proceso de cuantizacion: se empleo quantize_version 2 con output_tensor_quantised 1 y convert_type hf, y se ofrecen tanto cuantizaciones estaticas (este repositorio) como cuantizaciones ponderadas/imatrix en el repositorio i1-GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la etiqueta "conversational" del repositorio.
-- Generación de código: el repositorio está etiquetado como "code" y el modelo base se ajustó sobre el dataset Rhea-Coding.
-- Razonamiento explícito: la etiqueta "thinking" sugiere la presencia de un modo de razonamiento visible, aunque su funcionamiento exacto (activación por prompt de sistema, etiquetas de pensamiento, presupuesto de tokens de razonamiento) no está documentado en la información disponible.
-- Comportamiento orientado a agentes: etiquetas "agent" y "agentic", lo que indica entrenamiento o ajuste para tareas de varios pasos.
-- Tool calling / function calling: no documentado en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo `language: en` de la model card.
-- Capacidades de visión, audio o modalidades adicionales: no documentadas; el repositorio es exclusivamente de texto.
+- Generacion de texto conversacional en ingles, segun la etiqueta conversational del repositorio.
+- Generacion y asistencia en codigo, indicada por la etiqueta code y el dataset Rhea-Coding.
+- Razonamiento multi-paso y modo "thinking", segun las etiquetas thinking y agentic (la model card no detalla el formato exacto de las etiquetas think).
+- Uso como agente: las etiquetas agent y agentic sugieren soporte previsto para flujos de agente, aunque no se documenta tool calling ni function calling de forma explicita.
+- Multilingue: limitado a ingles segun el campo language; no se declaran otros idiomas.
+- No se declaran capacidades de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Asistencia de programación en local: el modelo, en cuantización Q4_K_M (2,6 GB), puede ejecutarse en un portátil con GPU de gama media para autocompletar funciones, explicar fragmentos de código y generar pruebas unitarias sin enviar código propietario a servicios externos.
-- Agentes de automatización de tareas de desarrollo: con etiquetas "agent" y "agentic", encaja en bucles de razonamiento multi-paso que invocan comandos, editan ficheros y verifican resultados, siempre que la capa de orquestación implemente el protocolo de herramientas, ya que su soporte nativo de function calling no está documentado.
-- Generación de documentación técnica a partir de código: el modelo puede resumir módulos y clases y producir docstrings en inglés, aprovechando su ajuste específico sobre un dataset de codificación.
-- Refactorización asistida en pipelines de CI/CD: integrado mediante un servidor compatible con llama.cpp (`llama-server`) que exponga una API compatible con OpenAI, puede emplearse como paso de revisión automática que proponga cambios antes de abrir una pull request.
-- Prototipado de razonamiento paso a paso: el modo "thinking" permite generar cadenas de razonamiento intermedias para depurar prompts, comparar estrategias de resolución o construir datasets de destilación sobre trazas de razonamiento.
-- Despliegue en entornos aislados o sin conectividad: al ocupar menos de 3 GB en Q4_K_M y ser un GGUF autocontenido, es viable en máquinas sin GPU dedicada mediante inferencia en CPU, útil en entornos con requisitos estrictos de confidencialidad.
-- Evaluación comparativa de cuantizaciones: el repositorio permite medir empíricamente la pérdida de calidad entre Q2_K, Q4_K_M, Q8_0 y f16 en tareas de código, usando el propio modelo base en safetensors como referencia.
+- Asistente de codigo en local: con la cuantizacion Q4_K_M (2,6 GB) el modelo puede ejecutarse en un portatil con GPU de consumo y ofrecer autocompletado y explicacion de fragmentos de codigo en ingles, sin depender de la nube.
+- Agente de automatizacion de tareas de desarrollo: las etiquetas agentic y thinking permiten plantearlo como planificador de pasos en pipelines de CI/CD, aunque la falta de documentacion sobre tool calling obliga a validar su comportamiento antes de produccion.
+- Prototipado rapido de chatbots: al ser un modelo de 4B con licencia Apache 2.0, es adecuado para iterar sobre prototipos conversacionales en ingles con coste de hardware minimo.
+- Educacion y experimentacion: util en entornos academicos para estudiar tecnicas de destilacion de razonamiento (herencia de Orca 2) y el efecto de distintas cuantizaciones en la calidad, dado el amplio abanico de quants ofrecido.
+- Despliegue en dispositivos con recursos limitados: la variante Q2_K (1,8 GB) permite inferencia en CPU o en GPUs con 4 GB de VRAM, util para demos offline o entornos embebidos.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye desde Q2_K hasta f16, lo que lo convierte en un banco de pruebas practico para medir la degradacion de perplejidad segun el tipo de quant.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio de cuantizaciones no incluye métricas de MMLU, HumanEval, GSM8K, MBPP ni ninguna otra evaluación, y el repositorio del modelo base no ha sido facilitado en la información de partida. No se dispone, por tanto, de datos comparativos verificables.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Los tamaños siguientes son los tamaños reales de fichero publicados en el repositorio, no estimaciones:
-
-| Cuantizacion | Tamano (GB) | Nota del autor |
-|---|---|---|
-| Q2_K | 1,8 | - |
-| Q3_K_S | 2,0 | - |
-| Q3_K_M | 2,2 | calidad inferior |
-| Q3_K_L | 2,3 | - |
-| IQ4_XS | 2,4 | - |
-| Q4_K_S | 2,5 | rápida, recomendada |
-| Q4_K_M | 2,6 | rápida, recomendada |
-| Q5_K_S | 2,9 | - |
-| Q5_K_M | 3,0 | - |
-| Q6_K | 3,4 | muy buena calidad |
-| Q8_0 | 4,4 | rápida, mejor calidad |
-| f16 | 8,2 | 16 bpw, sobredimensionada |
-
-- VRAM estimada para inferencia: el peso de los ficheros más la caché KV. Para Q4_K_M (2,6 GB) es razonable reservar entre 3,5 y 5 GB de VRAM según la longitud de contexto configurada; para Q8_0 (4,4 GB), entre 5,5 y 7 GB. Con contextos muy largos la caché KV puede superar el tamaño de los pesos; no se dispone de datos de contexto nativo para calcularlo con precisión.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM para cuantizaciones de 4 bits, y en GPU de 8-12 GB (RTX 3060, RTX 4060, RTX 4070, RTX 3080) para Q8_0. Las cuantizaciones Q2_K y Q3_K son viables incluso en iGPU con memoria unificada.
-- GPU de datacenter: no son necesarias. A100, H100 o similares solo tienen sentido para servir muchas réplicas concurrentes del modelo.
-- Inferencia en CPU: viable. Los ficheros Q4_K_M (2,6 GB) y Q5_K_M (3,0 GB) caben en RAM de sistemas de consumo y permiten generación en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, llama-server (API compatible con OpenAI), Ollama, LM Studio, text-generation-webui, koboldcpp y cualquier runtime que soporte GGUF. vLLM y TGI no son la vía natural para este repositorio, ya que están orientados a pesos safetensors.
-- Variante con imatrix: disponible en mradermacher/Rhea-4B-fast-0409-high-i1-GGUF, preferible si se busca mejor relación calidad/tamaño en bits bajos.
-- Latencia y throughput: no disponibles. Dependen por completo del hardware, la cuantización y la longitud de contexto, y no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 2 GB para Q2_K, 2,5-2,6 GB para Q4_K_S/Q4_K_M, 3,4 GB para Q6_K, 4,4 GB para Q8_0 y 8,2 GB para f16 (los tamanos de archivo son una cota inferior; la VRAM real depende del contexto y del backend).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para las cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090 o superiores para Q6_K/Q8_0; A100/H100 no son necesarias para un modelo de este tamano.
+- Cabe en GPU de consumo: si, practicamente todas las cuantizaciones hasta Q8_0 caben en GPUs de 8 GB o mas; Q2_K y Q3 pueden ejecutarse incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el repositorio tambien declara compatibilidad con endpoints (endpoints_compatible).
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de benchmarks ni de especificaciones de contexto para modelos alternativos dentro de la información proporcionada, por lo que cualquier comparación cuantitativa con otras familias (Qwen3-4B, Llama-3.2-3B, Phi-4-mini, Gemma-3-4B) se marcaría como no disponible. La comparación posible se limita a las variantes del propio modelo:
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Rhea-4B-fast-0409-high-GGUF | ~4B | no disponible | Apache 2.0 | GGUF | Enfocado a codigo y agentes, solo ingles |
+| Orca 2 7B (Microsoft) | 7B | no disponible en esta ficha | Licencia de investigacion (no comercial en algunos casos) | safetensors | Base conceptual del modelo; mayor tamano |
+| Qwen2.5-Coder 7B | 7B | 32K (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF | Referencia en codigo, multilingue |
+| Llama 3.2 3B | 3B | 128K (segun documentacion publica de Meta) | Licencia Llama | safetensors, GGUF | Alternativa de tamano similar con contexto amplio |
 
-| Modelo | Parametros | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Rhea-4B-fast-0409-high-GGUF (este repositorio) | 4.022.468.096 | GGUF (Q2_K a f16) | Apache-2.0 | Hugging Face; 0 descargas, 0 likes |
-| roskosmos19/Rhea-4B-fast-0409-high (modelo base) | 4.022.468.096 | safetensors | Apache-2.0 (según metadatos del repositorio cuantizado) | Hugging Face |
-| mradermacher/Rhea-4B-fast-0409-high-i1-GGUF | 4.022.468.096 | GGUF con imatrix | Apache-2.0 | Hugging Face |
-
-Diferencias relevantes entre ellas: el modelo base en safetensors es el adecuado para servidores de alto rendimiento y para volver a cuantizar; el repositorio i1-GGUF ofrece cuantizaciones ponderadas por importancia, generalmente superiores en calidad por bit; y este repositorio aporta cuantizaciones estáticas con una horquilla de tamaños más amplia, incluida f16.
+La comparacion debe tomarse con cautela: no hay benchmarks publicados para Rhea-4B que permitan situarlo frente a estas alternativas, y la procedencia exacta del modelo base (Orca 2 frente a Qwen3) no esta confirmada.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo está declarado únicamente para inglés. Su rendimiento en castellano no está documentado y, dado el ajuste sobre un dataset centrado en código, es previsible que sea inferior.
-- Sin benchmarks publicados: no hay ninguna métrica que respalde afirmaciones de calidad en código, razonamiento o tareas agénticas. Cualquier decisión de adopción debería basarse en una evaluación propia.
-- Sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta. No hay evidencia de uso en producción ni informes de terceros.
-- Efecto de la cuantización: las variantes Q2_K y Q3_K (1,8-2,3 GB) introducen pérdida de calidad apreciable, especialmente en tareas de razonamiento y generación de código, donde los errores de tokenización o de precisión se propagan. El propio autor marca Q3_K_M como "lower quality" y describe f16 como "overkill".
-- Riesgo de alucinación: inherente a los modelos de 4B, particularmente en la generación de APIs, firmas de funciones y bibliotecas inexistentes. No se documenta ningún mecanismo de mitigación.
-- Herramientas y agentes: las etiquetas "agent" y "agentic" no implican soporte nativo verificado de function calling. La integración con herramientas debe validarse experimentalmente antes de usarla en producción.
-- Trazabilidad del entrenamiento: se desconoce la composición del dataset Rhea-Coding (procedencia, licencias de los datos, posible contaminación de benchmarks), lo que dificulta evaluar riesgos de sesgo y de filtración de datos de evaluación.
-- Longitud de contexto desconocida: no se puede planificar un caso de uso que dependa de ventanas largas sin verificar experimentalmente el comportamiento del modelo más allá del contexto de entrenamiento.
-- Licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución y conservación del aviso de licencia. No obstante, esa licencia corresponde al repositorio cuantizado según sus metadatos; conviene verificar la licencia del modelo base y del dataset antes de un uso comercial.
-- Fecha de publicación: los metadatos indican creación el 2026-09-21 y actualización el 2026-09-21, fechas que deberían confirmarse en la página del repositorio antes de citarlas.
+- Solo soporta ingles; no se declaran capacidades en castellano ni en otros idiomas.
+- No se documentan la longitud de contexto ni el proceso de entrenamiento, lo que impide evaluar su comportamiento en conversaciones largas.
+- Riesgo de alucinacion inherente a los modelos de 4B, especialmente en tareas de razonamiento complejo o codigo de produccion.
+- La discrepancia entre el base_model declarado (Orca-2-4B-hight) y la etiqueta qwen3 genera incertidumbre sobre la arquitectura y el tokenizador reales; conviene verificar antes de integrarlo.
+- No hay evidencia publicada de soporte real de tool calling ni de formato de agente, pese a las etiquetas.
+- Las cuantizaciones Q2_K y Q3_K_M degradan la calidad de forma notable (el propio autor marca Q3_K_M como "lower quality"); para produccion se recomienda Q4_K_M o superior.
+- Aunque la licencia es Apache 2.0, el modelo base Orca 2 de Microsoft tiene condiciones de uso propias que podrian afectar a la redistribucion comercial; conviene revisar la licencia del modelo original.
+- El repositorio ocupa 36,4 GB por incluir todas las cuantizaciones; descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Rhea-4B-fast-0409-high-GGUF
-- Modelo base: https://huggingface.co/roskosmos19/Rhea-4B-fast-0409-high
-- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Rhea-4B-fast-0409-high-i1-GGUF
-- Página de resumen y descargas del cuantizador: https://hf.tst.eu/model#Rhea-4B-fast-0409-high-GGUF
-- Dataset de ajuste: https://huggingface.co/datasets/roskosmos19/Rhea-Coding
-- Peticiones y preguntas frecuentes del cuantizador: https://huggingface.co/mradermacher/model_requests
-- Referencia sobre uso de ficheros GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-
-Nota: la búsqueda web realizada no devolvió resultados relevantes sobre este modelo; los únicos resultados obtenidos trataban sobre la demarcación territorial Benito Juárez de Ciudad de México y no guardan relación con el contenido de esta ficha, por lo que se han descartado.
+- Repositorio GGUF: https://huggingface.co/mradermacher/Rhea-4B-fast-0409-high-GGUF
+- Modelo base: https://huggingface.co/roskosmos19/Orca-2-4B-hight
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Rhea-4B-fast-0409-high-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Rhea-4B-fast-0409-high-GGUF
+- Dataset declarado: https://huggingface.co/datasets/roskosmos19/Rhea-Coding
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

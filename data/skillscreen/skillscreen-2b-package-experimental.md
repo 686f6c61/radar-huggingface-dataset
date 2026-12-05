@@ -2,52 +2,54 @@
 
 ## Resumen
 
-SkillScreen-2B-Package-Experimental es un modelo de clasificación de texto de 2.213 millones de parámetros (aproximadamente 2,2 mil millones) desarrollado por SkillScreen, un equipo de investigación encabezado por Jerrold Huang. Su función es decidir si un paquete de "skill" para agentes, compuesto por un fichero `SKILL.md` y sus ficheros auxiliares (scripts, configuración), contiene contenido malicioso. El modelo se plantea como un clasificador binario basado en inferencia de lenguaje natural (NLI): la etiqueta "malicioso" se deriva de la probabilidad de entailment del softmax.
+SkillScreen-2B-Package-SBR es un modelo de clasificación de texto de 2.213 millones de parámetros (aproximadamente 2B) especializado en la detección de *skills* de agentes maliciosas. Lo desarrolla el equipo SkillScreen (Jerrold Huang, Junwei Quan, Saiyue Lyu, Zihan Guo y Yingqiang Ge) y se presenta como un modelo de decisión para evaluar el contenido de ficheros `SKILL.md` y sus ficheros auxiliares asociados, un formato habitual en ecosistemas de agentes que cargan habilidades desde repositorios.
 
-El modelo parte del checkpoint OpenJev 2B (a su vez derivado de la familia Qwen) y se ha afinado con LoRA sobre el cohorte SRC010 de paquetes recuperados, con un presupuesto de entrada de 32.768 tokens. Se distribuye con los pesos completos fusionados en la raíz del repositorio y el adaptador LoRA original junto con la cabeza de clasificación en el subdirectorio `adapter/`. La versión `v1.1` solo actualiza la información de licencia y citación; los pesos, tokenizador y código de scoring no cambian respecto a `v1`.
+El modelo parte de OpenJev 2B (a su vez derivado de la familia Qwen) y se afina mediante un adaptador LoRA más una cabeza de clasificación, formulando la tarea como inferencia de lenguaje natural (NLI): la puntuación nativa es el softmax de la clase de implicación (*entailment*), y un umbral de 0,5 marca el paquete como sospechoso. Se entrena sobre el *split* de entrenamiento SBR (source-balanced-random) de MaliciousSkillBench, con un presupuesto de entrada de 32.768 tokens y semilla 42.
 
-Es relevante ahora porque aborda un problema específico y creciente en el despliegue de agentes: la verificación automática de skills de terceros antes de su ejecución. Frente a clasificadores genéricos, el modelo incorpora el contexto completo del paquete (no solo el Markdown) y ofrece un umbral de decisión calibrado para alta recall. No obstante, sus resultados en conjuntos externos son notablemente inferiores a los obtenidos en su propio dominio de entrenamiento, lo que condiciona su uso en producción.
+Su relevancia actual radica en la seguridad de agentes: a medida que los agentes cargan habilidades de terceros, la detección de paquetes maliciosos se convierte en una necesidad de producción. El modelo reporta un recall del 99,80 % con una tasa de falsos positivos del 0,66 % en el conjunto de test interno, aunque su rendimiento cae de forma notable en el conjunto externo SkillsBench-1650. La licencia Apache-2.0 permite uso comercial, ajuste fino y redistribución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen, base OpenJev 2B) con cabeza de clasificación NLI |
-| Parametros totales | 2.213.247.808 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (presupuesto de entrada de entrenamiento y evaluación) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (pesos, código y configuración); CC BY 4.0 (model card, documentación y metadatos de citación) |
+| Arquitectura | Transformer (fine-tuning LoRA sobre OpenJev 2B, derivado de Qwen) con cabeza de clasificación NLI |
+| Parámetros totales | 2.213.247.808 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (presupuesto de entrada) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (pesos y código); CC BY 4.0 (model card y documentación) |
 | Formato de pesos | safetensors (pesos completos en la raíz; adaptador LoRA y cabeza en `adapter/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de aproximadamente 2,2 mil millones de parámetros, inicializado desde OpenJev 2B, un checkpoint de la familia Qwen. Sobre esa base se aplica un ajuste fino con LoRA orientado a una tarea de NLI: la salida se interpreta como una puntuación nativa de maliciosidad obtenida del softmax de entailment, y se marca como sospechoso cualquier valor mayor o igual a 0,5. La entrada no se limita al texto de `SKILL.md`: el modelo procesa un paquete compuesto por el Markdown principal más ficheros auxiliares (`files[].path` y `files[].text`), con un presupuesto conjunto de 32.768 tokens.
+El modelo es un transformer de aproximadamente 2B parámetros construido sobre OpenJev 2B, que a su vez desciende de la familia Qwen. El ajuste se realiza con un adaptador LoRA y una cabeza de clasificación añadida, y el modelo resultante se exporta como pesos completos fusionados en la raíz del repositorio, manteniendo el adaptador original y la cabeza en el subdirectorio `adapter/`. La tarea se plantea como NLI: la puntuación nativa de maliciosidad es el softmax de la clase de implicación, y se marca como sospechoso cuando es mayor o igual a 0,5.
 
-El entrenamiento se realizó sobre el cohorte de paquetes recuperados SRC010, derivado de la partición de test SBR de MaliciousSkillBench. El checkpoint de referencia citado en la model card es `package-sbr-s42-r001` (semilla 42, actualización 180). No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas adicionales como RLHF o DPO. El repositorio incluye `provenance.json` con los detalles del checkpoint y `merge_verification.json` con las comprobaciones de la exportación de pesos fusionados, lo que aporta trazabilidad sobre el proceso de fusión del adaptador.
+El entrenamiento utiliza el *split* de entrenamiento SBR (source-balanced-random) de MaliciousSkillBench, concretamente los paquetes SRC010 recuperados, con semilla 42 y un presupuesto de entrada de 32.768 tokens. La entrada combina el contenido de `SKILL.md` con ficheros auxiliares elegibles (por ejemplo, scripts). El checkpoint de referencia es `package-sbr-s42-r001`, actualización 180. Los umbrales de evaluación (0,5 por defecto y 0,99748853624125544 para el objetivo de 99 % de recall en validación) se fijaron antes de puntuar los conjuntos de test y externo. No se detalla en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación binaria de paquetes de skills de agentes como maliciosos o benignos, mediante una puntuación nativa de maliciosidad derivada del softmax de entailment.
-- Análisis de contexto de paquete: procesa conjuntamente el contenido de `SKILL.md` y ficheros auxiliares (scripts Python, configuración, etc.) dentro de un único presupuesto de 32.768 tokens.
-- Decisión con umbral configurable: el umbral por defecto es 0,5, y la model card documenta un umbral alternativo (0,99748853624125544) calibrado para un objetivo de recall del 99 % en validación.
-- Detección orientada a alta recall: en el conjunto de test de su dominio alcanza un 99,80 % de recall con un 0,66 % de falsos positivos usando el umbral por defecto.
-- Integración como pipeline de `text-classification` en la librería `transformers`, con requisito de CUDA y soporte de BF16.
-- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling, agentes multi-paso ni modo de pensamiento; el modelo está especializado exclusivamente en la tarea de clasificación descrita.
+- Clasificación binaria de paquetes de habilidades de agentes como maliciosos o benignos, a partir de `SKILL.md` y ficheros auxiliares.
+- Procesamiento de entradas largas de hasta 32.768 tokens, lo que permite incluir documentación y scripts en una sola pasada.
+- Puntuación continua de maliciosidad (softmax de *entailment*) que permite ajustar el umbral según el equilibrio deseado entre recall y falsos positivos.
+- Detección de contenido malicioso en ficheros auxiliares, no solo en el Markdown principal.
+- Integración con el ecosistema `transformers` y con el script de puntuación del proyecto (`score.py`).
+- Capacidades multilingües: no disponible.
+- Soporte de *tool calling*, agentes, razonamiento multi-paso, visión o audio: no disponible (el modelo es un clasificador, no un generador).
 
 ## Casos de uso
 
-- Puerta de seguridad en la instalación de skills de terceros: antes de que un agente cargue un paquete descargado de un registro o repositorio, el modelo puntúa el `SKILL.md` y sus scripts auxiliares; si la puntuación supera 0,5, el paquete se bloquea o se envía a revisión manual. Es adecuado porque analiza el paquete completo y no solo la documentación.
-- Revisión automatizada en CI/CD de repositorios de skills: integrado como paso previo al merge, el modelo puede marcar pull requests que introduzcan contenido sospechoso en ficheros de skill, con el umbral calibrado para alta recall (0,9974) cuando se prefiera minimizar falsos negativos aunque aumenten los falsos positivos.
-- Moderación de mercados y registros de skills: un marketplace puede ejecutar el clasificador sobre cada paquete publicado para priorizar la cola de revisión humana, usando el umbral por defecto para mantener una tasa de falsos positivos baja (0,66 % en el dominio de entrenamiento).
-- Auditoría retrospectiva de paquetes ya desplegados: dado un corpus histórico de skills instalados, el modelo permite puntuar cada paquete y aislar los que superan el umbral para una investigación de seguridad posterior.
-- Filtrado previo en pipelines de evaluación de agentes: antes de ejecutar un benchmark de agentes con skills de terceros, el clasificador descarta los paquetes sospechosos para evitar que el contenido malicioso contamine los resultados o comprometa el entorno de ejecución.
-- Investigación en seguridad de agentes: el modelo y su código de scoring sirven como línea base reproducible para estudiar detección de skills maliciosas, comparar umbrales y analizar la transferencia entre dominios (los resultados en SkillsBench-1650 son un punto de partida para estudiar el sobreajuste al dominio SRC010).
+- Filtrado en pipelines de carga de habilidades: antes de que un agente instale un paquete de terceros, el modelo puntúa el `SKILL.md` y sus scripts y bloquea los que superan el umbral, reduciendo el riesgo de ejecución de código malicioso.
+- Moderación de repositorios internos de skills: integrado en CI/CD, se ejecuta sobre cada *pull request* que añade o modifica una habilidad y marca los paquetes sospechosos para revisión humana.
+- Cuarentena automatizada en marketplaces de agentes: el modelo actúa como primera barrera de triaje, derivando a revisión manual solo los paquetes con puntuación superior a 0,5 y manteniendo un flujo de publicación ágil.
+- Monitorización de dependencias de agentes en producción: se reescanea periódicamente el catálogo de habilidades instaladas para detectar paquetes que hayan cambiado de comportamiento o contenido.
+- Investigación en seguridad de agentes: permite etiquetar grandes corpus de skills para construir datasets de entrenamiento o evaluar la prevalencia de paquetes maliciosos en ecosistemas públicos.
+- Ajuste del umbral según el coste del error: en entornos de alto riesgo se puede subir el umbral hacia el valor de 0,9974 para priorizar recall, aceptando un mayor volumen de falsos positivos; en entornos de alto volumen se puede mantener 0,5.
+- Generación de señales para sistemas de decisión compuestos: la puntuación continua puede combinarse con otras heurísticas (análisis estático, firmas) en un *ensemble* de seguridad.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card para el checkpoint LoRA de origen `package-sbr-s42-r001` (semilla 42, actualización 180). La puntuación nativa es el softmax de entailment; se marca como sospechoso si es mayor o igual al umbral. Ambos umbrales se fijaron antes de la evaluación en test y en el conjunto externo.
+Resultados reportados por el autor para el checkpoint LoRA de origen `package-sbr-s42-r001` (semilla 42, actualización 180), usando predicciones retenidas originales:
 
 | Conjunto de test | Regla de umbral | Umbral nativo | Recall (%) | FPR (%) |
 |---|---|---:|---:|---:|
@@ -56,45 +58,47 @@ Resultados de la model card para el checkpoint LoRA de origen `package-sbr-s42-r
 | SkillsBench-1650 external (1.650 skills: 150 maliciosas, 1.500 benignas) | Por defecto | 0,5 | 66,67 | 0,40 |
 | SkillsBench-1650 external | Objetivo 99 % recall en validación | 0,99748853624125544 | 32,67 | 0,13 |
 
-El conjunto externo SkillsBench-1650 corresponde a `zenith6888/SkillsBench-1650` en la revisión `68c0d4bf857f48e5fa4f3baa4613f0c0980a7fb2`, con el Markdown original más el `script_content` proporcionado como fichero auxiliar y el mismo presupuesto de 32K tokens. No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros), lo que es coherente con la naturaleza especializada del modelo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo es un clasificador especializado y no un modelo generativo de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 2.213 millones de parámetros, en BF16 los pesos ocupan aproximadamente 4,4 GB, a los que hay que sumar la memoria del contexto de hasta 32.768 tokens y las activaciones; en la práctica se requiere una GPU con holgura por encima de esa cifra.
-- GPU recomendadas: no se especifican modelos concretos. La model card exige CUDA con soporte de BF16, lo que incluye GPUs de centro de datos (A100, H100) y GPUs de consumo recientes compatibles con BF16.
-- ¿Cabe en GPU de consumo? No disponible como afirmación del autor; por tamaño de pesos sería viable en GPUs de consumo con suficiente memoria, pero no se documenta una configuración validada.
-- Opciones de despliegue: la vía documentada es la librería `transformers` con el script `score.py` incluido en el repositorio (`python skillscreen/score.py path/to/package.json`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Requiere CUDA con soporte BF16 según la model card.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2.213 millones de parámetros, en BF16 los pesos ocupan aproximadamente 4,4 GB, por lo que se necesita algo más de esa cifra para activaciones y contexto (el repositorio pesa 4,5 GB).
+- GPU recomendadas: no disponibles; por tamaño, el modelo cabe en GPU de consumo con suficiente VRAM (por ejemplo, RTX 4090 de 24 GB) en BF16, aunque el autor no lo confirma.
+- Cabe en GPU de consumo: probablemente sí en modelos con 8 GB o más en cuantizaciones de 8 bits, aunque no se documentan cuantizaciones.
+- Opciones de despliegue: `transformers` con el script `score.py` del proyecto; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos alternativos de clasificación de skills de agentes, por lo que no es posible establecer una comparativa cuantitativa fiable.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El propio autor referencia dos releases relacionadas del mismo proyecto:
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SkillScreen-2B-Package-Experimental | 2.213.247.808 | 32.768 tokens | Clasificación de paquetes de skills (NLI) | Apache-2.0 (pesos) / CC BY 4.0 (docs) | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| SkillScreen-2B-Package-SBR (este) | ~2,2B | 32.768 | Apache-2.0 | Entrenado solo con el split SBR; resultados de paquete no incluidos en el paper |
+| SkillScreen-2B-Package | no disponible | no disponible | no disponible | Release de despliegue con todos los datos, según la model card |
+| OpenJev 2B (modelo base) | ~2B | no disponible | no disponible | Modelo base sobre el que se aplica el LoRA |
 
 ## Limitaciones y advertencias
 
-- Brecha de generalización: el recall cae del 99,80 % en el test de su dominio (SRC010) al 66,67 % en el conjunto externo SkillsBench-1650 con el umbral por defecto, y al 32,67 % con el umbral de alta recall. El modelo está fuertemente ajustado al cohorte de entrenamiento y no debe asumirse un rendimiento equivalente en dominios nuevos.
-- Naturaleza experimental: la propia denominación del modelo y la etiqueta `experimental` indican que no es un artefacto validado para producción sin evaluación adicional en el dominio de destino.
-- Riesgo de falsos negativos en producción: con el umbral de alta recall, el FPR baja al 0,13 % en el conjunto externo, pero el recall se sitúa en el 32,67 %; la elección de umbral implica un compromiso explícito entre cobertura y ruido.
-- Dependencia de hardware: requiere CUDA con soporte de BF16; no se documenta soporte de CPU ni de cuantización, lo que limita su despliegue en entornos sin GPU.
-- Idiomas soportados no documentados: no se especifica qué idiomas cubre el modelo, por lo que no puede asumirse un comportamiento fiable en castellano u otros idiomas distintos del inglés sin validación previa.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un clasificador de seguridad, existe riesgo de que el modelo aprenda patrones superficiales del cohorte de entrenamiento en lugar de indicadores semánticos de malicia.
-- Restricciones de licencia: los pesos y el código son Apache-2.0, y la documentación es CC BY 4.0; se permite uso comercial, ajuste fino y redistribución conservando los avisos de atribución. Siguen aplicando los derechos y avisos de OpenJev y Qwen (véanse `THIRD_PARTY_NOTICES.md`, `LICENSE-OPENJEV` y `LICENSE-QWEN`).
-- La citación solicitada por los autores no añade condiciones a las licencias, pero se pide identificar SkillScreen como origen en modelos derivados y enlazar al checkpoint original.
-- El modelo no genera texto ni razona: cualquier expectativa de uso como LLM general es incorrecta.
+- Caída acusada de rendimiento en el conjunto externo: el recall baja del 99,80 % al 66,67 % con umbral 0,5 en SkillsBench-1650, y al 32,67 % con el umbral ajustado, lo que indica una generalización limitada fuera de la distribución de entrenamiento.
+- El modelo está entrenado únicamente con el *split* SBR de MaliciousSkillBench; su comportamiento en otros formatos de skills o ecosistemas no está caracterizado.
+- Es un clasificador binario, no un generador: no razona ni explica sus decisiones de forma nativa; la puntuación es un softmax de NLI.
+- Riesgo de falsos negativos en paquetes maliciosos que no se parezcan a los del conjunto de entrenamiento, especialmente en el conjunto externo.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingüe.
+- Licencia Apache-2.0 permite uso comercial, ajuste fino y redistribución, pero se deben preservar los avisos de atribución de OpenJev y Qwen (véanse `THIRD_PARTY_NOTICES.md`, `LICENSE-OPENJEV` y `LICENSE-QWEN`).
+- La model card solicita citar el paper de SkillScreen si se usan el código, los modelos o las predicciones, aunque aclara que estas peticiones de citación no añaden condiciones a las licencias.
+- Los resultados de contexto de paquete de esta release no están reportados en el paper original.
+- Requiere CUDA con BF16; no se documenta soporte para CPU ni para cuantizaciones de baja precisión.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SkillScreen/SkillScreen-2B-Package-Experimental
+- Hugging Face: https://huggingface.co/SkillScreen/SkillScreen-2B-Package-Experimental
+- Release de despliegue completa: https://huggingface.co/SkillScreen/SkillScreen-2B-Package
 - Modelo base OpenJev 2B: https://huggingface.co/AlexWortega/openjev
+- Paper (arXiv): https://arxiv.org/abs/2610.17727
 - Página del proyecto: https://jerroldh.github.io/SkillScreen-webpage/
 - Código: https://github.com/JerroldH/SkillScreen
-- Paper (arXiv): https://arxiv.org/abs/2610.17727
-- DOI del paper: https://doi.org/10.48550/arXiv.2610.17727
-- Dataset de entrenamiento/evaluación: ProtectSkills/MaliciousSkillBench (referenciado en la model card)
-- Conjunto externo de evaluación: `zenith6888/SkillsBench-1650`, revisión `68c0d4bf857f48e5fa4f3baa4613f0c0980a7fb2`
-- Ficheros de trazabilidad en el repositorio: `provenance.json`, `merge_verification.json`, `CITATION.cff`, `THIRD_PARTY_NOTICES.md`, `LICENSE-OPENJEV`, `LICENSE-QWEN`
+- Dataset MaliciousSkillBench: https://huggingface.co/datasets/ProtectSkills/MaliciousSkillBench
+- Dataset externo SkillsBench-1650: https://huggingface.co/datasets/zenith6888/SkillsBench-1650

@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "OpenMed/GLiNER2.5-ClinicalScope-Spanish-Decide-1B-v1",
+  "slug": "openmed-gliner2-5-clinicalscope-spanish-decide-1b-v1",
+  "author": "OpenMed",
+  "url": "https://huggingface.co/OpenMed/GLiNER2.5-ClinicalScope-Spanish-Decide-1B-v1",
+  "created_at": "2026-11-07T19:42:15.000Z",
+  "updated_at": "2026-11-18T13:54:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "openmed",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "openmed",
+    "safetensors",
+    "extractor",
+    "medical",
+    "clinical-nlp",
+    "negation-detection",
+    "uncertainty-detection",
+    "speculation",
+    "scope-detection",
+    "spanish",
+    "gliner2",
+    "text-classification",
+    "es",
+    "arxiv:2508.01630",
+    "arxiv:2507.18546",
+    "base_model:fastino/GLiNER2.5-Decide-1B",
+    "base_model:finetune:fastino/GLiNER2.5-Decide-1B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 45,
+  "trending_score": 0,
+  "parameters": 1188796693,
+  "parameters_human": "1.19B",
+  "storage_bytes": 4755208228,
+  "storage_human": "4.8 GB",
+  "context_length": null,
+  "base_model": "fastino/GLiNER2.5-Decide-1B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Negation and uncertainty scope of a marked word",
+      "dataset": "Held-out Spanish clinical sentences (2,028 marked words)",
+      "metric": "Macro F1 (three classes)",
+      "value": 91.83
+    },
+    {
+      "task": "Negation and uncertainty scope of a marked word",
+      "dataset": "Held-out Spanish clinical sentences (2,028 marked words)",
+      "metric": "Accuracy",
+      "value": 94.48
+    },
+    {
+      "task": "Negation and uncertainty scope of a marked word",
+      "dataset": "Held-out Spanish clinical sentences (2,028 marked words)",
+      "metric": "F1 negation_scope",
+      "value": 95.6
+    },
+    {
+      "task": "Negation and uncertainty scope of a marked word",
+      "dataset": "Held-out Spanish clinical sentences (2,028 marked words)",
+      "metric": "F1 uncertainty_scope",
+      "value": 84.83
+    },
+    {
+      "task": "Negation and uncertainty scope of a marked word",
+      "dataset": "Held-out Spanish clinical sentences (2,028 marked words)",
+      "metric": "F1 outside_scope",
+      "value": 95.07
+    }
+  ],
+  "sources": []
+}

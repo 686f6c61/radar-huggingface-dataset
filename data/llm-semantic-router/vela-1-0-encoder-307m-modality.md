@@ -2,109 +2,101 @@
 
 ## Resumen
 
-Vela 1.0 Modality es un clasificador de texto encoder-only desarrollado por llm-semantic-router, construido sobre el encoder base Vela-1.0-Encoder-307M (arquitectura ModernBERT) y publicado con 307.532.547 parametros. Su funcion es leer una peticion escrita por el usuario y predecir que tipo de salida requiere: texto (etiqueta AR), generacion de imagen (etiqueta DIFFUSION) o ambas (etiqueta BOTH). No es un encoder multimodal ni genera contenido: solo enruta la intencion hacia el backend de generacion adecuado.
+Vela-1.0-Encoder-307M-Modality es un modelo de clasificación de texto desarrollado por el proyecto vLLM Semantic Router, un componente de enrutamiento semántico dentro del ecosistema vLLM. Su función concreta es identificar el tipo de salida que requiere una petición entrante: texto autorregresivo (`AR`), generación de imágenes por difusión (`DIFFUSION`) o ambas (`BOTH`). No genera contenido; actúa como clasificador previo que decide a qué backend derivar cada solicitud.
 
-El modelo forma parte de la familia Vela, un conjunto de clasificadores especializados pensados para actuar como router semantico dentro de pipelines de IA generativa. Vela Modality cubre la dimension de modalidad de salida; otros modelos de la misma familia cubren dominio, deteccion de PII, seguridad, fact-checking o recuperacion de contexto. La relevancia inmediata esta en la orquestacion: separar peticiones de texto de peticiones de imagen evita invocar backends costosos innecesariamente y permite construir agentes que deciden su ruta con una senal barata (un encoder de 307M) antes de llamar a un modelo generativo grande.
+El modelo es un fine-tuning del checkpoint base vllm-sr/Vela-1.0-Encoder-307M, construido sobre la arquitectura ModernBERT con 307.532.547 parámetros totales. Admite entradas de hasta 32.768 tokens, incluidos los tokens especiales, lo que le permite clasificar conversaciones y documentos largos sin truncar. Está entrenado para seis idiomas: inglés, chino, español, francés, alemán y japonés.
 
-Tecnicamente destaca por combinar una ventana de 32K tokens, soporte multilingue declarado en seis idiomas (ingles, chino, espanol, frances, aleman y japones) y una licencia MIT que permite uso comercial sin restricciones. La model card reporta una exactitud del 93,0 % frente al 34,6 % del modelo anterior sobre un conjunto de 1.080 peticiones de formato de salida redactadas por el autor.
+Su relevancia actual radica en que resuelve un problema de infraestructura en sistemas multimodales: enrutar peticiones hacia modelos de lenguaje o hacia modelos de difusión según la intención del usuario. Frente al modelo original mmBERT32K Modality, mejora el macro F1 de forma sustancial (de 38,40 a 81,10 en entradas cortas y de 26,67 a 82,22 en contextos controlados de 4K a 32K), según los datos de evaluación publicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, encoder-only) |
+| Arquitectura | ModernBERT (encoder transformer) |
 | Parametros totales | 307.532.547 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 32K tokens |
-| Tipos de cuantizacion | no disponible (la model card no detalla esquemas de cuantizacion; el repositorio publica pesos safetensors y ONNX y declara una relacion con la variante cuantizada del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens, incluidos tokens especiales |
+| Tipos de cuantizacion | no disponible (la model card solo menciona ejecución en FP32 para la evaluación) |
 | Idiomas soportados | en, zh, es, fr, de, ja |
-| Licencia | MIT |
-| Formato de pesos | safetensors y ONNX |
-| Pipeline | text-classification |
-| Etiquetas de salida | AR (texto), DIFFUSION (imagen), BOTH (ambas) |
-| Tamano del repositorio | 2,5 GB |
-| Modelo base | llm-semantic-router/Vela-1.0-Encoder-307M |
-| Libreria | transformers |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como ModernBERT, una familia de encoders transformer con soporte nativo de contexto largo. El modelo es encoder-only y esta especializado en clasificacion de secuencias: recibe texto y devuelve una etiqueta entre AR, DIFFUSION y BOTH. No dispone de cabeza generativa, no decodifica tokens y no inspecciona imagenes; su unica funcion es asignar una clase a la peticion. La ventana declarada es de 32K tokens, lo que permite clasificar conversaciones completas o prompts largos con historial incluido sin truncar.
+El modelo emplea ModernBERT, una familia de encoders transformer optimizada para contextos largos y eficiencia computacional, con atención de tipo flash y sesgos rotatorios posicionales. Se trata de un fine-tuning del checkpoint vllm-sr/Vela-1.0-Encoder-307M, orientado a una tarea de clasificación multiclase con tres etiquetas de salida: `AR`, `DIFFUSION` y `BOTH`. El pipeline declarado es `text-classification` y el modelo está integrado en el ecosistema de transformers y en text-embeddings-inference.
 
-No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni el procedimiento de ajuste (fine-tuning sobre el encoder base). La unica referencia cuantitativa de evaluacion es la comparativa de exactitud frente al modelo previo: 34,6 % frente a 93,0 % sobre 1.080 peticiones de formato de salida redactadas por el autor. La propia model card advierte que esa medicion se realizo sobre patrones de peticion autorales y que la generalizacion multilingue aun varia.
+Los datos de entrenamiento no se detallan en la información disponible: no se especifica el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card sí describe los conjuntos de evaluación empleados: entradas cortas en seis idiomas (929 ejemplos) y contextos controlados de 4K, 8K, 16K y 32K tokens (18 ejemplos cada uno, con ejemplos en inglés y chino colocados en tres posiciones distintas). El autor advierte que estos conjuntos sirvieron para seleccionar el modelo y no constituyen un test independiente.
 
 ## Capacidades
 
-- Clasificacion de intencion de modalidad: distingue peticiones que requieren respuesta de texto, generacion de imagen o ambas combinadas.
-- Enrutado semantico: mapea la prediccion a un backend de generacion concreto (modelo de lenguaje o modelo de difusion).
-- Contexto largo: acepta entradas de hasta 32K tokens, suficiente para prompts extensos, hilos de conversacion o documentos incrustados en la peticion.
-- Multilingue: soporte declarado para ingles, chino, espanol, frances, aleman y japones.
-- Integracion con el ecosistema transformers mediante `pipeline("text-classification")`.
-- Exportacion a ONNX para inferencia optimizada fuera del ecosistema Python.
-- Compatibilidad declarada con text-embeddings-inference y con endpoints compatibles.
-- No soporta tool calling ni function calling: es un clasificador, no un modelo generativo.
-- No soporta razonamiento multi-paso por si mismo, aunque puede actuar como primer paso de decision dentro de un agente.
-- No procesa imagenes ni audio: la model card indica explicitamente que no es un encoder multimodal.
+- Clasificación de intención multimodal: distingue entre peticiones que requieren salida de texto (`AR`), generación de imágenes (`DIFFUSION`) o ambas (`BOTH`).
+- Procesamiento de contextos largos: clasifica entradas de hasta 32.768 tokens sin truncamiento.
+- Multilingüismo: cubre inglés, chino, español, francés, alemán y japonés.
+- Integración en pipelines de enrutamiento semántico: pensado para operar como clasificador previo en el router de vLLM.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles.
+- Exportación a ONNX además de safetensors, lo que facilita el despliegue en entornos con runtime ONNX.
+- No soporta generación de texto, tool calling ni razonamiento multi-paso; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Enrutado de peticiones en una plataforma de IA generativa: el modelo clasifica cada prompt entrante y decide si se envia a un LLM de texto, a un modelo de difusion o a un pipeline mixto, evitando cargar un backend de imagen cuando no se necesita.
-- Orquestacion de agentes multimodales: como primer paso de un agente, permite separar la fase de planificacion textual de la fase de generacion visual y encadenar las llamadas en el orden correcto.
-- Reduccion de coste en produccion: al ser un encoder de 307M, ejecutar esta clasificacion antes de invocar un modelo generativo grande filtra peticiones mal enrutadas y evita gasto de tokens y de GPU en la ruta equivocada.
-- Asistentes de diseno y marketing: clasifica si una peticion como "disena un logotipo minimalista" requiere solo imagen, solo texto o ambas (por ejemplo, imagen mas copy asociado) y activa el flujo correspondiente.
-- Moderacion previa de flujos de generacion: combinado con el resto de la familia Vela, permite construir una cadena de decisiones (dominio, modalidad, PII, seguridad) antes de tocar el modelo generativo.
-- Analitica de intencion sobre historico de peticiones: procesar en lote conversaciones de hasta 32K tokens para etiquetar la modalidad solicitada y medir la demanda real de generacion de imagen frente a texto.
-- Clasificacion en entornos multilingues: atender peticiones en espanol, frances, aleman, japones o chino con el mismo modelo, sin desplegar clasificadores separados por idioma.
-- Despliegue en el borde o en CPU: por tamano y por ser encoder-only, puede ejecutarse en instalaciones con recursos limitados y actuar como filtro previo antes de llamar a servicios en la nube.
+- Enrutamiento de peticiones en plataformas multimodales: el modelo recibe la consulta del usuario y decide si debe enviarse a un LLM de texto, a un modelo de difusión o a ambos, evitando que el orquestador tenga que invocar modelos grandes para una decisión de clasificación barata.
+- Reducción de costes en infraestructura de inferencia: al clasificar con un encoder de 307M de parámetros, se evita cargar un LLM generativo solo para determinar la modalidad de salida, lo que reduce latencia y consumo de GPU en la fase de routing.
+- Atención al cliente con respuestas mixtas: en un asistente que debe responder con texto y, cuando proceda, adjuntar una imagen generada, el modelo identifica las peticiones que requieren `BOTH` y las deriva al pipeline combinado.
+- Moderación y preprocesado de prompts: puede usarse como primera etapa para etiquetar la intención de una petición antes de aplicar políticas de contenido o de seleccionar el modelo adecuado por coste y capacidad.
+- Procesamiento de documentos largos: gracias a su ventana de 32K tokens, puede clasificar conversaciones o documentos extensos (contratos, hilos de soporte, informes) sin fragmentarlos, manteniendo el contexto completo para la decisión.
+- Despliegue en entornos con recursos limitados: su tamaño compacto y la exportación a ONNX permiten ejecutarlo en CPU o en GPUs de gama media como paso previo a modelos más pesados, lo que encaja en arquitecturas de microservicios.
+- Soporte multilingüe en productos globales: al cubrir seis idiomas, un mismo clasificador puede servir a mercados con distintos idiomas sin necesidad de modelos específicos por región.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Modelo anterior | Vela 1.0 Modality |
-|---|---:|---:|
-| Exactitud en 1.080 peticiones de formato de salida redactadas por el autor | 34,6 % | 93,0 % |
+La model card publica una comparación de macro F1 (multiplicado por 100) frente al modelo original mmBERT32K Modality, sobre los mismos conjuntos de desarrollo. Ambos modelos procesan las entradas completas en FP32.
 
-La model card indica que la medicion se realizo sobre patrones de peticion autorales y que la generalizacion multilingue varia. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni cifras de latencia o throughput.
+| Evaluación | mmBERT original | Vela |
+|---|---:|---:|
+| Entradas cortas · 929 | 38,40 | 81,10 |
+| Contexto controlado 4K · 18 | 26,67 | 82,22 |
+| Contexto controlado 8K · 18 | 26,67 | 82,22 |
+| Contexto controlado 16K · 18 | 26,67 | 82,22 |
+| Contexto controlado 32K · 18 | 26,67 | 82,22 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los conjuntos de evaluación descritos no son un test independiente, según advierte el propio autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp16 aproximadamente 0,6 GB solo de pesos (unos 0,8-1 GB contando activaciones y overhead); en fp32 aproximadamente 1,2 GB de pesos; en int8 aproximadamente 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4090, A10, L4, A100 o H100 pueden ejecutarlo con margen amplio y en lote.
-- Cabe en GPU de consumo: si, en cualquier GPU de consumo moderna con 4 GB o mas de VRAM, e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: transformers con `pipeline("text-classification")`, ONNX Runtime para la variante ONNX, text-embeddings-inference (declarado en las etiquetas) y despliegue como componente del router en el proyecto vLLM Semantic Router.
-- Latencia y throughput: no disponible. Al ser un encoder sin decodificacion autorregresiva, la latencia por peticion es estructuralmente muy inferior a la de un modelo generativo del mismo numero de parametros, y el procesamiento por lotes escala bien, pero no se han publicado mediciones concretas.
+- VRAM estimada para inferencia: con 307M de parámetros en FP32, los pesos ocupan aproximadamente 1,2 GB; en FP16, unos 0,6 GB. No se especifican cuantizaciones oficiales, pero al ser un encoder ModernBERT es compatible con técnicas estándar de cuantización (INT8, INT4) mediante herramientas externas.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para FP32; una RTX 3060, RTX 4090, A100 o H100 pueden ejecutarlo con holgura. Para lotes grandes, se recomienda una GPU con 16 GB o más.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna, e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers (pipeline de text-classification), text-embeddings-inference, ONNX Runtime, y despliegue como microservicio dentro del stack de vLLM Semantic Router. No se menciona soporte específico de vLLM, llama.cpp u Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles. La model card no publica mediciones de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-La model card referencia la coleccion completa de la familia, cuyos modelos comparten el mismo encoder base de 307M y una ventana declarada equivalente. No se dispone de datos publicados de benchmarks de los modelos hermanos ni de alternativas externas de la misma categoria (clasificadores de enrutado de modalidad) en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Macro F1 (entradas cortas) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Vela-1.0-Encoder-307M-Modality | 307M | 32.768 | 81,10 | Apache 2.0 | Hugging Face |
+| mmBERT32K Modality (original) | no disponible | 32.768 | 38,40 | no disponible | Hugging Face |
+| Clasificadores de intención genéricos (p. ej. DeBERTa fine-tuned) | 100M–400M | 512–4.096 | no disponible | variable | Hugging Face |
 
-| Modelo | Rol | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| Vela 1.0 Modality | Detectar modalidad de salida (texto, imagen o ambas) | 307.532.547 | 32K | MIT | Disponible |
-| Vela 1.0 Domain | Clasificar el dominio de la peticion | no disponible (mismo encoder base, 307M) | no disponible | MIT | Disponible |
-| Vela 1.0 PII | Detectar datos personales identificables | no disponible (mismo encoder base, 307M) | no disponible | MIT | Disponible |
-| Vela 1.0 FactCheck | Decidir cuando verificar informacion | no disponible (mismo encoder base, 307M) | no disponible | MIT | Disponible |
-| Vela 1.0 Encoder 307M | Encoder base para construir nuevas capacidades | 307M | no disponible | MIT | Disponible |
-| PromptGuard, Safety, Hazard, Feedback, Embedding, Reranker | Riesgo, feedback y recuperacion de contexto | no disponible | no disponible | no disponible | Anunciados como proximos |
+La comparación directa con el modelo original mmBERT muestra una mejora clara en la tarea específica de clasificación de modalidad. Frente a clasificadores de intención genéricos, la ventaja principal de Vela es su ventana de 32K tokens, que permite clasificar entradas largas sin truncar, algo que la mayoría de encoders de propósito general no ofrecen. No se dispone de datos de rendimiento de terceros para una comparación más amplia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo multimodal: no inspecciona imagenes ni genera contenido. Solo clasifica la intencion expresada en texto.
-- La prediccion tiene tres clases (AR, DIFFUSION, BOTH). Un error de clasificacion enruta la peticion al backend equivocado, con el coste y la mala experiencia de usuario que eso implica.
-- La model card admite explicitamente que la generalizacion multilingue varia; los 93,0 % de exactitud corresponden a peticiones autorales y no a un conjunto multilingue independiente.
-- No se detalla la composicion del dataset de entrenamiento, por lo que no es posible evaluar sesgos sistematicos por idioma, dominio o estilo de redaccion. Se recomienda validar con datos propios antes de produccion.
-- Riesgo de alucinacion no aplica en el sentido generativo (no produce texto libre), pero si existe riesgo de sobreconfianza en la etiqueta predicha; conviene calibrar umbrales y definir un comportamiento por defecto ante baja confianza.
-- La ventana de 32K tokens no implica que el modelo mantenga precision en todo el rango; no se han publicado evaluaciones de degradacion por longitud.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con escasa restriccion, pero no exime de cumplir la normativa aplicable de proteccion de datos ni de las condiciones de los servicios que consuman su salida.
-- El repositorio no registra descargas ni interacciones en el momento de la ficha, por lo que no existe validacion de la comunidad sobre su comportamiento en produccion.
-- Depende de un backend externo para completar la tarea: sin modelos de texto y de difusion detras, el enrutado no aporta valor por si solo.
+- Es un clasificador, no un modelo generativo: no produce texto, código ni imágenes; cualquier expectativa de generación es incorrecta.
+- Los conjuntos de evaluación publicados no son un test independiente; el autor lo advierte explícitamente, por lo que las cifras de F1 pueden estar optimistas.
+- El número de ejemplos de evaluación en contextos largos es muy reducido (18 por longitud), lo que limita la robustez estadística de esas métricas.
+- No se detallan los datos de entrenamiento, por lo que no es posible evaluar sesgos de dominio ni de idioma más allá de los seis declarados.
+- Riesgo de alucinación: al ser un clasificador, el riesgo se traduce en clasificaciones erróneas de modalidad, que podrían derivar peticiones al backend equivocado; conviene monitorizar la confianza de salida en producción.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base vllm-sr/Vela-1.0-Encoder-307M y del ecosistema vLLM Semantic Router.
+- No se especifican cuantizaciones oficiales ni métricas de latencia, lo que dificulta planificar el dimensionamiento de infraestructura sin pruebas propias.
+- El modelo está pensado para el ecosistema vLLM Semantic Router; su uso fuera de ese stack requiere integrar manualmente la lógica de enrutamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/llm-semantic-router/Vela-1.0-Encoder-307M-Modality
-- Modelo base: https://huggingface.co/llm-semantic-router/Vela-1.0-Encoder-307M
-- Documentacion y evaluacion (TECHNICAL.md): https://huggingface.co/llm-semantic-router/Vela-1.0-Encoder-307M-Modality/blob/main/TECHNICAL.md
-- Coleccion de la familia Vela 1.0 Router Models: https://huggingface.co/collections/llm-semantic-router/vela-10-router-models-6aa555ba70cc6997d6d67798
-- Modelo hermano Vela 1.0 Domain: https://huggingface.co/llm-semantic-router/Vela-1.0-Encoder-307M-Domain
-- Modelo hermano Vela 1.0 PII: https://huggingface.co/llm-semantic-router/Vela-1.0-Encoder-307M-PII
-- Modelo hermano Vela 1.0 FactCheck: https://huggingface.co/llm-semantic-router/Vela-1.0-Encoder-307M-FactCheck
-- Repositorio vLLM Semantic Router: https://github.com/vllm-project/semantic-router
-- Las busquedas web realizadas no devolvieron fuentes especificas sobre este modelo; los resultados obtenidos eran articulos genericos sobre modelos de lenguaje y no se han utilizado como fuente.
+- Modelo base: https://huggingface.co/vllm-sr/Vela-1.0-Encoder-307M
+- Modelo original comparado: https://huggingface.co/vllm-sr/mmbert32k-modality-router-merged
+- Colección de modelos Vela: https://huggingface.co/collections/vllm-sr/vela-10-router-models-6aa555ba70cc6997d6d67798
+- Documentación: https://vllm-sr.ai/
+- Blog: https://vllm-sr.ai/blog/
+- Repositorio GitHub: https://github.com/vllm-project/semantic-router
+- Slack: https://vllm-dev.slack.com/archives/C09CTGF8KCN

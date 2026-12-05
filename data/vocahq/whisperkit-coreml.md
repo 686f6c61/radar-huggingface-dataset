@@ -2,109 +2,104 @@
 
 ## Resumen
 
-El repositorio VocaHQ/whisperkit-coreml contiene la conversión a CoreML de Oriserve/Whisper-Hindi2Hinglish-Apex, un ajuste fino de Whisper large-v3-turbo que transcribe voz en hindi a script latino (Hinglish). Lo publica VocaHQ para su aplicación VocaMac y replica la estructura de argmaxinc/whisperkit-coreml, de modo que cualquier aplicación basada en WhisperKit puede cargarlo mediante `WhisperKitConfig(model:modelRepo:)`.
+VocaHQ/whisperkit-coreml es un repositorio de modelos de reconocimiento automatico del habla (ASR) de Whisper convertidos al formato CoreML para WhisperKit, de modo que se ejecutan en dispositivo sobre Apple Silicon (Neural Engine) sin conexion y sin que el audio salga del Mac. Lo mantiene VocaHQ, el equipo detras de VocaMac, una aplicacion de dictado para macOS de codigo abierto, y el repositorio sigue el mismo esquema de carpetas que argmaxinc/whisperkit-coreml: una carpeta por modelo con tokenizer y configuraciones incluidas.
 
-El objetivo es ejecutar reconocimiento automático del habla (ASR) en dispositivos Apple a través de CoreML y el Apple Neural Engine, sin depender de GPU CUDA ni de servicios en la nube. El encoder y el decoder se han palettizado a 8 bits mediante k-means y el espectrograma mel se mantiene en fp16, lo que deja el repositorio en 0,8 GB.
+El repositorio contiene dos variantes. La principal, `vocahq_voca-hinglish_820MB`, es una conversion del fine-tune Oriserve/Whisper-Hindi2Hinglish-Apex (Whisper large-v3-turbo ajustado sobre unas 700 horas de hindi con acento indio y ruido), cuantizada a 8 bits con palettization k-means y un peso de 824 MB. La segunda, `whisper-medium-hindi-hinglish`, es una conversion fp16 de Whisper medium (1,53 GB) derivada de shujaAK/whisper-medium-hindi-hinglish-asr-fine-tuned.
 
-Su relevancia es de nicho pero concreta: cubre la transcripción de hindi a Hinglish en local dentro del ecosistema Apple y documenta el flujo de conversión de ajustes finos de comunidad a CoreML con whisperkittools, un proceso poco publicado. Como contrapartida, el repositorio acumula 0 descargas y 0 likes, y sus únicas métricas publicadas miden la fidelidad de la cuantización frente a la conversión fp16, no la calidad absoluta del ASR.
+Su relevancia es practica: cubre el caso de dictado con code-switching hindi-ingles (Hinglish) en local, con licencia Apache-2.0, y demuestra que un Whisper large-v3-turbo cuantizado a 8 bits conserva casi exactamente la calidad del fp16 (0,9 % de WER relativo) ocupando menos de 1 GB. No es un modelo nuevo entrenado desde cero, sino una distribucion de inferencia optimizada para hardware Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), convertido a CoreML para WhisperKit |
-| Parametros totales | No disponible en la ficha; el modelo base (whisper-large-v3-turbo) tiene 809 M de parametros |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 30 segundos de audio por ventana (ventana estandar de la arquitectura Whisper) |
-| Tipos de cuantizacion | Palettization de 8 bits (k-means) en encoder y decoder; espectrograma mel en fp16 |
-| Idiomas soportados | Entrada en hindi y salida en hindi romanizado (Hinglish); el campo `languages` del repositorio no esta cumplimentado |
+| Arquitectura | Whisper large-v3-turbo (32 capas de encoder, 4 capas de decoder) en la variante principal; Whisper medium en la segunda |
+| Parametros totales | no disponible (large-v3-turbo y medium, sin recuento publicado en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper, no confirmada en la card) |
+| Tipos de cuantizacion | 8 bits con palettization uniforme k-means (encoder y decoder); mel spectrogram en fp16; la variante medium en fp16 |
+| Idiomas soportados | Hindi (Devanagari o romanizado) e ingles, incluido code-switching; no soporta otras lenguas indias |
 | Licencia | Apache-2.0 |
-| Formato de pesos | CoreML (whisperkit), cuantizado y palettizado; `generation_config.json` con los `alignment_heads` de openai/whisper-large-v3-turbo |
-| Modelo base | Oriserve/Whisper-Hindi2Hinglish-Apex (ajuste fino de Whisper large-v3-turbo) |
-| Tamano del repositorio | 0,8 GB |
+| Formato de pesos | CoreML (`.mlpackage`/`.mlmodelc` para WhisperKit), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Whisper, un transformer encoder-decoder desarrollado por OpenAI. El modelo base es Oriserve/Whisper-Hindi2Hinglish-Apex, un ajuste fino de Whisper large-v3-turbo: la variante «turbo» reduce el decoder de 32 a 4 capas y ronda los 809 millones de parametros. El ajuste fino de Oriserve se orienta a una tarea concreta: recibir audio en hindi y escribir la transcripcion en script latino (Hinglish). No se detallan en la informacion disponible ni el numero de tokens de entrenamiento ni la composicion del dataset ni si hubo RLHF o DPO.
+La variante principal parte de Oriserve/Whisper-Hindi2Hinglish-Apex, un fine-tune de Whisper large-v3-turbo sobre aproximadamente 700 horas de audio hindi ruidoso con acento indio. Whisper large-v3-turbo mantiene el encoder completo de large-v3 (32 capas) y reduce el decoder a 4 capas, lo que baja el coste de decodificacion manteniendo la calidad del encoder. El objetivo del fine-tune es transcribir hindi en escritura romana (Hinglish) cuando se decodifica con `language: "en"`, en lugar de producir Devanagari o traducir al ingles.
 
-La aportacion de este repositorio no es el entrenamiento, sino la conversion a CoreML con whisperkittools. El encoder y el decoder se palettizan a 8 bits con k-means, mientras que el espectrograma mel se conserva en fp16. Ademas, se anaden al `generation_config.json` los `alignment_heads` de openai/whisper-large-v3-turbo, ausentes en el repositorio de origen, necesarios para el conversor y que WhisperKit usa para la alineacion temporal a nivel de palabra. El uso previsto exige decodificar con `language: "en"`, que es la condicion con la que se entreno el modelo para producir Hinglish.
+VocaHQ no reentrena: convierte los pesos a CoreML con whisperkittools y aplica palettization uniforme de 8 bits (k-means) sobre encoder y decoder, dejando el mel spectrogram en fp16. La receta de bits mixtos de Argmax se probo primero y fallo en este modelo. Una version a 6 bits se descarto por degradar el WER un 3,4 % frente a fp16. La fidelidad de la compresion se valido contra la conversion fp16 CoreML sin cuantizar sobre 60 clips del test FLEURS `hi_in`: 0,9 % de WER relativo, 0,3 % de CER, 48 de 60 transcripciones identicas y PSNR de 53,2 dB en encoder y 32-34 dB en decoder (el decoder fp16 obtiene 34,3 dB).
 
 ## Capacidades
 
-- Reconocimiento automatico del habla: transcripcion de audio a texto.
-- Transcripcion de voz en hindi a texto en script latino (Hinglish), en lugar de devolver devanagari.
-- Alineacion temporal a nivel de palabra cuando se usa a traves de WhisperKit (gracias a los `alignment_heads` incorporados).
-- Ejecucion on-device en hardware Apple mediante CoreML, incluido el Apple Neural Engine.
-- Integracion directa con aplicaciones basadas en WhisperKit mediante `WhisperKitConfig(model:modelRepo:)`.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de capacidades de vision, audio generativo ni modo «thinking».
-- Capacidad multilingue limitada: esta especializado en hindi de entrada y Hinglish de salida; no es un modelo ASR multilingue general.
+- Transcripcion de voz a texto en hindi, ingles y mezcla de ambos en una misma frase (code-switching).
+- Salida en Hinglish (hindi en alfabeto latino) con la variante `vocahq_voca-hinglish_820MB` forzando `language: "en"`.
+- Salida en Devanagari o en ingles con la variante `whisper-medium-hindi-hinglish` (`language: "hi"` o autodeteccion).
+- Inferencia 100 % en dispositivo sobre Neural Engine de Apple Silicon, sin conexion y sin enviar audio a servidores.
+- Integracion nativa con WhisperKit y la aplicacion VocaMac; tambien cargable desde cualquier app basada en WhisperKit.
+- Sin soporte de tool calling, function calling, agentes, vision ni audio mas alla de la transcripcion; es un modelo ASR puro.
 
 ## Casos de uso
 
-- Transcripcion on-device en aplicaciones para iPhone, iPad y Mac: el modelo esta compilado como CoreML y palettizado a 8 bits, por lo que la inferencia se ejecuta en el Apple Neural Engine sin enviar audio a la nube, lo que resulta util para aplicaciones que exigen privacidad.
-- Subtitulado de contenido audiovisual en hindi a script latino: adecuado para plataformas que publican subtitulos en Hinglish para audiencias que leen hindi romanizado en lugar de devanagari.
-- Dictado y notas de voz en aplicaciones de productividad para Apple: la ventana de 30 segundos por segmento y la salida en script latino facilitan la integracion en editores de texto sin pasos adicionales de transliteracion.
-- Atencion al cliente con usuarios indios: transcripcion de llamadas o mensajes de voz en hindi a un formato de texto que los equipos pueden indexar y buscar.
-- Mineria y analitica de conversaciones: conversion de grandes volumenes de audio en hindi a texto Hinglish para su posterior procesamiento de lenguaje natural, clasificacion o busqueda.
-- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva que consumen contenido en hindi y prefieren lectura en script latino.
-- Integracion en el propio cliente VocaMac: el repositorio esta pensado para ser consumido por esa aplicacion mediante WhisperKit, actuando como modelo de ASR por defecto para hindi.
+- Dictado en macOS para usuarios bilingues hindi-ingles: VocaMac carga `vocahq_voca-hinglish_820MB`, fija el decoder en `en` y escribe lo dictado en Hinglish tal como se teclea en mensajeria, con procesamiento local.
+- Notas de voz y reuniones en entornos con ruido y acento indio: el fine-tune se entreno sobre unas 700 horas de audio ruidoso, lo que lo hace adecuado para grabaciones de movil o llamadas.
+- Aplicaciones de productividad con requisitos de privacidad: al ejecutarse en Neural Engine sin red, encaja en sectores donde el audio no puede salir del dispositivo (salud, legal, banca).
+- Subtitulado y transcripcion de contenido en Hinglish para plataformas de video, usando la salida romana directamente sin postprocesado de transliteracion.
+- Prototipado rapido de ASR en apps Swift: el paquete argmax-oss-swift permite cargar el modelo con `WhisperKitConfig` y transcribir en pocas lineas.
+- Despliegue offline en portatiles Apple Silicon para trabajo de campo o entornos sin conectividad, descargando previamente la carpeta con `hf download` y apuntando `modelFolder` al directorio local.
+- Transcripcion con formato Devanagari para documentos formales en hindi, usando la variante medium en lugar de la Hinglish.
 
 ## Benchmarks y rendimiento
 
-Las unicas metricas publicadas miden la fidelidad de la conversion cuantizada frente a la conversion CoreML en fp16 sin cuantizar, sobre 60 fragmentos del conjunto de test FLEURS `hi_in`. No son una medida de la calidad absoluta del ASR frente a la transcripcion de referencia.
+Datos publicados en la model card. El WER de Oriserve corresponde al modelo original sin cuantizar; las metricas de fidelidad comparan la conversion 8 bits con la conversion fp16 CoreML.
 
-| Metrica | Valor | Referencia de comparacion |
-|---|---|---|
-| WER | 0,9 % | conversion CoreML fp16 sin cuantizar |
-| CER | 0,3 % | conversion CoreML fp16 sin cuantizar |
-| Transcripciones identicas | 48 de 60 | conversion CoreML fp16 sin cuantizar |
-| PSNR encoder | 53,2 dB | frente a PyTorch |
-| PSNR decoder | 32–34 dB | frente a PyTorch (el decoder fp16 obtiene 34,3 dB) |
-
-No se han publicado resultados de benchmarks en la informacion disponible para tareas como MMLU, HumanEval o GSM8K, que ademas no aplican a un modelo de ASR.
+| Metrica | Resultado |
+|---|---|
+| WER FLEURS `hi_in` (original, Oriserve) | 29,8 % |
+| WER Common Voice 20 Hindi (original, Oriserve) | 36,0 % |
+| WER de la version 8 bits frente a fp16 | 0,9 % |
+| CER de la version 8 bits frente a fp16 | 0,3 % |
+| Transcripciones identicas (60 clips FLEURS) | 48 / 60 |
+| PSNR encoder frente a PyTorch | 53,2 dB |
+| PSNR decoder frente a PyTorch | 32-34 dB (fp16: 34,3 dB) |
+| WER de la version 6 bits (descartada) | 3,4 % frente a fp16 |
 
 ## Requisitos de hardware
 
-- Formato CoreML orientado a Apple Silicon; no se distribuye para GPU CUDA.
-- Huella en disco: 0,8 GB de repositorio, gracias a la palettization de 8 bits del encoder y el decoder.
-- Se ejecuta en iPhone, iPad y Mac con chip de Apple, apoyandose en el Apple Neural Engine, la GPU y la CPU a traves de CoreML.
-- Al tratarse de un modelo para memoria unificada de Apple, la VRAM en el sentido tradicional (A100, H100, RTX 4090) no aplica; la cifra exacta de memoria en tiempo de ejecucion no esta disponible.
-- Opciones de despliegue: WhisperKit en Swift, CoreML y la aplicacion VocaMac. No es compatible con vLLM, TGI, llama.cpp ni Ollama.
+- Hardware: Apple Silicon M1 o superior; mismo soporte de dispositivo que `openai_whisper-large-v3-v20240930_626MB`.
+- Memoria: la primera compilacion CoreML para Neural Engine alcanzo un pico de 3,1 GB en un M1 Pro, principalmente en `ANECompilerService` de macOS; las cargas posteriores usan la cache de compilacion y tardan segundos.
+- Tiempo de primera carga: unos 5 minutos en M1 Pro por la compilacion del modelo palettizado.
+- Tamano en disco: 824 MB (variante Hinglish 8 bits) y 1,53 GB (variante medium fp16).
+- Despliegue: WhisperKit mediante el paquete argmax-oss-swift; descarga previa con `hf download` para uso offline o empaquetado.
+- GPU NVIDIA, vLLM, llama.cpp, Ollama y TGI no son compatibles: el formato es CoreML y esta pensado para Neural Engine.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / destino |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| VocaHQ/whisperkit-coreml (esta ficha) | 809 M (heredados de whisper-large-v3-turbo) | 30 s de audio | Entrada hindi, salida Hinglish | Apache-2.0 | CoreML cuantizado 8 bits, Apple Silicon |
-| openai/whisper-large-v3-turbo | 809 M | 30 s de audio | Multilingue (decenas de idiomas) | MIT (segun el repositorio de OpenAI) | PyTorch / safetensors, GPU |
-| Oriserve/Whisper-Hindi2Hinglish-Apex | No disponible | 30 s de audio | Entrada hindi, salida Hinglish | Apache-2.0 | PyTorch / safetensors, GPU |
-| argmaxinc/whisperkit-coreml | Varios tamanos | 30 s de audio | Multilingue | No disponible | CoreML para WhisperKit |
+| VocaHQ/whisperkit-coreml (Hinglish 8 bits) | Whisper large-v3-turbo | no disponible | hi, en, code-switching | Apache-2.0 | CoreML |
+| Oriserve/Whisper-Hindi2Hinglish-Apex | Whisper large-v3-turbo | no disponible | hi, en, code-switching | Apache-2.0 | safetensors/PyTorch |
+| shujaAK/whisper-medium-hindi-hinglish-asr-fine-tuned | Whisper medium | no disponible | hi, en | no disponible | safetensors/PyTorch |
+| argmaxinc/whisperkit-coreml (openai_whisper-large-v3) | Whisper large-v3 | no disponible | multilingue | MIT (Whisper) | CoreML |
 
-La diferencia clave frente a whisper-large-v3-turbo y a argmaxinc/whisperkit-coreml es la especializacion: este repositorio solo cubre hindi a Hinglish, pero a cambio se ejecuta on-device en Apple sin GPU dedicada. Frente al modelo original de Oriserve, aporta la conversion CoreML cuantizada y la incorporacion de los `alignment_heads`.
+La ventaja frente al modelo original de Oriserve es el despliegue en dispositivo con un 0,9 % de WER adicional y menos de 1 GB de descarga; frente a Whisper large-v3 estandar, la especializacion en Hinglish y el menor tamano, a costa de perder cobertura multilingue.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: solo transcribe hindi a script latino; no es un modelo ASR multilingue general.
-- La decodificacion debe forzarse con `language: "en"` para obtener Hinglish, un ajuste contraintuitivo que puede provocar errores si se configura mal.
-- Las metricas publicadas (WER, CER, PSNR) miden la fidelidad frente a la conversion fp16, no la precision frente a la transcripcion de referencia; no deben interpretarse como calidad ASR absoluta.
-- La cuantizacion con palettization de 8 bits puede degradar la precision en audio con ruido, acentos no vistos o solapamiento de hablantes.
-- Repositorio sin traccion: 0 descargas y 0 likes, por lo que no cuenta con validacion independiente de la comunidad.
-- Riesgo de alucinacion tipico del ASR: el modelo puede generar texto plausible en silencios, musica o ruido de fondo.
-- Sesgos potenciales derivados del ajuste fino sobre hindi/Hinglish: puede rendir peor ante determinados acentos regionales, registros formales o mezclas de idioma distintas del Hinglish.
-- La licencia es Apache-2.0 tanto en este repositorio como en el modelo base; conviene verificar aparte los terminos de WhisperKit y de whisperkittools antes de un uso comercial.
-- Dependencia de plataforma: el formato CoreML limita su uso a dispositivos Apple; no se puede desplegar en servidores Nvidia sin reconvertir el modelo.
-- El campo de idiomas del repositorio no esta cumplimentado, lo que dificulta la catalogacion automatica.
-- No hay informacion publica sobre el dataset de entrenamiento del modelo base, lo que limita la evaluacion de sesgos.
+- La romanizacion es informal y variable (`nahi`/`nahin`, `thik`/`theek`); no sigue un esquema estandar de transliteracion.
+- Puede emitir palabras o frases sueltas en Devanagari aunque se pida salida romana.
+- Bucles del decoder: como otros Whisper, puede repetir una frase o un token al final de una locucion larga, a veces en alfabetos no relacionados. VocaMac detecta y filtra estos bucles; si se usa el modelo directamente hay que filtrar caracteres fuera de latin y Devanagari.
+- Solo hindi e ingles; no soporta otras lenguas indias.
+- El decodificador debe fijarse en `language: "en"` con deteccion de idioma desactivada para obtener Hinglish; con `hi` o autodeteccion cae a Devanagari o traduce al ingles.
+- La primera carga exige compilacion CoreML de varios minutos y un pico de 3,1 GB de memoria.
+- Dependencia exclusiva de Apple Silicon: no hay ruta de inferencia en GPU NVIDIA ni en CPU convencional.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Oriserve y de Whisper.
+- Riesgo de alucinacion en audio de baja calidad o silencios, comun en modelos Whisper; no disponible informacion especifica de sesgos mas alla de los del modelo base.
 
 ## Enlaces
 
-- Hugging Face de este repositorio: https://huggingface.co/VocaHQ/whisperkit-coreml
-- Modelo base: https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex
-- Repositorio de referencia de conversiones CoreML: https://huggingface.co/argmaxinc/whisperkit-coreml
-- Herramienta de conversion whisperkittools: https://github.com/argmaxinc/whisperkittools
+- Repositorio en Hugging Face: https://huggingface.co/VocaHQ/whisperkit-coreml
+- Modelo base principal: https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex
+- Modelo base secundario: https://huggingface.co/shujaAK/whisper-medium-hindi-hinglish-asr-fine-tuned
 - WhisperKit (argmax-oss-swift): https://github.com/argmaxinc/argmax-oss-swift
+- Herramientas de conversion whisperkittools: https://github.com/argmaxinc/whisperkittools
+- Repositorio de referencia de modelos CoreML: https://huggingface.co/argmaxinc/whisperkit-coreml
 - Aplicacion VocaMac: https://vocamac.com
-- Modelo de OpenAI cuyos `alignment_heads` se incorporan: https://huggingface.co/openai/whisper-large-v3-turbo

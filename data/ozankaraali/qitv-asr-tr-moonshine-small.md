@@ -2,101 +2,96 @@
 
 ## Resumen
 
-QiTV ASR Turkish Moonshine Small es un modelo de reconocimiento automático del habla (ASR) especializado en turco y con capacidad secundaria de transcripción en inglés, desarrollado por el usuario ozankaraali como parte del proyecto QiTV. Se trata de un ajuste fino del modelo base Moonshine Streaming Small de moonshine-ai, orientado específicamente a subtitulado en directo de diálogos de televisión, series y canciones, y diseñado para ejecutarse de forma totalmente offline en CPU mediante cuantización int8.
+QiTV ASR: Turkish Moonshine Small es un modelo de reconocimiento automatico de voz (ASR) para turco, con soporte tambien de ingles, desarrollado por ozankaraali como parte del proyecto QiTV, una aplicacion de subtitulos en tiempo real que se ejecuta localmente en el equipo del usuario. El modelo parte de Moonshine Streaming Small de moonshine-ai y ha sido entrenado adicionalmente con unas 7.700 horas de habla turca, en su mayor parte conversacional.
 
-El modelo resuelve el problema de la transcripción de audio conversacional y dramático en turco, un dominio donde los ASR genéricos suelen fallar por la presencia de solapamientos, música de fondo y habla coloquial. Con 117 millones de parámetros totales y un vocabulario SentencePiece de 10.623 piezas compartido entre turco e inglés, ofrece una alternativa ligera frente a modelos de mayor tamaño que no caben en hardware de consumo o que requieren GPU.
+Su proposito principal es generar subtitulos en vivo para dialogos de television turca, ejecutandose sin conexion en una CPU ordinaria, pensado para equipos donde el modelo mediano (qitv-asr-tr-moonshine-mid) resulta demasiado lento. Ofrece texto con mayusculas y puntuacion, y esta optimizado para el domino de series y dramas turcos, donde supera a otros cuatro modelos turcos abiertos comparados (14,3 % de WER frente a 19,2 %-26,2 %). Tiene 117,5 millones de parametros y licencia CC BY 4.0, lo que permite uso comercial sin coste solo con atribucion.
 
-Su relevancia actual radica en que combina privacidad (todo el procesamiento ocurre en el dispositivo del usuario), coste cero por minuto y un rendimiento competitivo en dominios conversacionales, aunque queda por detrás de modelos como mihu-v2 en habla leída y noticias. La licencia CC-BY-4.0 permite uso comercial con atribución.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Moonshine Streaming (transformer encoder-decoder para ASR en streaming) |
-| Parámetros totales | 117.458.744 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | segmentos de audio de hasta ~25 segundos (recomendado); no se especifica límite de tokens de texto |
-| Tipos de cuantización | int8 (ONNX cuantizado para sherpa-onnx); fp32 en safetensors |
-| Idiomas soportados | turco (tr), inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (fp32), ONNX (int8 cuantizado), SentencePiece (tr.model) |
+| Arquitectura | Moonshine Streaming (encoder-decoder para ASR streaming) |
+| Parametros totales | 117.458.744 (según safetensors; el modelo base contado igual tiene 140M por vocabulario mayor) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | segmentos de habla de hasta unos 25 segundos (audio de 16 kHz mono) |
+| Tipos de cuantizacion | fp32 (safetensors) e int8 (ONNX, pesos sin signo) |
+| Idiomas soportados | turco (tr) e ingles (en) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors (PyTorch/Transformers) y ONNX (encoder + decoder merged, int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Moonshine Streaming Small, una arquitectura transformer encoder-decoder diseñada específicamente para reconocimiento de voz en streaming de baja latencia. El ajuste fino se realizó sobre aproximadamente 7.700 horas de habla en turco, con predominio de audio conversacional, lo que explica su buen comportamiento en diálogos de series y canciones frente a otros modelos entrenados con corpus más formales.
+El modelo se basa en Moonshine Streaming Small, una arquitectura encoder-decoder para ASR con capacidad de transcripcion en flujo (streaming), alternativa ligera a modelos tipo Whisper. El autor lo ha sometido a entrenamiento adicional (fine-tuning) con aproximadamente 7.700 horas de habla turca, mayoritariamente conversacional, lo que lo especializa en dialogo de television y habla espontanea en lugar de habla leida.
 
-El vocabulario es un SentencePiece de 10.623 piezas que cubre tanto turco como inglés, lo que permite la transcripción bilingüe en un único modelo. No se dispone de información detallada sobre la composición exacta del dataset, el uso de RLHF/DPO ni innovaciones técnicas adicionales más allá de la propia arquitectura Moonshine Streaming. El modelo produce texto con mayúsculas y puntuación, y escribe los números en palabras ("on yedi" en lugar de "17"), con scripts auxiliares para convertirlos a dígitos.
+El resultado conserva la salida bilingue turco-ingles del modelo base y usa un vocabulario SentencePiece de 10.623 piezas turcas e inglesas. Ademas, el repositorio incluye un modelo de lenguaje LSTM de dos capas (estado oculto de dimension 1408, exportado con eje de batch dinamico) sobre el mismo vocabulario, destinado a beam search para elegir entre lecturas acusticamente similares la que resulta mas plausible en turco. No se ha publicado informacion sobre el uso de tecnicas como RLHF (no aplicable a ASR) ni sobre la composicion detallada del dataset.
 
 ## Capacidades
 
-- Transcripción de voz a texto en turco e inglés con un único modelo.
-- Reconocimiento de habla conversacional, diálogos de televisión, series y canciones.
-- Salida con mayúsculas, puntuación y números escritos en palabras.
-- Transcripción de audio en streaming con segmentos de hasta ~25 segundos.
-- Ejecución offline en CPU mediante cuantización int8 (sherpa-onnx).
-- Integración con Transformers (PyTorch) para uso o reentrenamiento.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
-- No se documenta soporte de visión ni audio más allá del ASR.
+- Transcripcion de voz a texto en turco, optimizada para dialogo de television y series turcas (14,3 % de WER en su test "Drama A").
+- Transcripcion de voz en ingles (heredada del modelo base Moonshine).
+- Transcripcion de letras cantadas, donde tambien supera a los modelos turcos abiertos comparados.
+- Salida lista para subtitulos: texto con mayusculas y puntuacion, numeros escritos en palabras ("on yedi") con scripts de conversion a digitos ("saat on beş otuzda" → "saat 15.30'da") y palabrotas transcritas tal como se dicen.
+- Ejecucion offline en CPU mediante archivos ONNX int8 con sherpa-onnx, sin envio de audio a servidores.
+- Compatible con la libreria Transformers de Hugging Face (clase MoonshineStreamingForConditionalGeneration) para uso en PyTorch.
+- Pesos, archivos ONNX y scripts de entrenamiento y evaluacion publicos para fine-tuning propio.
+- Soporte de beam search con modelo de lenguaje LSTM int8 incluido en el repositorio.
 
 ## Casos de uso
 
-- Subtitulado en directo de series y programas de televisión: el modelo está entrenado específicamente con diálogos de drama televisivo turco y obtiene un 14,3 % de WER en el conjunto Drama A, frente al 19,2-26,2 % de alternativas, lo que lo hace adecuado para generación de subtítulos automáticos en emisiones.
-- Subtitulado de canciones y contenido musical: supera a los modelos comparados en letras cantadas, útil para karaoke o accesibilidad musical.
-- Aplicaciones de accesibilidad offline: al ejecutarse en CPU con int8 y sin conexión, permite generar subtítulos en dispositivos sin GPU y sin enviar audio a la nube, preservando la privacidad.
-- Transcripción de reuniones y conversaciones informales en turco: su entrenamiento en habla conversacional lo hace adecuado para notas de reuniones, entrevistas y podcasts.
-- Sistemas de atención al cliente con transcripción local: integrable en pipelines que requieran procesamiento en el dispositivo sin coste por minuto.
-- Investigación y desarrollo de ASR en turco: al ser un ajuste fino sobre Moonshine con licencia CC-BY-4.0, sirve como base para experimentación y reentrenamiento.
-- Generación de transcripciones bilingües turco-inglés en entornos educativos o de traducción.
+- **Subtitulos en vivo para television y streaming locales:** el caso de uso original (QiTV). El modelo transcribe dialogo turco en tiempo real en el dispositivo del espectador, sin conexion ni coste por minuto, ideal para personas sordas o con dificultades auditivas.
+- **Subtitulado de series y dramas turcas:** su especializacion en habla conversacional turca lo hace mas preciso que otros modelos abiertos turcos precisamente en dialogo de ficcion.
+- **Transcripcion en equipos antiguos o sin GPU:** los archivos int8 se leen con exactitud incluso en procesadores x86 sin VNNI, por lo que sirve en portatiles antiguos donde otros modelos son demasiado lentos.
+- **Aprendizaje del turco:** los subtitulos generados ayudan a estudiantes del idioma a seguir contenido turco; la salida con puntuacion y mayusculas facilita la lectura.
+- **Transcripcion bilingue turco-ingles:** un unico modelo cubre mezclas o contenido en ambos idiomas sin necesidad de deteccion de idioma previa.
+- **Integracion en aplicaciones de notas o dictado offline:** mediante sherpa-onnx o Transformers, puede incorporarse a apps que transcriban audio localmente garantizando privacidad (el audio nunca sale del equipo).
+- **Base para fine-tuning:** los pesos, scripts de entrenamiento y evaluacion publicos permiten adaptarlo a dominios concretos (call centers, podcasts, medicina) con datos propios.
 
 ## Benchmarks y rendimiento
 
-Los resultados se expresan como tasa de error de palabras (WER, en %; menor es mejor). El scorer ignora mayúsculas y puntuación y compara números como palabras habladas.
+El autor publica resultados propios de evaluacion en dominios turcos, comparando con cuatro modelos turcos abiertos. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, etc.), algo no aplicable a un modelo de ASR.
 
-| Conjunto de test | Clips | Este modelo | Moonshine medium | Conformer | mihu-v2 | ufakzeka-kulak | balbal-v2 | zipformer-asr-turkish-v1 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| FLEURS Turkish, test | 743 | 13,6 | 11,7 | 11,4 | 7,9 | 9,4 | 8,0 | 9,4 |
-| Common Voice 27.0 Turkish, test (1.500 aleatorios) | 1.500 | 13,1 | 10,0 | 11,0 | 6,0 | 9,3 | 7,0 | 9,6 |
-| MediaSpeech Turkish (noticias, primeros 150 clips) | 150 | no disponible (dato truncado en la información) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-En Drama A (test propio) el modelo obtiene un 14,3 % de WER, frente al 19,2-26,2 % de mihu-v2, zipformer-asr-turkish-v1, ufakzeka-kulak y balbal-v2. En inglés, el modelo medium obtiene 13,4 en VoxPopuli frente a 18,8 de balbal-v2; no se proporciona el dato exacto de este modelo small en VoxPopuli.
+| Dominio / prueba | qitv-asr-tr-moonshine-small | Modelos turcos abiertos comparados (mihu-v2, zipformer-asr-turkish-v1, ufakzeka-kulak, balbal-v2) |
+|---|---|---|
+| Dialogo de drama turco (WER, test "Drama A") | 14,3 % | 19,2 % – 26,2 % |
+| Letras cantadas | mejor de los comparados (sin cifra publicada) | — |
+| Habla leida y noticias | peor que varios comparados; mihu-v2 es el mas preciso (sin cifras publicadas) | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo int8 ocupa 75 MB (encoder) + 69 MB (decoder), por lo que cabe en cualquier CPU moderna.
-- GPU recomendadas: no necesarias; opcionalmente cualquier GPU con suficiente memoria para el checkpoint fp32 de 471 MB.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer (incluso integradas) por el reducido tamaño.
-- Opciones de despliegue: sherpa-onnx 2.0.1 (formato probado por QiTV), Transformers 5.22.1 con PyTorch, y potencialmente llama.cpp/Ollama no aplican por ser ASR.
-- Latencia y throughput: no se proporcionan datos numéricos; el modelo está diseñado para streaming de baja latencia en CPU con `num_threads=2`.
+- **VRAM / memoria:** diseñado para ejecutarse sin GPU; con los archivos ONNX int8 (75 MB encoder + 69 MB decoder, mas 56 MB de LM opcional) funciona en CPU ordinaria con RAM modesta. No se ha publicado un consumo de memoria concreto.
+- **GPU recomendadas:** no necesita GPU; si se usa en PyTorch fp32 (471 MB de checkpoint), cualquier GPU de consumo moderna lo ejecuta con holgura.
+- **Consumer GPU:** sobrado para cualquier GPU actual; el objetivo de diseño es CPU-only.
+- **Opciones de despliegue:** sherpa-onnx 2.0.1 (via `OfflineRecognizer.from_moonshine_v2`, el metodo usado por QiTV), Hugging Face Transformers 5.22.1 (PyTorch). No se menciona soporte en vLLM, llama.cpp, Ollama o TGI.
+- **Latencia y throughput:** especificados implicitamente como "mas rapido que el modelo mediano" y apto para subtitulos en vivo en CPU; no hay cifras concretas de RTF publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Fortaleza principal | Disponibilidad |
-|---|---|---|---|---|---|
-| QiTV ASR Turkish Moonshine Small (este) | 117M | tr, en | CC-BY-4.0 | Diálogo TV, canciones, offline CPU | Hugging Face |
-| mihu-v2 (turkish-stt-66m-v2) | 66M | tr | no disponible | Habla leída, noticias, FLEURS, Common Voice | Hugging Face |
-| qitv-asr-tr-moonshine-mid | ~2x este | tr, en | no disponible | Más preciso que small, inglés | Hugging Face |
-| balbal-v2 | no disponible | tr, en | no disponible | Inglés y turco | Hugging Face |
+| Modelo | Parametros | Idiomas | Fortaleza | Licencia |
+|---|---|---|---|---|
+| qitv-asr-tr-moonshine-small | 117,5M | tr, en | Dialogo de TV turco (14,3 % WER Drama A), CPU offline, streaming | CC BY 4.0 |
+| qitv-asr-tr-moonshine-mid (hermano) | ~el doble (no disponible en cifras) | tr, en | Mas preciso, pero mas lento en CPU | CC BY 4.0 (segun model card del hermano) |
+| mihuai/turkish-stt-66m-v2 | 66M | tr | El mas preciso en habla leida y noticias | no disponible |
+| zipformer-asr-turkish-v1 / ufakzeka-kulak / balbal-v2 | no disponible | tr | Mas precisos en habla leida; detras en dialogo y canto | no disponible |
+| moonshine-ai/moonshine-streaming-small (base) | 140M (mismo conteo) | en (+tr tras fine-tune) | Modelo base generico, sin especializacion turca | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- En habla leída, noticias y YouTube, varios modelos abiertos en turco son más precisos; mihu-v2 es el más exacto en esos dominios.
-- En segmentos de audio mucho más largos de ~25 segundos, la decodificación simple puede empezar a repetirse; se recomienda cortar en pausas con un detector de actividad de voz.
-- El modelo está optimizado para diálogo televisivo y conversacional; su rendimiento en dominios formales es inferior.
-- Riesgo de alucinación y repetición en audio de baja calidad o con mucho ruido de fondo.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; no se especifican restricciones adicionales.
-- Solo soporta turco e inglés; no cubre otras lenguas.
-- El modelo base tiene 140M parámetros con un vocabulario mayor; este ajuste reduce el vocabulario a 10.623 piezas, lo que puede afectar a la cobertura de términos poco frecuentes.
+- En habla leida y noticias, varios modelos turcos abiertos son mas precisos; el propio autor lo reconoce y recomienda mihu-v2 para ese dominio.
+- Los segmentos de audio no deben superar unos 25 segundos: en segmentos mucho mas largos, la decodificacion puede empezar a repetirse; conviene cortar el audio en pausas (idealmente con un VAD).
+- Al ser un modelo entrenado sobre todo con habla conversacional turca, puede rendir peor en acentos, ruido de fondo o dominios no representados en sus 7.700 horas; no se han documentado sesgos especificos.
+- Riesgo de alucinacion tipico de ASR encoder-decoder (repeticiones en segmentos largos); no hay metricas de alucinacion publicadas.
+- El texto de salida escribe los numeros en palabras; para mostrar digitos hace falta el script de conversion incluido en el repositorio.
+- Licencia CC BY 4.0: permite uso comercial sin coste, pero exige atribucion al autor.
+- El modelo de lenguaje para beam search (`lm/lm.int8.onnx`) es opcional y su integracion depende de sherpa-onnx; sin el, la precision en lecturas ambiguas puede ser menor.
+- Proyecto de autor individual con descargas todavia bajas (118); conviene validar estabilidad y soporte antes de uso en produccion critico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ozankaraali/qitv-asr-tr-moonshine-small
+- Model card: https://huggingface.co/ozankaraali/qitv-asr-tr-moonshine-small
 - Modelo base: https://huggingface.co/moonshine-ai/moonshine-streaming-small
-- Modelo hermano medium: https://huggingface.co/ozankaraali/qitv-asr-tr-moonshine-mid
-- Modelo hermano conformer: https://huggingface.co/ozankaraali/qitv-asr-tr-conformer
-- Repositorio QiTV: https://github.com/ozankaraali/QiTV
-- Scripts QiTV ASR: https://github.com/ozankaraali/qitv-asr
+- Modelo hermano (mediano): https://huggingface.co/ozankaraali/qitv-asr-tr-moonshine-mid
+- Modelo hermano (FastConformer streaming turco): https://huggingface.co/ozankaraali/qitv-asr-tr-conformer
+- Repositorio del proyecto QiTV: https://github.com/ozankaraali/QiTV
+- Scripts de entrenamiento y evaluacion: https://github.com/ozankaraali/qitv-asr
 - sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- mihu-v2: https://huggingface.co/mihuai/turkish-stt-66m-v2
-- ufakzeka-kulak: https://huggingface.co/ufakai/ufakzeka-kulak
-- balbal-v2: https://huggingface.co/erayyapagci/balbal-v2
-- zipformer-asr-turkish-v1: https://huggingface.co/oayk/zipformer-asr-turkish-v1
+- Modelo comparado mihu-v2: https://huggingface.co/mihuai/turkish-stt-66m-v2

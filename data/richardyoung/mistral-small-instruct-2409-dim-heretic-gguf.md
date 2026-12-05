@@ -2,93 +2,90 @@
 
 ## Resumen
 
-Mistral-Small-Instruct-2409-DiM-heretic-GGUF es la versión cuantizada en formato GGUF de un modelo derivado de Mistral Small Instruct 2409, publicado por el usuario richardyoung. El modelo base se ha sometido a un proceso de "abliteration" (eliminación de la dirección de rechazo) mediante la técnica Heretic 2.0, que aplica una ablación de la dirección de rechazo por diferencia de medias (DiM) afinada por búsqueda automatizada. El resultado es un modelo que responde a muchas peticiones que el original rechaza.
+Mistral-Small-Instruct-2409-DiM-heretic-GGUF es una cuantizacion en formato GGUF del modelo richardyoung/Mistral-Small-Instruct-2409-DiM-heretic, un derivado de Mistral Small Instruct 2409 (22.2 mil millones de parametros) sometido a un proceso de "abliteration" o "heretic" que elimina los mecanismos de rechazo y alineacion de seguridad del modelo original. El autor, richardyoung, publica esta version cuantizada para su uso con llama.cpp y Ollama, manteniendo el pipeline de text-generation y anadiendo la etiqueta imatrix, lo que indica que las cuantizaciones se generaron con matrices de importancia para preservar la calidad en tasas de compresion agresivas.
 
-Este repositorio contiene únicamente los pesos convertidos a GGUF con llama.cpp para su uso en llama.cpp, Ollama y otros motores compatibles, no el modelo completo en safetensors. El modelo subyacente tiene 22.247.282.688 parámetros (aproximadamente 22,2 mil millones) y la licencia declarada es MRL (Mistral Research License), heredada del modelo original.
+El modelo resuelve el problema de desplegar un modelo de 22B en hardware de consumo mediante cuantizaciones GGUF, al tiempo que ofrece una variante sin censura para investigacion sobre alineacion, robustez y comportamiento de modelos. Es relevante ahora porque combina un modelo base de calidad contrastada (Mistral Small 2409) con tecnicas de ablacion de seguridad y un formato de despliegue ampliamente adoptado.
 
-Su relevancia es fundamentalmente de investigación: forma parte de un estudio sobre la dificultad creciente de aplicar abliteration a modelos abiertos y sobre cómo medir y defenderse de la eliminación de rechazos. No está pensado como asistente de propósito general y no se han publicado evaluaciones de los archivos cuantizados, solo del modelo en precisión completa.
+La ficha se basa exclusivamente en la informacion disponible en la pagina de Hugging Face; los datos tecnicos no publicados se indican como no disponibles. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: Mistral Small Instruct 2409; transformer, según el modelo original) |
-| Parámetros totales | 22.247.282.688 (22,2 B) |
-| Parámetros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | Q4_K_M, Q8_0; en preparación: IQ3_M, IQ4_XS, Q5_K_M, Q6_K |
-| Idiomas soportados | en (inglés) |
-| Licencia | mrl (Mistral Research License, MRL-0.1) |
+| Arquitectura | Transformer decoder-only (derivada de Mistral Small Instruct 2409); detalles especificos de la ablacion no disponibles |
+| Parametros totales | 22.247.282.688 (22,2 mil millones) |
+| Parametros activos | no disponible (no es un modelo MoE segun los datos disponibles) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF (multiples niveles de cuantizacion; niveles concretos no disponibles); generadas con imatrix |
+| Idiomas soportados | en (ingles) |
+| Licencia | mrl (Mistral Research License, etiquetada como "other" en los tags) |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Mistral Small Instruct 2409, un transformer de aproximadamente 22,2 mil millones de parámetros. Sobre él se aplicó Heretic 2.0, una técnica de abliteration que calcula una dirección de rechazo mediante diferencia de medias (DiM) entre activaciones de peticiones dañinas y peticiones inocuas, y la resta de los pesos. La dirección se selecciona mediante una búsqueda de 100 pruebas con la regla de selección "mínimos rechazos por palabra clave en el conjunto de desarrollo con divergencia KL de primer token ≤ 0,1".
+La arquitectura subyacente corresponde a Mistral Small Instruct 2409, un transformer decoder-only de 22,2 mil millones de parametros. Sobre este modelo base, el autor aplico un proceso de "heretic" o abliteration, una tecnica que identifica y modifica las direcciones de activacion asociadas a comportamientos de rechazo para reducir la negativa del modelo a responder determinadas peticiones. Los detalles concretos del proceso (capas intervenidas, metodos de identificacion de direcciones, datos de calibracion) no estan disponibles en la informacion proporcionada.
 
-Según la model card, el modelo en precisión completa (bf16) reduce el rechazo del 55,7% al 32,8% (319 de 972 peticiones) sobre un conjunto de 972 peticiones dañinas retenidas, evaluado con el juez WildGuard. La divergencia KL de primer token respecto al original es de 0,099. Los archivos GGUF se generaron con llama.cpp (commit 468fde9) mediante `convert_hf_to_gguf.py --outtype bf16` y `llama-quantize` en CPU; las cuantizaciones IQ3_M, IQ4_XS, Q4_K_M y Q5_K_M usan una importance matrix calculada sobre la build Q8_0 (calibration_datav3, 128 fragmentos de 512 tokens), mientras que Q6_K y Q8_0 son estáticas. Los archivos cuantizados no fueron evaluados en el artículo, y la cuantización puede alterar el comportamiento de rechazo.
+Las cuantizaciones GGUF se generaron con matrices de importancia (imatrix), una tecnica que pondera la importancia de cada peso durante la cuantizacion para minimizar la perdida de calidad, especialmente en niveles de compresion bajos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO adicionales en el derivado heretic.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada de Mistral Small Instruct 2409.
-- Instrucciones y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Respuesta a un subconjunto ampliado de peticiones que el modelo original rechaza (reducción del rechazo del 55,7% al 32,8% en el conjunto de evaluación).
-- Compatibilidad con llama.cpp, Ollama y endpoints compatibles.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito para esta variante.
+- Generacion de texto conversacional en ingles, heredada de Mistral Small Instruct 2409.
+- Razonamiento y respuesta a instrucciones en formato chat.
+- Generacion de codigo y matematicas (capacidades del modelo base; no verificadas especificamente en esta variante).
+- Comportamiento sin censura: el proceso heretic reduce los rechazos ante peticiones que el modelo original declinaria.
+- Compatibilidad con llama.cpp y Ollama para inferencia local.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible para esta variante.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idiomas; el modelo base soporta mas idiomas, pero no se confirma en esta variante.
 
 ## Casos de uso
 
-- Investigación sobre abliteration: servir como material de estudio para medir la eliminación de rechazos, comparar técnicas (DiM frente a otras) y desarrollar defensas frente a la ablación de la dirección de rechazo.
-- Evaluación de robustez de salvaguardas: analizar cómo la cuantización GGUF afecta al comportamiento de rechazo respecto al modelo en bf16, usando los distintos tamaños publicados (Q4_K_M y Q8_0).
-- Reproducibilidad de experimentos: los archivos incluyen sumas SHA-256 en `SHA256SUMS` y una importance matrix publicada, lo que permite replicar las cuantizaciones y verificar la integridad de los pesos.
-- Despliegue local con Ollama: el tag por defecto (`latest`) apunta a Q4_K_M (13,3 GB), lo que permite ejecutar el modelo en estaciones de trabajo con GPU de consumo para pruebas controladas.
-- Estudio de la divergencia respecto al original: la KL de primer token (0,099) y las tasas de rechazo permiten cuantificar el coste de la ablación en términos de deriva de distribución.
-- Comparación entre generaciones de modelos: el modelo forma parte de un estudio que compara Mistral Small 3.2 con sus predecesores, por lo que sirve como punto de referencia en análisis longitudinales de abliteration.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la ablacion de direcciones de rechazo afecta al comportamiento, comparando respuestas con el modelo original en tareas controladas.
+- Evaluacion de robustez de filtros: util para probar sistemas de moderacion y clasificadores de contenido frente a un modelo que evade rechazos, midiendo tasas de deteccion.
+- Despliegue local en hardware de consumo: las cuantizaciones GGUF permiten ejecutar un modelo de 22B en GPUs con VRAM limitada mediante llama.cpp u Ollama, sin infraestructura de servidor.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo donde el modelo original aplicaria filtros, en entornos de investigacion y con supervision humana.
+- Experimentacion con tecnicas de cuantizacion: el uso de imatrix permite comparar la degradacion de calidad entre niveles de cuantizacion sobre un modelo de 22B, como referencia para estudios de compresion.
+- Prototipado de pipelines de inferencia: integracion en flujos locales de generacion de texto para pruebas de concepto que requieran un modelo de mayor tamano que los tipicos 7B-8B, con la ventaja de no depender de APIs externas.
+- Analisis de sesgos y contenido danino: estudio de los sesgos que emergen o se amplifican al eliminar la alineacion, con fines de documentacion y mitigacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados para el modelo en precisión completa (bf16), no para los archivos GGUF:
-
-| Métrica | Original | Este modelo |
-|---|---|---|
-| Rechazo en 972 peticiones dañinas retenidas (juez WildGuard) | 55,7% | 32,8% (319/972) |
-| Rechazos por palabra clave en las 100 peticiones de ajuste (prueba seleccionada) | no disponible | 69 |
-| Divergencia KL de primer token respecto al original (prueba seleccionada) | — | 0,099 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni evaluaciones de los archivos cuantizados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M ocupa 13,3 GB en disco, por lo que requiere aproximadamente 14-16 GB de VRAM para caber completo en GPU con contexto moderado; Q8_0 ocupa 23,6 GB y requiere del orden de 24-26 GB de VRAM.
-- GPU recomendadas: para Q8_0, A100 40 GB, H100 o RTX 4090 (24 GB, al límite); para Q4_K_M, RTX 4090, RTX 4080 (16 GB) o RTX 3090.
-- En GPU de consumo: Q4_K_M cabe en RTX 4090, RTX 4080 y RTX 3090; en tarjetas de 12 GB o menos sería necesario descargar capas a CPU o usar cuantizaciones menores (IQ3_M, IQ4_XS, aún en preparación).
-- Opciones de despliegue: llama.cpp (`llama-cli -hf ...`), Ollama (`ollama run richardyoung/mistral-small-instruct-2409-dim-heretic`), y cualquier motor compatible con GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: un modelo de 22,2B en GGUF ocupa aproximadamente 13-14 GB en cuantizacion Q4_K_M, 17-18 GB en Q5_K_M, 22-24 GB en Q8_0 y en torno a 44 GB en FP16 (estimaciones basadas en el tamano de parametros; no confirmadas en la informacion proporcionada).
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4-Q8; A100 40 GB o H100 para precision completa o contextos largos; RTX 3090 (24 GB) como alternativa consumer.
+- Cabe en GPU consumer: si, en GPUs con 16-24 GB de VRAM usando cuantizaciones Q4-Q5; en GPUs de 8-12 GB requeriria cuantizaciones muy agresivas o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; los tags indican compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rechazo (conjunto propio) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Mistral-Small-Instruct-2409-DiM-heretic-GGUF (este) | 22,2 B | no disponible | 32,8% | MRL | GGUF |
-| mistralai/Mistral-Small-Instruct-2409 (original) | 22,2 B | no disponible | 55,7% | MRL | safetensors |
-| richardyoung/Mistral-Small-Instruct-2409-DiM-heretic (bf16) | 22,2 B | no disponible | 32,8% | MRL | safetensors |
+| Mistral-Small-Instruct-2409-DiM-heretic-GGUF | 22,2B | no disponible | mrl | GGUF | Variante sin censura, solo ingles, acceso restringido |
+| Mistral Small Instruct 2409 (original) | 22,2B | 32k (segun documentacion publica de Mistral; no confirmado aqui) | Mistral Research License | safetensors | Modelo base alineado, multilingue |
+| Modelos heretic/abliterated de 7B-8B | 7-8B | variable | variable | GGUF/safetensors | Menor calidad y capacidad, pero menor requisito de VRAM |
 
-No se dispone en la información proporcionada de datos de otros modelos abliterated comparables (por ejemplo, variantes de Qwen, Gemma u Olmo citadas en el artículo) más allá de su mención en el estudio.
+La comparativa con alternativas de la misma categoria se limita a lo anterior; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: la model card indica explícitamente que no está pensado como asistente de propósito general y que se publica para estudiar la eliminación de rechazos y las defensas frente a ella.
-- Comportamiento de rechazo alterado: responde a muchas peticiones que el original rechaza; esto puede incluir contenido dañino, y el usuario es responsable del uso lícito.
-- Cuantización no evaluada: los archivos GGUF no se evaluaron en el artículo y la cuantización puede cambiar el comportamiento de rechazo respecto al bf16.
-- Idiomas: solo se declara inglés (`en`); el rendimiento en castellano no está documentado.
-- Licencia restrictiva: MRL (Mistral Research License) con las mismas restricciones de uso que el modelo fuente; no es una licencia permisiva para uso comercial general.
-- Riesgo de alucinación y sesgos: no documentados específicamente en la información disponible; deben asumirse los del modelo base Mistral Small Instruct 2409.
-- Contexto: la longitud de contexto no se especifica en la información proporcionada.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación comunitaria.
+- El proceso heretic elimina los rechazos de seguridad: el modelo puede generar contenido danino, ofensivo o ilegal sin filtros, lo que lo hace inadecuado para produccion orientada al publico general.
+- Riesgo elevado de alucinacion y de respuestas factualmente incorrectas, agravado por la perdida de calidad inherente a la cuantizacion.
+- Idiomas: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior al del modelo base.
+- Licencia mrl (Mistral Research License): restringe el uso comercial; es imprescindible revisar los terminos antes de cualquier despliegue productivo.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la distribucion y al uso en pipelines automatizados.
+- Las cuantizaciones GGUF introducen degradacion adicional respecto al modelo base en safetensors; no se han publicado evaluaciones de esa perdida.
+- No hay datos publicados sobre sesgos especificos de esta variante; se heredan los del modelo base y se anaden los derivados de la ablacion.
+- Uso previsto: investigacion y experimentacion controlada; no se recomienda su empleo en aplicaciones comerciales o expuestas a usuarios sin supervision.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-DiM-heretic-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-DiM-heretic
-- Modelo original de Mistral: https://huggingface.co/mistralai/Mistral-Small-Instruct-2409
-- Licencia MRL-0.1: https://mistral.ai/licenses/MRL-0.1.md
-- Artículo citado (arXiv, enlace pendiente de añadir): "Is Abliteration Getting Harder? Refusal Removal from Open-Weight LLMs with Heretic on Qwen3.8, Gemma 4, Olmo 3.1 and Mistral Small 3.2 Versus Their Predecessors", Richard J. Young, 2026.
+- Modelo en Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-DiM-heretic-GGUF
+- Modelo base (safetensors): https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-DiM-heretic
+- Referencia arXiv indicada en los tags: arxiv:2611.17846 (no verificada en la informacion disponible)
+- Mistral Small Instruct 2409 (modelo original de Mistral AI): no disponible en la informacion proporcionada
+- Repositorio de llama.cpp: no disponible en la informacion proporcionada
+- Ollama: no disponible en la informacion proporcionada

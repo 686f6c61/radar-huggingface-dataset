@@ -2,96 +2,103 @@
 
 ## Resumen
 
-Uni-MOPD-Merge es un modelo multimodal de tipo vision-language construido sobre Qwen/Qwen3-VL-30B-A3B-Instruct, un transformer con mezcla de expertos (MoE) ya ajustado por instrucciones. Lo publica el usuario AmberHeart en el marco de un trabajo sobre destilacion multi-profesor on-policy (Uni-MOPD, "Unified Multi-Teacher On-Policy Distillation from Multimodal Specialists"). Este checkpoint concreto no es el estudiante final, sino el punto de partida: la fusion uniforme de cinco especialistas de dominio que inicializa el estudiante antes de la destilacion.
+Uni-MOPD-Merge es un modelo multimodal de tipo vision-language construido sobre Qwen/Qwen3-VL-30B-A3B-Instruct, un transformer de mezcla de expertos (MoE) con 31.070.754.032 parametros totales. Lo desarrolla el autor AmberHeart en el marco del proyecto Uni-MOPD ("Strong Starts, Simple Recipes: Unified Multi-Teacher On-Policy Distillation from Multimodal Specialists"), y su funcion concreta es servir como inicializacion de un estudiante destilado: es el resultado de fusionar uniformemente cinco especialistas de dominio entrenados a partir del mismo checkpoint base.
 
-El modelo resuelve el problema de integrar capacidades de varios especialistas entrenados por separado a partir de un mismo checkpoint base. Los cinco especialistas cubren razonamiento STEM, VQA general, comprension de documentos/OCR/graficos, grounding de GUI y comprension embodied. Como todos parten del mismo modelo base, comparten arquitectura y vocabulario, lo que permite tanto la fusion en el espacio de pesos como la destilacion a nivel de token.
+El modelo no es un asistente multimodal final, sino un punto de partida. Cada uno de los cinco especialistas (razonamiento STEM, VQA general, comprension de documentos/OCR/graficos, GUI grounding y comprension encarnada) parte del mismo Qwen3-VL-30B-A3B-Instruct y sigue una ruta de post-entrenamiento distinta que termina en RL sobre su dominio. Como comparten arquitectura y vocabulario, sus task vectors pueden promediarse en el espacio de pesos: Uni-MOPD-Merge aplica un coeficiente uniforme 1/K con K=5 a cada task vector respecto al base, sin ningun entrenamiento posterior a la fusion.
 
-La relevancia es metodologica: Uni-MOPD trata el punto de arranque como una variable de diseno y demuestra que una fusion uniforme sin entrenamiento, seguida de una destilacion corta, supera el arranque desde el modelo base o desde un SFT multi-dominio. Este repositorio contiene exclusivamente la fusion (coeficiente 1/K con K=5 sobre los task vectors de cada especialista), sin entrenamiento posterior. Pesos en bfloat16 repartidos en 13 shards safetensors, con 31.070.754.032 parametros totales.
+Su relevancia es metodologica: la tesis del paper es que un "arranque fuerte" (esta fusion libre de entrenamiento) combinado con una receta de destilacion simple (MOPD corto con muestreo uniforme de dominios y KL inversa sobre vocabulario completo) supera a partir de un base o de un SFT multi-dominio. Este repositorio contiene unicamente ese punto de inicializacion; el estudiante final es Uni-MOPD. Los pesos estan en bfloat16, repartidos en 13 shards safetensors, y el repo ocupa 62,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE vision-language (Qwen3-VL-30B-A3B) |
+| Arquitectura | Transformer MoE vision-language (clase `Qwen3VLMoeForConditionalGeneration`, familia Qwen3-VL) |
 | Parametros totales | 31.070.754.032 |
-| Parametros activos | no disponible (el nombre del base sugiere ~3B activos, dato no confirmado en la informacion proporcionada) |
+| Parametros activos | no disponible (el nombre del base, A3B, sugiere ~3B activos, pero no se confirma en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16, 13 shards) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (13 shards, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-VL-30B-A3B-Instruct: un transformer con mezcla de expertos orientado a tareas de imagen-texto a texto, con un procesador multimodal (`AutoProcessor`) y la clase `Qwen3VLMoeForConditionalGeneration` de transformers (requiere `transformers>=4.57.1`). El checkpoint se obtiene por fusion en el espacio de pesos: cada especialista aporta su task vector respecto al checkpoint base compartido, y la fusion aplica el mismo coeficiente 1/K con K=5 a todos ellos. No hay entrenamiento tras la fusion, por lo que este repositorio representa unicamente la inicializacion del estudiante.
+La arquitectura subyacente es la de Qwen3-VL-30B-A3B-Instruct: un transformer de mezcla de expertos con codificador visual, entrenado para instrucciones y tareas image-text-to-text. Uni-MOPD-Merge hereda integramente esa arquitectura y ese vocabulario; no introduce capas ni cabeceras nuevas. La unica operacion realizada es una fusion en el espacio de pesos: para cada especialista se calcula su task vector (diferencia respecto al base compartido) y se suma al base con coeficiente 1/5. No hay entrenamiento tras la fusion.
 
-Los cinco especialistas de origen (STEM, VQA, OCR/documentos, GUI y embodied) se post-entrenaron desde el mismo checkpoint base siguiendo rutas distintas, cada una terminando en aprendizaje por refuerzo sobre su propio dominio. El pipeline completo Uni-MOPD combina esta fusion uniforme con una destilacion on-policy corta: el estudiante genera respuestas a consultas de entrenamiento y el profesor del dominio correspondiente las supervisa, con muestreo uniforme de dominios y KL inversa sobre el vocabulario completo. Este checkpoint no incluye esa fase de destilacion.
+Los cinco especialistas que alimentan la fusion cubren STEM, VQA general, documentos/OCR/graficos, GUI grounding y comprension encarnada. Todos parten del mismo checkpoint base y terminan con RL en su dominio, aunque con rutas de post-entrenamiento distintas; el banco incluye dos especialistas OCR con trayectorias diferentes (uno desde SFT multi-dominio y otro con SFT y RL solo de OCR). La innovacion tecnica del trabajo no esta en la fusion en si, que es deliberadamente simple y libre de entrenamiento, sino en tratarla como variable de diseno y emparejarla con una destilacion on-policy multi-profesor corta: el estudiante genera respuestas y el profesor del dominio de cada consulta las supervisa mediante KL inversa sobre el vocabulario completo, con muestreo uniforme de dominios.
 
 ## Capacidades
 
-- Generacion de texto e imagen-texto a texto en modo conversacional (pipeline `image-text-to-text`).
-- Razonamiento STEM heredado del especialista de razonamiento cientifico-matematico.
-- Respuesta visual a preguntas (VQA) de caracter general.
-- Comprension de documentos, OCR y lectura de graficos.
-- Grounding de interfaces graficas (GUI), orientado a localizacion de elementos.
-- Comprension embodied (escenas y agentes en entornos).
-- Soporte de plantillas de chat mediante `apply_chat_template` con contenido multimodal (imagen + texto).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multimodal: respuestas a partir de imagen y texto combinados (pipeline image-text-to-text).
+- Razonamiento STEM: herencia del especialista de razonamiento cientifico y matematico.
+- VQA general: descripcion de imagenes y respuesta a preguntas visuales abiertas.
+- Comprension de documentos, OCR y graficos: lectura de documentos escaneados, extraccion de texto y interpretacion de charts.
+- GUI grounding: localizacion de elementos de interfaz a partir de capturas de pantalla.
+- Comprension encarnada: interpretacion de escenas y contexto para tareas de embodied AI.
+- Conversacion multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Punto de partida para destilacion multi-profesor: este checkpoint se usa como inicializacion del estudiante Uni-MOPD antes de la fase corta de destilacion on-policy; es su proposito declarado y el unico caso documentado por el autor.
-- Investigacion en model merging: sirve para reproducir y analizar la fusion uniforme de task vectors de cinco especialistas sobre un mismo base, comparando contra arranques desde el base o desde SFT multi-dominio.
-- Analisis de interferencia entre dominios: al fusionar razonamiento STEM, VQA, OCR, GUI y embodied con el mismo coeficiente, permite estudiar que capacidades se degradan o se conservan antes de la destilacion.
-- Evaluacion comparativa de especialistas: al compartir arquitectura y vocabulario con los cinco profesores, facilita experimentos controlados de transferencia entre dominios.
-- Base para experimentos de KL inversa y muestreo de dominios: el checkpoint permite aislar el efecto de la receta de destilacion (uniforme frente a ponderada) partiendo de un estado identico.
-- Referencia para pipelines multimodales en transformers: el snippet de la model card valida el flujo `AutoProcessor` + `Qwen3VLMoeForConditionalGeneration` con entrada imagen-texto, util para integrar el modelo en prototipos de inferencia.
-- No se recomienda su uso directo en produccion: al no haber pasado por la destilacion, sus capacidades integradas no estan validadas y el autor no publica evaluaciones de este checkpoint.
+- Inicializacion de pipelines de destilacion multi-profesor: el caso de uso nativo del modelo es servir de punto de partida para entrenar un estudiante unificado con MOPD; un equipo que quiera replicar el paper lo cargaria como checkpoint inicial y aplicaria la receta de KL inversa con los cinco profesores publicados.
+- Investigacion en model merging: al ser una fusion uniforme documentada de cinco especialistas con task vectors conocidos, sirve como baseline reproducible para comparar tecnicas de merging (TIES, DARE, coeficientes no uniformes) sobre una familia MoE multimodal.
+- Extraccion de datos de documentos y graficos: el componente OCR/chart del merge permite procesar facturas, informes o capturas de dashboards en lotes y devolver texto estructurado; adecuado cuando se quiere un unico modelo que cubra varias tareas documentales en lugar de mantener cinco servicios.
+- Automatizacion de interfaces (GUI grounding): a partir de capturas de pantalla, el modelo puede localizar botones y campos para agentes de automatizacion de escritorio o testing de UI, aprovechando el especialista de grounding integrado.
+- Analisis de imagenes tecnicas y cientificas: preguntas sobre figuras de papers, diagramas o graficos, apoyandose en el especialista STEM y el de charts.
+- Prototipado de asistentes visuales polivalentes: para equipos que necesitan un solo checkpoint que responda a VQA, documentos y escenas sin desplegar cinco modelos, este merge ofrece cobertura amplia a coste de una sola inferencia.
+- Base para investigacion en embodied AI: interpretacion de escenas para planificacion de robots o simuladores, usando el especialista encarnado como parte del conjunto fusionado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas multimodales para este checkpoint; el paper referenciado (arXiv:2611.34397) es la fuente donde deberian consultarse los resultados del estudiante Uni-MOPD y de los especialistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 31.070.754.032 parametros en bfloat16, los pesos ocupan aproximadamente 62 GB (coincide con el tamano del repo de 62,1 GB); a eso hay que sumar cache KV y activaciones. En cuantizacion de 8 bits el peso rondaria los 31 GB y en 4 bits unos 16 GB, aunque el autor no publica conversiones ni validacion de cuantizacion.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por volumen de pesos, la inferencia en bfloat16 requiere GPUs de 80 GB (A100, H100) o reparto multi-GPU.
-- Cabe en GPU de consumo: no en bfloat16. Solo seria viable con cuantizacion agresiva (4 bits) en GPUs de 24 GB, sin datos del autor que lo confirmen.
-- Opciones de despliegue: transformers >= 4.57.1 con `device_map="auto"` segun la model card; vLLM, llama.cpp, Ollama o TGI no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16: en torno a 62 GB solo para pesos (31,07B parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica se necesita un nodo con 80 GB o mas.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU con `device_map="auto"` (por ejemplo, 2 x RTX 4090 de 24 GB o 2 x A6000 de 48 GB).
+- Cabe en consumer GPU: no en una sola; requiere reparto entre varias GPUs o cuantizacion, aunque no se publican pesos cuantizados en el repo.
+- Opciones de despliegue: transformers >= 4.57.1 con `Qwen3VLMoeForConditionalGeneration`; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Notas |
 |---|---|---|---|---|---|
-| Uni-MOPD-Merge | 31.070.754.032 | no disponible | Apache 2.0 | Hugging Face (AmberHeart) | Fusion uniforme de 5 especialistas, sin destilacion |
-| Qwen/Qwen3-VL-30B-A3B-Instruct | no disponible | no disponible | no disponible | Hugging Face (Qwen) | Modelo base del que parten todos los especialistas |
-| Uni-MOPD | no disponible | no disponible | no disponible | Hugging Face (AmberHeart) | Estudiante final tras la destilacion on-policy |
-| Uni-MOPD-Teacher-STEM / VQA / OCR / GUI / Embodied | no disponible | no disponible | no disponible | Hugging Face (AmberHeart) | Los cinco especialistas de dominio fusionados |
+| Uni-MOPD-Merge | 31,07B | no disponible | MoE vision-language, fusion de 5 especialistas | apache-2.0 | Punto de inicializacion, sin entrenamiento post-fusion |
+| Uni-MOPD | no disponible | no disponible | MoE vision-language, estudiante destilado | no disponible | Modelo final del mismo proyecto; deberia superar al merge |
+| Qwen/Qwen3-VL-30B-A3B-Instruct | ~30B (A3B) | no disponible | MoE vision-language instruct | no disponible | Checkpoint base del que derivan todos los anteriores |
+| Uni-MOPD-Teacher-* (5 especialistas) | ~30B cada uno | no disponible | MoE vision-language especializados | no disponible | Profesores por dominio; cada uno cubre una sola tarea |
+
+La comparacion natural es contra el base y contra el estudiante final: el merge no anade parametros ni cambia la arquitectura, de modo que su interes frente al base es la cobertura multi-dominio y frente a Uni-MOPD es su caracter de punto de partida sin destilacion. No se dispone de datos de rendimiento para cuantificar esas diferencias.
 
 ## Limitaciones y advertencias
 
-- Este checkpoint no es un modelo final: es la inicializacion del estudiante, sin la fase de destilacion que integra las capacidades. Su rendimiento real no esta documentado.
-- Riesgo de interferencia entre dominios: la fusion uniforme con coeficiente 1/5 sobre cinco task vectors puede producir degradacion en tareas especificas frente a cada especialista individual.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado por el autor; aplican los riesgos generales de los modelos vision-language.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0 heredada del modelo base, que permite uso comercial; conviene revisar `LICENSE` y `NOTICE` del repositorio para la declaracion de modificaciones.
-- Sin descargas ni likes en el momento de la consulta: no hay validacion de la comunidad ni reportes independientes.
-- Requiere `transformers>=4.57.1`; versiones anteriores no cargaran la clase `Qwen3VLMoeForConditionalGeneration`.
-- Para uso en produccion se deberia emplear el estudiante Uni-MOPD o los especialistas, no esta fusion intermedia.
+- No es un modelo final: es una inicializacion para destilacion; su calidad esperada esta por debajo de Uni-MOPD y de los especialistas individuales en sus dominios respectivos.
+- La fusion uniforme con coeficiente 1/K puede diluir capacidades especializadas al promediar task vectors de cinco dominios; no hay evidencia publicada en la informacion disponible sobre el grado de interferencia.
+- Riesgo de alucinacion: inherente a los modelos generativos multimodales; no se documentan evaluaciones de fidelidad para este checkpoint.
+- Sesgos conocidos: no disponible; no se documenta analisis de sesgos ni de seguridad.
+- Idiomas soportados: no disponible; no se confirma cobertura multilingue mas alla de la del base.
+- Longitud de contexto: no disponible; conviene verificar la del base Qwen3-VL-30B-A3B-Instruct antes de disenar flujos con documentos largos.
+- Licencia apache-2.0 permite uso comercial, pero debe verificarse que las condiciones del modelo base y de los datos de entrenamiento de los especialistas sean compatibles; la informacion proporcionada no detalla esas condiciones.
+- Requiere transformers >= 4.57.1 y la clase `Qwen3VLMoeForConditionalGeneration`; el soporte en otros runtimes no esta confirmado.
+- El repo ocupa 62,1 GB y solo ofrece bfloat16, lo que encarece el despliegue en comparacion con versiones cuantizadas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AmberHeart/Uni-MOPD-Merge
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct
-- Estudiante final: https://huggingface.co/AmberHeart/Uni-MOPD
+- Hugging Face: https://huggingface.co/AmberHeart/Uni-MOPD-Merge
+- Modelo estudiante Uni-MOPD: https://huggingface.co/AmberHeart/Uni-MOPD
 - Especialista STEM: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-STEM
 - Especialista VQA: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-VQA
 - Especialista OCR: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-OCR
+- Especialista OCR (banco 2): https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-OCR-Bank2
 - Especialista GUI: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-GUI
 - Especialista embodied: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-Embodied
-- Paper, blog o demo: no disponibles en la informacion proporcionada.
+- Paper: https://arxiv.org/abs/2611.34397
+- Codigo: https://github.com/AmberHeart/Uni-MOPD
+- Pagina del proyecto: https://amberheart.github.io/Uni-MOPD/
+- Coleccion en Hugging Face: https://huggingface.co/collections/AmberHeart/uni-mopd
+- Coleccion en ModelScope: https://modelscope.cn/collections/AmberHeart/Uni-MOPD
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct

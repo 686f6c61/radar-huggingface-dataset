@@ -2,52 +2,49 @@
 
 ## Resumen
 
-`fastpitch-coqui-vctk-fastpitch` es un modelo de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face. Se trata de un subconjunto extraído del repositorio agregado `Phoonnx/phoonnx-fastpitch`, concretamente de la carpeta `coqui-vctk-fastpitch`, y está empaquetado en formato ONNX para su uso con la librería `phoonnx` (desarrollada por TigreGotico). El modelo se distribuye como un artefacto de inferencia listo para consumir, no como un checkpoint de entrenamiento documentado.
+FastPitch es un modelo de síntesis de voz (text-to-speech) de arquitectura FastPitch, desarrollado originalmente por Coqui y empaquetado en formato ONNX por Phoonnx para su uso con la librería `phoonnx`. El modelo genera espectrogramas mel a partir de fonemas IPA en inglés estadounidense (en-US) y delega la conversión a audio en el vocoder externo `BSC-LT/vocos-mel-22khz`. Se distribuye como parte de la colección de voces FastPitch de Phoonnx, pensada para integrarse en asistentes de voz y entornos OVOS.
 
-La arquitectura subyacente es FastPitch, un modelo acústico no autorregresivo basado en transformer que predice espectrogramas mel a partir de texto, originalmente popularizado en el ecosistema Coqui TTS. El nombre sugiere que fue entrenado sobre el corpus VCTK (voces en inglés con acento británico), aunque la model card no aporta detalles sobre datos, hiperparámetros ni proceso de entrenamiento. El repositorio ocupa 0,2 GB, lo que es coherente con un modelo acústico de tamaño moderado más sus ficheros de configuración y vocabulario.
+El modelo está entrenado sobre el corpus VCTK (multi-hablante, inglés británico y estadounidense) y utiliza el fonemizador gruut para la conversión de texto a fonemas. Su relevancia actual radica en que ofrece una alternativa ligera y ejecutable en CPU mediante ONNX Runtime, con un tamaño de repositorio de 0,3 GB, lo que lo hace adecuado para despliegues en dispositivos con recursos limitados dentro del ecosistema de asistentes de voz open source.
 
-Su relevancia es limitada y muy específica: sirve como pieza de un pipeline TTS dentro de `phoonnx`, no como modelo de propósito general. No tiene descargas ni likes en el momento de la ficha, no declara idiomas soportados y su licencia figura como `other` sin especificar términos, lo que condiciona cualquier uso comercial. Es, en la práctica, un artefacto de integración para quien ya trabaje con el stack de Phoonnx.
+La licencia CC BY-NC-ND 4.0 restringe el uso a fines no comerciales y prohíbe obras derivadas, lo que limita su adopción en productos comerciales. No se dispone de información sobre el número de parámetros, la longitud de contexto ni los idiomas adicionales más allá del inglés estadounidense.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastPitch (modelo acústico transformer no autorregresivo, formato ONNX) |
+| Arquitectura | FastPitch (TTS no autorregresivo basado en Transformer) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; la longitud se mide en fonemas/caracteres de entrada, no especificada) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (el nombre sugiere inglés por VCTK, sin confirmación en la model card) |
-| Licencia | other (sin términos especificados) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | en-US |
+| Licencia | CC BY-NC-ND 4.0 |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 0,2 GB |
-| Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
-| Voice id | `coqui/en-vctk-fast_pitch` |
 
 ## Arquitectura y entrenamiento
 
-FastPitch es una arquitectura de síntesis de voz propuesta en 2020 que sustituye el decodificador autorregresivo de Tacotron 2 por un decoder basado en transformer con alineamiento por duración explícita. Predice un espectrograma mel a partir de una secuencia de fonemas, y habitualmente se combina con un vocoder neuronal (HiFi-GAN u otro) para generar la forma de onda final. El modelo aquí publicado es la variante acústica empaquetada en ONNX, presumiblemente extraída de un entrenamiento con Coqui TTS sobre el corpus VCTK.
+FastPitch es una arquitectura de síntesis de voz no autorregresiva basada en Transformer que predice espectrogramas mel a partir de secuencias de fonemas. El modelo utiliza fonemas IPA como entrada, generados mediante el fonemizador gruut, y produce un espectrograma que posteriormente se convierte en audio mediante el vocoder `BSC-LT/vocos-mel-22khz` (licencia Apache-2.0). El modelo original fue entrenado por Coqui sobre el corpus VCTK, un conjunto de datos multi-hablante de inglés con acentos variados.
 
-No hay información en la model card sobre el número de tokens de entrenamiento, la composición del dataset, el vocoder asociado ni si se aplicaron técnicas de refinamiento como RLHF o DPO (poco habituales en TTS). Tampoco se documentan innovaciones técnicas adicionales más allá de las propias de FastPitch. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y, por tanto, se omite.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal del empaquetado de Phoonnx es la conversión a ONNX para inferencia ligera con ONNX Runtime, lo que permite su ejecución en entornos sin GPU y su integración en el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (pipeline `text-to-speech`), con salida de audio generada por el vocoder que acompañe al pipeline en `phoonnx`.
-- Predicción de espectrograma mel con alineamiento por duración explícita, lo que permite control de velocidad y duración por fonema si la implementación lo expone.
-- Integración nativa con la librería `phoonnx` mediante el voice id `coqui/en-vctk-fast_pitch`.
-- Ejecución en formato ONNX, apta para despliegue con ONNX Runtime en CPU o GPU.
-- No se documentan capacidades de clonación de voz, control de estilo, emoción, multilingüismo ni tool calling; es un modelo puramente acústico.
-- No soporta agentes, razonamiento multi-paso ni generación de texto.
+- Síntesis de voz (text-to-speech) en inglés estadounidense (en-US) a partir de texto plano.
+- Conversión de texto a fonemas IPA mediante el fonemizador gruut.
+- Generación de espectrogramas mel que se convierten a audio mediante el vocoder Vocos.
+- Ejecución en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Integración con el ecosistema OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Soporte de múltiples voces del corpus VCTK (la voz `coqui/en-vctk-fast_pitch` está disponible en el gestor de voces de phoonnx).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión, audio de entrada).
 
 ## Casos de uso
 
-- Lectura de artículos y contenido web: el modelo puede convertir texto plano en audio para aplicaciones de accesibilidad o podcasts automatizados, siempre que se integre con el vocoder y el frontend fonético de `phoonnx`.
-- Asistentes de voz embebidos: al distribuirse en ONNX y ocupar 0,2 GB, es viable ejecutarlo en dispositivos con recursos limitados (Raspberry Pi, móviles) mediante ONNX Runtime, generando respuestas habladas en local.
-- Audiolibros y narración de documentos: útil para pipelines por lotes que convierten grandes volúmenes de texto en audio, con la ventaja de no depender de servicios en la nube.
-- Pruebas de integración en el ecosistema Phoonnx: sirve como modelo de referencia para validar el pipeline TTS de la librería antes de sustituirlo por voces de mayor calidad.
-- Sistemas de anuncios automáticos: generación de avisos pregrabados en aplicaciones de transporte, comercio o industria, donde la naturalidad no es crítica y prima la latencia baja del decoder no autorregresivo.
-- Investigación en TTS: como punto de partida para estudiar el comportamiento de FastPitch en ONNX, comparar vocoders o medir latencias en distintos hardwares.
+- Asistentes de voz en entornos OVOS: el modelo se integra directamente mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo añadir síntesis de voz en inglés a asistentes domésticos open source sin necesidad de GPU.
+- Síntesis de voz en dispositivos de borde: al ejecutarse en ONNX Runtime sobre CPU y con un repositorio de 0,3 GB, es adecuado para Raspberry Pi u otros dispositivos con recursos limitados.
+- Generación de audio para accesibilidad: conversión de texto a voz para lectores de pantalla o aplicaciones de accesibilidad en inglés estadounidense.
+- Prototipado de pipelines TTS: la instalación mediante `pip install --pre phoonnx "scriptconv[gruut]"` permite integrar el modelo rápidamente en scripts Python para experimentación.
+- Locuciones automatizadas en inglés: generación de avisos, notificaciones o contenido de audio pregrabado en entornos controlados no comerciales.
+- Investigación en síntesis de voz: reproducción de resultados de FastPitch sobre VCTK con un pipeline ONNX reproducible y ligero.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,2 GB) y la naturaleza de FastPitch, cabe esperar un consumo inferior a 1 GB en FP32, aunque no se documenta.
-- GPU recomendadas: cualquier GPU con soporte ONNX Runtime (RTX 3060 en adelante, A100, H100) es sobredimensionada para este modelo; el cuello de botella real suele estar en el vocoder.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), integración con `phoonnx`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica, el modelo está diseñado para ejecutarse en CPU mediante ONNX Runtime; el repositorio ocupa 0,3 GB.
+- GPU recomendadas: no es necesario GPU; cualquier CPU moderna es suficiente.
+- ¿Cabe en GPU consumer? Sí, pero no es su objetivo; el modelo está optimizado para CPU.
+- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, ONNX Runtime.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| fastpitch-coqui-vctk-fastpitch | FastPitch (ONNX) | Texto/fonemas, longitud no especificada | other (sin términos) | Hugging Face, 0 descargas |
-| Coqui TTS FastPitch (original) | FastPitch + vocoder | Texto/fonemas | MPL 2.0 (Coqui TTS) | GitHub Coqui, ampliamente usado |
-| Piper (rhasspy) | VITS (ONNX) | Texto, frases cortas | MIT (mayoría de voces) | Hugging Face, muy popular |
-| VITS multilingüe (Coqui) | VITS | Texto | MPL 2.0 | Hugging Face |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Contexto |
+|---|---|---|---|---|---|
+| Phoonnx/fastpitch-coqui-vctk-fastpitch | FastPitch | en-US | CC BY-NC-ND 4.0 | ONNX | no disponible |
+| Coqui TTS fast_pitch (original) | FastPitch | en-US | CC BY-NC-ND 4.0 | PyTorch | no disponible |
+| Piper TTS | VITS | Multi-idioma | MIT | ONNX | no disponible |
+| Kokoro TTS | StyleTTS2 | en, multi | Apache-2.0 | ONNX/PyTorch | no disponible |
 
-La comparativa es aproximada: no hay datos de rendimiento publicados para este artefacto concreto. Frente a Piper, la diferencia clave es la licencia (`other` frente a MIT en muchas voces) y la falta de documentación; frente al FastPitch original de Coqui, este es un subconjunto ONNX sin garantías de reproducibilidad.
+La comparativa se limita a características generales, ya que no se dispone de datos de rendimiento medidos para este modelo. Piper y Kokoro ofrecen licencias más permisivas para uso comercial, mientras que este modelo hereda la restricción CC BY-NC-ND del upstream de Coqui.
 
 ## Limitaciones y advertencias
 
-- Licencia `other` sin términos especificados: no se puede asumir uso comercial sin contactar con el autor o consultar el repositorio origen.
-- Ausencia total de documentación sobre datos de entrenamiento, idioma, vocoder asociado y métricas: difícil de evaluar en producción.
-- El nombre sugiere inglés (VCTK), pero la model card no lo confirma; usar con otros idiomas puede producir resultados incorrectos.
-- Riesgo de alucinación acústica: como todo modelo TTS, puede generar artefactos, pronunciaciones erróneas o ruidos en fonemas no vistos durante el entrenamiento.
-- Sesgos de voz: al derivar de VCTK, la distribución de hablantes y acentos está limitada al corpus original; no hay información sobre diversidad de voces.
-- Cero descargas y cero likes: no hay evidencia de uso en producción ni de validación por la comunidad.
-- Dependencia de la librería `phoonnx` y de un vocoder externo: el modelo por sí solo no produce audio final.
-- Fecha de creación futura (2026-11-14) en los metadatos: conviene verificar la integridad del repositorio antes de confiar en él.
+- Licencia CC BY-NC-ND 4.0: prohíbe el uso comercial y la creación de obras derivadas; no es apta para productos comerciales sin autorización expresa.
+- Solo soporta inglés estadounidense (en-US); no hay soporte multilingüe.
+- Requiere el fonemizador gruut y la librería `scriptconv[gruut]` para la conversión de texto a fonemas, lo que añade dependencias al despliegue.
+- Depende de un vocoder externo (`BSC-LT/vocos-mel-22khz`) que phoonnx descarga automáticamente; la calidad final del audio depende de ambos componentes.
+- Riesgo de errores de pronunciación en palabras fuera del vocabulario o nombres propios, habitual en modelos TTS basados en fonemas.
+- No se dispone de información sobre sesgos de género, acento o calidad en hablantes específicos del corpus VCTK.
+- No es un modelo de lenguaje: no genera texto, no razona ni soporta tool calling; su única función es la síntesis de voz.
+- El modelo está empaquetado para la librería `phoonnx`; su uso fuera de ese ecosistema requiere adaptar el pipeline ONNX manualmente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/fastpitch-coqui-vctk-fastpitch
-- Repositorio origen: https://huggingface.co/Phoonnx/phoonnx-fastpitch
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Paper de FastPitch: no disponible en la información proporcionada
-- Coqui TTS: no disponible en la información proporcionada
+- [Hugging Face: Phoonnx/fastpitch-coqui-vctk-fastpitch](https://huggingface.co/Phoonnx/fastpitch-coqui-vctk-fastpitch)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Colección FastPitch de Phoonnx](https://huggingface.co/collections/Phoonnx/fastpitch-6af8ea827005c1385348ed60)
+- [Modelo original Coqui TTS fast_pitch (v0.6.1)](https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--en--vctk--fast_pitch.zip)
+- [Vocoder BSC-LT/vocos-mel-22khz](https://huggingface.co/BSC-LT/vocos-mel-22khz)

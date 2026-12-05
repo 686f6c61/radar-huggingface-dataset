@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ngqtrung (Nguyen Quang Trung) - Hugging Face",
-      "url": "https://huggingface.co/ngqtrung/collections",
-      "snippet": "ngqtrung 13211 Follow pufanyi's profile pictureweiweics's profile picture21world's profile picture 8 followers · 11 following"
-    },
-    {
-      "title": "ngqtrung (Nguyen Quang Trung) - Hugging Face",
-      "url": "https://huggingface.co/ngqtrung",
-      "snippet": "Recent Activity upvoted an article 2 days ago Harness, Scaffold, and the AI Agent Terms Worth Getting Right published a dataset3 days ago ngqtrung/ptl-crossing-check updated a dataset3 days ago ngqtrung/ptl-crossing-check View all activity"
-    }
-  ]
+  "sources": []
 }

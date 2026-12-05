@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Spicetify",
-      "url": "https://spicetify.app/",
-      "snippet": "Windows macOS / Linux $ iwr -useb https://raw.githubusercontent.com/spicetify/cli/main/install.ps1 | iex"
-    },
-    {
-      "title": "Getting Started | Spicetify",
-      "url": "https://spicetify.app/docs/getting-started",
-      "snippet": "If this is a fresh Spotify install, open Spotify and log in for at least 60 seconds before running Spicetify. This allows Spotify to generate …"
-    },
-    {
-      "title": "Spicetify - GitHub",
-      "url": "https://github.com/spicetify",
-      "snippet": "spicetify-themes Public A community-driven collection of themes for customizing Spotify through Spicetify - …"
-    },
-    {
-      "title": "Releases · spicetify/cli - GitHub",
-      "url": "https://github.com/spicetify/cli/releases",
-      "snippet": "Sep 17, 2026 · Spicetify now protects Spotify's update staging folder with reversible Windows permissions, leaving the signed client …"
-    },
-    {
-      "title": "Spicetify - Download",
-      "url": "https://spicetify.en.softonic.com/",
-      "snippet": "Jun 23, 2026 · Spicetify is a free music program by a group of indie developers over at Spicetify. It is a command line-based utility …"
-    }
-  ]
+  "sources": []
 }

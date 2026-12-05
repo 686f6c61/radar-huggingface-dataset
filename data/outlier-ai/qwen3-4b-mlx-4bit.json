@@ -110,16 +110,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Outlier-Ai/Outlier-Qwen3-4B-MLX-4bit · Hugging Face",
-      "url": "https://huggingface.co/Outlier-Ai/Outlier-Qwen3-4B-MLX-4bit",
-      "snippet": "💬 Outlier-optimized MLX 4-bit build of Qwen3-4B by Qwen team at Alibaba. This is a format conversion. Model weights are unchanged from the original Qwen team at Alibaba release — all credit for capability goes to them. Outlier adds the MLX 4-bit packaging so it runs fast and clean on Apple ..."
-    },
-    {
-      "title": "Outlier-Ai/Qwen3-4B-MLX-4bit · Hugging Face",
-      "url": "https://huggingface.co/Outlier-Ai/Qwen3-4B-MLX-4bit",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

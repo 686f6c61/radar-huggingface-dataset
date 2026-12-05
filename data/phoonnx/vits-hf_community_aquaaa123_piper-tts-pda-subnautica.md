@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`vits-hf_community_Aquaaa123_piper-tts-pda-subnautica` es un modelo de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face. Se trata de un artefacto derivado del repositorio agregador `Phoonnx/phoonnx-vits`, que empaqueta voces Piper convertidas al formato ONNX para su uso con la librería phoonnx. El modelo concreto corresponde a la carpeta `hf_community__Aquaaa123__piper-tts-pda-subnautica`, presumiblemente una voz Piper de la comunidad orientada a un dominio temático concreto (el sufijo "subnautica" sugiere un uso recreativo o temático, no un idioma natural identificado).
+`vits-hf_community_Aquaaa123_piper-tts-pda-subnautica` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX homonima. El modelo original procede de `Aquaaa123/piper-tts-pda-subnautica`, un checkpoint de Piper TTS creado por el usuario Aquaaa123, y Phoonnx lo ha reempaquetado en formato ONNX para integrarlo en su ecosistema de voces (phoonnx, scriptconv y phoonnx.js).
 
-La arquitectura subyacente es VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo condicional que combina un encoder de texto, un prior normalizing flow, un decoder basado en HiFi-GAN y un discriminador adversarial para el entrenamiento. El artefacto se distribuye en formato ONNX para inferencia optimizada, con un tamaño de repositorio de 0,1 GB, lo que es coherente con una única voz VITS de tamaño reducido.
+Se trata de un modelo de voz especifico para ingles estadounidense (`en-US`) con una tematica concreta: el doblaje o la estetica sonora de "PDA Subnautica", probablemente inspirada en la asistente PDA del videojuego Subnautica. No es un modelo de lenguaje general ni un TTS multilingue de proposito general, sino una voz especializada empaquetada para pipelines de sintesis.
 
-La relevancia de este modelo es limitada y muy específica: no es un modelo fundacional ni un TTS generalista, sino una pieza dentro de un ecosistema de voces Piper empaquetadas para phoonnx. Su interés práctico reside en la posibilidad de desplegar TTS ligero en local sin GPU, pero su adopción está condicionada por la ausencia de documentación sobre idioma, dataset de entrenamiento y métricas de calidad.
+Su relevancia es acotada: sirve para integrar una voz concreta en aplicaciones OVOS (Open Voice OS) o en demos web mediante phoonnx.js. El repo ocupa 0,1 GB, lo que sugiere un checkpoint compacto típico de VITS, adecuado para inferencia en CPU o GPU modesta. No hay informacion publica sobre el dataset de entrenamiento, el numero de parametros ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con normalizing flow y decoder HiFi-GAN) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, entrada de texto de longitud variable) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (no aplica a TTS; la entrada es texto/fonemas) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | ingles estadounidense (`en-US`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (empaquetado para la libreria `phoonnx`) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que integra en un único modelo un encoder de texto, un prior normalizing flow que modela la distribución latente condicionada al texto, un decoder generativo basado en HiFi-GAN y un discriminador multi-periodo para el entrenamiento adversarial. Este diseño permite generar audio de forma directa desde texto sin necesidad de un vocoder separado, a costa de un entrenamiento más complejo que el de los pipelines en dos etapas.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un encoder de texto (sobre fonemas), un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial entrenado con perdidas de reconstruccion y adversarias, ademas de un discriminador de espectrograma. El modelo original es un checkpoint de Piper TTS, el proyecto de sintesis ligera orientado a inferencia rapida en dispositivos modestos, y Phoonnx lo ha reempaquetado en ONNX para su runtime.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens o utterances, la composición lingüística ni si se aplicaron técnicas de alineamiento o regularización específicas (por ejemplo, Monotonic Alignment Search, MAS). El modelo card indica únicamente que los ficheros conservan las rutas del repositorio origen `Phoonnx/phoonnx-vits` y que la licencia sigue la del subdirectorio original. No hay evidencia de RLHF, DPO ni ajuste por preferencias, algo esperable en un modelo TTS de este tipo.
+La entrada de texto no es texto crudo: se convierte a fonemas mediante `espeak-ng` (a traves de `EspeakPhonemizer` de `scriptconv_copyleft.phonemizers.mul`), en alfabeto IPA. Esto implica que la calidad de la sintesis depende de la fidelidad del fonemizador: la propia model card advierte que el port `espyak` puede diferir de `espeak-ng` y producir errores de pronunciacion en algunas palabras. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o fine-tuning adicional.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) en formato ONNX.
-- Inferencia optimizada para despliegue ligero mediante la librería phoonnx.
-- Integración con el ecosistema Piper (voces Piper empaquetadas).
-- No se documenta soporte de control de prosodia, emoción, hablante múltiple ni clonación de voz.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
-- Capacidades multilingües: no disponibles; el modelo card no especifica idioma.
-- No se documentan modos especiales (thinking, visión, audio de entrada).
+- Sintesis de voz a partir de texto en ingles estadounidense (`en-US`).
+- Generacion de audio en formato WAV mediante `voice.synthesize_wav(text, wav_file)`.
+- Entrada basada en fonemas IPA generados por `espeak-ng`, lo que permite control fino de la pronunciacion si se preprocesa el texto.
+- Integracion como plugin de OVOS (`ovos-tts-plugin-phoonnx`) para asistentes de voz.
+- Ejecucion en navegador mediante phoonnx.js (entrada espeak o unicode).
+- No soporta tool calling, agentes, vision ni razonamiento multi-paso: es exclusivamente un modelo TTS.
+- Capacidad multilingue: limitada a `en-US`; no se documentan otras lenguas.
 
 ## Casos de uso
 
-- Síntesis de voz en local sin GPU: al distribuirse en ONNX y con 0,1 GB de peso, puede ejecutarse en CPU en entornos embebidos o de escritorio mediante phoonnx, sin depender de servicios en la nube.
-- Prototipado de asistentes de voz: útil para validar pipelines de TTS en fases tempranas de un producto antes de invertir en un modelo comercial, dado su tamaño reducido y licencia MIT.
-- Generación de audio para aplicaciones temáticas o de ocio: el sufijo "subnautica" sugiere un uso recreativo o de ambientación, adecuado para narraciones en videojuegos o mods.
-- Pruebas de integración con phoonnx: sirve como caso de prueba para verificar el correcto funcionamiento de la librería con voces Piper convertidas a ONNX.
-- Educación y experimentación: permite a investigadores reproducir el pipeline VITS→ONNX→phoonnx sin coste de infraestructura.
-- Despliegue en dispositivos de borde: el tamaño de 0,1 GB facilita su inclusión en aplicaciones móviles o sistemas empotrados con recursos limitados, siempre que el idioma y la calidad sean aceptables para el caso concreto.
+- Asistente de voz en OVOS: seleccionar la voz `piper_community/Aquaaa123/en-US_pda-subnautica` en `mycroft.conf` permite dotar a un asistente local de una voz concreta con estetica de PDA de videojuego, sin dependencia de servicios en la nube.
+- Doblaje de contenido fan de Subnautica: generar locuciones con la estetica sonora de la PDA para mods, videos o podcasts, aprovechando que el modelo esta entrenado especificamente para ese registro.
+- Prototipado rapido de interfaces de voz: al ser un checkpoint compacto (0,1 GB) en ONNX, se puede integrar en demos web con phoonnx.js y probar la experiencia de usuario antes de invertir en un TTS comercial.
+- Generacion de avisos y notificaciones en aplicaciones de escritorio: sintetizar mensajes cortos en `en-US` con baja latencia en CPU, sin GPU dedicada.
+- Accesibilidad: lectura de texto en pantalla para usuarios angloparlantes en entornos con recursos limitados, gracias al bajo coste de inferencia de VITS.
+- Pruebas de regresion de pipelines TTS: usar esta voz como caso de prueba en CI para validar la integracion de phoonnx, scriptconv y espeak-ng antes de desplegar otras voces.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en la mayoría de despliegues; el modelo ONNX de 0,1 GB puede ejecutarse en CPU. En GPU, la huella sería inferior a 1 GB.
-- GPU recomendadas: cualquier GPU con soporte ONNX Runtime; no se requiere una GPU dedicada. Para CPU, un procesador moderno es suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual (RTX 3060, RTX 4090, etc.) e incluso en iGPU.
-- Opciones de despliegue: phoonnx (librería nativa del modelo), ONNX Runtime; no se documenta soporte oficial para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repo (0,1 GB) y la naturaleza de VITS, se espera que quepa holgadamente en GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 o superior, RTX 2060/3060/4090) es suficiente; tambien es viable en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2-4 GB de memoria, y en CPU para uso en tiempo real.
+- Opciones de despliegue: `phoonnx` (Python), `ovos-tts-plugin-phoonnx` (OVOS), `phoonnx.js` (navegador). No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
+- Latencia y throughput estimados: no disponibles; dependen del hardware y de la longitud del texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| vits-hf_community_Aquaaa123_piper-tts-pda-subnautica | VITS | no disponible | no aplica | MIT | ONNX | Hugging Face (0 descargas) |
-| Piper (voces oficiales) | VITS | variable por voz | no aplica | MIT (mayoría) | ONNX | GitHub rhasspy/piper |
-| Coqui TTS (VITS) | VITS | variable | no aplica | MPL 2.0 | PyTorch | GitHub coqui-ai/TTS |
-| XTTS v2 (Coqui) | GPT-based TTS | ~467M | no aplica | Coqui Public Model License | PyTorch | Hugging Face |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Este modelo (Phoonnx / Aquaaa123) | VITS | en-US | MIT | ONNX | Voz tematica PDA Subnautica, empaquetada para phoonnx |
+| Piper TTS (voces genericas) | VITS | Multiples | MIT (segun voz) | ONNX | Proyecto upstream del que deriva este checkpoint |
+| Coqui TTS (XTTS v2) | GPT + VITS-like | Multilingue | Coqui Public Model License | PyTorch | Clonacion de voz zero-shot, mas pesado |
+| Bark | Transformer autorregresivo | Multilingue | MIT | PyTorch | Generacion con efectos no verbales, mas lento |
 
-La comparación es aproximada: no se dispone de datos de rendimiento del modelo evaluado, por lo que la comparativa se limita a aspectos estructurales y de licencia. Frente a XTTS v2, este modelo carece de clonación de voz y multilingüismo documentado, pero es mucho más ligero y de licencia más permisiva.
+No se dispone de datos de rendimiento comparativo (MOS, RTF) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación sobre idioma, dataset y calidad: no es posible evaluar su idoneidad para un caso de uso concreto sin pruebas empíricas.
-- El modelo card advierte que la licencia sigue la del subdirectorio original y que algunas voces del repositorio origen (no necesariamente esta) carecen de licencia declarada; conviene verificar el README de la carpeta antes de uso comercial.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de pronunciación incorrecta, artefactos acústicos y fallos en texto fuera del dominio de entrenamiento.
-- Sin métricas de calidad (MOS, WER, RTF) publicadas.
-- Sin soporte documentado de control de prosodia, emoción o hablante.
-- El repositorio registra 0 descargas y 0 likes, lo que sugiere ausencia de validación por la comunidad.
-- La fecha de creación (2026-11-14) es futura respecto a la fecha habitual de consulta, lo que puede indicar un artefacto generado automáticamente o un error de metadatos.
-- No se garantiza compatibilidad con versiones futuras de phoonnx.
+- Solo soporta ingles estadounidense (`en-US`); no es util para otros idiomas sin reentrenamiento.
+- La calidad de pronunciacion depende de `espeak-ng`; el port `espyak` puede introducir errores en algunas palabras, segun advierte la propia model card.
+- No hay informacion sobre el dataset de entrenamiento, por lo que no se puede evaluar el sesgo de la voz (genero, acento, prosodia) ni su cobertura fonetica.
+- Riesgo de alucinacion acustica: como todo TTS, puede producir artefactos, prosodia incorrecta o pronunciaciones erroneas en palabras fuera de dominio (nombres propios, siglas, terminos tecnicos).
+- Licencia MIT: permite uso comercial, pero la model card remite a los terminos del release upstream; conviene verificar la licencia original de `Aquaaa123/piper-tts-pda-subnautica` antes de un despliegue comercial.
+- El modelo esta empaquetado para la libreria `phoonnx` (en pre-release, `pip install --pre phoonnx`); la API puede cambiar y no hay garantia de estabilidad para produccion.
+- Dependencia externa de `espeak-ng` instalado en el sistema; sin el, la sintesis falla o requiere el extra `phoonnx[espeak]`.
+- Sin benchmarks publicos ni metricas MOS: no se puede comparar objetivamente su calidad con otras voces.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_Aquaaa123_piper-tts-pda-subnautica
-- Repositorio origen: https://huggingface.co/Phoonnx/phoonnx-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Voces Piper (referencia): https://github.com/rhasspy/piper
-- Repositorio kasanoma (mencionado en la licencia del origen): https://github.com/michsethowusu/kasanoma
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_Aquaaa123_piper-tts-pda-subnautica
+- Modelo upstream: https://huggingface.co/Aquaaa123/piper-tts-pda-subnautica
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo web: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

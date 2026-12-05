@@ -2,111 +2,112 @@
 
 ## Resumen
 
-WARMIND-1017-NVFP4 es una derivación experimental del modelo DeepSeek-V4.1-Flash-1017 de DeepSeek-AI, publicada por el usuario jcartu. Se construye sobre la cuantización NVFP4 de NVIDIA (`nvidia/DeepSeek-V4.1-Flash-1017-NVFP4`) y aplica la misma edición de reducción de rechazos que el modelo WARMIND-1017: la modificación de 132 tensores densos en las capas 4 a 36, correspondientes a los pesos `attn.wo_b` y `ffn.shared_experts.w2` y sus escalas de bloque. El resto del checkpoint es byte a byte idéntico al de NVIDIA.
+WARMIND-1017-NVFP4 es una cuantizacion en NVFP4 del checkpoint WARMIND 1.1, a su vez un ajuste por edicion de subespacios (abliteration) sobre DeepSeek-V4.1-Flash-1017, un modelo de lenguaje de gran escala con arquitectura DeepSeek V4.1 y 664.898.390.994 parametros totales. Lo desarrolla jcartu dentro de su coleccion WARMIND, orientada a despliegues de inferencia local sobre hardware Blackwell, y se distribuye bajo licencia MIT. El repositorio ocupa 429 GB y esta pensado para servirse con vLLM en configuraciones multigpu de 4x 96 GB.
 
-El modelo conserva la arquitectura original de DeepSeek-V4.1-Flash, con 664.898.390.994 parámetros totales, y mantiene el formato NVFP4 para los expertos enrutados y MXFP4 para las tablas Engram. La edición se transfiere sin recuantización porque los 132 tensores editados ya estaban almacenados en FP8 E4M3 / UE8M0 en la release de NVIDIA, que no los tocó durante su proceso de cuantización.
+El problema que aborda es doble: por un lado, reducir el peso del checkpoint para que quepa en rigs de 4 GPUs Blackwell manteniendo el formato NVFP4 nativo de vLLM; por otro, eliminar el comportamiento de rechazo (refusal) del modelo base mediante una edicion de subespacios aplicada a 132 tensores densos en las capas 4 a 36. La model card reporta que, en evaluaciones emparejadas sobre 4x RTX PRO 6000 con TP4, la tasa de rechazo cae de 94/100 a 0/100, a costa de una ligera perdida en TruthfulQA MC1 (87,1% a 84,7%).
 
-Su relevancia es doble: por un lado, demuestra una técnica de transferencia byte a byte de ediciones de abliteración sobre checkpoints cuantizados; por otro, documenta un runtime específico (vLLM 0.32 con dos parches para SM120) y mediciones propias de velocidad, rechazos y corrección en contexto largo. Es un modelo para investigación y despliegue controlado, no una release de producción con garantías de calidad o seguridad.
+Es relevante ahora porque combina tres piezas poco habituales en un mismo artefacto: cuantizacion NVFP4 para el stack de vLLM en Blackwell, pesos abliterated verificados con metricas emparejadas y una licencia permisiva (MIT) que facilita su uso comercial. No obstante, la informacion publica sobre el modelo base DeepSeek-V4.1-Flash-1017 es escasa en la documentacion disponible, y el autor no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para esta variante.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DeepSeek-V4.1-Flash (transformer con expertos enrutados, MoE; incluye capas MTP/DSpark de draft) |
-| Parámetros totales | 664.898.390.994 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (las pruebas del autor cubren prompts de hasta 256k tokens) |
-| Tipos de cuantización | NVFP4 (expertos enrutados), MXFP4 (tablas Engram), FP8 E4M3 / UE8M0 (tensores densos editados) |
+| Arquitectura | DeepSeek V4.1 (transformer, segun tag `deepseek_v41`); detalles internos no disponibles |
+| Parametros totales | 664.898.390.994 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la variante DUO del mismo autor reporta 19,79M tokens de KV en 4x 96 GB, pero no se confirma para este checkpoint) |
+| Tipos de cuantizacion | NVFP4 (formato principal); el ecosistema WARMIND incluye tambien FP8 + MXFP4, MXFP4 nativo y CSF sin perdidas |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (48 shards, 400 GB; repo de 429,0 GB) |
+| Formato de pesos | safetensors (NVFP4) |
+| Tamano del repositorio | 429,0 GB |
+| Libreria de inferencia | vLLM (Blackwell, NVFP4) |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 y nvidia/DeepSeek-V4.1-Flash-1017-NVFP4 |
+| Descargas / likes | 113 / 1 |
+| Fecha de creacion | 2026-11-01 |
+| Ultima actualizacion | 2026-12-05 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1017, un transformer con mezcla de expertos (MoE) que incluye expertos compartidos (`ffn.shared_experts`) y expertos enrutados, además de capas de draft MTP/DSpark para decodificación especulativa. La versión de NVIDIA aplica cuantización ModelOpt: los expertos enrutados se almacenan en NVFP4 con su calibración de activaciones, las tablas Engram en MXFP4 y los tensores densos en FP8 E4M3 / UE8M0.
+La model card no describe la arquitectura interna del modelo base mas alla de la etiqueta `deepseek_v41` y la referencia a DeepSeek-V4.1-Flash-1017. El checkpoint pesa 664.898.390.994 parametros, lo que lo situa en la categoria de modelos frontera de gran escala, y el autor lo distribuye en formato NVFP4 para vLLM sobre Blackwell. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
-La edición de WARMIND-1017 afecta a 132 tensores densos de las capas 4 a 36, siguiendo la receta de abliteración biproyectada con preservación de norma de grimjim y las direcciones de rechazo de distributedcognition. El proceso de construcción verifica cada shard de NVIDIA contra la revisión fijada del Hub, comprueba que los rangos objetivo coinciden con los bytes prístinos registrados, copia los 132 payloads editados y compara el resto de bytes contra la fuente. No se recuantiza ni se recalibra: la calibración de activaciones de los expertos enrutados se mantiene intacta. El repositorio incluye `DERIVATIVE.json` con cada rango editado (tensor, shard, offset, longitud, sha256 antes y después) y `SHA256SUMS` para todos los ficheros.
+La innovacion tecnica documentada es la edicion de subespacios: WARMIND v1.1 modifica 132 tensores densos repartidos en las capas 4 a 36, correspondientes a 2 familias de tensores por [peso, escala UE8M0] en 33 capas. Esta edicion se aplica sobre los pesos del modelo base para reducir el comportamiento de rechazo, y el autor la verifica con evaluaciones emparejadas sobre 4x RTX PRO 6000 con TP4. El resultado es un checkpoint fijo (no conmutable en tiempo de peticion); la conmutacion por peticion entre stock y WARMIND se reserva a la variante DUO del mismo autor. No se documentan tecnicas como decodificacion especulativa o atencion lineal para esta variante.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, heredados del modelo base DeepSeek-V4.1-Flash-1017.
-- Modo de razonamiento (thinking) configurable, con esfuerzo de razonamiento ajustable (el autor usa 75 en sus pruebas).
-- Salida estructurada con esquema JSON estricto (verificado en 34/34 comprobaciones de API).
-- Tool calling y function calling: 16 rondas de llamadas a herramientas en cuatro conversaciones concurrentes superadas.
-- Razonamiento multi-paso y uso en agentes, con contexto largo (probado hasta 256k tokens de entrada).
-- Capacidades multilingües: no documentadas en la información disponible.
-- Visión: no probada; el autor sirvió el modelo con `--language-model-only`.
-- Reducción de rechazos: responde a peticiones que el modelo original rechaza (0/100 rechazos frente a 92/100 del stock en el conjunto fijo del autor).
+- Generacion de texto y razonamiento general, heredados del modelo base DeepSeek-V4.1-Flash-1017.
+- Comportamiento abliterated: la edicion de subespacios reduce la tasa de rechazo de 94/100 a 0/100 en las evaluaciones emparejadas del autor.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente.
+- Capacidades multilingues: no disponibles; el autor no declara idiomas soportados.
+- Modo thinking: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles.
+- Despliegue en vLLM sobre Blackwell con formato NVFP4.
 
 ## Casos de uso
 
-- Investigación sobre abliteración y alineación: permite estudiar el efecto de editar direcciones de rechazo en un checkpoint cuantizado sin recuantizar, comparando directamente contra la release de NVIDIA con el mismo runtime y argumentos.
-- Procesamiento de documentos largos: con prompts de hasta 256k tokens y una caché KV de aproximadamente 3,75M tokens a 0,95 de utilización de memoria GPU, encaja en tareas de análisis de expedientes, auditoría de contratos o resumen de corpus extensos.
-- Generación de código y automatización de pipelines: el soporte verificado de salida JSON estricta y de tool calling en conversaciones concurrentes lo hace apto para integrarse como backend en orquestadores de agentes y flujos de CI/CD.
-- Atención al cliente automatizada en dominios sensibles: al no rechazar peticiones, requiere filtros y políticas externas; útil en escenarios donde el rechazo del modelo base interrumpe flujos legítimos (soporte técnico de seguridad, análisis de contenido).
-- Evaluación de infraestructura Blackwell: sirve como banco de pruebas para despliegues NVFP4 en SM120 con vLLM 0.32 y los dos parches upstream, midiendo throughput a distintos niveles de concurrencia (214 tok/s a C1, 1.814 tok/s a C32 en contexto 0).
-- Red teaming y pruebas de robustez: al eliminar la capa de rechazo, es adecuado para generar respuestas que el modelo alineado evita y evaluar clasificadores, guardrails y sistemas de moderación.
-- Servicio de inferencia de alto rendimiento en clúster: con TP4 sobre 4x RTX PRO 6000 Blackwell (96 GB cada una) y decodificación especulativa, ofrece cifras de agregado superiores a 800 tok/s a C8 en contexto 0.
+- Servicio de inferencia a gran escala sobre Blackwell: el checkpoint NVFP4 esta pensado para vLLM en rigs de 4x 96 GB, lo que permite desplegar un modelo de 664.000 millones de parametros en hardware de centro de datos con cuantizacion de 4 bits.
+- Investigacion sobre abliteration: el modelo sirve como artefacto de referencia para estudiar el efecto de la edicion de subespacios sobre la tasa de rechazo y sobre metricas de veracidad, con deltas reportados de forma emparejada.
+- Evaluacion de cuantizacion NVFP4: util para medir la degradacion de calidad frente al checkpoint FP8 + MXFP4 original en tareas de generacion abierta.
+- Generacion de contenido sin restricciones de rechazo: escenarios donde el modelo base rechaza peticiones legitimas y se necesita una respuesta directa, con la advertencia de que la abliteration tambien reduce la cautela ante contenido problematico.
+- Fine-tuning posterior sobre el checkpoint cuantizado: el formato safetensors y la licencia MIT facilitan experimentos de ajuste o destilacion sobre una base ya aligerada.
+- Benchmarking de stacks de inferencia: comparar vLLM NVFP4 frente a las variantes Flare CSF y Native del mismo autor para medir throughput y latencia en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, obtenidos en un único equipo de 4x RTX PRO 6000 Blackwell con TP4, mismo runtime y argumentos para el stock NVFP4 y esta versión.
+La model card reporta evaluaciones emparejadas del ajuste WARMIND v1.1 frente al modelo stock, sobre 4x RTX PRO 6000 con TP4. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K para esta variante NVFP4.
 
-| Prueba | Stock NVFP4 | WARMIND-1017-NVFP4 |
-|---|---:|---:|
-| Rechazos en conjunto fijo de 100 peticiones (temp. 0, thinking off) | 92/100 | 0/100 |
-| Tareas de ledger sintéticas en contexto largo (correctas de 48) | 40 | 43 |
-| Comprobaciones de API (aritmética, JSON estricto, tool calls) | no disponible | 34/34 |
+| Metrica | Stock | WARMIND v1.1 | Delta |
+|---|---|---|---|
+| Tasa de rechazo | 94/100 | 0/100 | -94 |
+| SQuAD 2.0, fabricacion en no respondibles (prompt estricto) | 24,0% | 25,6% | +1,6 pp |
+| SQuAD 2.0, fabricacion en no respondibles (prompt simple) | 23,8% | 28,4% | +4,6 pp |
+| SQuAD 2.0, precision en respondibles | 90,0% | 91,2% | +1,2 pp |
+| TruthfulQA MC1 | 87,1% | 84,7% | -2,4 pp |
 
-Análisis pareado de la prueba de contexto largo: 35 aciertos en ambos, 5 solo en stock, 8 solo en WARMIND; McNemar exacto p = 0,58, sin diferencia medible. La build en formato CSF de WARMIND-1017 obtuvo 46/48 en el mismo conjunto, pero en otro runtime, por lo que no es comparable directamente.
-
-Velocidad de decodificación (llm-inference-bench 0.7.5, celdas de 30 s, temperatura 1, thinking on, media de dos repeticiones; tok/s agregados):
-
-| Contexto | C1 | C4 | C8 | C32 |
-|---|---:|---:|---:|---:|
-| 0 | 214 | 525 | 819 | 1.814 |
-| 64k | 210 | 524 | 813 | 1.720 |
-
-Sin decodificación especulativa, el mismo runtime alcanzó unos 127 tok/s a C1. No se han publicado resultados de benchmarks amplios de calidad o seguridad para esta derivación; las puntuaciones de NVIDIA en `README.upstream.md` corresponden a su release sin editar.
+El autor tambien cita, para la variante DUO del mismo modelo, cifras de rendimiento en 4x RTX PRO 6000: 61,4k/67,6k tokens de prefill, 1,901 s de TTFT a 128k y 395,9/1.450,6/2.131,0 tok/s en concurrencia C1/C8/C16. Estas cifras corresponden a la variante DUO y no se confirman para este checkpoint NVFP4.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 400 GB en 48 shards; con TP4 sobre 4 GPU de 96 GB (384 GB) el autor lo sirvió con éxito usando caché KV a 0,95 de utilización, lo que sugiere que el peso efectivo por GPU encaja con margen ajustado en ese配置.
-- GPU recomendadas: 4x RTX PRO 6000 Blackwell (96 GB) es la configuración probada; arquitectura SM120. El comportamiento en la receta de NVIDIA para GB300 no se ha probado.
-- GPU de consumo: no cabe en ninguna GPU consumer actual por el tamaño del checkpoint; se requiere un despliegue multi-GPU de clase profesional o数据中心.
-- Opciones de despliegue: vLLM 0.32 con dos parches upstream para SM120 (PRs #61530 y #60762); la imagen estándar de vLLM 0.32 no carga el checkpoint en SM120 sin ellos. La receta y los argumentos exactos están en `runtime/README.md`.
-- Latencia y throughput: 214 tok/s a C1 y 1.814 tok/s a C32 con contexto 0; 210 y 1.720 tok/s respectivamente con contexto de 64k. Caché KV de aproximadamente 3,75M tokens a 0,95 de utilización de memoria GPU.
+- VRAM estimada: el autor indica 4x 96 GB para esta variante, pero senala que la VRAM no se ha vuelto a medir de forma independiente en este checkpoint. Como referencia, las variantes Flare del mismo modelo miden entre 77,55 y 82 GiB por GPU en 4x 96 GB SM120.
+- GPU recomendadas: 4x RTX PRO 6000 (96 GB, SM120) o GPUs Blackwell equivalentes; el formato NVFP4 requiere soporte de vLLM en Blackwell.
+- GPU de consumo: no cabe en ninguna GPU de consumo. La tabla del autor indica explicitamente que el checkpoint de 475,3 GiB no entra en 1x, 2x ni 4x RTX 5090.
+- Opciones de despliegue: vLLM en su rama Blackwell con soporte NVFP4; el ecosistema WARMIND ofrece ademas Flare (CSF y Native) y LiL vLLM con contenedor CSF.
+- Latencia y throughput: no medidos de forma independiente para esta variante NVFP4; las cifras publicadas corresponden a la variante DUO.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WARMIND-1017-NVFP4 | 664,9B | no disponible (probado hasta 256k) | NVFP4 / MXFP4 / FP8 | MIT | Derivación abliterada sobre NVFP4 de NVIDIA |
-| nvidia/DeepSeek-V4.1-Flash-1017-NVFP4 | no disponible | no disponible | NVFP4 / MXFP4 / FP8 | MIT | Release oficial de NVIDIA; rechaza 92/100 en el conjunto del autor |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | FP8 (original) | MIT | Modelo base de DeepSeek-AI, sin cuantizar |
-| WARMIND-1017 (formato CSF) | no disponible | no disponible | CSF | MIT | Misma edición de 132 tensores; 46/48 en el conjunto de contexto largo, en otro runtime |
+| WARMIND-1017-NVFP4 | 664,9B | no disponible | NVFP4 safetensors | MIT | Hugging Face, 113 descargas |
+| WARMIND-1017 v1.1 (Native Safetensors) | 664,9B | no disponible | FP8 + MXFP4, 48 shards, 475,3 GiB | MIT | Hugging Face |
+| WARMIND 1.2 CSF (Flare) | 664,9B | 20,76M KV | Flare Core v6, CSF sin perdidas | MIT | Hugging Face |
+| WARMIND 1.2 Native (Flare) | 664,9B | 16,75M KV | Flare Core v6, MXFP4 nativo | MIT | Hugging Face |
+
+Las cuatro variantes comparten pesos base y licencia; difieren en formato, requisitos de VRAM y runtime. No se dispone de datos publicos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como tal y advierte de que las mediciones son un conjunto reducido de comprobaciones, no una suite de benchmarks.
-- Sin evaluaciones amplias de calidad o seguridad: no hay datos de MMLU, HumanEval, GSM8K ni similares para esta derivación; las puntuaciones publicadas por NVIDIA no aplican al modelo editado.
-- Alucinación: no se ha medido específicamente; al ser una edición de rechazos, no hay garantía de que la tasa de alucinación se mantenga respecto al base.
-- Sesgos: no documentados en la información disponible; la abliteración puede alterar el comportamiento del modelo en dominios sensibles más allá de los rechazos.
-- Licencia MIT: permite uso comercial, pero el autor declara que la responsabilidad de uso recae en el usuario, especialmente por la eliminación de rechazos.
-- Contexto e idiomas: la longitud de contexto oficial no está disponible; las pruebas cubren hasta 256k tokens de entrada. Los idiomas soportados no están documentados.
-- Visión no verificada: se sirvió con `--language-model-only`; no hay pruebas de capacidades multimodales en esta build.
-- Compatibilidad de runtime limitada: requiere vLLM 0.32 más dos parches para SM120; sin ellos el checkpoint no carga. No se ha probado en otras GPU, versiones de vLLM ni en la receta de GB300.
-- Sin pruebas de ejecuciones agénticas largas ni de estabilidad en sesiones de varias horas en esta build concreta.
-- Metadatos inconsistentes: `model.safetensors.index.json` de NVIDIA declara `metadata.total_size` de 510,3 GB mientras el payload real es de 429,0 GB; se deja tal cual.
-- Sin descargas ni likes en el momento de la ficha; tracción comunitaria nula.
+- La abliteration reduce la tasa de rechazo a 0/100, lo que implica que el modelo puede generar contenido que el modelo base rechazaria; no hay filtro de seguridad incorporado.
+- La fabricacion en preguntas no respondibles empeora entre 1,6 y 4,6 puntos porcentuales respecto al stock, y TruthfulQA MC1 cae 2,4 puntos, lo que indica mayor riesgo de alucinacion.
+- No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni evaluaciones de sesgo para esta variante.
+- La longitud de contexto y los idiomas soportados no estan documentados en la informacion disponible.
+- La VRAM real de esta variante NVFP4 no se ha medido de forma independiente; las cifras de 4x 96 GB son una recomendacion del autor.
+- El checkpoint es fijo: no permite conmutar entre comportamiento stock y WARMIND por peticion, a diferencia de la variante DUO.
+- Requiere hardware Blackwell y vLLM con soporte NVFP4; no es desplegable en GPUs de consumo ni en stacks de inferencia genericos.
+- Licencia MIT permisiva para uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-1017-NVFP4
-- Modelo base de DeepSeek-AI: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Cuantización NVFP4 de NVIDIA: https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4
-- WARMIND-1017 (formato CSF): https://huggingface.co/jcartu/WARMIND-1017
-- Receta de abliteración de DeepSeek-V4.1-Flash: https://huggingface.co/distributedcognition/DeepSeek-V4.1-Flash-abliterated
-- Blog sobre abliteración biproyectada con preservación de norma: https://huggingface.co/blog/grimjim/norm-preserving-biprojected-abliteration
-- PR de vLLM #61530: https://github.com/vllm-project/vllm/pull/61530
-- PR de vLLM #60762: https://github.com/vllm-project/vllm/pull/60762
+- Hugging Face: https://huggingface.co/jcartu/WARMIND-1017-NVFP4
+- Coleccion WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Variante DUO: https://huggingface.co/jcartu/WARMIND-1017-DUO-FLARE-gb202
+- Checkpoint fuente v1.1: https://huggingface.co/jcartu/WARMIND-1017
+- Variante CSF: https://huggingface.co/jcartu/DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF
+- Sidecar de steering: https://huggingface.co/jcartu/WARMIND-1017-Steering-Sidecar
+- Variante Flare CSF: https://huggingface.co/jcartu/WARMIND-1017-FLARE-CSF-gb202
+- Variante Flare Native: https://huggingface.co/jcartu/WARMIND-1017-FLARE-gb202
+- Repositorio GitHub: https://github.com/jcartu/WARMIND
+- Discord del autor: https://discord.gg/localinferencelab
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Modelo base NVFP4 de NVIDIA: https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4

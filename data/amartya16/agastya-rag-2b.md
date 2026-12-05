@@ -2,76 +2,96 @@
 
 ## Resumen
 
-Agastya-RAG-2B es un modelo publicado en Hugging Face por el usuario amartya16 (Amartya Sai Andra, segun su portfolio personal) bajo licencia MIT. Por el nombre y la informacion disponible, se presenta como un modelo orientado a tareas de generacion aumentada por recuperacion (RAG), con un tamano aproximado de 2.000 millones de parametros y un enfoque de "proceso de pensamiento unico" para recuperacion de alta eficiencia sobre una unica GPU de 8 GB.
+Agastya Decision RAG 2B es un checkpoint afinado de Qwen3.5-2B desarrollado por el usuario amartya16, orientado a la toma de decisiones estructuradas dentro de sistemas de generación aumentada por recuperación (RAG) guiados por tabla de contenidos (ToC). No es un modelo generativo de propósito general, sino un cabezal de decisión tipado (Clef decision head) que responde a preguntas con opciones, puntuaciones o booleanos, devolviendo probabilidades calibradas. Su función es decidir, por ejemplo, qué capítulo inspeccionar a continuación o si la evidencia disponible justifica otra iteración de recuperación.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia MIT, sin descripcion tecnica, sin datos de entrenamiento, sin especificaciones de contexto ni resultados de evaluacion. El unico contexto adicional proviene del portfolio del autor, que menciona inspiracion en el pipeline STAIR de IBM y un diseno orientado a eficiencia en memoria.
+El modelo parte de la arquitectura Qwen3.5 (`Qwen3_5ForConditionalGeneration`) con 2.274.069.824 parámetros y añade un cabezal de decisión entrenado por separado en `joint_head.safetensors`. El fine-tuning se realizó con QLoRA sobre el dataset `LocalLLaMA/typed-decisions` con un objetivo de entropía cruzada suave. Es relevante porque propone un patrón poco habitual: separar la decisión de enrutamiento del LLM generador, delegando la política de recuperación a un modelo pequeño y calibrado.
 
-Por tanto, esta ficha se limita a documentar lo verificable: identificador, autor, licencia, fecha de publicacion y la orientacion declarada hacia RAG. Cualquier dato sobre arquitectura concreta, dataset, contexto o rendimiento debe considerarse no disponible hasta que el autor publique documentacion adicional.
+Su utilidad práctica está acotada al ecosistema Unsloth `FastDecisionModel` y a pipelines RAG propios; no sustituye a un modelo de chat y su calidad específica en enrutamiento ToC no ha sido validada por benchmarks públicos. La licencia Apache 2.0 facilita su integración comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer de ~2B parametros) |
-| Parametros totales | ~2B (inferido del nombre, no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer Qwen3.5 (`Qwen3_5ForConditionalGeneration`) con cabezal de decisión Clef (Unsloth) |
+| Parametros totales | 2.274.069.824 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (el ejemplo de uso emplea `max_seq_length=2048`) |
+| Tipos de cuantizacion | QLoRA en entrenamiento; carga en 4 bits (`load_in_4bit=True`) en el ejemplo; otras cuantizaciones no disponibles |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors-00001-of-00001.safetensors`, `joint_head.safetensors`) con índice `model.safetensors.index.json` |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna del modelo. El identificador "Agastya-RAG-2B" sugiere un transformer denso de aproximadamente 2.000 millones de parametros, pero la model card no confirma ni el tipo de atencion, ni la profundidad, ni el tokenizador, ni la ventana de contexto.
+El backbone es un transformer denso Qwen3.5 de 2.274 millones de parámetros, cargado desde `unsloth/Qwen3.5-2B`. Sobre él se acopla un cabezal de decisión tipado denominado Clef, cuyos pesos y configuración se distribuyen en `joint_head.safetensors` y `joint_head_config.json`. El esquema de decisión admite tres tipos de pregunta: `choice` (selección entre candidatos), `score` (puntuación) y `noul` (booleano). La configuración de decisión, calibración y registro de entrenamiento se guarda en `unsloth_decision_config.json`.
 
-Respecto al entrenamiento, no se especifican volumen de tokens, composicion del corpus, tecnicas de alineacion (RLHF, DPO, SFT) ni procesos de destilacion. La unica referencia externa, el portfolio del autor, menciona inspiracion en el pipeline STAIR de IBM y un "proceso de pensamiento unico" para recuperacion eficiente, lo que apunta a un diseno orientado a tareas de retrieval y generacion condicionada, pero no constituye documentacion tecnica verificable.
+El entrenamiento consistió en un fine-tuning QLoRA sobre el dataset `LocalLLaMA/typed-decisions`, con objetivo de entropía cruzada suave, 34 pasos y 2 épocas, según el registro incluido. No se documentan el número total de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El autor advierte explícitamente que el modelo se afinó sobre decisiones tipadas genéricas y no sobre un conjunto específico de enrutamiento ToC.
 
 ## Capacidades
 
-- Generacion de texto condicionada a contexto recuperado, segun la orientacion RAG declarada en el nombre y el portfolio del autor.
-- Recuperacion de alta eficiencia ("gold-leaf retrieval") segun la descripcion del portfolio, sin detalle tecnico publicado.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito ("thinking"): mencionado de forma generica en el portfolio, sin especificacion tecnica.
+- Respuesta a preguntas tipadas con probabilidades: preguntas de tipo `choice`, `score` y `noul` (booleano).
+- Clasificación probabilística calibrada orientada a decisiones de enrutamiento y selección.
+- Decisión sobre el siguiente paso de recuperación en pipelines RAG (por ejemplo, si hace falta otra iteración).
+- Selección de secciones o capítulos a inspeccionar a partir de un estado y una tabla de contenidos.
+- Integración con el ecosistema Unsloth mediante `FastDecisionModel` (`from_pretrained`, `for_inference`, `predict`).
+- Despliegue como endpoint personalizado de Hugging Face Inference Endpoints mediante el `handler.py` incluido.
+- Capacidades multimodales heredadas del pipeline `image-text-to-text` del backbone, no documentadas ni validadas para esta ficha.
+- No se documentan capacidades de tool calling, agentes autónomos ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Generacion aumentada por recuperacion en entornos con recursos limitados: el modelo esta disenado, segun el autor, para ejecutarse en una unica GPU de 8 GB, lo que permite desplegar pipelines RAG en estaciones de trabajo consumer o instancias modestas de cloud sin necesidad de hardware de datacenter.
-- Busqueda semantica sobre corpus documentales: la orientacion a retrieval eficiente lo hace candidato para indexar y consultar bases documentales internas (manuales, normativa, documentacion tecnica) con latencia baja.
-- Asistentes de documentacion interna: integrado en un pipeline RAG, podria responder preguntas sobre wikis corporativas o repositorios de conocimiento, siempre que se valide su calidad con evaluaciones propias dado que no hay benchmarks publicados.
-- Prototipado rapido de aplicaciones RAG: al ser MIT y de tamano contenido, es adecuado para experimentacion academica y pruebas de concepto sin coste de licencia.
-- Investigacion sobre pipelines de retrieval: la inspiracion declarada en STAIR lo hace relevante para estudiar variantes de recuperacion guiada por el propio modelo.
-- Despliegue en edge o entornos con GPU unica: util para demos y entornos de desarrollo donde no se dispone de clusters multi-GPU.
+- Enrutamiento en RAG guiado por tabla de contenidos: dado un estado con la pregunta del usuario y el índice de secciones, el modelo elige con probabilidad la siguiente sección a recuperar, sustituyendo una heurística o una llamada costosa a un LLM grande.
+- Decisión de parada de recuperación: con preguntas de tipo `noul`, el pipeline puede consultar si la evidencia acumulada basta o si conviene lanzar otra iteración de búsqueda.
+- Puntuación de relevancia de candidatos: con preguntas de tipo `score`, ordenar fragmentos o secciones candidatas antes de pasarlas al generador final.
+- Asistentes documentales con corpus normativo: en el ejemplo de la model card, decidir si una consulta sobre plazos de apelación debe dirigirse a la sección de plazos o a la de apelaciones.
+- Clasificación de intenciones en atención al cliente: usar preguntas `choice` para enrutar tickets hacia el departamento o artículo de ayuda adecuado con probabilidades auditables.
+- Enrutamiento de bajo coste en producción: al ser un modelo de 2,27 mil millones de parámetros cuantizable a 4 bits, puede ejecutarse en una GPU modesta y liberar al LLM generador de la tarea de decisión.
+- Evaluación de calibración en sistemas de decisión: el ECE registrado (0,0948) permite monitorizar la fiabilidad de las probabilidades en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos disponibles son las cifras del registro de entrenamiento incluidas en la model card, sobre 150 decisiones reservadas. El autor advierte que el split exacto, la semilla y el script de evaluación no se incluyen, por lo que no deben interpretarse como un resultado reproducible ni como un benchmark de RAG ToC.
+
+| Metrica | Modelo afinado | Modelo base |
+|---|---|---|
+| Precision (150 decisiones reservadas) | 66,0 % | 37,33 % |
+| Expected calibration error (ECE) | 0,0948 | 0,0967 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~2B parametros, en FP16 requeriria del orden de 4-5 GB de VRAM solo para pesos, y en cuantizacion de 4 bits del orden de 1,5-2 GB, aunque estas cifras no estan confirmadas por el autor.
-- GPU recomendadas: el autor indica que el modelo esta pensado para una unica GPU de 8 GB, lo que sugiere compatibilidad con tarjetas consumer tipo RTX 3060 Ti, RTX 4060 Ti o RTX 3070. No hay datos sobre A100, H100 ni otras GPU de datacenter.
-- Cabe en GPU consumer: si, segun la declaracion del autor sobre 8 GB de VRAM; no hay verificacion independiente.
-- Opciones de despliegue: no disponible. No se confirma soporte para vLLM, llama.cpp, Ollama ni TGI, ni se indica el formato de pesos.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma oficial. Con 2,27 mil millones de parámetros, una carga en 4 bits requiere del orden de 1,5-2 GB solo para pesos, más overhead de activaciones y del cabezal; una carga en fp16 requeriría aproximadamente 4,5-5 GB.
+- GPU recomendadas: no documentadas por el autor. El despliegue en Inference Endpoints exige una instancia GPU con memoria suficiente, sin compatibilidad probada según la model card.
+- GPU de consumo: por tamaño, es plausible en GPUs consumer con 8 GB o más en 4 bits, aunque no hay validación publicada.
+- Opciones de despliegue: Unsloth `FastDecisionModel` (requiere `unsloth==2026.11.2` y PyTorch con soporte GPU), `example_decision.py` incluido, y `handler.py` para Hugging Face Inference Endpoints. Una carga estándar de Transformers no expone la API de decisión tipada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de especificaciones tecnicas, benchmarks y formato de pesos impide establecer una comparacion rigurosa con alternativas de tamano similar orientadas a RAG.
+No se dispone de información sobre modelos comparables de decisión tipada en la documentación proporcionada. Como referencia del backbone:
+
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Agastya Decision RAG 2B | 2,27 B | No disponible | Apache 2.0 | Cabezal de decisión tipado sobre Qwen3.5-2B |
+| Qwen3.5-2B (base) | ~2 B | No disponible | No disponible en esta ficha | LLM generativo de propósito general |
+| Alternativas de enrutamiento RAG | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni evaluaciones, lo que impide valorar su calidad de forma objetiva.
-- Riesgo de alucinacion: desconocido y no evaluado; en tareas RAG, la ausencia de benchmarks hace imprescindible validar la fidelidad al contexto antes de usarlo en produccion.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
-- Idiomas soportados no declarados: no se puede asumir un rendimiento adecuado en castellano sin pruebas propias.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni soporte.
-- Sin formato de pesos publicado: la integracion con frameworks de inferencia habituales requerira conversion manual y verificacion.
-- Fecha de creacion futura en los metadatos (2026-11-06): conviene verificar la integridad del repositorio antes de confiar en su contenido.
+- El modelo no genera texto final ni gestiona citas: el pipeline debe aportar la recuperación, las citas y la generación de la respuesta.
+- El autor indica que no se entrenó con un conjunto específico de ToC y que la calidad de enrutamiento ToC no está establecida por la evaluación incluida.
+- Las métricas de precisión y ECE provienen de un registro de entrenamiento sin split, semilla ni script reproducibles; no son un benchmark público.
+- Requiere Unsloth `FastDecisionModel` para la API de decisión; una carga estándar de Transformers no la expone.
+- El despliegue en Inference Endpoints no ha sido probado en cuanto a compatibilidad de GPU.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación; al ser un clasificador, el riesgo principal es una asignación de probabilidad errónea, no la generación de texto libre.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del backbone Qwen3.5 y del dataset `LocalLLaMA/typed-decisions`.
+- El contexto máximo no está documentado; el ejemplo usa 2048 tokens, lo que puede limitar estados con tablas de contenidos extensas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/amartya16/Agastya-RAG-2B
-- Portfolio del autor: https://andralabs.org/
+- Modelo en Hugging Face: https://huggingface.co/amartya16/Agastya-RAG-2B
+- Repositorio Agastya RAG: https://github.com/cars3/agastya
+- Dataset de decisiones tipadas: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-2B
+- Documentación de custom handlers de Inference Endpoints: https://huggingface.co/docs/inference-endpoints/guides/custom_handler

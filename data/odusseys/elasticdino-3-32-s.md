@@ -2,49 +2,49 @@
 
 ## Resumen
 
-ElasticDino 3 32-S es un modelo de visión por computador publicado en Hugging Face por el usuario odusseys. No se trata de un modelo de lenguaje generativo, sino de un extractor de características visuales densas: toma una imagen RGB como entrada y produce un mapa de características de 256 x 256 con 384 canales de profundidad. Su funcionamiento se apoya en las características de DINOv2-S, un backbone auto-supervisado de Meta AI, sobre el que se construye una capa propia del proyecto ElasticDino.
+ElasticDino 3 32-S es un modelo de visión por computador publicado por el usuario odusseys en Hugging Face. Se trata de un derivado del backbone DINOv3 ViT-S/16-plus de Meta, adaptado para producir un mapa de características denso de 256 × 256 píxeles. El modelo se distribuye como pesos de PyTorch (librería `pytorch`) y su repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un ViT de tamaño small.
 
-El modelo resuelve el problema de obtener representaciones visuales densas y de alta resolución espacial (256 x 256 posiciones) a partir de un backbone relativamente ligero como es la variante small de DINOv2. Esto lo hace útil para tareas de segmentación, correspondencia densa, detección o cualquier pipeline que necesite features por píxel o por parche en lugar de un único vector global por imagen.
+La relevancia del modelo reside en su naturaleza de extractor de características densas: en lugar de ofrecer una única representación global por imagen, devuelve una rejilla de 256 × 256 descriptores, útil para tareas que requieren correspondencia a nivel de píxel o de parche, como segmentación, detección o emparejamiento visual. Al estar construido sobre DINOv3, hereda el régimen de preentrenamiento auto-supervisado de Meta, aunque el autor no detalla en la model card qué ajuste adicional se aplicó para obtener la salida densa.
 
-La información pública disponible es muy escasa: el repositorio ocupa 0,1 GB, no declara licencia, idiomas ni pipeline, y la model card indica explícitamente que los pesos se duplicaron desde `articuno7/elasticdino-3-32-S`, lo que sugiere que este repositorio es una réplica y no la fuente original. Creado y actualizado el 6 de noviembre de 2026, no registra descargas ni likes en el momento de redactar esta ficha.
+La información publicada es muy escasa: no se declaran licencia, idiomas, pipeline ni parámetros de entrenamiento. Además, el backbone DINOv3 original está sujeto a acceso restringido (gated) en Hugging Face, por lo que su uso requiere aceptar los términos de Meta y autenticarse. Cualquier evaluación en producción debe hacerse con cautela y verificando directamente el repositorio y el README del proyecto en GitHub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Extractor denso de características basado en DINOv2-S (transformer ViT) |
-| Parametros totales | no disponible |
+| Arquitectura | ViT-S/16-plus (backbone DINOv3) con salida de características densas 256 × 256 |
+| Parametros totales | no disponible (coherente con ViT-S, del orden de decenas de millones; cifra exacta no publicada) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch; no se documentan variantes GGUF, ONNX ni INT8) |
-| Idiomas soportados | no disponible (modelo visual, no lingüístico) |
+| Longitud de contexto | no disponible (modelo de visión; resolución de entrada no especificada) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch; cuantización no documentada) |
+| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (carga mediante `from_pretrained` del paquete `elasticdino`) |
+| Formato de pesos | PyTorch (repositorio de 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un backbone DINOv2-S, que es un Vision Transformer auto-supervisado, con un cabezal propio del proyecto ElasticDino que transforma las características del backbone en un mapa denso de 256 x 256 x 384. La salida documentada en la model card es `(1, 384, 256, 256)`, es decir, 384 canales por cada una de las 65.536 posiciones espaciales. El sufijo "32-S" del nombre sugiere una configuración concreta del proyecto (posiblemente tamaño de parche o nivel de escala), pero no se detalla en la información disponible.
+La arquitectura se basa en un Vision Transformer de tamaño small con parches de 16 píxeles (ViT-S/16-plus), procedente del backbone DINOv3 de Meta. DINOv3 es un modelo preentrenado de forma auto-supervisada con la familia de objetivos DINO, orientado a producir representaciones visuales genéricas de alta calidad. Sobre esa base, ElasticDino 3 32-S añade una cabeza o adaptación que genera un mapa denso de 256 × 256 características, es decir, una representación por localización espacial en lugar de un único vector global.
 
-No se han publicado datos sobre el conjunto de entrenamiento, el número de tokens o imágenes procesadas, la composición del dataset, ni si hubo fases de ajuste fino supervisado, destilación o alineación. La model card se limita a indicar el uso del modelo y el origen de los pesos (duplicados desde `articuno7/elasticdino-3-32-S`). Tampoco se describe ninguna innovación técnica adicional como atención lineal, decodificación especulativa o mecanismos híbridos.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (poco habitual en visión) ni sobre innovaciones técnicas concretas del ajuste. La model card únicamente remite al README del proyecto en GitHub para instalación y uso, y advierte de que el backbone DINOv3 está restringido y requiere autenticación con Hugging Face tras aceptar los términos de acceso de Meta. Todo lo demás relativo al proceso de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Extracción de características visuales densas: genera un tensor de forma `(B, 384, 256, 256)` a partir de imágenes RGB.
-- Acepta entradas flexibles: tensor RGB de forma `(3, H, W)` o `(B, 3, H, W)`, con `uint8` en `[0, 255]` o coma flotante en `[0, 1]`.
-- Gestión de entradas no cuadradas: aplica recorte central (center crop) con aviso, lo que implica que no preserva la relación de aspecto original.
-- Uso en modo inferencia: la model card recomienda `torch.inference_mode()` y `.eval()`.
-- Soporte de modelos privados: requiere `hf auth login` o un argumento `token` en `from_pretrained`.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, audio ni modos de pensamiento. Es un modelo exclusivamente visual y no generativo.
+- Extracción de características visuales densas: produce un mapa de 256 × 256 descriptores por imagen, adecuado para tareas a nivel de píxel o de parche.
+- Representaciones de propósito general heredadas de DINOv3: útiles como backbone congelado para transferencia a tareas downstream.
+- Potencial uso en correspondencia visual y emparejamiento denso, dada la naturaleza de su salida espacial.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente.
+- No se documenta capacidad multilingüe (es un modelo puramente visual).
+- No se documentan modos especiales como thinking, audio o vídeo.
 
 ## Casos de uso
 
-- Segmentación semántica y de instancias: el mapa denso de 256 x 256 x 384 proporciona features por posición espacial que pueden alimentar cabezales de segmentación ligeros, evitando reentrenar un backbone desde cero.
-- Correspondencia densa entre imágenes: las representaciones por parche permiten emparejar puntos entre pares de imágenes para tareas de flujo óptico, registro de imágenes o reconstrucción 3D.
-- Detección de objetos con cabezales acoplados: al conservar resolución espacial alta (256 x 256), es adecuado para objetos pequeños donde un vector global por imagen perdería información.
-- Preprocesado para pipelines de visión industrial: inspección de defectos o control de calidad donde se necesita una representación compacta (384 canales) pero espacialmente fina.
-- Recuperación visual y búsqueda por similitud: las features densas pueden agregarse en descriptores globales o locales para sistemas de búsqueda de imágenes.
-- Base para modelos de profundidad o normales: las características de DINOv2 se usan habitualmente como entrada de cabezales monoculares de estimación de profundidad o superficies.
-- Prototipado en investigación: al ser un backbone pequeño (variante S), permite iterar en GPUs de gama media con un coste de cómputo moderado.
+- Segmentación semántica y de instancias: usar el mapa denso 256 × 256 como entrada a una cabeza de segmentación ligera, aprovechando que cada posición conserva un descriptor local en lugar de una representación global.
+- Correspondencia densa entre imágenes: emplear los descriptores por posición para emparejar puntos entre pares de imágenes en tareas de registro, reconstrucción o seguimiento.
+- Detección de anomalías visuales: comparar mapas de características de imágenes de referencia con imágenes de test para localizar regiones discrepantes en inspección industrial.
+- Destilación o preentrenamiento de backbones: utilizar el modelo como profesor congelado que genera objetivos densos para entrenar redes más pequeñas.
+- Búsqueda y recuperación visual a nivel regional: indexar descriptores locales para recuperar coincidencias parciales dentro de imágenes grandes.
+- Investigación en representaciones auto-supervisadas: servir como punto de partida reproducible para estudiar el comportamiento de DINOv3 en resoluciones densas.
+- Prototipado académico: al ocupar solo 0,1 GB, es ligero de descargar y de integrar en entornos de experimentación con PyTorch.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el repositorio ocupa 0,1 GB, lo que sugiere un modelo pequeño que probablemente quepa en GPUs de consumo con pocos GB de VRAM, pero no hay cifras confirmadas.
-- GPU recomendadas: no disponibles. Por el tamaño del backbone (DINOv2-S) es razonable esperar funcionamiento en GPUs de gama media, pero no se documenta.
-- GPU de consumo: no se confirma compatibilidad explícita; el código de ejemplo usa `cuda` si está disponible y cae a `cpu` en caso contrario.
-- Opciones de despliegue: el paquete propio `elasticdino` (clonado desde GitHub) con PyTorch y TorchVision. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo visual de este tipo.
+- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y la arquitectura ViT-S, es esperable que quepa en GPUs de consumo, pero la cifra exacta no está documentada.
+- GPU recomendadas: no disponibles; por escala, una GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente para inferencia en fp32/fp16, si bien no hay confirmación del autor.
+- Cabe en GPU consumer: probablemente sí, dado el tamaño del checkpoint, aunque no está verificado.
+- Opciones de despliegue: PyTorch nativo; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Salida | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ElasticDino 3 32-S | Extractor denso sobre DINOv2-S | no disponible | 384 x 256 x 256 | no disponible | Hugging Face (réplica) |
-| DINOv2-S (Meta AI) | ViT auto-supervisado | ~21 M (variante small) | Features por parche | Licencia DINOv2 (uso comercial con condiciones) | Hugging Face y repositorio oficial |
-| DINOv2-B (Meta AI) | ViT auto-supervisado | ~86 M | Features por parche | Licencia DINOv2 | Hugging Face y repositorio oficial |
-| SAM (Segment Anything) | Segmentación promptable | ~90 M (ViT-B) | Máscaras | Apache 2.0 | Repositorio oficial |
+| ElasticDino 3 32-S | ViT-S/16-plus (DINOv3) con salida densa 256 × 256 | no disponible | no disponible | no disponible | Hugging Face (odusseys) |
+| DINOv3 ViT-S/16-plus (Meta) | ViT-S/16-plus | no disponible en la información | no disponible | acceso restringido (gated) | Hugging Face (facebook) |
+| Otros backbones ViT-S auto-supervisados | ViT-S | del orden de decenas de millones | variable | variable | variable |
 
-La comparación con DINOv2-S es la más directa porque ElasticDino declara usar sus features como base. La ventaja declarada de ElasticDino es la salida densa de 256 x 256, superior a la resolución de parches típica de DINOv2, aunque no hay benchmarks que cuantifiquen la mejora. El resto de alternativas se incluyen como referencia de categoría; no se dispone de datos para comparar rendimiento numérico.
+La comparación cuantitativa con alternativas no es posible con los datos disponibles; la referencia más directa es el backbone DINOv3 original de Meta, del que este modelo deriva y cuya licencia y condiciones de acceso condicionan su uso.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial sin contactar con el autor; la réplica desde `articuno7/elasticdino-3-32-S` añade incertidumbre sobre la titularidad.
-- Repositorio duplicado: la model card indica que los pesos se copiaron de otro usuario, por lo que la versión canónica y su mantenimiento no están garantizados.
-- Sin benchmarks ni métricas publicadas: no hay evidencia cuantitativa de calidad frente a DINOv2 original u otras alternativas.
-- Recorte central en entradas no cuadradas: puede eliminar información relevante en imágenes con relaciones de aspecto extremas.
-- Sin datos de sesgo: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos visuales (demográficos, geográficos o de dominio).
-- Riesgo de generalización limitada: al ser un modelo pequeño y de nicho, puede degradarse en dominios muy distintos a los de DINOv2 (por ejemplo, imágenes médicas o satelitales).
-- Documentación mínima: no hay información sobre precisión numérica (fp16/fp32), versiones de PyTorch compatibles ni requisitos de CUDA.
-- Sin pipeline declarado en Hugging Face: la integración con herramientas estándar (`transformers`, `timm`) no está confirmada.
+- Información muy escasa: no se declaran licencia, idiomas, pipeline ni detalles de entrenamiento, lo que dificulta evaluar su idoneidad en producción.
+- Dependencia de un backbone restringido: DINOv3 requiere aceptar los términos de Meta y autenticarse con Hugging Face, lo que puede limitar la redistribución y el uso comercial.
+- Licencia no especificada: no puede asumirse permiso para uso comercial sin verificar el repositorio y el README del proyecto.
+- Riesgo de sobreajuste o comportamiento no documentado: al no publicarse datos de entrenamiento ni evaluación, no hay garantías sobre su rendimiento fuera del dominio previsto.
+- Modelo puramente visual: no apto para tareas de texto, agentes o tool calling.
+- Sin benchmarks publicados: no es posible comparar su calidad frente a alternativas con rigor.
+- Advertencia de seguridad: la model card es escueta y remite a un README externo; conviene revisar el código del proyecto antes de ejecutarlo en entornos de producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/odusseys/elasticdino-3-32-S
-- Repositorio GitHub del proyecto: https://github.com/odusseys/ElasticDino
-- Repositorio de origen de los pesos (referenciado en la model card): https://huggingface.co/articuno7/elasticdino-3-32-S
+- Backbone DINOv3 ViT-S/16-plus (Meta): https://huggingface.co/facebook/dinov3-vits16plus-pretrain-lvd1689m
+- README del proyecto ElasticDino: https://github.com/odusseys/ElasticDino#readme

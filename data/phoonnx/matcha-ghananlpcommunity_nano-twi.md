@@ -2,87 +2,89 @@
 
 ## Resumen
 
-matcha-ghananlpcommunity_nano-twi es un modelo de síntesis de voz (text-to-speech) empaquetado en formato ONNX para su uso con la librería phoonnx. Se trata de una extracción del repositorio agregado Phoonnx/phoonnx-matcha, concretamente de la carpeta `ghananlpcommunity__nano-twi`, que corresponde a una voz identificada como `ghananlpcommunity/nano-twi`. El modelo sigue la arquitectura Matcha, un esquema de TTS no autorregresivo basado en modelos de difusión condicionada por flujo (flow matching) que genera mel-espectrogramas a partir de fonemas, que posteriormente se convierten en audio mediante un vocoder.
+Matcha-TTS para twi (código ISO `tw`), empaquetado en formato ONNX por Phoonnx a partir del modelo original `ghananlpcommunity/nano-twi` desarrollado por GhanaNLP. Se trata de un modelo de sintesis de voz (text-to-speech) basado en la arquitectura Matcha-TTS, un modelo de difusion condicional por pasos (flow matching) que genera mel-espectrogramas a partir de fonemas y los convierte en audio mediante un vocoder neuronal. El modelo esta orientado exclusivamente al twi, una lengua kwa hablada principalmente en Ghana por varios millones de personas.
 
-El modelo está orientado a la síntesis de voz en twi, una lengua del grupo akánico hablada principalmente en Ghana, lo que lo sitúa en el ámbito de los recursos de TTS de bajos recursos lingüísticos. El nombre sugiere una colaboración con GhanaNLP, una comunidad que publica recursos lingüísticos para lenguas ghanesas, y el sufijo `nano` apunta a una variante de tamaño reducido del modelo Matcha.
+La relevancia de esta ficha radica en que cubre una lengua de bajos recursos para la que existen muy pocos sistemas TTS publicos. El modelo se distribuye como un artefacto ONNX ligero (0,1 GB de repositorio) pensado para ejecutarse en CPU sin GPU dedicada, lo que facilita su integracion en asistentes de voz embebidos, aplicaciones moviles o plataformas de accesibilidad. La entrada de texto se realiza mediante fonemas espeak-ng en alfabeto IPA, lo que impone una dependencia externa del fonemizador.
 
-La relevancia de esta ficha es limitada por la escasez de información publicada: la model card es mínima y no incluye detalles sobre arquitectura interna, datos de entrenamiento, métricas ni requisitos. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,1 GB, coherente con un modelo compacto en formato ONNX. La licencia es GPL-3.0, lo que condiciona su uso en productos propietarios.
+El empaquetado corre a cargo de Phoonnx, una libreria Python de TTS sobre ONNX que integra el modelo en el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`. La licencia declarada es MIT, aunque conviene verificar la procedencia de los datos de entrenamiento originales antes de un uso comercial a gran escala.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha (TTS no autorregresivo basado en flow matching; inferencia vía ONNX) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantización | no disponible (pesos en ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | twi (según el identificador de la voz `ghananlpcommunity/nano-twi`) |
-| Licencia | GPL-3.0 |
+| Arquitectura | Matcha-TTS (flow matching / difusion condicional sobre mel-espectrogramas) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (TTS, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | twi (`tw`) |
+| Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Matcha, un esquema de TTS que combina un codificador de texto (habitualmente un transformer o conformer que convierte fonemas en representaciones) con un decodificador generativo basado en flow matching, que produce mel-espectrogramas de forma no autorregresiva. La síntesis final del audio requiere un vocoder (por ejemplo, HiFi-GAN u otro generador neuronal de forma de onda), que en el repositorio agregado se documenta por subcarpeta. El modelo se distribuye en formato ONNX, lo que permite inferencia portable en CPU y GPU a través de runtimes compatibles.
+Matcha-TTS es una arquitectura de sintesis de voz basada en flow matching, una variante de los modelos de difusion que aprende una transformacion continua entre ruido gaussiano y mel-espectrogramas condicionada por la secuencia de fonemas y la duracion predicha por un aligner. Frente a los modelos autorregresivos tipo Tacotron, Matcha-TTS ofrece una sintesis no autorregresiva con un numero reducido de pasos de integracion, lo que se traduce en baja latencia incluso en CPU. El modelo original `ghananlpcommunity/nano-twi` fue entrenado por GhanaNLP y posteriormente exportado a ONNX por Phoonnx para su uso con la libreria homonima.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el corpus de habla en twi utilizado, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO (poco habituales en TTS). Tampoco se documentan innovaciones técnicas específicas más allá del propio esquema Matcha. La model card únicamente indica que los ficheros conservan las rutas del repositorio de origen y que la licencia es la registrada por dicho repositorio.
+No se dispone de informacion sobre el numero de horas de audio de entrenamiento, la composicion del corpus, el vocabulario de fonemas ni si se aplicaron tecnicas de aumento de datos o ajuste fino. La model card solo especifica que la entrada de texto se realiza en fonemas espeak-ng en alfabeto IPA, lo que implica que el front-end de texto normaliza y fonemiza el twi antes de alimentar el modelo. El vocoder utilizado para convertir mel-espectrogramas en forma de onda no se detalla en la informacion disponible.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en twi, con salida de audio.
-- Generación no autorregresiva de mel-espectrogramas mediante flow matching (arquitectura Matcha).
-- Inferencia en formato ONNX, apta para despliegue con runtimes ONNX (ONNX Runtime, etc.).
-- Integración con la librería phoonnx mediante el identificador de voz `ghananlpcommunity/nano-twi`.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documentan capacidades multimodales adicionales (visión, audio de entrada) ni modos especiales como thinking mode.
-- Cobertura multilingüe: no disponible; el identificador apunta únicamente a twi.
+- Sintesis de voz en twi a partir de texto escrito, con salida en formato WAV.
+- Generacion de audio a partir de fonemas espeak-ng en alfabeto IPA (no acepta texto crudo directamente sin fonemizacion).
+- Ejecucion sobre ONNX Runtime, lo que permite inferencia en CPU sin dependencia de CUDA.
+- Integracion nativa con OVOS mediante el plugin `ovos-tts-plugin-phoonnx` para asistentes de voz.
+- Normalizacion y conversion de texto delegadas a la libreria `scriptconv`.
+- No soporta tool calling, agentes, vision, audio de entrada ni modos de razonamiento: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Síntesis de voz para twi en aplicaciones de accesibilidad: lectura de texto en pantalla para usuarios de lengua twi, aprovechando la inferencia ONNX para ejecución local en dispositivos.
-- Asistentes de voz para comunidades ghanesas: integración en interfaces conversacionales que requieran respuestas habladas en twi, con un modelo compacto (repo de 0,1 GB) adecuado para despliegues ligeros.
-- Locución automatizada de contenidos educativos: generación de audio para materiales de aprendizaje en twi, reduciendo la dependencia de grabaciones humanas.
-- Preservación y difusión lingüística: producción de audio sintético en twi para archivos, diccionarios o aplicaciones culturales, dado el carácter de recurso de bajos recursos del idioma.
-- Integración en pipelines de phoonnx: uso como voz concreta dentro de un sistema TTS multi-voz gestionado por la librería, seleccionando `ghananlpcommunity/nano-twi` según el idioma.
-- Prototipado de aplicaciones TTS en entornos con recursos limitados: al distribuirse en ONNX y con un tamaño reducido, puede ejecutarse en CPU o en GPUs modestas para pruebas de concepto.
-- Investigación en TTS para lenguas de bajos recursos: servir como punto de partida o referencia para experimentos con voces en twi, siempre respetando la licencia GPL-3.0.
+- **Accesibilidad para hablantes de twi**: lectura en voz alta de documentos, articulos o mensajes para personas con discapacidad visual, ejecutando el modelo en CPU dentro de un navegador o dispositivo de bajo coste gracias a su tamano reducido.
+- **Asistentes de voz en OVOS**: integracion como motor TTS en un asistente domestico o industrial desplegado con OVOS, seleccionando la voz `ghananlpcommunity/nano-twi` en `mycroft.conf` para respuestas habladas en twi.
+- **Locucion automatizada de contenidos educativos**: generacion de narraciones para cursos de alfabetizacion o material didactico en twi, donde la disponibilidad de locutores nativos es limitada.
+- **Sistemas de megafonia y avisos publicos**: sintesis de anuncios en twi para estaciones de transporte, centros de salud o servicios municipales en Ghana, con inferencia local sin conexion a Internet.
+- **Aplicaciones moviles de aprendizaje de idiomas**: pronunciacion de vocabulario y frases en twi dentro de apps de aprendizaje, empaquetando el modelo ONNX en el propio dispositivo.
+- **Investigacion en TTS de bajos recursos**: uso como linea base o punto de partida para experimentos de adaptacion a otras lenguas kwa o de mejora del front-end fonemico, dado su tamano manejable y su licencia permisiva.
+- **Prototipado de interfaces conversacionales**: generacion rapida de respuestas habladas en pruebas de usabilidad o demos de productos dirigidos al mercado ghanes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,1 GB) sugiere un modelo compacto que probablemente quepa en memoria de GPU de gama baja, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del repo es plausible, pero no hay datos publicados.
-- Opciones de despliegue: ONNX Runtime y, a través de la librería phoonnx, el pipeline de TTS correspondiente; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo TTS de este tipo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica en la mayoria de despliegues; el modelo se ejecuta sobre ONNX Runtime en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU compatible con ONNX Runtime (por ejemplo, RTX 3060 o superior) puede acelerar la inferencia, pero no es necesaria.
+- Cabe en GPU de consumo: si, aunque el caso de uso previsto es CPU.
+- Tamano del repositorio: 0,1 GB, lo que permite cargarlo en dispositivos con poca memoria.
+- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, ONNX Runtime directamente.
+- Requisito adicional: espeak-ng instalado en el sistema (`apt install espeak-ng`) o el extra `phoonnx[espeak]`, que incluye el port espyak; este ultimo puede producir pronunciaciones incorrectas en algunos fonemas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Idioma | Arquitectura | Tamano | Licencia | Formato |
 |---|---|---|---|---|---|
-| matcha-ghananlpcommunity_nano-twi | Matcha (flow matching, ONNX) | twi | ONNX | GPL-3.0 | Hugging Face (0 descargas) |
-| Otras voces de Phoonnx/phoonnx-matcha | Matcha (ONNX) | variable por subcarpeta | ONNX | según repositorio de origen | Hugging Face |
-| Modelos TTS multilingües comerciales (p. ej. familia XTTS) | no disponible en esta ficha | multilingüe | variable | variable | no disponible |
+| Phoonnx/matcha-ghananlpcommunity_nano-twi | twi | Matcha-TTS | 0,1 GB (repo) | MIT | ONNX |
+| ghananlpcommunity/nano-twi | twi | Matcha-TTS | no disponible | MIT | no disponible |
+| Otros modelos Matcha-TTS de la coleccion Phoonnx | varias lenguas | Matcha-TTS | variable | variable | ONNX |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
+No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no documenta arquitectura interna, datos de entrenamiento, métricas ni limitaciones, lo que dificulta evaluar su calidad.
-- Licencia GPL-3.0: impone obligaciones de copyleft; el uso en productos propietarios o servicios comerciales cerrados puede requerir liberar el código derivado, por lo que conviene revisar la compatibilidad legal antes de producción.
-- Cobertura lingüística restringida a twi; no se documentan otros idiomas.
-- Posibles sesgos derivados del corpus de habla utilizado (no documentado): variedad dialectal, género de las voces y calidad de las grabaciones son desconocidos.
-- Riesgo de artefactos y errores de pronunciación inherentes a modelos TTS de bajos recursos y de tamaño reducido; no hay evaluaciones publicadas (MOS, WER) que lo cuantifiquen.
-- Sin datos sobre latencia, throughput ni requisitos de hardware, lo que impide garantizar un rendimiento en producción.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso ni validación por parte de la comunidad.
-- Dependencia de un vocoder externo para generar la forma de onda final; la model card no detalla cuál se utiliza en esta subcarpeta.
-- No apta para tareas de razonamiento, código o agentes; es exclusivamente un modelo de síntesis de voz.
+- Dependencia obligatoria de espeak-ng para la fonemizacion; sin el, el modelo no puede procesar texto. El port espyak puede introducir errores de pronunciacion.
+- Cobertura limitada a una unica lengua (twi); no es multilingue.
+- No se documentan sesgos especificos, pero al entrenarse sobre un corpus limitado puede presentar peor calidad en variantes dialectales del twi no representadas.
+- Riesgo de alucinacion acustica: como todo modelo generativo de audio, puede producir prosodia o fonemas inexistentes ante entradas fuera de dominio o texto con caracteres no normalizados.
+- La licencia MIT se hereda del modelo original, pero no se detalla la procedencia del corpus de entrenamiento; conviene auditar los terminos del dataset original antes de un uso comercial.
+- No apto para clonacion de voz ni control de estilo: no se documentan capacidades de voice cloning ni de emocion.
+- Sin garantias de calidad subjetiva (MOS) ni de inteligibilidad medible; no hay evaluacion publicada.
+- El modelo no incluye vocoder documentado en la informacion disponible; el pipeline completo depende de la implementacion de phoonnx.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/matcha-ghananlpcommunity_nano-twi
-- Repositorio agregado de origen: https://huggingface.co/Phoonnx/phoonnx-matcha
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo original upstream: https://huggingface.co/ghananlpcommunity/nano-twi
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Matcha-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/matcha-tts-6af8ea8f6a5b1af4d985d2ad

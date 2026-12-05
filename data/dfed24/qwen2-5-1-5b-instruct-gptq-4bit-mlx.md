@@ -2,100 +2,115 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización a 4 bits del modelo instructivo Qwen2.5-1.5B-Instruct, publicada por el usuario dfed24 (Domenic Federico) para su uso con MLX, el framework de inferencia de Apple para silicio de la serie M. No es un modelo entrenado desde cero: es un artefacto de compresión que parte de los pesos oficiales de Qwen/Qwen2.5-1.5B-Instruct (1.543.714.304 parámetros) y los reempaqueta en formato afín de MLX con un tamaño final de 951 MB dentro de un repositorio de 1,0 GB.
+Qwen2.5-1.5B-Instruct-gptq-4bit-mlx es una cuantizacion de 4 bits del modelo Qwen/Qwen2.5-1.5B-Instruct de Alibaba, realizada por Domenic Federico (usuario dfed24) mediante una implementacion propia de GPTQ adaptada al formato MLX de Apple. No se trata de un modelo nuevo, sino de una version comprimida del instruct de 1.500 millones de parametros de la familia Qwen2.5, pensada para ejecutarse en Macs con chip Apple Silicon mediante la libreria mlx-lm.
 
-La diferencia principal frente a la cuantización estándar que aplica `mlx_lm convert -q` es el algoritmo: en lugar de redondeo al vecino más próximo, se aplica GPTQ con realimentación de error (Frantar et al., 2022) y una búsqueda de rejilla por grupo que minimiza el error cuadrático. El resultado medido por el autor es una perplejidad en WikiText-2 de 9,658 frente a 10,669 de la cuantización por redondeo simple, más cerca del 9,379 del modelo original en fp16.
+Su relevancia reside en el metodo de cuantizacion: en lugar del redondeo al vecino mas cercano que aplica por defecto `mlx_lm convert -q`, el autor emplea GPTQ con retroalimentacion de error (Frantar et al., 2022) y una busqueda de rejilla por grupo optimizada por minimos cuadrados. El resultado es un artefacto de 951 MB que alcanza una perplejidad de 9,586 en WikiText-2 test, frente a 10,669 del redondeo estandar, y un pass@1 de 39,0% en HumanEval, ligeramente por encima del modelo original en fp16 (38,4%).
 
-Es relevante ahora porque demuestra que es posible acercar una cuantización de 4 bits a la precisión de fp16 en un modelo pequeño que cabe en cualquier Mac con Apple Silicon, a costa de un 5 % más de tamaño y velocidad de decodificación por mantener el embedding en 8 bits. El autor publica los scripts de calibración y todas las mediciones en un repositorio de GitHub, lo que hace el resultado reproducible.
+El modelo conserva la licencia Apache 2.0 del base y esta disponible unicamente en formato MLX (safetensors con cuantizacion afin), por lo que su uso queda restringido al ecosistema de Apple Silicon. No incluye pesos GGUF ni versiones para CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con pesos cuantizados a 4 bits |
-| Parametros totales | 1.543.714.304 (aproximadamente 1,54 mil millones) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | 4-bit GPTQ en formato afín de MLX, group size 64, embedding tied de 8 bits, resto en float16 |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer decoder-only (Qwen2), cuantizado a 4 bits con GPTQ |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero la model card no lo confirma para esta cuantizacion) |
+| Tipos de cuantizacion | 4 bits con grupo de tamano 64, embedding de 8 bits, float16 en el resto |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato afín de MLX, libreria mlx) |
+| Formato de pesos | safetensors en formato MLX (cuantizacion afin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Qwen2, en su variante instructiva de 1,5 mil millones de parámetros. Sobre esa base no se ha realizado ningún entrenamiento adicional: el trabajo descrito en la model card es exclusivamente un proceso de cuantización post-entrenamiento. Para ello se usan 128 secuencias de calibración de 512 tokens extraídas del conjunto de entrenamiento de WikiText-2; para cada capa lineal se calcula la matriz H = XᵀX con un amortiguamiento del 1 %, se redondean las columnas en orden realimentando el error en las columnas restantes a través del factor de Cholesky de H⁻¹ (con tamaño de bloque 128) y se busca el rango de rejilla de cada grupo que minimiza el error cuadrático. Cada capa se calibra sobre las salidas de las capas ya cuantizadas anteriores. El resultado se empaqueta en el formato afín de MLX.
+La arquitectura subyacente es la del Qwen2.5-1.5B-Instruct original: un transformer decoder-only denso con atencion causal, normalizacion RMSNorm y sesgos QKV, entrenado por Alibaba con datos multilingues y ajustado por instrucciones. Sobre esa base, este repositorio aplica un proceso de cuantizacion post-entrenamiento sin reentrenamiento adicional.
 
-El autor justifica explícitamente el embedding tied en 8 bits: es la causa de que este modelo sea aproximadamente un 5 % más grande y un 5 % más lento al decodificar que la cuantización por redondeo al vecino más próximo de `mlx_lm`. Según la model card, con embedding a 4 bits la perplejidad sube alrededor de 0,5 puntos y el tamaño y la velocidad igualan a la variante de redondeo simple. No se documenta en la información disponible ningún proceso de RLHF, DPO o ajuste fino adicional.
+El procedimiento de cuantizacion descrito en la model card emplea 128 secuencias de calibracion de 512 tokens extraidas de WikiText-2 train. Para cada capa lineal se calcula la matriz de Hessiana H = XᵀX con un amortiguamiento del 1%, se redondean las columnas en orden propagando el error a las columnas restantes mediante el factor de Cholesky de H⁻¹ con bloques de 128, y se calibra cada capa sobre las salidas de las capas ya cuantizadas. El rango de cada grupo se busca minimizando el error cuadratico, alternando asignacion al nivel mas cercano con un ajuste por minimos cuadrados. La receta completa combina las opciones `--mse --lloyd --refine 3 --refit 2`. El codigo y los scripts de medicion estan publicos en github.com/dfed25/mlx-gptq.
+
+No hay informacion sobre el volumen de tokens de entrenamiento del modelo base ni sobre las etapas de RLHF o DPO aplicadas por Alibaba, mas alla de lo que corresponde al Qwen2.5-1.5B-Instruct original.
 
 ## Capacidades
 
-- Generación de texto y conversación con formato instructivo, heredadas del modelo base Qwen2.5-1.5B-Instruct. El pipeline declarado en Hugging Face es text-generation.
-- Ejecución local íntegra en Apple Silicon mediante `mlx_lm`, con el mismo flujo de trabajo que cualquier otro modelo MLX.
-- Capacidades específicas del modelo base (código, matemáticas, tool calling, agentes, multilingüismo) no se detallan en la model card de esta cuantización; hay que remitirse a la ficha de Qwen2.5-1.5B-Instruct para conocerlas.
-- No se documenta ningún modo de razonamiento extendido (thinking mode), soporte de visión ni de audio en la información proporcionada.
+- Generacion de texto conversacional y respuesta a instrucciones, heredadas del ajuste instruct del modelo base.
+- Generacion de codigo: el autor reporta un pass@1 de 39,0% en HumanEval, superior al 38,4% del fp16 original en su medicion.
+- Razonamiento basico y matematicas de nivel medio, limitado por el tamano de 1.500 millones de parametros.
+- Soporte de conversaciones multi-turno mediante plantilla de chat de Qwen2.5.
+- Capacidades multilingues: no confirmadas en la model card; dependen del modelo base, que declara soporte para varios idiomas, pero esta cuantizacion no aporta datos propios.
+- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento extendido en la informacion disponible.
+- No dispone de vision ni audio: es un modelo exclusivamente de texto.
 
 ## Casos de uso
 
-- Asistente conversacional totalmente local en un Mac: con 951 MB de pesos, el modelo cabe en memoria unificada de cualquier equipo con Apple Silicon y no requiere conexión a red, por lo que es adecuado para aplicaciones donde la privacidad del texto es un requisito.
-- Prototipado rápido de aplicaciones de texto generativo en macOS: la instalación se reduce a `pip install mlx-lm` y una llamada a `python -m mlx_lm generate`, lo que permite validar una idea de producto en minutos sin aprovisionar GPU en la nube.
-- Evaluación comparativa de métodos de cuantización: el repositorio y los scripts asociados permiten reproducir la perplejidad en WikiText-2 y contrastar GPTQ frente a redondeo al vecino, AWQ o la implementación de `mlx_lm.gptq`.
-- Procesamiento por lotes de resúmenes, reescritura o clasificación de textos en un portátil: el modelo ocupa menos de 1 GB en disco y permite procesar documentos en local sin coste por token, con la salvedad de que el rendimiento en tareas específicas no está medido.
-- Herramientas de escritura integradas en aplicaciones de escritorio para macOS: autocompletado, reescritura de párrafos o generación de borradores, donde la latencia de decodificación es el factor crítico y el coste de un 5 % adicional respecto a la cuantización por redondeo es asumible.
-- Entornos educativos y de investigación sin acceso a GPU dedicada: estudiantes que necesiten experimentar con modelos instructivos en un Mac pueden ejecutar esta variante sin infraestructura adicional.
-- Componente de un pipeline de agentes en local: siempre que el paso previo confirme que el modelo base conserva la capacidad de tool calling tras la cuantización, ya que el autor no publica mediciones de ese tipo.
-- Inferencia servida en red local: el paquete `mlx_lm` incluye utilidades de servidor que permiten exponer el modelo como API para otras aplicaciones del mismo equipo o de la red local, sin salir del ecosistema MLX.
+- Prototipado local en Mac: desarrollar y probar asistentes conversacionales directamente en un MacBook con Apple Silicon, sin GPU dedicada, gracias al formato MLX y al tamano de 951 MB.
+- Generacion de codigo asistida en el editor: integrar el modelo en flujos de autocompletado o generacion de funciones cortas en entornos de desarrollo sobre macOS, donde la latencia de decodificacion es aceptable para un modelo de 1.5B.
+- Clasificacion y extraccion de informacion: procesar lotes de textos (resenas, correos, tickets) para etiquetar sentimiento, extraer entidades o resumir en pipelines por lotes ejecutados en local.
+- Chatbot de soporte de bajo coste: desplegar un asistente de primera linea para preguntas frecuentes con contexto moderado, aprovechando que el modelo cabe en memoria unificada de equipos consumer.
+- Educacion y experimentacion: usar el modelo como banco de pruebas para estudiar el impacto de la cuantizacion GPTQ frente al redondeo estandar, ya que el autor publica scripts reproducibles y mediciones de perplejidad.
+- Filtrado y reescritura de contenido: tareas de post-procesado linguistico (normalizacion, reformulacion, traduccion de textos cortos) en aplicaciones de escritorio que requieren inferencia offline y sin envio de datos a la nube.
+- Evaluacion comparativa de tecnicas de cuantizacion: servir como referencia para comparar recetas (`mlx_lm.gptq`, AWQ, round-to-nearest) sobre el mismo modelo base en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-El único dato de evaluación publicado en la model card es la perplejidad sobre WikiText-2 (split de test, 20 ventanas de 2048 tokens, medido en un MacBook Pro con M4 Pro y MLX 0.32). Menos es mejor.
+Perplejidad en WikiText-2 test (20 ventanas de 2048 tokens, MacBook Pro M4 Pro, MLX 0.32; menor es mejor):
 
-| Modelo | Perplejidad WikiText-2 | Tamano |
+| Modelo | Perplejidad | Tamano |
 |---|---|---|
-| Original en fp16 | 9,379 | no disponible |
-| 4-bit por redondeo al vecino (`mlx_lm convert -q`, group 64, embedding 4-bit) | 10,669 | ~1,0 GB |
-| Este modelo (GPTQ 4-bit, embedding 8-bit) | 9,658 | 951 MB |
-| `mlx_lm.gptq` (version 0.31.3, embedding 6-bit) | 10,754 | 903 MB |
-| `mlx_lm.awq` (embedding 4-bit) | 10,498 | 853 MB |
+| Original fp16 | 9,379 | no indicado |
+| 4-bit round-to-nearest (`mlx_lm convert -q`, grupo 64, embedding 4 bits) | 10,669 | ~1,0 GB |
+| Version anterior de este modelo (solo ajuste de rejilla) | 9,596 | 951 MB |
+| **Este modelo** (receta completa, embedding 8 bits) | **9,586** | 951 MB |
+| Mismo metodo solo con busqueda de rango (`--mse`) | 9,658 | 951 MB |
+| `mlx_lm.gptq`, main actual, embedding 6 bits | 10,408 (semilla 7: 10,152) | 903 MB |
+| `mlx_lm.gptq`, main actual, embedding 4 bits | 10,878 | no indicado |
+| `mlx_lm.awq` (embedding 4 bits) | 10,498 | 853 MB |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Generacion de codigo en HumanEval (pass@1, 164 problemas, greedy, 1 ejecucion, error estandar aproximado de 3,5 puntos):
+
+| Modelo | pass@1 |
+|---|---|
+| fp16 original | 38,4% |
+| **Este modelo** | **39,0%** |
+| Version anterior de este modelo | 32,3% |
+| AWQ 4-bit oficial de Qwen | 34,1% |
+| GPTQ-Int4 oficial de Qwen | 27,4% |
+
+Las mediciones de AWQ y GPTQ oficiales se realizaron por separado en una NVIDIA A10G mediante vLLM. El autor indica que tres semillas de calibracion de la receta completa dan 9,575–9,586 de perplejidad, y que la mejora del refit en 4 bits esta en el umbral de ruido del pipeline (0,02), mientras que la mejora en codigo equivale a unas dos desviaciones estandar. Calibrado con el texto generico de mlx-lm en lugar de WikiText-2 train, el mismo metodo obtiene 9,945.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: por debajo de 1 GB solo para los pesos (951 MB); con caché KV y overhead del runtime, conviene reservar entre 1,5 GB y 2 GB para contextos moderados. Es una estimación a partir del tamaño del repositorio, no un dato publicado.
-- Entorno nativo: MLX está diseñado para Apple Silicon (familias M1, M2, M3 y M4). El autor mide en un MacBook Pro con M4 Pro.
-- Cabe holgadamente en cualquier Mac con Apple Silicon y en GPU de consumo con más de 2 GB de memoria si se convierte a otro formato, ya que el tamaño de pesos es inferior a 1 GB.
-- Opciones de despliegue: `mlx_lm` a través de la CLI (`python -m mlx_lm generate`) y las utilidades de servidor del mismo paquete. Para CUDA, vLLM, llama.cpp, Ollama o TGI habría que convertir los pesos a otro formato, ya que el artefacto publicado es específico de MLX.
-- Latencia y throughput: no publicados. El único dato cuantitativo es que la decodificación es aproximadamente un 5 % más lenta que la cuantización por redondeo al vecino más próximo, atribuido al embedding de 8 bits.
+- VRAM/memoria estimada: unos 951 MB de pesos; con overhead de ejecucion en MLX, el consumo practico ronda 1,5–2 GB de memoria unificada.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). El autor valida en un MacBook Pro M4 Pro.
+- No cabe en GPUs NVIDIA ni AMD por el formato: los pesos estan en cuantizacion afin MLX, no en GGUF ni en formato compatible con CUDA.
+- Despliegue: `mlx-lm` (comando `python -m mlx_lm generate` o API Python). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card indica que el embedding de 8 bits hace el modelo aproximadamente un 5% mas grande y un 5% mas lento en decodificacion que la variante round-to-nearest. No se publican tokens por segundo absolutos.
 
 ## Comparativa con modelos similares
 
-La comparación relevante no es con otros modelos, sino con otras cuantizaciones del mismo Qwen2.5-1.5B-Instruct, todas medidas por el autor bajo las mismas condiciones.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Este modelo (Qwen2.5-1.5B-Instruct GPTQ 4-bit MLX) | 1,54B | no disponible | Apache 2.0 | MLX safetensors | Perplejidad 9,586; HumanEval 39,0% |
+| Qwen2.5-1.5B-Instruct fp16 | 1,54B | 32.768 (segun modelo base) | Apache 2.0 | safetensors | Perplejidad 9,379; HumanEval 38,4% |
+| Qwen2.5-1.5B-Instruct AWQ 4-bit oficial | 1,54B | 32.768 (segun modelo base) | Apache 2.0 | safetensors (NVIDIA) | Perplejidad 10,498; HumanEval 34,1% |
+| Qwen2.5-1.5B-Instruct GPTQ-Int4 oficial | 1,54B | 32.768 (segun modelo base) | Apache 2.0 | safetensors (NVIDIA) | Perplejidad 10,878; HumanEval 27,4% |
 
-| Variante | Perplejidad (WikiText-2) | Tamano | Notas |
-|---|---|---|---|
-| Qwen2.5-1.5B-Instruct en fp16 | 9,379 | no disponible | Referencia de maxima precision |
-| Este modelo (GPTQ 4-bit, embedding 8-bit) | 9,658 | 951 MB | Mejor equilibrio precision/tamano del conjunto comparado |
-| 4-bit por redondeo (`mlx_lm convert -q`) | 10,669 | ~1,0 GB | Mas rapido y con embedding de 4 bits |
-| `mlx_lm.gptq` 0.31.3 | 10,754 | 903 MB | Embedding de 6 bits |
-| `mlx_lm.awq` | 10,498 | 853 MB | El mas pequeno de los cuatro |
-
-Frente a alternativas de otros formatos (GGUF, GPTQ para CUDA) no hay datos comparativos en la informacion proporcionada.
+La comparacion directa solo es valida dentro del ecosistema Apple Silicon: las versiones oficiales AWQ y GPTQ estan pensadas para GPUs NVIDIA y no se ejecutan en MLX, mientras que esta cuantizacion no se ejecuta en CUDA.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización, no un modelo nuevo: hereda todos los sesgos, el riesgo de alucinación y las limitaciones de conocimiento del Qwen2.5-1.5B-Instruct original, que no se documentan en esta ficha.
-- La perplejidad pasa de 9,379 en fp16 a 9,658, un deterioro de aproximadamente el 3 %. Es un dato agregado sobre WikiText-2; el impacto en tareas concretas (código, matemáticas, tool calling) no está medido y puede ser mayor.
-- Al mantener el embedding en 8 bits, el modelo es alrededor de un 5 % más grande y un 5 % más lento al decodificar que la variante por redondeo al vecino. Si la prioridad es latencia o tamaño, el autor indica que con embedding de 4 bits el coste es de unos 0,5 puntos de perplejidad.
-- Dependencia total del ecosistema MLX: no se puede cargar directamente con transformers, vLLM, llama.cpp u Ollama sin una conversión previa.
-- El repositorio no tiene descargas ni likes en el momento de la consulta, y el autor es un estudiante de grado; conviene reproducir las mediciones con los scripts enlazados antes de adoptarlo en producción.
-- La información sobre idiomas soportados no está disponible en la model card de esta cuantización; hay que verificarla en la ficha del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero se mantienen las condiciones de atribución y las obligaciones propias de esa licencia.
-- No hay ninguna evaluación de robustez, seguridad o comportamiento en producción publicada para este artefacto.
+- La calibracion se realizo sobre WikiText-2 train y se evalua sobre WikiText-2 test, lo que constituye una evaluacion en dominio; las cifras de perplejidad pueden ser optimistas respecto a dominios distintos.
+- El tamano de 1,5B limita el razonamiento complejo, las matematicas avanzadas y el codigo de gran extension; las tareas de varios pasos requieren modelos mayores.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano, sin mecanismos de verificacion propios.
+- No hay datos publicados sobre sesgos especificos de esta cuantizacion; los sesgos del modelo base no se han evaluado en la model card.
+- Idiomas soportados no documentados; el rendimiento fuera del ingles y el chino puede degradarse.
+- La cuantizacion a 4 bits introduce perdida de precision adicional respecto al fp16, aunque las mediciones del autor muestran una degradacion minima en WikiText-2 y HumanEval.
+- Uso comercial permitido por la licencia Apache 2.0, sujeta a los terminos del modelo base.
+- El repositorio tiene 105 descargas y 0 likes en el momento de la consulta, y el autor es un estudiante universitario; no hay garantia de mantenimiento ni soporte.
+- El formato MLX limita el despliegue a hardware Apple; no hay conversion oficial a GGUF ni a CUDA en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dfed24/Qwen2.5-1.5B-Instruct-gptq-4bit-mlx
+- Repositorio Hugging Face: https://huggingface.co/dfed24/Qwen2.5-1.5B-Instruct-gptq-4bit-mlx
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Código, scripts y mediciones: https://github.com/dfed25/mlx-gptq
-- Referencia del método GPTQ citada en la model card: Frantar et al., 2022 (sin URL proporcionada en la información disponible)
-- Contacto del autor indicado en la model card: domfederico21@gmail.com
+- Codigo y scripts de cuantizacion: https://github.com/dfed25/mlx-gptq
+- Paper de GPTQ (Frantar et al., 2022): https://arxiv.org/abs/2210.17323
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm

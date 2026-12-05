@@ -53,16 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Thox-ai/ThoxAir-16M-role - Hugging Face",
-      "url": "https://huggingface.co/Thox-ai/ThoxAir-16M-role",
-      "snippet": "The ESP32-C6 half is Thox-ai/ThoxMesh-Head-C6 , an int8 TFLite triage classifier that decides which radio/sensor events are worth waking this model for."
-    },
-    {
-      "title": "An in silico to in vivo approach identifies retinoid-X receptor ... - Nature",
-      "url": "https://www.nature.com/articles/s41598-025-09244-z",
-      "snippet": "18.07.2025 ... The NR-Toxpred ML model for RXRs refined a reference chemical list ... Luciferase activity of whole-head homogenates was normalized to total ..."
-    }
-  ]
+  "sources": []
 }

@@ -55,7 +55,7 @@
       "task": "Speech Recognition",
       "dataset": "Lao speech (held-out)",
       "metric": "Test CER",
-      "value": 8.17
+      "value": 7.94
     }
   ],
   "sources": []

@@ -2,108 +2,120 @@
 
 ## Resumen
 
-D1A-E4B-it QAT MLX 4-bit es un modelo de decisión derivado de google/gemma-4-E4B-it-qat-w4a16-ct, publicado por JohnP1 el 27 de octubre de 2026. No es un modelo generativo al uso: recibe un documento (estado) y un conjunto de preguntas cerradas —sí/no, elección múltiple o puntuación— y devuelve, en una sola pasada hacia delante y sin generar texto, una probabilidad calibrada para cada opción, de modo que toda respuesta es necesariamente una opción válida. Sobre el mismo tronco, con el adaptador LoRA desactivado, el modelo también conversa y procesa imágenes, audio y vídeo.
+D1A-E4B-it QAT · MLX 4-bit es una adaptación del modelo base google/gemma-4-E4B-it-qat-w4a16-ct, publicada por el desarrollador independiente JohnP1. No es un modelo generativo al uso: es un modelo de decisión ("decision model") entrenado para recibir un documento y un conjunto de preguntas de tipo sí/no, elección múltiple o puntuación, y devolver una probabilidad calibrada para cada opción en un único forward pass, sin generar texto. Esto garantiza que toda respuesta sea una opción válida del conjunto planteado.
 
-El build se apoya en los pesos int4 entrenados con quantisation-aware training por Google (w4a16, grupos de 32): las 343 capas lineales cuantizadas se almacenan bit a bit como MLX 4-bit, con error de desquantización 0,0, y el adaptador D1A se reentrenó sobre ese tronco exacto. El repositorio ocupa 5,6 GB y el conjunto pesa 4,4 GB de tronco más 0,9 GB de encoders, pensado para ejecutarse en Apple Silicon mediante MLX.
+El modelo se distribuye en formato MLX 4-bit para Apple Silicon, con un tamaño de repositorio de 5,6 GB y 7.463.013.418 parámetros totales almacenados. Los pesos int4 se conservan bit a bit desde el tronco QAT de Google (343 capas lineales int4, error de desquantización 0.0), y el adaptador D1A se reentrenó específicamente sobre ese tronco cuantizado, de modo que el modelo 4-bit es el modelo entrenado y no una copia redondeada desde bf16.
 
-Es relevante ahora por dos motivos: demuestra un patrón de modelo de decisión calibrado (ECE 0,016 fuera de pliegue) que sustituye la generación autoregresiva por una cabecera de punteros sobre las opciones, y documenta un reentrenamiento motivado por dos fallos concretos —el desajuste entre pesos QAT y bf16, y un bug de PyTorch que anulaba los embeddings de todos los tokens de puntuación y dígitos—. La model card advierte de que el modelo se publicó antes de completar su scorecard, por lo que no hay cifras de benchmarks disponibles.
+Su relevancia actual radica en dos factores: por un lado, ofrece inferencia de decisión calibrada en local sobre hardware de Apple, con un consumo de 4,4 GB más 0,9 GB de encoders; por otro, el reentrenamiento corrige un fallo de PyTorch que leía como ceros los embeddings por capa de Gemma 4 para identificadores de token superiores a 199.729 (puntuación y dígitos, el 28,5% de los tokens de entrenamiento de la versión anterior). La ficha se basa exclusivamente en la información publicada en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Gemma 4) con cabecera de decisión (pointer head) y encoders de visión y audio |
-| Parámetros totales | 7.463.013.418 |
-| Parámetros activos | No disponible (la denominación E4B sugiere ~4B efectivos; no confirmado en la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 4 bits QAT w4a16: 343 capas lineales int4 simétricas en grupos de 32; embeddings de token y por capa en 4 bits en grupos de 64; empaquetado MLX 4-bit |
-| Idiomas soportados | Inglés (en) y japonés (ja) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX 4-bit), adaptador LoRA safetensors (rango 16, 133 MB), head.safetensors, encoders en bf16 |
+| Arquitectura | Transformer multimodal derivado de Gemma 4 (E4B), con adaptador de decisión D1A; tronco QAT int4 |
+| Parametros totales | 7.463.013.418 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (MLX), tronco QAT w4a16; la variante v0.6 equivalente se distribuye en 8-bit |
+| Idiomas soportados | en, ja |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 4-bit empaquetado |
 
 ## Arquitectura y entrenamiento
 
-El tronco es Gemma 4 E4B-it en su variante QAT w4a16, con 343 capas lineales int4 simétricas en grupos de 32 conservadas exactamente como las entrenó Google, y embeddings de token y por capa cuantizados en 4 bits con grupos de 64 (el QAT solo fija los grupos de 32 de las lineales). Sobre ese tronco se montan tres piezas: un adaptador LoRA de rango 16 sin fusionar, una cabecera de punteros que produce una distribución de probabilidad sobre las opciones de cada pregunta y una temperatura de calibración de 1,66. Los encoders de visión y audio provienen del checkpoint QAT (bf16, 0,9 GB) y se usan para los endpoints multimodales.
+El modelo parte del tronco google/gemma-4-E4B-it-qat-w4a16-ct (revisión 6cd26aaa), un transformer multimodal de Gemma 4 con cuantización consciente del entrenamiento (QAT) en int4. Sobre ese tronco se entrena un adaptador D1A orientado a clasificación y calibración: en lugar de generar texto, el modelo produce una distribución de probabilidad sobre las opciones de cada pregunta, lo que permite obtener decisiones calibradas en un solo paso. La build MLX conserva las 343 capas lineales int4 del tronco original con las mismas palabras empaquetadas y escalas, sin recuantizar desde bf16.
 
-El entrenamiento continúa la receta de D1A-E4B-it v0.6 sobre el tronco QAT: warm start desde JohnP1/d1a-e4b-it v0.6, una época de la mezcla multihabilidad de v0.6 (23.427 registros de 11 fuentes, incluidas etiquetas de PR en inglés y japonés, blast radius, PR recientes, hard, devtools, documentos, JGLUE, routing y decision-v7), tronco congelado en los valores del checkpoint QAT desquantizados exactamente (escala × entero en fp32) y tablas de embeddings en bf16. Se usaron learning rate 2e-5, batch 8, 2.929 pasos y 36,2 horas en una Apple M1 Max vía MPS. El reentrenamiento responde a dos causas documentadas: el adaptador v0.6 perdía precisión al moverlo al tronco QAT (en E2B cambiaba el 9,6% de las respuestas claras) y un bug de PyTorch hacía que v0.6 leyera como cero los embeddings por capa de todos los token id desde 199.729 —puntuación y dígitos, el 28,5% de sus tokens de entrenamiento—.
+El reentrenamiento del adaptador responde a dos motivos documentados. Primero, los pesos QAT difieren de los bf16 sobre los que se entrenó el adaptador v0.6; en el modelo E2B, mover ese adaptador sin cambios al tronco QAT provocó pérdida de precisión y cambió el 9,6% de las respuestas claras. Segundo, la versión v0.6 se entrenó con PyTorch en una GPU de Apple, donde un bug leía como ceros los embeddings por capa de Gemma 4 para identificadores de token desde 199.729, afectando al 28,5% de los tokens de entrenamiento. El reentrenamiento corrige esa lectura. No se detalla en la información disponible el volumen total de tokens de entrenamiento ni la composición del dataset más allá de las suites de evaluación citadas.
 
 ## Capacidades
 
-- Decisión con opciones cerradas: preguntas de tipo sí/no, elección múltiple o puntuación, con probabilidad calibrada por opción en una sola pasada y sin texto generado.
-- Chat en formato OpenAI (`/v1/chat/completions`) con streaming, disponible al desactivar el adaptador, momento en el que el modelo es Gemma 4 E4B-it QAT.
-- Comprensión de imágenes en JPEG, PNG y WebP a través de `/v1/systemone/media`.
-- Comprensión de audio en WAV, FLAC u OGG de hasta 30 segundos.
-- Comprensión de vídeo en MP4, MOV o WebM de hasta 32 MB, con muestreo de 16 fotogramas distribuidos uniformemente y sin uso de la pista de sonido.
-- Clasificación de etiquetas de pull requests y estimación de blast radius en inglés y japonés.
-- Routing y clasificación documental dentro de los conjuntos de entrenamiento declarados (JGLUE, decision-v7, documents).
-- Calibración explícita de la confianza, apta para umbrales y escalado a revisión humana.
-- No se documentan tool calling, function calling ni razonamiento multi-paso.
+- Decisiones calibradas: devuelve una probabilidad por opción para preguntas de sí/no, elección múltiple o puntuación, sin texto generado.
+- Chat en formato OpenAI mediante /v1/chat/completions, con soporte de streaming.
+- Procesamiento multimodal de fotos, clips de voz y vídeo a través de /v1/systemone/media.
+- Clasificación de pull requests: etiquetas, severidad y radio de impacto (blast radius).
+- Enrutamiento (routing) de peticiones o categorías con alta precisión en las suites internas.
+- Extracción de aserciones y fechas en documentos, y detección de información no determinable (unknowable).
+- Capacidades multilingües limitadas a inglés y japonés.
+- Despliegue en local sobre Apple Silicon mediante MLX.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: con el estado del ticket y una pregunta de elección entre equipos (por ejemplo, devoluciones, envío o facturación), el modelo devuelve probabilidades calibradas; el ejemplo de la model card asigna 0,40 a facturación frente a 0,37 a envío para una incidencia con retraso, talla incorrecta y doble cargo.
-- Enrutado con umbral y escalado: gracias al ECE de 0,016 fuera de pliegue, se puede fijar un umbral de confianza y derivar a un humano los casos por debajo, en lugar de aceptar siempre la clase más probable.
-- Etiquetado automático de pull requests: el modelo se entrenó con etiquetas de PR en inglés y japonés y se validó contra 92 estados del etiquetador, por lo que encaja en un bot de revisión que asigne etiquetas y estime el blast radius del cambio.
-- Verificación de incidencias con foto: una imagen del paquete dañado o de la etiqueta de envío se envía al endpoint multimodal junto con preguntas cerradas sobre el estado del artículo o la legibilidad de la etiqueta.
-- Clasificación de notas de voz de clientes: clips de hasta 30 segundos se procesan con el encoder de audio para decidir el motivo de la llamada o la urgencia antes de abrir un caso.
-- Inspección de vídeo corto: con 16 fotogramas muestreados de un MP4 de hasta 32 MB se pueden responder preguntas cerradas sobre presencia de daños, embalaje o estado de una entrega.
-- Asistente de chat local en el dispositivo: desactivando el adaptador, el mismo fichero de pesos sirve como Gemma 4 E4B-it QAT para conversación en un Mac, sin salir de la máquina.
-- Filtro previo en pipelines de datos: al no generar texto y resolver cada pregunta en una pasada, encaja como etapa de clasificación masiva en flujos donde la latencia de decodificación autoregresiva sería un cuello de botella.
+- Etiquetado automático de pull requests: el modelo clasifica etiquetas, severidad y radio de impacto de cada PR, integrándose en el flujo de revisión de GitHub; en la suite pr-labels test alcanza 81,0% de precisión.
+- Enrutamiento de tickets o peticiones: asigna cada entrada a la categoría correcta con probabilidad calibrada, útil en mesas de ayuda o sistemas de triaje con 95,2% y 98,9% en las suites de routing.
+- Verificación documental: dado un contrato o formulario y preguntas de sí/no, devuelve la probabilidad de cada respuesta, adecuado para validación de campos y aserciones (94,1% en night2 assertion).
+- Detección de información ausente: identifica cuándo un documento no contiene el dato solicitado (67,2% en night2 unknowable), útil para evitar respuestas inventadas en pipelines de extracción.
+- Análisis de imágenes y vídeo en local: con /v1/systemone/media puede responder preguntas sobre fotos o clips, por ejemplo verificar el estado de un paquete en una imagen de reparto.
+- Procesamiento de voz para triaje: transcribe y evalúa clips de voz para marcar urgencia, aunque la card documenta un caso de error en una grabación sobre un paquete dañado.
+- Clasificación de texto en japonés: con 79,7% en ja-jglue test, sirve para tareas de clasificación y decisión en entornos japoneses.
+- Despliegue en portátiles Apple: al ocupar 4,4 GB más 0,9 GB de encoders, permite ejecutar decisiones calibradas sin conexión en un Mac con chip M1 Max o superior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible; la model card indica explícitamente que el scorecard está pendiente y recomienda fijar JohnP1/d1a-e4b-it-mlx-q8 v0.6 cuando se necesiten cifras medidas. Las únicas comprobaciones publicadas son las siguientes:
+Los datos provienen de la scorecard del 2026-10-28, medida con scripts/quality_gate.py y scripts/decide.py sobre un Apple M1 Max. La precisión se expresa en porcentaje y las diferencias en puntos con intervalos bootstrap del 95% pareados.
 
-| Verificación interna | Resultado |
-|---|---|
-| Exactitud de la cuantización | 343 de 343 capas lineales idénticas al checkpoint QAT (palabras, escalas y sesgos); error de desquantización 0,0 |
-| Calibración (ECE) | 0,069 → 0,016 fuera de pliegue; temperatura 1,66, intervalo del 90% entre 1,59 y 1,74, ajustada con 3.178 filas de decision-v7 y del conjunto de desarrollo del etiquetador de PR |
-| Serving | 145 peticiones de demo del playground (14 con imagen, voz o vídeo) y 92 estados del etiquetador de PR respondidos correctamente |
-| Ejemplo de decisión | Facturación 0,40 frente a envío 0,37 en la consulta de referencia |
+| Suite | n | Esta build | Δ vs D1A-E4B-it v0.6 | Δ vs adaptador v0.6 en este tronco |
+|---|---|---|---|---|
+| devtools-v1 | 1.074 | 74,6 | +0,2 [-1,1, +1,5] | +0,3 [-1,0, +1,6] |
+| documents-v1 | 920 | 88,9 | +0,3 [-1,1, +1,7] | +1,1 [-0,2, +2,4] |
+| external semif-v1 | 144 | 88,9 | -2,1 [-5,6, +0,7] | -1,4 [-4,9, +2,1] |
+| external typesafe-v1 | 102 | 79,4 | -7,8 [-11,7, -3,6] | -1,0 [-5,8, +4,3] |
+| external wanli-v1 | 256 | 72,3 | -1,6 [-3,9, +0,8] | +0,4 [-2,3, +3,1] |
+| external wanli-v2 | 1.002 | 72,1 | -0,5 [-1,9, +0,9] | +1,6 [+0,1, +3,1] |
+| hard-v1 | 1.083 | 76,8 | +1,2 [-0,4, +2,9] | +3,4 [+1,7, +5,4] |
+| ja-jglue development | 1.500 | 80,7 | -0,1 [-1,3, +1,1] | +1,0 [-0,2, +2,3] |
+| ja-jglue test | 1.500 | 79,7 | +1,2 [+0,0, +2,4] | +1,7 [+0,4, +3,0] |
+| night2 assertion | 1.020 | 94,1 | +0,9 [-0,3, +2,0] | +1,7 [+0,7, +2,7] |
+| night2 dates | 900 | 90,0 | -1,2 [-2,7, +0,2] | +0,9 [-0,2, +2,0] |
+| night2 unknowable | 525 | 67,2 | +0,6 [-0,8, +1,9] | +0,6 [-1,0, +2,3] |
+| pr-labels development | 2.030 | 80,5 | +0,9 [-0,1, +1,9] | +1,7 [+0,4, +3,0] |
+| pr-labels development-ja | 198 | 78,8 | +3,5 [-0,5, +7,2] | -0,5 [-5,0, +4,1] |
+| pr-labels real17 | 51 | 64,7 | -3,9 [-11,8, +3,9] | +0,0 [-7,8, +7,8] |
+| pr-labels test | 2.045 | 81,0 | +1,6 [+0,5, +2,7] | +4,4 [+3,0, +5,9] |
+| pr-labels test-ja | 193 | 76,2 | -0,5 [-2,7, +1,6] | +3,1 [-1,0, +7,4] |
+| routing factory-development | 640 | 95,2 | +1,7 [+0,3, +3,0] | +0,6 [-0,9, +2,2] |
+| routing generic-development | 270 | 98,9 | +1,5 [+0,4, +3,0] | +1,1 [+0,0, +2,6] |
+
+En el agregado de 21 líneas, la build queda nivelada con v0.6: -0,16 puntos [-0,88, +0,51]. Frente al adaptador v0.6 movido sin cambios al mismo tronco QAT, la mejora es de +1,19 [+0,50, +1,87], con 6 victorias significativas y ninguna pérdida significativa. La calibración empeora en transfer-v4 (ECE 0,081 a 0,105). La latencia por decisión es similar a v0.6 en 8-bit (ratio 1,01) con 5,3 GB frente a 7,0 GB. En las 14 peticiones de demostración multimodales, 26 de 28 respuestas coinciden con v0.6.
 
 ## Requisitos de hardware
 
-- Huella de memoria: 4,4 GB de tronco más 0,9 GB de encoders, aproximadamente 5,3 GB de pesos; el repositorio completo ocupa 5,6 GB, a los que hay que sumar el overhead del runtime.
-- Plataforma: exclusivamente Apple Silicon mediante MLX; la referencia de desarrollo y de las pruebas de serving es una Apple M1 Max. No se documenta soporte CUDA, ROCm ni CPU x86.
-- GPU consumer: cabe en cualquier Mac con memoria unificada suficiente; con 5,3 GB de pesos, un equipo de 8 GB queda muy justo y se recomienda 16 GB o más (estimación a partir del tamaño de los pesos, no verificada en la model card).
-- Despliegue: `pip install "d1a[serve,mlx,media] @ git+https://github.com/jonpol01/d1a"` y `python -m d1a.serving.serve --run JohnP1/d1a-e4b-it-qat-mlx-q4 --port 8009`, que expone endpoints compatibles con el formato OpenAI.
-- Dependencia de código: requiere la versión de d1a con la PR jonpol01/d1a#261.
-- Alternativas de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Como referencia de coste de entrenamiento, 2.929 pasos con batch 8 tardaron 36,2 horas en una M1 Max vía MPS.
+- VRAM o memoria unificada estimada: 4,4 GB para el modelo más 0,9 GB de encoders en la build 4-bit; la variante v0.6 en 8-bit requiere 6,1 GB más 0,9 GB.
+- Hardware objetivo: Apple Silicon con MLX; las mediciones se realizaron en un Apple M1 Max.
+- No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) ni para CUDA en la información disponible.
+- Cabe en equipos consumer de Apple con memoria unificada suficiente; no se especifica el mínimo exacto.
+- Opciones de despliegue: librería MLX y los endpoints /v1/systemone, /v1/chat/completions y /v1/systemone/media.
+- Latencia: aproximadamente la misma por decisión que v0.6 en 8-bit (ratio 1,01); no se publican valores absolutos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización y tamaño | Licencia | Enfoque |
-|---|---|---|---|---|
-| JohnP1/d1a-e4b-it-qat-mlx-q4 (este) | 7,46B | 4-bit QAT MLX, 4,4 GB + 0,9 GB de encoders | Apache 2.0 | Decisiones calibradas, chat y multimodal en Apple Silicon; scorecard pendiente |
-| JohnP1/d1a-e4b-it-mlx-q8 (v0.6) | No disponible | 8-bit MLX, 6,1 GB + 0,9 GB de encoders | No disponible | Misma familia con cifras medidas; recomendado por el autor cuando se necesitan números |
-| JohnP1/d1a-e2b-it-qat-mlx-q4 | No disponible | 4-bit QAT MLX | No disponible | Variante E2B sobre tronco QAT; evidencia de que mover un adaptador v0.6 al tronco QAT sin reentrenar cambiaba el 9,6% de las respuestas claras |
-| google/gemma-4-E4B-it-qat-w4a16-ct | No disponible | w4a16 (checkpoint original de Google) | No disponible | Tronco base sin adaptador D1A; conversa, pero no incorpora cabecera de decisión ni calibración |
+| Modelo | Parametros | Contexto | Precisión | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| D1A-E4B-it QAT MLX 4-bit | 7.463.013.418 | no disponible | Nivelado con v0.6 en 21 suites; +1,19 frente al adaptador v0.6 en el mismo tronco | apache-2.0 | Hugging Face, MLX |
+| D1A-E4B-it v0.6 (MLX 8-bit) | no disponible | no disponible | Referencia de comparación; ECE 0,081 en transfer-v4 | no disponible | Hugging Face |
+| D1A-E2B-it QAT MLX 4-bit | no disponible | no disponible | Pérdida de precisión al mover el adaptador v0.6 sin reentrenar | no disponible | Hugging Face |
+| google/gemma-4-E4B-it-qat-w4a16-ct | no disponible | no disponible | Modelo base generativo multimodal | no disponible | Hugging Face |
+
+No se dispone de datos de benchmarks de modelos de decisión alternativos ajenos a la familia D1A en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo publicado antes de completar su scorecard: no hay benchmarks públicos y el autor califica el build como experimental.
-- La temperatura de calibración se ajustó con 3.178 filas procedentes de corpus que el modelo vio durante el entrenamiento; el ECE de 0,016 es una medida fuera de pliegue pero dentro de la distribución, y puede degradarse con datos de otro dominio.
-- Idiomas declarados limitados a inglés y japonés; el rendimiento fuera de ese par no está documentado.
-- Dependencia de Apple Silicon y MLX: no hay soporte documentado para CUDA ni para servidores x86, lo que excluye la mayoría de despliegues en la nube.
-- El adaptador no está fusionado; para obtener el modelo de decisión hay que cargar `adapter/` y `head.safetensors`, y para conversar hay que desactivarlo.
-- Requiere código no liberado en la rama principal (PR jonpol01/d1a#261), lo que introduce riesgo de reproducibilidad.
-- La modalidad de vídeo descarta la pista de audio y solo muestrea 16 fotogramas; el audio se limita a 30 segundos y el vídeo a 32 MB.
-- El modelo de decisión no genera texto: solo elige entre las opciones proporcionadas, de modo que un planteamiento deficiente de las preguntas no puede corregirse en la respuesta.
-- Riesgo de alucinación en el modo chat (Gemma 4 E4B-it QAT sin adaptador) no cuantificado en la información disponible; sesgos del tronco Gemma 4 no documentados aquí.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones heredadas del checkpoint base de Google antes de desplegar en producción.
+- Modelo experimental: se publicó antes de que terminaran sus puertas de calidad, aunque ambas ya se han ejecutado sobre todas las suites D1A.
+- Pérdida significativa en la suite externa typesafe-v1 (-7,8 puntos), atribuida al tronco 4-bit y no al reentrenamiento.
+- Calibración más laxa en transfer-v4 (ECE 0,105 frente a 0,081), lo que afecta a la fiabilidad de las probabilidades fuera de distribución.
+- Con los offsets de severidad activados detecta menos pull requests P1 (29 de 47 frente a 39 de 47), aunque con mayor precisión (0,30 frente a 0,22).
+- Idiomas limitados a inglés y japonés; no se documenta soporte de castellano.
+- No es un modelo generativo: no produce texto libre, solo distribuciones sobre opciones predefinidas.
+- Errores documentados en multimodal: un paquete intacto en un buzón leído como "en un taquilla de reparto" y un clip de voz sobre un paquete dañado marcado como urgente sin serlo.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base de Google.
+- Sin datos publicados sobre sesgos, alucinación en sentido generativo ni límites de contexto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JohnP1/d1a-e4b-it-qat-mlx-q4
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-w4a16-ct
-- Versión 8-bit con cifras medidas: https://huggingface.co/JohnP1/d1a-e4b-it-mlx-q8
-- Variante E2B QAT MLX 4-bit: https://huggingface.co/JohnP1/d1a-e2b-it-qat-mlx-q4
-- Modelo v0.6 de origen: https://huggingface.co/JohnP1/d1a-e4b-it
-- Repositorio d1a: https://github.com/jonpol01/d1a
-- Issue del reentrenamiento sobre tronco QAT: https://github.com/jonpol01/d1a/issues/341
-- Issue del bug de embeddings en PyTorch: https://github.com/jonpol01/d1a/issues/353
-- Corrección de lectura de embeddings: https://github.com/jonpol01/d1a/issues/354
-- Uso de embeddings en bf16: https://github.com/jonpol01/d1a/issues/355
-- PR de serving requerida: https://github.com/jonpol01/d1a/pull/261
-- Bug upstream de PyTorch: https://github.com/pytorch/pytorch/issues/188756
+- Variante E2B QAT: https://huggingface.co/JohnP1/d1a-e2b-it-qat-mlx-q4
+- Repositorio del proyecto: https://github.com/jonpol01/d1a
+- Issue sobre el bug de embeddings: https://github.com/jonpol01/d1a/issues/353
+- Issue de PyTorch relacionado: https://github.com/pytorch/pytorch/issues/188756
+- Issue de la suite typesafe: https://github.com/jonpol01/d1a/issues/361
+- Scorecard completo: https://github.com/jonpol01/d1a/blob/main/docs/reports/2026-10-28-e4b-it-qat-scorecard.md

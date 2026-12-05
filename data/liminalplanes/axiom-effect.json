@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "liminalplanes/axiom-effect",
+  "slug": "liminalplanes-axiom-effect",
+  "author": "liminalplanes",
+  "url": "https://huggingface.co/liminalplanes/axiom-effect",
+  "created_at": "2026-11-20T11:05:57.000Z",
+  "updated_at": "2026-12-03T15:28:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "axiom-effect",
+  "languages": [],
+  "tags": [
+    "axiom-effect",
+    "safetensors",
+    "causal-inference",
+    "effect-estimation",
+    "data-fusion",
+    "foundation-model",
+    "tabular",
+    "pytorch",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 585,
+  "trending_score": 0,
+  "parameters": 21817638,
+  "parameters_human": "21.8M",
+  "storage_bytes": 631487668,
+  "storage_human": "631 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipedia.fr",
+      "url": "https://www.wikipedia.fr/",
+      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
+    }
+  ]
+}

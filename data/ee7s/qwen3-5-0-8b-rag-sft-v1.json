@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3.5-0.8B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3.5-0.8B",
-      "snippet": "Image-Text-to-Text model with 0.9B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Pre-built llamafiles | llamafile | Mozilla.ai Docs",
-      "url": "https://docs.mozilla.ai/llamafile/getting-started/pre-built-llamafiles",
-      "snippet": "We provide pre-built llamafiles for a variety of models, so you can easily run them immediately without setup. The following table lists llamafiles bundled with the latest available version of the server (v0.10.*). The smaller the file is, the more easily it will run on your computer, even if no GPU is present (as a reference, Qwen3.5 0.8B Q8 generates text on a Raspberry Pi5 at ~8 tokens/sec)."
-    }
-  ]
+  "sources": []
 }

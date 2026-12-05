@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "pramana-research/gananka-8b-lora",
+  "slug": "pramana-research-gananka-8b-lora",
+  "author": "pramana-research",
+  "url": "https://huggingface.co/pramana-research/gananka-8b-lora",
+  "created_at": "2026-11-13T18:08:14.000Z",
+  "updated_at": "2026-11-13T18:11:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "finance",
+    "equity-research",
+    "lora",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:adapter:Qwen/Qwen3-8B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 26,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 186146108,
+  "storage_human": "186 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Equity-research Q&A over filing tables",
+      "dataset": "forge EDGAR XBRL Q&A (held-out companies)",
+      "metric": "overall",
+      "value": 0.9923
+    },
+    {
+      "task": "Equity-research Q&A over filing tables",
+      "dataset": "forge EDGAR XBRL Q&A (held-out companies)",
+      "metric": "extraction",
+      "value": 1
+    },
+    {
+      "task": "Equity-research Q&A over filing tables",
+      "dataset": "forge EDGAR XBRL Q&A (held-out companies)",
+      "metric": "yoy",
+      "value": 0.9883
+    },
+    {
+      "task": "Equity-research Q&A over filing tables",
+      "dataset": "forge EDGAR XBRL Q&A (held-out companies)",
+      "metric": "ratio",
+      "value": 0.9649
+    }
+  ],
+  "sources": []
+}

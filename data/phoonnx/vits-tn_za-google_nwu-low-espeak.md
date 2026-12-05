@@ -2,92 +2,93 @@
 
 ## Resumen
 
-`vits-tn_za-google_nwu-low-espeak` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su proyecto Mimic 3 y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. El modelo está especializado en la síntesis de voz en tshivenda (código ISO `tn`), una lengua bantú hablada principalmente en Sudáfrica y Zimbabue, y constituye una de las pocas opciones de TTS disponibles para este idioma.
+vits-tn_za-google_nwu-low-espeak es un modelo de síntesis de voz (text-to-speech) de arquitectura VITS desarrollado originalmente por Mycroft AI para su conjunto de voces Mimic3, y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo convierte texto en castellano de España en audio para el idioma tswana (código ISO `tn`, variante `tn-ZA`), una lengua bantú hablada principalmente en Botsuana y Sudáfrica.
 
-El modelo resuelve el problema de la síntesis de voz de calidad para una lengua de bajos recursos, permitiendo a desarrolladores integrar voces en tshivenda en aplicaciones de accesibilidad, asistentes de voz o sistemas de información pública. La entrada de texto no es texto plano directo, sino fonemas en alfabeto IPA generados mediante espeak-ng, lo que condiciona el pipeline de inferencia.
+La relevancia del modelo es acotada pero específica: cubre una lengua de bajos recursos para la que existen pocas voces TTS de código abierto, y lo hace con un formato ONNX ligero (0,1 GB de repositorio) que puede ejecutarse en CPU sin necesidad de GPU. La entrada de texto no es texto plano directo, sino fonemas en alfabeto IPA generados por espeak-ng, lo que condiciona tanto la integración como la calidad de la pronunciación.
 
-El repositorio tiene un tamaño aproximado de 0,1 GB y se distribuye bajo licencia CC-BY-SA-4.0. La relevancia actual del modelo radica en su empaquetado ONNX, que facilita el despliegue en entornos Python y en el ecosistema OVOS (Open Voice OS), así como su integración con herramientas de normalización de texto como `scriptconv`.
+El modelo forma parte de la colección VITS de Phoonnx, un esfuerzo por reempaquetar voces Mimic3 y otros modelos VITS en un formato ONNX unificado y consumible desde Python (phoonnx) y desde el navegador (phoonnx.js), además de integrarse en el ecosistema de asistentes de voz OVOS.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | ONNX (formato empaquetado); no se detallan niveles de cuantización adicionales |
-| Idiomas soportados | tshivenda (`tn`, `tn-ZA`) |
+| Longitud de contexto | no aplica (modelo TTS, no generativo de texto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX empaquetados; no se documentan variantes de cuantizacion) |
+| Idiomas soportados | tswana (`tn`, variante `tn-ZA`) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | Fonemas espeak-ng en alfabeto IPA |
-| Tamaño del repositorio | ~0,1 GB |
-| Librería | phoonnx |
+| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Autor original | Mycroft AI (voz `google-nwu_low`) |
+| Empaquetado | Phoonnx (libreria `phoonnx`) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de dominio temporal y espectral. Este enfoque permite generar audio de forma directa a partir de fonemas sin necesidad de un vocoder separado, lo que simplifica el despliegue.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial multiperiodo entrenado con pérdidas GAN, además de una alineación monotónica latente que sustituye a los tradicionales modelos acústicos y vocoders separados. El resultado es un modelo único que genera波形 de audio directamente a partir de fonemas, con una calidad natural razonable para su tamano.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino adicional. El modelo procede del repositorio `mimic3-voices` de Mycroft AI, donde se alojan voces de Mimic 3; la variante `google-nwu_low` sugiere un dataset de origen vinculado a Google y a la Universidad North-West (NWU), pero no se detalla en la información proporcionada. La innovación técnica destacable es el empaquetado ONNX para inferencia multiplataforma y la integración con el fonemizador espeak-ng mediante `scriptconv`.
+No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento, ni sobre si se aplicaron técnicas de RLHF o ajuste fino adicional. La voz original `google-nwu_low` procede del repositorio `mimic3-voices` de Mycroft AI y se distribuye empaquetada por Phoonnx sin reentrenamiento documentado. La innovación técnica destacable en este empaquetado es la integración del front-end de texto: phoonnx delega la normalización y la conversión a fonemas en la librería `scriptconv`, que usa `EspeakPhonemizer` para producir la entrada IPA que espera el modelo.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en tshivenda a partir de fonemas IPA generados por espeak-ng.
-- Generación de audio en formato WAV mediante la API `voice.synthesize_wav()` de phoonnx.
+- Síntesis de voz (text-to-speech) para tswana (`tn-ZA`) a partir de fonemas IPA.
+- Generación de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
 - Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Normalización y conversión de texto a fonemas mediante `scriptconv` con el fonemizador `EspeakPhonemizer`.
-- Ejecución en Python y en navegador mediante `phoonnx.js` (con entrada espeak o unicode).
-- No soporta tool calling, agentes, razonamiento multi-step ni otras capacidades de modelos de lenguaje, al ser un modelo TTS puro.
-- Capacidad multilingüe limitada exclusivamente al tshivenda.
+- Ejecución en navegador a través de phoonnx.js (con entrada espeak o unicode).
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de modo thinking, visión ni audio de entrada.
+- Capacidad multilingüe limitada al tswana; no se documentan otras lenguas.
 
 ## Casos de uso
 
-- Accesibilidad para hablantes de tshivenda: lectura de textos en voz alta para personas con discapacidad visual, usando la API de phoonnx para sintetizar párrafos completos desde fonemas espeak-ng.
-- Asistentes de voz en OVOS: integración mediante `ovos-tts-plugin-phoonnx` configurando la voz `mimic3/tn_ZA/google-nwu_low` en `mycroft.conf` para respuestas habladas en tshivenda.
-- Sistemas de información pública en Sudáfrica: anuncios automatizados en tshivenda para transporte, sanidad o servicios municipales, aprovechando el bajo tamaño del modelo (~0,1 GB) para despliegue en dispositivos modestos.
-- Aplicaciones educativas: generación de material audiolectura para aprendizaje del tshivenda, con normalización de texto previa mediante `scriptconv`.
-- Integración web: uso de `phoonnx.js` para sintetizar voz en el navegador sin backend, con demo disponible en `tigregotico.pt/demo`.
-- Prototipado de pipelines TTS multilingües: combinación con otras voces VITS de la colección Phoonnx para cubrir varios idiomas en una misma aplicación.
-- Investigación en lenguas de bajos recursos: evaluación y comparación de voces VITS para tshivenda en estudios de síntesis de voz.
+- Asistentes de voz para tswana en OVOS: el modelo se selecciona en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx` y permite dotar de salida de voz en tswana a un asistente doméstico sin depender de servicios en la nube.
+- Accesibilidad para hablantes de tswana: lectura de textos en voz alta en aplicaciones de lectores de pantalla o de contenido, aprovechando el formato ONNX ligero para ejecución local en CPU.
+- Señalización y anuncios automatizados en transporte o espacios públicos de Botsuana y Sudáfrica, donde el tswana es lengua vehicular, con generación de audio pregrabado o dinámico.
+- Prototipado de aplicaciones de aprendizaje de lenguas: el modelo permite generar pronunciaciones de referencia en tswana para materiales didácticos, aunque la calidad depende del front-end espeak-ng.
+- Investigación en TTS para lenguas de bajos recursos: sirve como línea base VITS reproducible y empaquetada en ONNX para comparar con modelos entrenados desde cero en tswana.
+- Integración en pipelines de generación de audiolibros o pódcasts en tswana: la síntesis por frases con `synthesize_wav` permite procesar textos largos por segmentos y concatenar los WAV resultantes.
+- Demos web de TTS multilingüe: mediante phoonnx.js y la demo en tigregotico.pt/demo se puede probar la voz en el navegador sin backend.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio ocupa ~0,1 GB, por lo que la inferencia es ligera y cabe en CPU.
-- GPU recomendadas: no se especifican; al ser un modelo ONNX de pequeño tamaño, puede ejecutarse en CPU sin GPU dedicada.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer e incluso en CPU, dado el tamaño del artefacto.
-- Opciones de despliegue: `phoonnx` (Python), `ovos-tts-plugin-phoonnx` (OVOS), `phoonnx.js` (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
-- Requisito adicional: espeak-ng instalado (por ejemplo `apt install espeak-ng`) o el extra `phoonnx[espeak]` que proporciona el port espyak.
+- VRAM estimada para inferencia: no aplica en la mayoría de despliegues; el modelo ONNX de 0,1 GB está pensado para ejecución en CPU.
+- GPU recomendadas: no se documentan; el modelo no requiere GPU.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) e incluso en CPU modesta; el cuello de botella es el front-end espeak-ng, no la red neuronal.
+- Opciones de despliegue: `phoonnx` (Python), `ovos-tts-plugin-phoonnx` (OVOS), `phoonnx.js` (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS VITS.
+- Latencia y throughput estimados: no disponibles; dependen del hardware y de la longitud del texto, pero al tratarse de un modelo VITS de baja capacidad y ejecución en CPU se espera una latencia de orden de segundos por frase.
 
 ## Comparativa con modelos similares
 
 | Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vits-tn_za-google_nwu-low-espeak | VITS | tshivenda (`tn`) | ONNX | CC-BY-SA-4.0 | Hugging Face (Phoonnx) |
-| Otras voces de la colección VITS de Phoonnx | VITS | varios | ONNX | según voz | Hugging Face (Phoonnx) |
-| Voces originales de Mycroft Mimic 3 | VITS | varios | varios | según voz | GitHub MycroftAI/mimic3-voices |
+| vits-tn_za-google_nwu-low-espeak (este) | VITS | tswana (`tn-ZA`) | ONNX | CC-BY-SA-4.0 | Hugging Face, phoonnx, OVOS |
+| Otras voces de la colección VITS de Phoonnx | VITS | multiples (segun voz) | ONNX | variable (segun upstream) | Hugging Face, phoonnx |
+| Voces Mimic3 originales (Mycroft AI) | VITS | multiples | varios | variable | GitHub MycroftAI/mimic3-voices |
+| Modelos TTS multilingües comerciales (p. ej. APIs cloud) | no disponible | amplio | API | propietaria | servicios cloud |
 
 No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo sintetiza tshivenda; no es multilingüe ni acepta texto en otros idiomas.
-- Requiere espeak-ng para generar los fonemas IPA; sin él, el extra `phoonnx[espeak]` usa espyak, cuyos fonemas pueden diferir y provocar pronunciaciones incorrectas.
-- La entrada debe ser fonemas espeak-ng, no texto plano directo; es necesario un paso de normalización con `scriptconv`.
-- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí puede haber errores de pronunciación en palabras fuera del dominio de entrenamiento.
-- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y compartir igual, lo que obliga a licenciar obras derivadas bajo la misma licencia.
-- No se detallan sesgos específicos ni limitaciones de contexto (no aplica contexto en TTS).
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica escasa validación comunitaria; conviene evaluar la calidad de audio antes de producción.
-- No se especifican parámetros totales ni detalles del dataset de entrenamiento, lo que limita la reproducibilidad.
+- La entrada debe ser fonemas IPA generados por espeak-ng; sin espeak-ng instalado, el fallback `espyak` puede producir fonemas distintos y provocar pronunciaciones incorrectas.
+- Cobertura limitada a tswana (`tn-ZA`); no es un modelo multilingüe.
+- No se documentan sesgos específicos, pero al ser una voz derivada de datos de Google y Mycroft AI puede reflejar sesgos de pronunciación o de registro del corpus original.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí de pronunciación errónea de palabras fuera del vocabulario fonético cubierto.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y obliga a compartir bajo la misma licencia las obras derivadas; es necesario revisar las condiciones de compartición si se integra en productos propietarios.
+- El modelo está empaquetado para phoonnx; su uso fuera de esa librería requiere manejar manualmente la entrada de fonemas y el formato ONNX.
+- No hay información sobre calidad subjetiva (MOS) ni sobre el tamano exacto de parámetros, lo que dificulta evaluar su rendimiento frente a alternativas.
+- La fecha de creación del repositorio (2026) y la ausencia de likes y descargas bajas (119) sugieren un modelo poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-tn_za-google_nwu-low-espeak
-- Repositorio upstream (MycroftAI/mimic3-voices, voz tn_ZA/google-nwu_low): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/tn_ZA/google-nwu_low
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-tn_za-google_nwu-low-espeak
+- Repositorio upstream (MycroftAI/mimic3-voices, voz `tn_ZA/google-nwu_low`): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/tn_ZA/google-nwu_low
 - Librería phoonnx: https://github.com/TigreGotico/phoonnx
 - Librería scriptconv: https://github.com/TigreGotico/scriptconv
 - phoonnx.js: https://github.com/TigreGotico/phoonnx.js

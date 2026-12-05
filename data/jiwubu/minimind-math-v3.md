@@ -2,140 +2,112 @@
 
 ## Resumen
 
-`minimind-math-v3` es un modelo de lenguaje de ~64 millones de parámetros desarrollado por el usuario jiwubu, entrenado desde cero (inicialización aleatoria, sin pesos de base) sobre el proyecto MiniMind y especializado en aritmética elemental. Es un transformer denso decoder-only, sin MoE, con 8 capas, `hidden_size` de 768 y un tokenizador modificado que asigna un token por dígito para estabilizar el alineamiento numérico. Los pesos se han convertido a un formato compatible con la arquitectura Qwen3, de modo que se pueden cargar directamente con `transformers`.
+MiniMind-Math-v3 es un modelo de lenguaje de tipo decoder-only, denso y de muy pequeno tamano (~64 millones de parametros), entrenado desde cero por el autor jiwubu sobre el proyecto MiniMind. Su proposito es acotado y explicito: resolver operaciones aritmeticas basicas (suma, resta, multiplicacion y division) generando el desarrollo completo de la operacion en formato de calculo vertical, con un rango de entrenamiento de hasta 8 digitos en sumas y restas y hasta 4 digitos en multiplicaciones y divisiones.
 
-El problema que aborda es acotado y explícito: la aritmética verificable por dígitos (sumas, restas, multiplicaciones y divisiones de hasta 8 y 4 dígitos respectivamente) con salida en formato de operación vertical paso a paso, en lugar de razonamiento matemático general. Su relevancia es principalmente didáctica y de investigación: sirve como banco de pruebas reproducible para estudiar entrenamiento desde cero, tokenización numérica y ajuste supervisado en modelos por debajo de los 100 M de parámetros.
+El modelo no parte de ningun peso preentrenado: se inicializa de forma aleatoria y se entrena sobre un corpus predominantemente matematico, seguido de un ajuste supervisado (SFT) con datos aritmeticos generados por scripts propios. Los pesos se han convertido a un formato compatible con Qwen3 para que puedan cargarse directamente con `transformers`, lo que simplifica su uso experimental.
 
-Se distribuye con licencia Apache-2.0, soporta chino e inglés en las etiquetas del repositorio y declara una longitud de contexto arquitectónica de 32 768 tokens, aunque el preentrenamiento se realizó con secuencias de solo 340 tokens, por lo que la ventana larga no está validada empíricamente. El repositorio ocupa 0,1 GB y no incluye cuantizaciones publicadas.
+Su relevancia es fundamentalmente didactica y de investigacion: sirve como banco de pruebas reproducible para estudiar como un modelo diminuto aprende alineacion de digitos, lleva a cabo razonamiento paso a paso y generaliza (o no) fuera de su distribucion de entrenamiento. No es un modelo de proposito general ni compite con LLM de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (sin MoE), compatible con formato Qwen3 |
-| Parametros totales | 63 912 192 (~64 M) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32 768 tokens (maximo arquitectonico); preentrenamiento con secuencias de 340 tokens |
-| Tipos de cuantizacion | no disponible (solo se publican pesos float16; no hay GGUF ni versiones cuantizadas) |
+| Arquitectura | Transformer denso decoder-only (sin MoE) |
+| Parametros totales | 63.912.192 (~64M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32768 (maximo configurado); entrenado con secuencias de hasta 340 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en float16) |
 | Idiomas soportados | zh, en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (float16), cargables con transformers |
-| hidden_size | 768 |
-| num_hidden_layers | 8 |
-| num_attention_heads / num_key_value_heads | 8 / 4 (GQA) |
-| head_dim | 96 |
-| intermediate_size | 2432 |
-| Activacion | SiLU (SwiGLU) |
-| Codificacion posicional | RoPE con theta = 1e6 |
-| Tamano de vocabulario | 6400 |
-| tie_word_embeddings | true |
-| Precision declarada | float16 |
-| Tamano del repositorio | 0,1 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
+
+Otras especificaciones declaradas por el autor: hidden_size 768, 8 capas, 8 cabezas de atencion, 4 cabezas KV (GQA), head_dim 96, intermediate_size 2432, activacion SiLU (SwiGLU), RoPE con theta 1e6, vocabulario de 6400 tokens, `tie_word_embeddings` activado y precision float16. Tamano del repositorio: 0,1 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only convencional de 8 capas y `hidden_size` 768, con atención de consultas agrupadas (8 cabezas de consulta, 4 de clave/valor), `head_dim` 96, FFN con activación SwiGLU (`intermediate_size` 2432), RoPE con theta 1e6 y `tie_word_embeddings` activado. No hay mezcla de expertos ni mecanismos de estado recurrente: es un modelo denso. La innovación relevante no está en el bloque transformer, sino en el tokenizador: usa un esquema `Sequence[Digits, ByteLevel]` que convierte cada dígito (0-9) en un token individual, manteniendo el vocabulario congelado en 6400 entradas y la compatibilidad total de IDs con el tokenizador original de MiniMind, sin reentrenar la capa de embeddings. Esto facilita el alineamiento posicional de los dígitos en operaciones verticales.
+La arquitectura es un transformer denso decoder-only convencional con atencion de grupos de consultas (GQA, 8 cabezas de consulta y 4 de clave/valor), normalizacion y FFN con SwiGLU, y codificacion posicional rotatoria (RoPE) con theta 1e6. No emplea mezcla de expertos ni mecanismos alternativos como SSM o atencion lineal. La innovacion mas destacable no esta en la arquitectura sino en el tokenizador: se usa un tokenizador parcheado basado en el original de MiniMind con un pre-tokenizador `Sequence[Digits, ByteLevel]` que fuerza a que cada digito (0-9) sea un token independiente. Esto favorece la alineacion posicional de cifras en operaciones aritmeticas. Los identificadores de token siguen siendo compatibles con el tokenizador original, el vocabulario se mantiene en 6400 y la capa de embeddings no se reentrena.
 
-El entrenamiento consta de dos fases: un preentrenamiento desde cero con inicialización aleatoria sobre el corpus `pretrain_t2t_mini.jsonl` (2 épocas, batch size 32, longitud máxima de secuencia 340, optimizador AdamW con learning rate inicial 5e-4, warmup y decaimiento coseno, precisión mixta bfloat16) y un ajuste supervisado con datos matemáticos generados por el propio autor. El repositorio de código (`jiwubu/minimind`) añade un directorio `math/` con scripts de generación de datos de suma, resta, multiplicación y división (`gen_math_data_addsub.py`, `gen_math_data_muldiv.py`) y un script de evaluación (`eval_math.py`). No se documenta el número total de tokens de entrenamiento ni el uso de RLHF o DPO.
+El entrenamiento consta de un preentrenamiento de 2 epocas con batch size 32 y longitud maxima de secuencia 340, optimizador AdamW con learning rate inicial 5e-4, warmup y decaimiento coseno, en precision bfloat16. Despues se aplica un SFT especifico de matematicas con datos generados por los scripts del directorio `math/` del repositorio del autor (sumas, restas, multiplicaciones y divisiones). No se menciona el uso de RLHF ni DPO. El modelo siempre responde con el desarrollo completo del calculo vertical, un formato fijado por el SFT.
 
 ## Capacidades
 
-- Aritmética vertical paso a paso: genera el desarrollo completo de sumas y restas de hasta 8 dígitos y multiplicaciones y divisiones de hasta 4 dígitos.
-- Formatos numéricos variados: operandos de distinta longitud, números negativos, ceros a la izquierda, ceros internos, colas de ceros, cadenas de dígitos repetidos y notaciones compactas.
-- División entera, con resto, con cociente que contiene ceros y casos de divisor de uno o dos dígitos.
-- Salida estructurada fija: el modelo siempre produce la operación vertical y cierra con el resultado (por ejemplo, «答案(3位): 1356»).
-- Decodificación determinista: con decodificación greedy los resultados son reproducibles.
-- Conversación con plantilla de chat: soporta `apply_chat_template` con roles de sistema, usuario y asistente.
-- Multilingüe limitado: etiquetado como zh y en, con entrenamiento centrado en datos matemáticos en chino.
-- No soporta: tool calling, function calling, uso como agente, razonamiento multi-paso fuera del dominio aritmético, visión, audio, modo «thinking» explícito ni matemáticas simbólicas o de nivel superior.
+- Generacion de texto conversacional breve en chino e ingles, condicionada al uso obligatorio de la plantilla de chat.
+- Aritmetica basica con desarrollo paso a paso: sumas y restas de hasta 8 digitos, multiplicaciones y divisiones de hasta 4 digitos.
+- Manejo de casos particulares dentro del entrenamiento: numeros negativos, operandos de distinta longitud, ceros a la izquierda, cadenas largas de ceros, multiplicaciones por potencias de diez y divisiones con resto.
+- Razonamiento aritmetico explicito: muestra el calculo digito a digito, los acarreos y la reconstruccion del resultado.
+- No dispone de soporte documentado de tool calling ni de function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso fuera del dominio aritmetico.
+- No tiene vision, audio ni modo de pensamiento separado.
+- Multilingue limitado a chino e ingles segun la model card.
 
 ## Casos de uso
 
-- Verificación de tokenización numérica en investigación: usar el modelo como banco de pruebas controlado para medir cómo afecta la tokenización dígito a dígito al alineamiento en operaciones verticales, comparando con tokenizadores BPE estándar sobre el mismo corpus.
-- Generación sintética de cadenas de razonamiento aritmético: producir trazas verticales paso a paso que sirvan como datos de destilación o como material supervisado para modelos mayores, ya que el formato de salida es fijo y verificable.
-- Evaluación de robustez numérica: someter al modelo a casos límite (negativos, ceros a la izquierda, colas de ceros, enteros con dígitos repetidos) para caracterizar los límites de un modelo de 64 M en tareas de alineamiento posicional.
-- Docencia y materiales educativos: generar ejemplos resueltos de suma, resta, multiplicación y división con el desarrollo completo para ejercicios de primaria, siempre con revisión humana por el riesgo de error.
-- Pruebas unitarias de infraestructura de inferencia: por su tamaño (~128 MB en float16) es útil como modelo «canario» para validar pipelines de despliegue, plantillas de chat, streaming y compatibilidad con el formato Qwen3 antes de pasar a modelos grandes.
-- Prototipado en local sin GPU: ejecutable en CPU o en dispositivos embebidos para experimentos de ajuste fino desde cero, dado que el ciclo completo de entrenamiento cabe en hardware de consumo.
-- Investigación sobre ajuste supervisado a escala reducida: permite estudiar la curva de aprendizaje de un SFT de un solo epoch sobre una tarea matemática concreta y su efecto en la tasa de error por subcategoría.
+- Evaluacion educativa de aritmetica basica: el modelo genera el calculo vertical completo, lo que permite usarlo como generador de ejercicios resueltos y como referencia para comparar con la solucion correcta en entornos de ensenanza de primaria.
+- Banco de pruebas de tokenizacion numerica: sirve para estudiar experimentalmente el efecto de tokenizar cada digito por separado en la precision de operaciones aritmeticas, comparandolo con tokenizadores BPE convencionales.
+- Investigacion sobre generalizacion fuera de distribucion: al estar documentados los limites de entrenamiento (8 digitos en suma/resta, 4 en multiplicacion/division), permite medir de forma controlada la degradacion al extrapolar a mas cifras.
+- Verificacion de pipelines de inferencia: su tamano (~64M, 0,1 GB) lo hace idoneo para validar integraciones con `transformers` y TGI en entornos con recursos minimos antes de desplegar modelos mayores.
+- Prototipado de asistentes de calculo con explicacion: en aplicaciones donde se requiera mostrar el procedimiento y no solo el resultado, el formato fijo de calculo vertical encaja directamente sin postprocesado complejo.
+- Docencia y divulgacion sobre entrenamiento de LLM: al ser entrenado desde cero y con hiperparametros publicados, sirve como ejemplo reproducible de preentrenamiento y SFT en un solo GPU de consumo.
+- Pruebas de robustez de plantillas de chat: util para demostrar empiricamente el impacto de aplicar o no la plantilla de chat, ya que el autor advierte que la entrada sin plantilla produce salidas repetitivas sin sentido.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados disponibles son la evaluación aritmética propia del autor con `math/eval_math.py` (`--max_digits 8 --n 25`, decodificación greedy, corrección por valor entero). Precisión global en el rango de entrenamiento: 98,6 % sobre 3975 problemas. No hay resultados publicados de MMLU, GSM8K, HumanEval ni de ningún benchmark estándar, y las cifras no son comparables con las de modelos de propósito general.
+Los unicos datos publicados son la evaluacion aritmetica propia del autor con `math/eval_math.py` (`--max_digits 8 --n 25`, decodificacion voraz, correccion por valor entero). Precision global dentro del rango de entrenamiento: 98,6 % sobre 3975 preguntas.
 
-| Subcategoria (suma y resta, hasta 8 digitos) | Precision (%) |
-|---|---|
-| Operandos de igual longitud | 100 |
-| Operandos de distinta longitud | 100 |
-| Operando corto en primer lugar | 99,3 |
-| Escritura compacta | 100 |
-| Escritura compacta de distinta longitud | 99,3 |
-| Negativos con sufijo comun | 99,4 |
-| Numeros negativos | 98,9 |
-| Negativos, igual longitud y valores cercanos | 95,4 |
-| Ceros a la izquierda | 88,0 |
-| Respuestas de cadena larga | 99,3 |
-| Digitos todos iguales | 99,7 |
-| Cadenas largas de ceros | 100 |
+| Tarea (suma/resta) | Precision (%) | Tarea (multiplicacion/division) | Precision (%) |
+|---|---|---|---|
+| Operandos de igual longitud | 100 | Multiplicacion general | 100 |
+| Operandos de distinta longitud | 100 | Multiplicacion por un digito | 100 |
+| Operando corto primero | 99,3 | Multiplicacion con ceros finales | 99,0 |
+| Notacion compacta | 100 | Multiplicacion con ceros intermedios | 100 |
+| Compacta de distinta longitud | 99,3 | Multiplicacion por potencia de diez | 100 |
+| Negativos con sufijo comun | 99,4 | Multiplicacion de digitos identicos | 100 |
+| Negativos | 98,9 | Multiplicacion por cadena de nueves | 100 |
+| Negativos, igual longitud y proximos | 95,4 | Multiplicacion de factores iguales | 100 |
+| Ceros a la izquierda | 88,0 | Division exacta | 97,0 |
+| Respuestas de cadena larga | 99,3 | Division con resto | 89,0 |
+| Todos los digitos iguales | 99,7 | Cociente con ceros | 98,0 |
+| Cadenas largas de ceros | 100 | Cociente con cadena de ceros | 98,0 |
+| — | — | Division pequeno entre grande | 96,0 |
+| — | — | Divisor de 1 digito | 100 |
+| — | — | Divisor de 2 digitos | 88,9 |
 
-| Subcategoria (multiplicacion y division, hasta 4 digitos) | Precision (%) |
-|---|---|
-| Multiplicacion general | 100 |
-| Multiplicacion por un solo digito | 100 |
-| Multiplicacion con ceros finales | 99,0 |
-| Multiplicacion con ceros internos | 100 |
-| Multiplicacion por potencias de diez | 100 |
-| Multiplicacion de digitos identicos | 100 |
-| Multiplicacion por cadenas de nueves | 100 |
-| Multiplicacion de operandos iguales | 100 |
-| Division exacta | 97,0 |
-| Division con resto | 89,0 |
-| Cociente con ceros | 98,0 |
-| Cociente con cadenas de ceros | 98,0 |
-| Dividendo menor que divisor | 96,0 |
-| Divisor de 1 digito | 100 |
-| Divisor de 2 digitos | 88,9 |
-
-Fuera del rango de entrenamiento (multiplicación y división de 5 o más dígitos) el propio autor reporta un rendimiento de extrapolación del 0-12 %.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Fuera del rango de entrenamiento (multiplicacion y division con 5 o mas digitos) el autor reporta un rendimiento del 0 al 12 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~128 MB en float16, ~256 MB en float32 (cálculo teórico a partir de 63,9 M de parámetros con embeddings atados). Con cuantización int8 serían ~64 MB e int4 ~32 MB, aunque no hay versiones cuantizadas publicadas.
-- Cabe sin problema en cualquier GPU de consumo: desde una GTX 1050/1650 de 2 GB hasta una RTX 4090, que queda enormemente sobredimensionada. También es viable en CPU, iGPU o dispositivos tipo Raspberry Pi.
-- GPU de datacenter (A100, H100) solo tendrían sentido para servir lotes muy grandes en paralelo, no por requisitos de memoria.
-- Opciones de despliegue: `transformers` es la vía oficial y documentada. El repositorio declara las etiquetas `text-generation-inference` y `endpoints_compatible`, lo que apunta a compatibilidad con TGI y con endpoints compatibles; no se confirma soporte de vLLM. No hay pesos GGUF publicados, por lo que llama.cpp u Ollama requerirían una conversión previa por parte del usuario.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia: inferior a 1 GB en float16 (~128 MB de pesos mas estados de activacion y cache KV), por lo que cabe en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria (GTX 1050 Ti, RTX 3050, RTX 4090, A100, H100); tambien es viable en CPU.
+- Cabe en GPU de consumo: si, en todas las tarjetas modernas e incluso en hardware integrado.
+- Opciones de despliegue: `transformers` (soporte oficial), `text-generation-inference` (etiqueta `text-generation-inference` presente en el repo) y endpoints compatibles. No se documenta soporte GGUF ni Ollama.
+- Latencia y throughput: no disponibles de forma medida; por tamano del modelo se espera latencia de milisegundos por token en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Contexto | Licencia | Idiomas | Formatos | Especializacion |
-|---|---|---|---|---|---|---|---|
-| minimind-math-v3 | ~64 M | Transformer denso, formato Qwen3 | 32 768 (entrenado a 340) | Apache-2.0 | zh, en | safetensors fp16 | Aritmetica elemental |
-| MiniMind-3 (upstream, `jingyaogong/minimind`) | ~64 M (dim=768, n_layers=8) | Transformer denso | no disponible | no disponible en la informacion proporcionada | no disponible | no disponible | Modelo generalista de proposito educativo |
-| Qwen3-0.6B (referencia de formato) | ~0,6 B | Transformer denso | 32 768 nativo | Apache-2.0 | Multilingue amplio | safetensors, GGUF | Proposito general, con modo de razonamiento |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| MiniMind-Math-v3 (jiwubu) | ~64M | 32768 configurado, 340 entrenado | Aritmetica basica con calculo vertical | Apache 2.0 |
+| MiniMind base (jingyaogong) | ~26M / ~108M segun variante | no disponible | LLM general desde cero | Apache 2.0 |
+| Qwen3 (familia, referencia de formato) | desde 0,6B | 32768 o superior | LLM general con modo de razonamiento | Apache 2.0 en variantes abiertas |
+| Modelos aritmeticos especializados tipo calculadora neuronal | variable, habitualmente <100M | no disponible | Aritmetica exacta | variable |
 
-Nota: los datos de MiniMind-3 proceden de los resultados de busqueda sobre el repositorio upstream; los de Qwen3-0.6B proceden de conocimiento publico general y no de la informacion de busqueda facilitada, y se incluyen unicamente como referencia de categoria y de compatibilidad de formato. No hay datos de rendimiento comparables entre los tres modelos, ya que minimind-math-v3 solo publica una evaluacion aritmetica propia no homologada.
+La comparacion directa con LLM de proposito general no es significativa por la diferencia de escala; el modelo solo es comparable en la tarea aritmetica concreta y en el ecosistema MiniMind. No se dispone de datos de benchmarks homogeneos frente a las alternativas citadas.
 
 ## Limitaciones y advertencias
 
-- Tamano muy reducido (~64 M de parametros): la capacidad de razonamiento matematico es estrictamente la de la tarea entrenada; fuera de ella el modelo puede generar contenido incoherente.
-- Evaluacion no homologada: los resultados del 98,6 % proceden de un script propio (`eval_math.py`) con criterio de correccion por valor entero y `n=25` por categoria; no son comparables con benchmarks estandar.
-- Extrapolacion muy debil: multiplicacion y division de 5 o mas digitos no se entrenaron y rinden entre el 0 % y el 12 %.
-- Puntos debiles conocidos: ceros a la izquierda (88,0 %), negativos con igual longitud y valores cercanos (95,4 %) y division con resto (89,0 %).
-- Contexto no validado: aunque la configuracion declara 32 768 tokens, el preentrenamiento uso secuencias de 340 tokens; el comportamiento en textos largos es una incognita.
-- Dependencia de la plantilla de chat: las entradas en texto plano sin `apply_chat_template` quedan fuera de distribucion y producen repeticiones sin sentido. Es un error de integracion frecuente.
-- Formato de salida fijo: el modelo siempre emite el desarrollo vertical completo; no admite instrucciones para abreviar, cambiar de formato o responder a preguntas matematicas fuera del esquema.
-- Idiomas: las etiquetas declaran zh y en, pero los datos de ajuste son matematicos y en chino; el rendimiento en ingles no esta cuantificado y podria ser notablemente inferior.
-- Sesgos: no se documenta ninguna evaluacion de sesgos sociales, de genero o culturales. Al ser un modelo entrenado sobre un corpus pequeno y poco descrito, el riesgo de sesgos no caracterizados es alto.
-- Alucinacion: elevada fuera del dominio aritmetico; el autor advierte explicitamente de que puede generar contenido inexacto o sin sentido.
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion, pero el modelo no esta pensado para produccion y no se ofrece ninguna garantia de exactitud.
-- Robustez en produccion: sin datos de latencia, throughput ni estabilidad bajo carga; tampoco hay versiones cuantizadas ni soporte confirmado en motores de inferencia de alto rendimiento.
+- Escala muy reducida (~64M): la capacidad de razonamiento general es practicamente inexistente; el modelo esta pensado solo para estudio e investigacion.
+- Rendimiento limitado a los rangos entrenados: multiplicacion y division con 5 o mas digitos apenas alcanzan entre el 0 y el 12 % de acierto.
+- Puntos debiles documentados: ceros a la izquierda (88,0 %), negativos de igual longitud y proximos (95,4 %), division con resto (89,0 %) y divisor de dos digitos (88,9 %).
+- Formato de salida fijo: siempre emite el calculo vertical completo, lo que dificulta su uso en aplicaciones que requieran respuestas concisas.
+- Dependencia estricta de la plantilla de chat: la entrada sin plantilla queda fuera de distribucion y produce repeticiones sin sentido.
+- Contexto entrenado de solo 340 tokens, aunque la configuracion declare 32768; la capacidad para textos largos no esta entrenada ni validada.
+- Riesgo de alucinacion: puede generar desarrollos aritmeticos plausibles pero incorrectos, especialmente fuera del rango de entrenamiento.
+- Idiomas limitados a chino e ingles; no hay garantia de comportamiento correcto en castellano.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias de idoneidad para produccion.
+- No se documentan sesgos especificos, aunque el corpus matematico y el idioma de entrenamiento condicionan su comportamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jiwubu/minimind-math-v3
-- Perfil del autor en Hugging Face: https://huggingface.co/jiwubu
-- Repositorio de codigo del autor (pretraining y SFT, directorio `math/`): https://github.com/jiwubu/minimind
-- Repositorio upstream de MiniMind: https://github.com/jingyaogong/minimind
-- Pagina del proyecto MiniMind: https://jingyaogong.github.io/minimind/
-- Otro repositorio del autor: https://github.com/jiwubu/ai
+- Repositorio de codigo del autor: https://github.com/jiwubu/minimind
+- Proyecto MiniMind original: https://github.com/jingyaogong/minimind

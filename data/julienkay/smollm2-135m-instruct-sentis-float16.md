@@ -2,99 +2,93 @@
 
 ## Resumen
 
-SmolLM2-135M-Instruct-sentis-float16 es una conversión no oficial del modelo SmolLM2-135M-Instruct de Hugging Face al formato `.sentis` de Unity Inference Engine, publicada por el usuario julienkay. No se trata de un modelo nuevo ni de un fine-tuning: los pesos son los del modelo original de Hugging Face, transformados para poder cargarse directamente en el motor de inferencia de Unity sin pasos de conversión adicionales en tiempo de ejecución. El modelo base es un transformer decoder-only de 135 millones de parámetros entrenado por Hugging Face, ajustado para instrucciones y conversación.
+SmolLM2-135M-Instruct-sentis-float16 es una conversion no oficial del modelo SmolLM2-135M-Instruct de Hugging Face, realizada por el desarrollador julienkay, para su uso con Unity Inference Engine (Sentis) y el paquete de Unity tools.doji.transformers. El modelo original es un transformer decoder-only de 135 millones de parametros orientado a generacion de texto y conversacion, disenado para ejecutarse en entornos con recursos limitados. Esta version concreta traslada los pesos al formato propietario `.sentis` con cuantizacion float16, lo que permite integrar el modelo directamente en proyectos de Unity sin depender de runtimes de Python.
 
-La relevancia de esta conversión es práctica: permite ejecutar un modelo de lenguaje pequeño dentro de aplicaciones y juegos hechos con Unity, en GPU, con un fichero de pesos de 0,30 GiB (la mitad que la conversión a float32, 0,61 GiB). Está pensada para el paquete `tools.doji.transformers` y el componente `LlamaForCausalLM`, que ofrece una API en C# para tokenización y generación. El contexto, el tokenizador y los ficheros de configuración son los del modelo original.
+La relevancia de esta ficha radica en que no se trata de un modelo nuevo ni de un fine-tune, sino de un artefacto de despliegue: el interes esta en la cadena de conversion (PyTorch a ONNX y de ahi a `.sentis`) y en las restricciones practicas que impone el runtime de Unity. El repositorio ocupa 0,3 GB y el archivo `model.sentis` pesa 0,30 GiB, coherente con 135 millones de parametros almacenados mayoritariamente en float16.
 
-Al ser una conversión de formato y no un modelo reentrenado, sus capacidades, sesgos y limitaciones son las del SmolLM2-135M-Instruct original; esta ficha describe la conversión y remite al modelo base para todo lo relativo a entrenamiento y evaluación.
+El modelo hereda las capacidades del SmolLM2-135M-Instruct original (generacion de texto, conversacion multi-turno, instrucciones basicas), pero no anade ninguna capacidad nueva. Su publico objetivo son desarrolladores de videojuegos y aplicaciones interactivas en Unity que necesitan inferencia local de un modelo conversacional pequeno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama, exportado como ONNX y convertido a `.sentis`) |
-| Parametros totales | 135 millones (modelo base SmolLM2-135M-Instruct) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-135M-Instruct) |
+| Parametros totales | 135 millones (modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | float16 para pesos de capas MatMul, Gemm, Conv, ConvTranspose y Gather; float32 para tensores de rango 1 (pesos de normalizacion) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | float16 para pesos de rango 2 o superior en capas MatMul, Gemm, Conv, ConvTranspose y Gather; float32 para el resto |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.sentis` (Unity Inference Engine 2.6); origen ONNX en julienkay/SmolLM2-135M-Instruct-onnx |
-| Tamano del repositorio | 0,3 GB |
-| Tamano del fichero de pesos | 0,30 GiB (float16) frente a 0,61 GiB (float32) |
-| Version de Inference Engine | 2.6 (una version posterior puede requerir reconversion desde ONNX) |
+| Formato de pesos | `.sentis` (Unity Inference Engine 2.6.1); existe version ONNX en repositorio separado |
+| Tamano del artefacto | 0,30 GiB (`model.sentis`); repositorio de 0,3 GB |
+| Version de runtime | Unity Inference Engine 2.6.1 |
+| Modelo base | HuggingFaceTB/SmolLM2-135M-Instruct |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base SmolLM2-135M-Instruct: un transformer decoder-only de tipo Llama con 135 millones de parametros, entrenado originalmente por Hugging Face y ajustado para seguir instrucciones en formato conversacional. Esta publicacion no aporta informacion nueva sobre el entrenamiento: no se detallan el numero de tokens, la composicion del dataset ni las tecnicas de alineacion (RLHF/DPO) empleadas, que corresponden al modelo original.
+La arquitectura subyacente es la del SmolLM2-135M-Instruct de Hugging Face: un transformer decoder-only de 135 millones de parametros entrenado por Hugging Face para generacion de texto e instrucciones. La model card de esta conversion no aporta detalles sobre el dataset de entrenamiento, el numero de tokens, ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo original y no se reproduce aqui.
 
-La innovacion tecnica de esta ficha es el proceso de conversion. El punto de partida es una exportacion ONNX (julienkay/SmolLM2-135M-Instruct-onnx), que se convierte con `tools.doji.onnx-model-loader` mediante `OnnxModelLoader.Save(onnxPath, sentisPath, QuantizationType.Float16)`. El conversor escribe los pesos del fichero ONNX al `.sentis` uno a uno, de modo que nunca mantiene todos los pesos en memoria a la vez. Los pesos permanecen en float16 en el dispositivo y se convierten a float32 justo antes de la capa que los lee por primera vez, de forma que solo existen copias float32 de las capas en ejecucion. Segun el autor, SmolLM2 se entreno en bfloat16, por lo que float16 representa sus pesos casi exactamente.
-
-La validacion reportada por el autor, en Unity con `LlamaForCausalLM` sobre GPU, compara esta conversion float16 con la conversion float32 del mismo ONNX: con cuatro prompts de chat y decodificacion greedy de 48 tokens nuevos, se obtiene el mismo siguiente token en 4 de 4 casos, una divergencia KL media de las distribuciones del siguiente token de 1,01E-11 y la misma respuesta greedy en 4 de 4 casos.
+La innovacion tecnica de este artefacto no esta en el entrenamiento, sino en el proceso de conversion. El autor parte de una exportacion ONNX (publicada en julienkay/SmolLM2-135M-Instruct-onnx) y la convierte con tools.doji.onnx-model-loader mediante la llamada `OnnxModelLoader.Save(onnxPath, sentisPath, QuantizationType.Float16)`. La cuantizacion aplica float16 solo a los pesos de rango 2 o superior que actuan como entrada de peso en capas MatMul, Gemm, Conv, ConvTranspose y Gather; el resto permanece en float32. En dispositivo, los pesos se mantienen en float16 y se convierten a float32 justo antes de la capa que los lee por primera vez, de modo que solo existen copias float32 de las capas en ejecucion. Este esquema reduce el uso de memoria sin requerir kernels float16 en todas las operaciones.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y conversacion multi-turno en formato de chat, heredadas del ajuste de instrucciones del modelo base.
-- Razonamiento basico y respuesta a instrucciones simples, limitado por el tamano de 135 millones de parametros.
-- Generacion de codigo y matematicas: capacidad presente en el modelo base pero muy limitada por escala; no se aportan evaluaciones especificas en esta conversion.
-- Sin soporte documentado de tool calling ni function calling en la informacion proporcionada.
-- Sin soporte documentado de agentes o razonamiento multi-paso en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Sin modo thinking, vision ni audio.
-- Integracion nativa con Unity: carga directa de `model.sentis` mediante `AutoModelForCausalLM.FromPretrainedAsync` y `AutoTokenizer.FromPretrainedAsync` del paquete `tools.doji.transformers`.
+- Generacion de texto autoregresiva con plantilla de chat (chat template) aplicable mediante `tokenizer.ApplyChatTemplate`.
+- Conversacion multi-turno basica, heredada del modelo Instruct original.
+- Seguimiento de instrucciones simples, limitado por el tamano de 135 millones de parametros.
+- Generacion con streaming token a token mediante `TextStreamer`.
+- Configuracion de generacion ajustable (por ejemplo `MaxNewTokens`) a traves de `GenerationConfig`.
+- Integracion nativa en proyectos Unity mediante el paquete tools.doji.transformers y el flujo `AutoTokenizer` / `AutoModelForCausalLM`.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Dialogos con NPC en videojuegos Unity: el modelo puede generar respuestas conversacionales dentro de la propia aplicacion, en GPU, con un fichero de 0,30 GiB que se carga directamente sin conversion, lo que simplifica el pipeline de build.
-- Prototipado rapido de interfaces conversacionales en Unity: util para validar UX de chat y flujos de dialogo antes de invertir en modelos mayores, gracias a la API C# de `tools.doji.transformers`.
-- Asistentes embebidos de bajo coste en aplicaciones de escritorio o moviles hechas con Unity: el peso reducido (135M parametros en float16) permite distribuir el modelo junto con la aplicacion.
-- Generacion de texto de relleno o variaciones de contenido (descripciones, mensajes, textos cortos) en herramientas internas de authoring dentro del editor de Unity.
-- Educacion y demos de inferencia en dispositivo: sirve para mostrar como funciona un LLM en un motor de juego, con validacion numerica frente a la version float32.
-- Pruebas de regresion de pipelines de conversion ONNX a `.sentis`: el modelo y su validacion (KL de 1,01E-11, coincidencia 4 de 4) sirven como caso de referencia para verificar el conversor `tools.doji.onnx-model-loader`.
+- Dialogo NPC en videojuegos Unity: el modelo puede generar respuestas conversacionales en tiempo de ejecucion dentro del propio motor, sin servidor externo, gracias a su tamano reducido y a la integracion con Unity Inference Engine.
+- Prototipado rapido de interfaces conversacionales: util para validar flujos de chat y plantillas de prompt en el editor de Unity antes de invertir en modelos mayores.
+- Asistentes embebidos en aplicaciones de escritorio o moviles creadas con Unity: el artefacto de 0,30 GiB permite incluirlo en builds sin dependencias de Python.
+- Generacion de texto contextual en entornos offline: escenarios sin conectividad donde se necesita producir texto a partir de una entrada del usuario.
+- Educacion y demostraciones tecnicas: ejemplo reproducible de la cadena PyTorch a ONNX a `.sentis`, util para equipos que evaluan el runtime de Unity para IA generativa.
+- Filtrado o clasificacion ligera de texto mediante prompting: tareas simples de etiquetado o reformulacion donde la latencia y el consumo de memoria priman sobre la calidad.
+- Pruebas de integracion continua en proyectos Unity: validar que el pipeline de carga de modelos y el streaming de tokens funcionan antes de sustituir por un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion reportada es la comparacion float16 frente a float32 descrita en la seccion de arquitectura:
-
-| Prueba | Resultado |
-|---|---|
-| Mismo siguiente token tras cada prompt (4 prompts) | 4 de 4 |
-| Divergencia KL media de la distribucion del siguiente token | 1,01E-11 |
-| Misma respuesta greedy (48 tokens nuevos) | 4 de 4 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero de pesos ocupa 0,30 GiB en float16; el consumo total depende del runtime de Unity Inference Engine y de las copias float32 transitorias de las capas en ejecucion.
-- GPU recomendadas: no se especifican modelos concretos en la informacion proporcionada; la validacion se realizo en Unity sobre GPU.
-- Compatibilidad con GPU de consumo: por el tamano del modelo (135M parametros, 0,30 GiB de pesos) es razonable esperar que quepa en GPU de consumo, pero no se aporta una lista verificada.
-- Opciones de despliegue: Unity Inference Engine 2.6 con el paquete `tools.doji.transformers` (componente `LlamaForCausalLM`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita; el artefacto en disco ocupa 0,30 GiB y en ejecucion las copias float32 de las capas activas incrementan el consumo por encima de esa cifra.
+- GPU recomendadas: no disponible en la informacion proporcionada. El modelo base de 135 millones de parametros es apto para GPUs de gama baja y para ejecucion en CPU.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo base, aunque la model card no confirma requisitos concretos ni GPUs probadas.
+- Opciones de despliegue: Unity Inference Engine 2.6.1 con el paquete tools.doji.transformers; la version ONNX del mismo autor permite otros runtimes ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para el formato `.sentis`.
+- Latencia y throughput: no disponibles.
+- Nota de compatibilidad: el archivo se guardo con Inference Engine 2.6.1; una version posterior puede requerir reconvertirlo desde el ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Entorno de ejecucion | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM2-135M-Instruct-sentis-float16 (esta ficha) | 135M | `.sentis` float16 | Apache 2.0 | Unity Inference Engine 2.6 | Conversion no oficial; 0,30 GiB de pesos |
-| SmolLM2-135M-Instruct (Hugging Face) | 135M | safetensors (formato original) | Apache 2.0 | Transformers, vLLM, llama.cpp, etc. | Modelo base oficial; referencia para entrenamiento y limitaciones |
-| julienkay/SmolLM2-135M-Instruct-onnx | 135M | ONNX | Apache 2.0 | ONNX Runtime | Origen de la conversion a `.sentis` |
-| Conversion float32 del mismo ONNX | 135M | `.sentis` float32 | Apache 2.0 | Unity Inference Engine | 0,61 GiB de pesos; referencia de validacion numerica |
+| SmolLM2-135M-Instruct-sentis-float16 (este) | 135 M | no disponible | `.sentis` float16 | Apache 2.0 | Hugging Face, 114 descargas |
+| SmolLM2-135M-Instruct (original) | 135 M | no disponible | safetensors | Apache 2.0 | Hugging Face |
+| SmolLM2-135M-Instruct-onnx (mismo autor) | 135 M | no disponible | ONNX | Apache 2.0 | Hugging Face |
+
+La comparativa se limita a variantes del mismo modelo base porque la informacion disponible no incluye datos de rendimiento frente a alternativas de otros autores. La diferencia practica entre las tres versiones es el formato de despliegue, no la capacidad del modelo.
 
 ## Limitaciones y advertencias
 
-- Es una conversion no oficial: el autor no es Hugging Face y no hay garantia de mantenimiento ni de soporte.
-- El fichero se guardo con Inference Engine 2.6; una version posterior del motor puede requerir reconvertirlo desde el ONNX.
-- Al heredar el modelo base de 135M parametros, la calidad de razonamiento, codigo y matematicas es limitada en comparacion con modelos de mayor escala; el riesgo de alucinacion es alto en tareas que exijan conocimiento factual.
-- Sesgos conocidos: no se documentan en la informacion proporcionada; deben consultarse en la model card del SmolLM2-135M-Instruct original.
-- Idiomas soportados y comportamiento multilingue: no disponibles en la informacion proporcionada.
-- Longitud de contexto: no disponible en la informacion proporcionada; debe consultarse en el modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los terminos del modelo base y de las dependencias (`tools.doji.transformers`, `tools.doji.onnx-model-loader`, Unity Inference Engine), que pueden tener sus propias condiciones.
-- La validacion reportada es muy reducida (4 prompts, 48 tokens, decodificacion greedy) y no cubre muestreo, contextos largos ni cargas concurrentes.
+- Es una conversion no oficial: el autor no es Hugging Face y no hay garantia de equivalencia numerica exacta con el modelo original.
+- El formato `.sentis` esta ligado a Unity Inference Engine 2.6.1; versiones posteriores pueden exigir reconversion desde ONNX.
+- El modelo base de 135 millones de parametros tiene capacidad limitada de razonamiento, matematicas y codigo; es propenso a respuestas superficiales o incorrectas en tareas complejas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano, agravado por la ausencia de datos de evaluacion publicados para esta conversion.
+- No se documentan los idiomas soportados; el rendimiento fuera del ingles no esta garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los terminos del modelo base y de las dependencias de Unity utilizadas.
+- No hay soporte documentado de tool calling ni de modo de razonamiento extendido.
+- El repositorio tiene 0 likes y 114 descargas, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face (esta conversion): https://huggingface.co/julienkay/SmolLM2-135M-Instruct-sentis-float16
+- Repositorio Hugging Face: https://huggingface.co/julienkay/SmolLM2-135M-Instruct-sentis-float16
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Exportacion ONNX de origen: https://huggingface.co/julienkay/SmolLM2-135M-Instruct-onnx
-- Paquete Unity `tools.doji.transformers`: https://github.com/julienkay/tools.doji.transformers
-- Conversor `tools.doji.onnx-model-loader`: https://github.com/julienkay/tools.doji.onnx-model-loader
+- Version ONNX del mismo autor: https://huggingface.co/julienkay/SmolLM2-135M-Instruct-onnx
+- Paquete tools.doji.transformers: https://github.com/julienkay/tools.doji.transformers
+- Herramienta de conversion tools.doji.onnx-model-loader: https://github.com/julienkay/tools.doji.onnx-model-loader
 - Documentacion de Unity Inference Engine: https://docs.unity3d.com/Packages/com.unity.ai.inference@latest

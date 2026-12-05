@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "TOTORONG/Solon_Inkling",
+  "slug": "totorong-solon_inkling",
+  "author": "TOTORONG",
+  "url": "https://huggingface.co/TOTORONG/Solon_Inkling",
+  "created_at": "2026-12-05T04:20:01.000Z",
+  "updated_at": "2026-12-05T04:25:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "inkling2_loop",
+    "image-text-to-text",
+    "korean",
+    "bilingual",
+    "reasoning",
+    "moe",
+    "inkling-2",
+    "mxfp8",
+    "vllm",
+    "nextnine",
+    "solon",
+    "conversational",
+    "ko",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:finetune:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 28,
+  "trending_score": 0,
+  "parameters": 27153053184,
+  "parameters_human": "27.15B",
+  "storage_bytes": 29110701396,
+  "storage_human": "29.1 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GPQA-Diamond (Official Full, n=198, 8K)",
+      "metric": "Accuracy",
+      "value": 48.99
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (Stratified 14x30, n=420, 4K)",
+      "metric": "Accuracy",
+      "value": 67.38
+    },
+    {
+      "task": null,
+      "dataset": "TruthfulQA MC1 (n=817, 4K)",
+      "metric": "Accuracy",
+      "value": 74.42
+    },
+    {
+      "task": null,
+      "dataset": "OTIS Mock AIME 2024-2025 (n=45, 24K)",
+      "metric": "Accuracy",
+      "value": 68.89
+    }
+  ],
+  "sources": []
+}

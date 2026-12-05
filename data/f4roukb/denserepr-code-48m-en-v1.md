@@ -2,60 +2,62 @@
 
 ## Resumen
 
-denserepr-code-48M-EN-v1 es un modelo de embeddings densos de 47.662.464 parámetros (48M) diseñado específicamente para recuperación de código (code retrieval). Lo desarrolla el usuario independiente f4roukb y deriva de una cadena de ajuste que parte de ibm-granite/granite-embedding-small-english-r2, pasando por un modelo intermedio de preentrenamiento contrastivo (denserepr-code-48M-pretrain-EN-v1). Genera un único vector de 384 dimensiones por texto, con similitud coseno y sin necesidad de instrucciones o prompts diferenciados para consulta y documento.
+denserepr-code-48M-EN-v1 es un modelo de embeddings densos de 48M de parámetros especializado en recuperación de código (code retrieval), desarrollado por el usuario f4roukb. Convierte cada fragmento de texto o código en un único vector de 384 dimensiones, de modo que la similitud coseno entre vectores aproxima la relevancia semántica entre una consulta en lenguaje natural y un fragmento de código (o viceversa). Está construido sobre granite-embedding-small-english-r2 de IBM mediante un proceso de dos etapas: un preentrenamiento contrastivo sobre unos 23M de pares de código y un ajuste fino sobre 4,4M de muestras de recuperación.
 
-El problema que resuelve es la búsqueda semántica sobre código: mapear consultas en lenguaje natural ("read a csv file into a list of dicts") a fragmentos de código relevantes, y viceversa. Su relevancia radica en la relación calidad/tamaño: con 48M de parámetros alcanza un nDCG@10 medio de 68,86 en las 10 tareas de CoIR (MTEB), superando a modelos de hasta 149M de parámetros como gte-modernbert-base y LateOn-Code, y a alternativas densas de 80M como F2LLM-v2-80M (68,38).
+La relevancia del modelo reside en su relación calidad/tamaño: con solo 48M de parámetros alcanza un 68,86 de nDCG@10 medio en las 10 tareas de CoIR (MTEB), superando a modelos de hasta tres veces su tamaño como F2LLM-v2-80M (68,38) y a alternativas multi-vector como LateOn-Code-edge (17M, 64,96). El autor lo sitúa en la frontera de Pareto de MTEB CoIR en la fecha de publicación (23 de noviembre de 2026).
 
-La arquitectura es ModernBERT con pooling CLS, contexto de 8.192 tokens y pesos en safetensors fp32. Está entrenado exclusivamente para inglés y publicado bajo licencia Apache-2.0, lo que facilita su integración en pipelines comerciales de búsqueda de código.
+Arquitectura ModernBERT, contexto de 8.192 tokens, licencia Apache 2.0 y soporte nativo en sentence-transformers y text-embeddings-inference lo hacen apto para desplegarse en infraestructura modesta. Está entrenado exclusivamente en inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (heredada de granite-embedding-small-english-r2) |
-| Parametros totales | 47.662.464 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder (ModernBERT), embedding denso |
+| Parámetros totales | 47.662.464 (≈48M) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32; la model card indica ejecución con autocast bf16) |
-| Idiomas soportados | inglés (consultas); código en Python, Go, Java, PHP, JavaScript, Ruby, C++ y SQL |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fp32) |
-
-Otras especificaciones: dimensión de embedding de 384, pooling CLS, similitud coseno, pipeline sentence-similarity, librería sentence-transformers, tamaño del repositorio 0,2 GB, compatible con text-embeddings-inference y endpoints.
+| Dimensión de embedding | 384 |
+| Tipos de cuantización | no disponible (pesos en safetensors; compatible con cuantización estándar de sentence-transformers, sin datos publicados) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Función de similitud | coseno |
+| Modelo base | f4roukb/denserepr-code-48M-pretrain-EN-v1 (a su vez, fine-tune de ibm-granite/granite-embedding-small-english-r2) |
+| Tamaño del repositorio | 0,2 GB |
+| Librería | sentence-transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer denso tipo ModernBERT, con 48M de parámetros y una cabeza de embedding de 384 dimensiones obtenida mediante pooling CLS. El entrenamiento se estructuró en dos fases. La primera consistió en un preentrenamiento contrastivo continuado de granite-embedding-small-english-r2 sobre aproximadamente 23 millones de pares de código, dando lugar a denserepr-code-48M-pretrain-EN-v1. La segunda fase, que produce este modelo, es un ajuste fino contrastivo sobre unos 4,4 millones de muestras de recuperación de código, deduplicadas y decontaminadas frente a los conjuntos de test de CoIR.
+El modelo es un encoder ModernBERT de 48M de parámetros que produce un vector denso de 384 dimensiones por entrada, con similitud coseno como métrica. No requiere prompts ni instrucciones diferenciadas: consultas y documentos se codifican de la misma forma. Admite entradas de hasta 8.192 tokens, lo que permite indexar funciones o ficheros completos sin truncado agresivo.
 
-La innovación técnica principal es la combinación de negativos duros minados (mined hard negatives) con destilación listwise desde google/embeddinggemma-2. La composición del dataset de ajuste fino es: 36,6% de codefuse-ai/F2LLM-v2 (OCGI, ProCQA, xCodeEval), 50,0% de los splits de entrenamiento de CoIR-Retrieval (CodeSearchNet, CodeSearchNet-CCR, CodeFeedback-ST/MT, Text2SQL sintético, StackOverflow-QA, CodeTransOcean), 6,9% de SynSQL-2.5M (subconjunto de 300K), 3,6% de microsoft/rStar-Coder, 0,9% de CoSQA_Plus y 2,1% de problemas de competición (deepmind/code_contests, IBM Project CodeNet, BAAI/TACO, open-r1/codeforces). No se menciona uso de RLHF ni DPO, al tratarse de un modelo de embeddings y no generativo.
+El entrenamiento consta de dos etapas. La primera es un preentrenamiento contrastivo continuado sobre granite-embedding-small-english-r2 con aproximadamente 23M de pares de código. La segunda, que da lugar a este modelo, es un ajuste fino contrastivo con negativos duros minados (mined hard negatives) y destilación listwise desde google/embeddinggemma-2, sobre un corpus de unos 4,4M de muestras deduplicadas y decontaminadas frente a los conjuntos de test de CoIR. La composición del corpus de ajuste fino es: 50,0% splits de entrenamiento de CoIR-Retrieval (CodeSearchNet, CodeSearchNet-CCR, CodeFeedback-ST/MT, synthetic Text2SQL, StackOverflow-QA, CodeTransOcean), 36,6% de codefuse-ai/F2LLM-v2 (OCGI, ProCQA, xCodeEval), 6,9% de seeklhy/SynSQL-2.5M (subconjunto de 300K), 3,6% de microsoft/rStar-Coder y el resto de thinkerhui/CoSQA_Plus y otros conjuntos de problemas de programación (deepmind/code_contests, BAAI/TACO, open-r1/codeforces). No se menciona RLHF ni DPO; el entrenamiento es puramente contrastivo con destilación.
 
 ## Capacidades
 
-- Generación de embeddings densos de 384 dimensiones para textos y fragmentos de código, con similitud coseno.
-- Recuperación código-a-texto, texto-a-código y código-a-código (búsqueda semántica sobre repositorios).
-- Codificación simétrica: consultas y documentos se codifican del mismo modo, sin instrucciones ni prefijos.
-- Manejo de contextos largos de hasta 8.192 tokens, adecuado para funciones y ficheros extensos.
-- Cobertura multilingüe de código (Python, Go, Java, PHP, JavaScript, Ruby, C++, SQL) con consultas en inglés.
-- Soporte para tareas de CoIR: CodeSearchNet, CodeFeedback, AppsRetrieval, CodeTransOcean, CosQA, StackOverflowQA y Text2SQL.
-- Integración directa con sentence-transformers, text-embeddings-inference y endpoints compatibles.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de representación, no generativo.
+- Generación de embeddings densos para recuperación de código a partir de consultas en lenguaje natural (text-to-code) y de código a código (code-to-code).
+- Recuperación texto-a-SQL y pregunta-a-SQL, con buen rendimiento en SyntheticText2SQL (63,04 nDCG@10) y WikiSQLRetrieval (98,01).
+- Búsqueda semántica sobre documentación, Stack Overflow y preguntas de programación (StackOverflowQA: 92,14).
+- Recuperación de soluciones de código para problemas de programación (HumanEvalRetrieval: 84,98; MBPPRetrieval: 83,54).
+- Recuperación entre lenguajes de programación (CodeTransOceanContest: 81,30).
+- Indexación de fragmentos largos gracias a su contexto de 8.192 tokens.
+- No soporta tool calling, agentes, visión ni audio: es exclusivamente un modelo de embeddings.
+- Capacidad multilingüe: no disponible; entrenado solo en inglés.
 
 ## Casos de uso
 
-- Búsqueda semántica en repositorios de código: indexar funciones y ficheros como vectores de 384 dimensiones y recuperar los fragmentos relevantes ante una consulta en lenguaje natural, gracias a su ventana de 8.192 tokens para funciones largas.
-- Asistentes de documentación y ejemplos: dado un fragmento de código, recuperar documentación o preguntas de Stack Overflow relacionadas (tarea StackOverflowQA, nDCG@10 de 92,14).
-- Generación aumentada por recuperación (RAG) sobre bases de código: servir como recuperador en pipelines donde un LLM generativo consume los fragmentos recuperados, con bajo coste por su tamaño de 48M.
-- Traducción de código entre lenguajes asistida: emparejar implementaciones equivalentes entre lenguajes (CodeTransOcean) para sugerir traducciones o detectar duplicados.
-- Texto-a-SQL: recuperar consultas SQL existentes a partir de una pregunta en lenguaje natural (SyntheticText2SQL, nDCG@10 de 63,04), útil en asistentes de analítica de datos.
-- Detección de código duplicado y clustering: agrupar fragmentos semánticamente equivalentes en un repositorio para refactorización o auditoría.
-- Enrutado de issues y soporte técnico: clasificar incidencias y enlazarlas con el código o la respuesta previa más relevante.
-- Filtrado y deduplicación de datasets de código: usar los embeddings para eliminar muestras casi duplicadas antes de entrenar otros modelos.
+- Búsqueda de código en repositorios internos: indexar funciones y ficheros como vectores de 384 dimensiones y responder consultas en lenguaje natural ("leer un CSV en una lista de diccionarios"), con contexto de 8.192 tokens para fragmentos grandes.
+- Asistentes de autocompletado y RAG sobre bases de código: recuperar los fragmentos relevantes antes de pasarlos a un LLM generador, reduciendo el coste de contexto y mejorando la precisión de las sugerencias.
+- Búsqueda en documentación técnica y foros: el alto rendimiento en StackOverflowQA (92,14) lo hace adecuado para motores de búsqueda semántica sobre preguntas y respuestas de programación.
+- Deduplicación y clustering de código: agrupar fragmentos semánticamente equivalentes en pipelines de análisis estático o de calidad de código.
+- Recuperación de consultas SQL: mapear preguntas de negocio a consultas SQL existentes (63,04 en SyntheticText2SQL, 98,01 en WikiSQLRetrieval) para asistentes de análisis de datos.
+- Enrutado y clasificación de issues: asignar incidencias o pull requests a módulos o equipos comparando embeddings de descripciones con embeddings de código.
+- Recuperación ligera en producción: al ocupar 0,2 GB y 48M de parámetros, puede servirse en CPU o GPU de gama baja con text-embeddings-inference, apto para entornos con presupuesto de latencia y memoria ajustado.
 
 ## Benchmarks y rendimiento
 
-Resultados de CoIR (MTEB), nDCG@10 ×100 a 8.192 tokens, medidos con `mteb` por el autor:
+CoIR (MTEB), nDCG@10 ×100 a 8.192 tokens, medido con `mteb` de forma homogénea para los tres modelos:
 
-| Tarea | granite-small-r2 (base) | pretrain-EN-v1 | denserepr-code-48M-EN-v1 |
+| Tarea | granite-small-r2 (base) | pretrain-EN-v1 | este modelo |
 |---|---|---|---|
 | AppsRetrieval | 13,48 | 30,75 | 48,69 |
 | CodeFeedbackMT | 52,20 | 81,19 | 87,71 |
@@ -69,43 +71,56 @@ Resultados de CoIR (MTEB), nDCG@10 ×100 a 8.192 tokens, medidos con `mteb` por 
 | SyntheticText2SQL | 46,44 | 59,69 | 63,04 |
 | Media | 53,45 | 64,84 | 68,86 |
 
-El autor indica que el modelo se sitúa en la frontera de Pareto de MTEB CoIR (nDCG@10 medio frente a parámetros) y supera a todos los modelos del leaderboard con menos de 149M de parámetros, incluidos F2LLM-v2-80M (80,1M, 68,38, denso) y LateOn-Code-edge (17M, 64,96, multi-vector). Los resultados son mediciones locales del autor; el modelo no estaba en el leaderboard en el momento de su publicación (2026-11-23).
+RTEB(Code) (MTEB), 7 tareas públicas, nDCG@10 ×100 a 8.192 tokens:
+
+| Tarea | este modelo |
+|---|---|
+| AppsRetrieval | 48,69 |
+| DS1000Retrieval | 55,01 |
+| HumanEvalRetrieval | 84,98 |
+| MBPPRetrieval | 83,54 |
+| WikiSQLRetrieval | 98,01 |
+| FreshStackRetrieval | 30,08 |
+| SWEbenchCodeRetrieval | 4,01 |
+| Media | 57,76 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,2 GB en fp32 (48M de parámetros); el repositorio ocupa 0,2 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: sentence-transformers, text-embeddings-inference (compatible según tags), endpoints de Hugging Face; no se documentan integraciones específicas con vLLM, llama.cpp u Ollama (orientados a modelos generativos).
-- Latencia y throughput: no disponibles en la información proporcionada; por su tamaño, se espera un coste de codificación bajo y apto para indexación por lotes.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (0,2 GB de pesos); en fp16, aproximadamente 0,1 GB de pesos más memoria de activaciones. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (RTX 3060, RTX 4090, T4, L4); también viable en CPU para cargas moderadas.
+- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en CPU.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference (compatible con endpoints), llama.cpp no aplica (no es un modelo generativo); integrable en pipelines de búsqueda vectorial (FAISS, Qdrant, pgvector).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CoIR medio (nDCG@10) | Tipo | Licencia |
+| Modelo | Parámetros | Contexto | CoIR (nDCG@10) | Tipo | Licencia |
 |---|---|---|---|---|---|
-| denserepr-code-48M-EN-v1 | 47,7M | 8.192 | 68,86 | denso | Apache-2.0 |
+| denserepr-code-48M-EN-v1 | 48M | 8.192 | 68,86 | denso | Apache 2.0 |
 | F2LLM-v2-80M | 80,1M | no disponible | 68,38 | denso | no disponible |
 | LateOn-Code-edge | 17M | no disponible | 64,96 | multi-vector | no disponible |
-| gte-modernbert-base | 149M | no disponible | > 68,86 (según el autor) | denso | no disponible |
-| granite-embedding-small-english-r2 | 47M (aprox.) | no disponible | 53,45 | denso | Apache-2.0 |
+| granite-embedding-small-english-r2 | no disponible | no disponible | 53,45 | denso | no disponible |
+| gte-modernbert-base | 149M | no disponible | superior a 68,86 | denso | no disponible |
+| LateOn-Code | 149M | no disponible | superior a 68,86 | multi-vector | no disponible |
 
-El modelo ofrece el mejor nDCG@10 medio entre los modelos de menos de 149M de parámetros citados por el autor, con un tamaño 1,7 veces menor que F2LLM-v2-80M y casi 3 veces menor que gte-modernbert-base. La comparación se basa en los resultados reportados en el repositorio de resultados de MTEB a fecha 2026-11-22.
+Según el autor, este modelo supera a todos los modelos del leaderboard de MTEB CoIR con menos de 149M de parámetros. En RTEB(Code), el modelo más pequeño que lo supera es embeddinggemma-300m (308M, 65,36) y, excluyendo SWEbench, jina-embeddings-v5-text-nano (212M, 71,35 frente a 66,72).
 
 ## Limitaciones y advertencias
 
-- Solo admite consultas en inglés; no está entrenado para consultas en castellano ni en otros idiomas naturales.
-- La cobertura de lenguajes de código se limita a Python, Go, Java, PHP, JavaScript, Ruby, C++ y SQL; otros lenguajes pueden rendir peor.
-- Es un modelo de embeddings, no generativo: no produce texto, código ni razonamiento; debe combinarse con un LLM para tareas de generación.
-- Riesgo de falsos positivos en similitud: fragmentos sintácticamente parecidos pueden quedar próximos aunque su semántica difiera; conviene validar con datos propios.
-- Los resultados de benchmarks son mediciones locales del autor y no están verificados en el leaderboard oficial de MTEB.
-- La licencia Apache-2.0 permite uso comercial, pero al derivar de granite-embedding-small-english-r2 (© IBM, Apache-2.0) deben conservarse los avisos de atribución correspondientes.
-- No se documentan sesgos específicos ni tasas de alucinación (no aplica al no ser generativo); no hay información sobre robustez ante consultas ambiguas o adversariales.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: carece de validación por parte de la comunidad.
+- Solo inglés: las consultas y el código deben estar en inglés; el rendimiento en otros idiomas no está evaluado.
+- Rendimiento bajo en SWEbenchCodeRetrieval (4,01) y FreshStackRetrieval (30,08): no es adecuado para recuperación sobre issues o parches de repositorios reales sin ajuste adicional.
+- Ligero descenso en CosQA (31,87 frente a 35,40 del modelo base): posible regresión en ese dominio concreto.
+- Riesgo de alucinación no aplica directamente (no genera texto), pero la recuperación puede devolver fragmentos irrelevantes con alta similitud coseno; conviene validar umbrales en producción.
+- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre corpus públicos de código, puede heredar sesgos de esos datos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los conjuntos de datos de entrenamiento subyacentes.
+- Los resultados de CoIR son mediciones locales del autor, no del leaderboard oficial de MTEB; la comparación con otros modelos usa resultados reportados por terceros.
+- Existe un sucesor, denserepr-code-48M-EN-v1.1-matryoshka (59,26 en RTEB(Code) frente a 57,76), que puede ser preferible para nuevas integraciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/f4roukb/denserepr-code-48M-EN-v1
 - Modelo de preentrenamiento: https://huggingface.co/f4roukb/denserepr-code-48M-pretrain-EN-v1
+- Sucesor Matryoshka: https://huggingface.co/f4roukb/denserepr-code-48M-EN-v1.1-matryoshka
 - Modelo base original: https://huggingface.co/ibm-granite/granite-embedding-small-english-r2
 - Modelo de destilación: https://huggingface.co/google/embeddinggemma-2
 - Dataset F2LLM-v2: https://huggingface.co/datasets/codefuse-ai/F2LLM-v2
@@ -113,7 +128,6 @@ El modelo ofrece el mejor nDCG@10 medio entre los modelos de menos de 149M de pa
 - Dataset SynSQL-2.5M: https://huggingface.co/datasets/seeklhy/SynSQL-2.5M
 - Dataset rStar-Coder: https://huggingface.co/datasets/microsoft/rStar-Coder
 - Dataset CoSQA_Plus: https://huggingface.co/datasets/thinkerhui/CoSQA_Plus
-- Dataset code_contests: https://huggingface.co/datasets/deepmind/code_contests
-- Dataset TACO: https://huggingface.co/datasets/BAAI/TACO
-- Dataset codeforces: https://huggingface.co/datasets/open-r1/codeforces
-- IBM Project CodeNet: https://github.com/IBM/Project_CodeNet
+- Dataset StackOverflowQA: https://huggingface.co/datasets/mteb/StackOverflowQA
+- Dataset cornstack: https://huggingface.co/datasets/lightonai/cornstack
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

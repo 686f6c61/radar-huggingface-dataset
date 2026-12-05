@@ -2,91 +2,93 @@
 
 ## Resumen
 
-`donotfail/insurance-CTP-DSLM` es un ajuste fino (fine-tune) del modelo Qwen3 8B orientado a un dominio muy concreto: la póliza de seguro CTP (Compulsory Third Party) de NRMA para el estado de ACT, en Australia. Lo desarrolla el usuario `donotfail` como proyecto personal, entrenando en un Jupyter Notebook sobre una GPU T4 de Google Colab y utilizando las herramientas de Unsloth y Hugging Face. El resultado se distribuye únicamente como un GGUF cuantizado Q4_K_M de aproximadamente 5 GB, frente a los 16 GB del modelo original.
+El modelo `donotfail/insurance-CTP-DSLM` es un ajuste fino (fine-tuning) del modelo abierto Qwen3-8B, especializado en seguros CTP (Compulsory Third Party, el seguro obligatorio de responsabilidad civil de terceros del contexto australiano, con referencia explícita al folleto de NRMA). Lo desarrolla el usuario donotfail como trabajo personal, y se distribuye empaquetado en formato GGUF con cuantización Q4_K_M, lo que reduce el peso de los aproximadamente 16 GB del modelo base a unos 5 GB.
 
-Su relevancia no está en la arquitectura ni en el rendimiento bruto, sino en el patrón de uso: demuestra cómo un modelo de 8 mil millones de parámetros puede especializarse en un corpus normativo cerrado y ejecutarse después en el CPU y la RAM de un portátil convencional, sin GPU. El autor propone un flujo de trabajo de "RAG del pobre": cargar el PDF del folleto de NRMA en el contexto de la conversación junto con un prompt de rol (`role.txt`) y conversar sobre elegibilidad de reclamaciones.
+La relevancia del modelo es acotada y muy específica: no busca competir en capacidades generales, sino demostrar un flujo completo de especialización de un LLM abierto mediante LoRA sobre un conjunto de datos mínimo (39 ejemplos, unos 33 para entrenamiento y 6 reservados para prueba) y su despliegue local en CPU sin GPU dedicada. El autor documenta el proceso completo (Unsloth, Hugging Face, Jupyter en Google Colab T4) y recomienda su uso combinado con un folleto PDF en el chat como técnica de "RAG pobre" (context-augmented generation).
 
-Se trata de un artefacto de nicho, con 27 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados ni model card técnica detallada. La información disponible sobre arquitectura interna, datos de entrenamiento y licencia es escasa, y así se refleja en esta ficha.
+Arquitectónicamente hereda todo del modelo base Qwen3-8B (transformer denso de 8.190.735.360 parámetros), y el ajuste LoRA de rango 16 entrena unos 43,6 millones de parámetros de adaptador que luego se fusionan en el modelo base antes de cuantizar. La información pública disponible no incluye resultados de benchmarks ni detalles sobre la composición del dataset más allá del número de ejemplos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (fine-tune de Qwen3 8B) |
-| Parametros totales | 8.190.735.360 (~8,19 mil millones) |
-| Parametros activos | No aplica: modelo denso, no es MoE |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada en el repositorio) |
-| Idiomas soportados | No disponible. La model card y el material de entrenamiento estan en ingles, con terminologia legal australiana |
-| Licencia | No disponible. La model card menciona Apache-2.0 de forma ambigua ("or something along those lines from Apache-2.0"), sin declaracion formal |
-| Formato de pesos | GGUF (no se publican safetensors en el repositorio) |
+| Arquitectura | Transformer denso (heredada de Qwen3-8B) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el autor sugiere fijar num_ctx a 4096 en Ollama) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); el autor menciona que el modelo base partia de una version bnb-4bit |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (heredada del modelo base Qwen3-8B segun el autor); la ficha de Hugging Face no declara licencia |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3 8B, un transformer decoder-only denso de 8,19 mil millones de parámetros. Sobre esa base se aplica un fine-tune supervisado con las librerías de Unsloth, ejecutado en un notebook de Google Colab sobre una NVIDIA T4. El corpus de entrenamiento declarado es el folleto de la póliza CTP de NRMA para el Territorio de la Capital Australiana (ACT), orientado a que el modelo absorba terminología, coberturas y condiciones de elegibilidad de esa póliza concreta.
+El modelo es un fine-tuning mediante LoRA de rango 16 sobre `unsloth/Qwen3-8B-unsloth-bnb-4bit`, un Qwen3-8B cuantizado en 4 bits para entrenamiento eficiente. El adaptador entrena aproximadamente 43,6 millones de parámetros, que posteriormente se fusionan en el modelo base y se cuantizan a Q4_K_M para producir el archivo GGUF de unos 5 GB. El entrenamiento se realizó en una GPU T4 de Google Colab con las herramientas de Unsloth y Hugging Face, y el autor indica que duró apenas minutos debido al tamaño reducido del dataset.
 
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, la técnica de ajuste (LoRA, QLoRA u otra), ni si hubo etapas de RLHF o DPO. Tampoco se especifica si el adaptador se fusionó con los pesos base o si se aplicó alguna modificación arquitectónica. La innovación destacable es de tipo práctico: la compresión de 16 GB a un GGUF Q4_K_M de 5 GB, que habilita inferencia en CPU, y el uso de un prompt de rol externo (`role.txt`) como mecanismo para sobrescribir instrucciones no deseadas del modelo base.
+El dataset de ajuste fino consta de 39 ejemplos cuidadosamente redactados, de los cuales unos 33 se usaron para entrenamiento y 6 se reservaron para prueba; el archivo `.jsonl` está referenciado en la model card. No se documenta el número de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se describen innovaciones técnicas propias más allá del flujo de especialización y empaquetado para inferencia local en CPU.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato de preguntas y respuestas sobre la póliza CTP de NRMA para ACT.
-- Aprovechamiento de la ventana de contexto y de la caché KV para mantener el hilo de la conversación en curso (memoria de trabajo, según el autor).
-- Conocimiento paramétrico del dominio absorbido durante el fine-tune (memoria paramétrica, según el autor).
-- Seguimiento de instrucciones de rol mediante el prompt `role.txt`, que actúa como mecanismo de override de comportamiento.
-- Condicionamiento sobre documentos aportados por el usuario: el autor recomienda adjuntar el folleto en PDF al contexto ("poor man's RAG").
-- Ejecución en CPU sin GPU, lo que permite desplegarlo en un portátil.
-- No se documenta soporte de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- No se documenta capacidad multilingüe; el material de referencia y el dominio son en inglés australiano.
+- Generación de texto conversacional multi-turno, heredada del modelo base Qwen3-8B.
+- Razonamiento general de un LLM de 8B parámetros, según indica el autor ("can reason like an LLM").
+- Especialización declarada en seguros CTP: el autor afirma que los pesos están ajustados para responder mejor como experto en este dominio.
+- Uso combinado con documentos PDF cargados en el chat (context-augmented generation manual) para fundamentar respuestas en el folleto de NRMA.
+- Ejecución local y privada: el modelo funciona sin conexión a internet, de modo que las consultas no salen de la máquina.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas específicamente para este ajuste.
+- Capacidades multilingües: no disponibles; el material de referencia está en inglés y orientado al contexto australiano.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Triaje de consultas de siniestro en CTP: el modelo puede clasificar y responder preguntas iniciales del tipo "me he fracturado la pelvis, ¿puedo reclamar?", usando el folleto de NRMA cargado en contexto como fuente de verdad.
-- Prototipo de atención al cliente para un corredor o gestoría: permite validar el flujo conversacional de un asistente de seguros antes de invertir en un sistema RAG real con base vectorial.
-- Formación interna de tramitadores: sirve como simulador de preguntas frecuentes sobre coberturas, exclusiones y plazos de la póliza de ACT, ejecutándose localmente sin enviar datos a la nube.
-- Demostración de fine-tune domain-specific en cursos y talleres: el par (GGUF de 5 GB + `role.txt` + PDF) ilustra de forma reproducible el ciclo completo de especialización y cuantización con Unsloth sobre una T4.
-- Asistente offline en portátil para peritos: al requerir unos 8 GB de RAM y no necesitar GPU, puede desplegarse en equipos de campo con conectividad limitada.
-- Banco de pruebas para evaluación de alucinación: al ser un dominio cerrado y verificable, permite medir con qué frecuencia el modelo inventa condiciones que no aparecen en el folleto original.
-- Extracción y resumen de cláusulas: con el PDF adjunto, puede resumir secciones del documento o localizar condiciones concretas para revisión humana posterior.
+- Consulta de cobertura de seguros CTP: un usuario puede preguntar, por ejemplo, si una fractura de pelvis es reclamable, y el modelo responde apoyándose en el folleto de NRMA cargado en el contexto. Es adecuado por su ajuste específico en el dominio y por la posibilidad de fundamentar la respuesta en el PDF.
+- Asistencia interna para tramitadores de siniestros: el modelo puede servir como borrador de respuestas sobre elegibilidad y procedimientos, con revisión humana posterior, al ejecutarse localmente y mantener la confidencialidad de los datos de los casos.
+- Demostración educativa de fine-tuning con LoRA: el repositorio documenta el flujo completo (Unsloth, Colab T4, fusión del adaptador, cuantización GGUF) y sirve como plantilla para especializar un modelo abierto con un dataset mínimo.
+- Prototipado de asistentes verticales sin GPU: al requerir unos 16 GB de RAM y funcionar en CPU, permite validar un asistente de dominio en un portátil antes de invertir en infraestructura.
+- Generación de preguntas frecuentes y material de formación: a partir del folleto de póliza, el modelo puede redactar explicaciones de coberturas y exclusiones para uso interno.
+- Evaluación de la técnica de "RAG pobre" con contexto largo: útil para comparar la calidad de respuestas con y sin el PDF cargado, y para medir el impacto de la especialización frente al modelo base.
+- Despliegue en entornos con requisitos de privacidad estrictos: al no necesitar red ni GPU, encaja en escenarios donde los datos no pueden salir de la máquina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K, evaluaciones de fidelidad al documento ni comparaciones cuantitativas con el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de evaluación específica del dominio, y solo menciona que el entrenamiento usó 6 ejemplos reservados para prueba sin reportar resultados sobre ellos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 8 GB libres para el GGUF Q4_K_M de 5 GB, según indica el propio autor. Con GPU, la mayor parte del modelo puede residir en VRAM; sin GPU, todo en RAM.
-- GPU recomendadas: NVIDIA T4 (16 GB) es la empleada para el fine-tune, no necesariamente para inferencia. Para inferencia completa en GPU encajan RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070 Ti, RTX 4090, A10, L4, A100 y H100, aunque son sobredimensionadas para un Q4_K_M de 8B.
-- Cabida en GPU de consumo: sí. Cualquier GPU con 8 GB o más de VRAM puede alojar el modelo cuantizado; también funciona en CPU pura.
-- Opciones de despliegue: LM Studio (recomendado por el autor), Ollama y, en general, cualquier runtime compatible con GGUF como llama.cpp. No se documenta soporte verificado en vLLM ni en TGI.
-- Latencia y throughput: no disponibles. Al ejecutarse en CPU, la velocidad será notablemente inferior a la de una GPU, sin cifras publicadas.
+- VRAM estimada para inferencia: no requiere GPU; el autor indica que bastan unos 16 GB de RAM libre para ejecutar el modelo en CPU.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en una NVIDIA T4 de Google Colab, pero la inferencia está pensada para CPU.
+- ¿Cabe en GPU de consumo? No se documenta, pero por tamaño (5 GB en Q4_K_M) cabría en GPUs de consumo con al menos 6-8 GB de VRAM; el autor no lo confirma.
+- Opciones de despliegue: LM Studio (GUI) y Ollama (CLI); el autor señala que LM Studio suele ser más rápido en CPU por su gestión de hilos y sus kernels SIMD de llama.cpp.
+- Ajustes recomendados por el autor: fijar `num_thread` al número de núcleos físicos P (por ejemplo, 4 o 6 en un CPU de 8 núcleos/16 hilos) y `num_ctx` a 4096 para no desperdiciar ancho de memoria.
+- Latencia y throughput: no se proporcionan cifras; el autor advierte que el primer mensaje puede tardar unos segundos si se ejecuta solo en CPU.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos provienen de su documentación pública y no forman parte de la información proporcionada; conviene verificarlos antes de citarlos.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| donotfail/insurance-CTP-DSLM | 8,19 B | No disponible | Seguros CTP (fine-tuning LoRA) | Apache 2.0 (segun el autor) | GGUF Q4_K_M |
+| Qwen3-8B (base) | 8,19 B | No disponible en la informacion proporcionada | Generalista | Apache 2.0 | Safetensors, GGUF y otros |
+| Otros fine-tunes de Qwen3-8B | Variable | Variable | Variable | Segun el autor de cada ajuste | Variable |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `donotfail/insurance-CTP-DSLM` | ~8,19 B (denso) | No disponible | No disponible (¿Apache-2.0?) | Solo GGUF Q4_K_M |
-| Qwen3 8B (base) | ~8,2 B (denso) | 32.768 tokens nativos, ampliable | Apache-2.0 | Safetensors y GGUF |
-| Llama 3.1 8B Instruct | ~8,03 B (denso) | 128.000 tokens | Llama 3.1 Community License | Safetensors y GGUF |
-| Mistral 7B Instruct v0.3 | ~7,25 B (denso) | 32.000 tokens | Apache-2.0 | Safetensors y GGUF |
-
-Frente a los tres, este modelo intercambia generalidad por especialización: pierde capacidades generales y multilingües, y no ofrece garantías de licencia claras, pero gana en adecuación al vocabulario y a las condiciones concretas de la póliza CTP de NRMA en ACT.
+La comparación cuantitativa de rendimiento no está disponible: no hay benchmarks publicados para este ajuste ni datos que permitan contrastarlo con alternativas.
 
 ## Limitaciones y advertencias
 
-- Dominio extremadamente estrecho: una única póliza (CTP de NRMA) y una única jurisdicción (ACT, Australia). Fuera de ese ámbito, la calidad esperada cae abruptamente.
-- Riesgo alto de alucinación en condiciones de cobertura, importes y plazos: el modelo no tiene un sistema de recuperación real y depende de que el PDF esté en contexto para fundamentar sus respuestas.
-- Ausencia de memoria semántica persistente, episódica, de recuperación y prospectiva, tal y como reconoce el propio autor; solo hay memoria de trabajo y paramétrica.
-- Sin benchmarks ni evaluación independiente publicada: no hay evidencia cuantitativa de fidelidad al documento ni de tasa de error.
-- Licencia no declarada formalmente. La mención ambigua a Apache-2.0 en la model card no constituye una cesión de derechos clara; para uso comercial debe aclararse con el autor, y en cualquier caso persisten las obligaciones de la licencia del modelo base Qwen3.
-- Idiomas no declarados. El entrenamiento y el material de referencia están en inglés australiano, por lo que el rendimiento en castellano no está garantizado.
-- Riesgo de sobreajuste al folleto: al no documentarse el volumen de datos ni la composición del dataset, no puede descartarse un ajuste excesivo al texto exacto del PDF.
-- Advertencia legal: el modelo no constituye asesoramiento en seguros ni sustituye la evaluación de un tramitador cualificado. Cualquier uso en producción requiere validación humana.
-- Metadatos poco fiables: las fechas de creación y actualización del repositorio (octubre de 2026) son posteriores a la fecha actual, lo que sugiere inconsistencias en el registro o en el reloj del sistema que lo publicó.
-- Validación comunitaria prácticamente nula: 27 descargas y 0 likes en el momento de la consulta.
+- Dataset de entrenamiento mínimo (39 ejemplos, 33 de entrenamiento): el ajuste puede sobreajustarse a ese contenido y no generalizar a otras aseguradoras, jurisdicciones o tipos de póliza.
+- Riesgo elevado de alucinación en un dominio regulado: las respuestas sobre coberturas o reclamaciones no deben usarse como asesoramiento legal o de seguros sin validación con la póliza y un profesional.
+- Dependencia del contexto manual: el autor recomienda cargar el folleto de NRMA y pegar el prompt de `role.txt`; sin ese material, la calidad de las respuestas en el dominio puede degradarse.
+- Contexto limitado en la práctica: el autor sugiere `num_ctx` de 4096 en Ollama, lo que restringe conversaciones largas o documentos extensos.
+- Idiomas: no se declaran idiomas soportados; el material de referencia está en inglés y orientado a Australia, por lo que el rendimiento en castellano no está garantizado.
+- Licencia: la ficha de Hugging Face no declara licencia; el autor afirma que se usa Qwen3-8B bajo Apache 2.0, pero conviene verificar los términos antes de un uso comercial.
+- Estado del proyecto: trabajo personal distribuido "as is", sin garantías, con 111 descargas y 0 likes en el momento de la consulta; no hay evidencia de mantenimiento ni de evaluación independiente.
+- Sesgos: no documentados, pero hereda los del modelo base Qwen3-8B, que no se detallan en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/donotfail/insurance-CTP-DSLM
-- No se han encontrado papers, blogs, repositorios, demos ni Spaces asociados en la informacion disponible.
+- Modelo base: https://huggingface.co/unsloth/Qwen3-8B-unsloth-bnb-4bit
+- Qwen3-8B (modelo original): https://huggingface.co/Qwen/Qwen3-8B
+- Unsloth: https://github.com/unslothai/unsloth
+- LM Studio: https://lmstudio.ai/
+- Ollama: https://ollama.com/
+- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados a este modelo.

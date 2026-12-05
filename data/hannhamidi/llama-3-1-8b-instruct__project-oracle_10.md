@@ -2,83 +2,83 @@
 
 ## Resumen
 
-HannHamidi/Llama-3.1-8B-Instruct__project-oracle_10 es un repositorio alojado en Hugging Face cuyo nombre sugiere un derivado o ajuste fino del modelo Llama 3.1 8B Instruct de Meta, etiquetado dentro de un proyecto denominado "project-oracle". El autor del repositorio es el usuario HannHamidi y la licencia declarada es llama3.1, la misma que emplea Meta para su familia Llama 3.1.
+Llama-3.1-8B-Instruct__project-oracle_10 es un ajuste fino (fine-tuning) del modelo unsloth/Llama-3.1-8B-Instruct, publicado por el usuario HannHamidi en Hugging Face. El repositorio se identifica con la librería PEFT (Parameter-Efficient Fine-Tuning), lo que indica que el ajuste se realizó mediante técnicas de adaptación eficiente de parámetros, probablemente LoRA o QLoRA, y posteriormente se convirtió al formato GGUF usando la herramienta Unsloth para su ejecución con llama.cpp.
 
-La model card publicada no contiene mas que la declaracion de licencia, sin descripcion, sin detalles de entrenamiento, sin datos de evaluacion ni instrucciones de uso. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que apunta a un artefacto reciente o de caracter experimental mas que a un modelo con adopcion verificable.
+El modelo hereda la arquitectura Llama 3.1 de 8 mil millones de parámetros de Meta y está orientado a uso conversacional, con soporte declarado para inglés (en) y malayo (ms). Dada la ausencia de una model card descriptiva, no se conocen los datos de entrenamiento específicos, el propósito del proyecto "oracle" ni los métodos de evaluación empleados. Su relevancia es limitada y principalmente comunitaria: apenas registra 116 descargas y no tiene valoraciones de usuarios.
 
-Por el nombre y la ausencia de informacion adicional, lo razonable es tratarlo como un posible fine-tuning de Llama 3.1 8B Instruct, pero no hay evidencia publicada que confirme la naturaleza del ajuste, los datos empleados ni las capacidades resultantes. Cualquier evaluacion tecnica debe partir de esa incertidumbre y verificarse directamente contra los pesos del repositorio.
+Es un modelo adecuado para experimentación local con llama.cpp, Ollama o LM Studio, en formato Q4_K_M de cuantización. Su licencia es Llama 3.1 Community License, lo que permite uso comercial sujeto a las condiciones de Meta, incluida la política de uso aceptable y la atribución del logotipo y nombre "Llama".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere Llama 3.1, transformer decoder-only, sin confirmar) |
-| Parametros totales | no disponible (el nombre sugiere 8B, sin confirmar) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible (Llama 3.1 base soporta 128 000 tokens, sin confirmar en este derivado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | llama3.1 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder autorregresivo (Llama 3.1) |
+| Parametros totales | 8.030.261.312 |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | 128.000 tokens (heredado de Llama 3.1, no confirmado por el autor) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | Inglés, malayo (declarados en tags); base multilingüe Llama 3.1 |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | GGUF (archivo: Llama-3.1-8B-Instruct.Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del repositorio incluye "Llama-3.1-8B-Instruct", lo que sugiere que parte de los pesos de Llama 3.1 8B Instruct de Meta, un transformer decoder-only con atencion por grupos (GQA) y ventana de contexto de 128 000 tokens en su version original. Sin embargo, no hay confirmacion de que se hayan modificado hiperparametros, vocabulario o capas.
+El modelo base es Llama 3.1 8B Instruct, un transformer decoder de 8.030 millones de parámetros entrenado por Meta con más de 15 billones de tokens y alineado mediante SFT, rechazo por muestreo, RLHF con DPO. Llama 3.1 incorpora atención agrupada por consultas (GQA), ventana de contexto de 128.000 tokens y roster de instrucciones optimizado para tool calling.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO o SFT, ni tecnicas de alineacion adicionales. El sufijo "project-oracle_10" podria indicar un experimento interno o una iteracion de un proyecto privado, pero no se aporta ninguna descripcion al respecto.
+Sobre este modelo base, HannHamidi aplicó un ajuste eficiente con PEFT (probablemente LoRA, dado el tamaño del repositorio de 4,9 GB que incluye el GGUF cuantizado). No se ha documentado el dataset usado, el número de pasos de entrenamiento, los hiperparámetros ni el objetivo de la variante "project-oracle_10". La conversión a GGUF se realizó con Unsloth, herramienta conocida por optimizar la cuantización y el rendimiento de inferencia en hardware de consumo.
 
 ## Capacidades
 
-- No hay capacidades documentadas en la model card.
-- Si el modelo deriva efectivamente de Llama 3.1 8B Instruct, cabria esperar generacion de texto, razonamiento basico, generacion de codigo, matematicas elementales y soporte de tool calling, pero esto no esta verificado en este repositorio.
-- Soporte multilingue: no disponible.
-- Modo thinking, vision o audio: no disponible.
-- Soporte de agentes o multi-step reasoning: no disponible.
+- Generación de texto conversacional multi-turno, heredada del modelo base Instruct.
+- Razonamiento general, matemáticas y generación de código a nivel del Llama 3.1 8B base, posiblemente modificado por el fine-tuning (sin datos de evaluación, no verificable).
+- Soporte de tool calling / function calling mediante plantilla de chat Jinja (parámetro --jinja en llama.cpp).
+- Soporte multilingüe parcial: inglés y malayo declarados explícitamente por el autor.
+- No hay evidencia de capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Compatible con el ecosistema llama-cpp-python para integración en aplicaciones Python.
 
 ## Casos de uso
 
-- Evaluacion comparativa de fine-tunings de Llama 3.1 8B: el repositorio puede emplearse como punto de partida para medir si el ajuste "project-oracle_10" mejora o degrada las capacidades del modelo base en tareas concretas, siempre que se disponga de un conjunto de evaluacion propio.
-- Investigacion sobre reproducibilidad: util para estudiar como se publican derivados de Llama 3.1 sin model card detallada y que riesgos implica para la trazabilidad.
-- Pruebas de integracion en pipelines de inferencia (vLLM, TGI, llama.cpp) para verificar si los pesos cargan correctamente y que formato tienen.
-- Analisis de licencias: caso practico para revisar las obligaciones de la licencia Llama 3.1 en derivados publicados por terceros.
-- Base para experimentos academicos controlados: si se confirma que es un fine-tuning, puede servir como referencia en estudios sobre alineacion o ajuste supervisado.
-- Auditoria de seguridad: permite comprobar si un modelo sin documentacion presenta comportamientos anomalos, sesgos o respuestas no alineadas antes de considerarlo en produccion.
+- Chatbots conversacionales locales: despliegue en llama.cpp u Ollama para asistentes de texto en inglés o malayo, aprovechando la cuantización Q4_K_M que cabe en GPUs de consumo.
+- Prototipado de agentes con tool calling: la plantilla Jinja y el soporte de llama.cpp permiten experimentar con function calling en flujos de agente sencillos.
+- Procesamiento de texto en malayo: al estar el malayo declarado explícitamente, puede ser útil para tareas de generación o resumen en ese idioma, aunque la calidad real no está documentada.
+- Desarrollo y pruebas de integraciones con llama-cpp-python: ideal para validar pipelines de inferencia local antes de escalar a modelos más grandes.
+- Experimentación educativa sobre fine-tuning PEFT: sirve como ejemplo práctico de cómo convertir un adaptador LoRA a GGUF con Unsloth.
+- Generación de texto offline en entornos sin conexión: por su tamaño y formato GGUF, adecuado para portátiles con GPU modesta o incluso CPU con suficiente RAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones en MMLU, HumanEval, GSM8K ni ninguna otra métrica, ni comparativas contra el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Si el modelo es efectivamente un Llama 3.1 8B, en FP16 requeriria aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB.
-- GPU recomendadas: no disponible. Para un 8B en FP16 bastaria una RTX 4090 (24 GB) o una A10G (24 GB); para despliegues de mayor concurrencia, A100 40/80 GB o H100.
-- Compatibilidad con GPU de consumo: probable en RTX 3090, RTX 4090 y GPUs con 16 GB o mas si se cuantiza, pero no confirmado para este repositorio.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers son candidatos habituales para modelos Llama, pero no hay confirmacion de que los pesos de este repositorio sean compatibles.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el archivo Q4_K_M de un modelo de 8B ocupa aproximadamente 4,9 GB; se recomiendan entre 6 y 8 GB de VRAM para inferencia cómoda con contexto moderado.
+- GPUs recomendadas: RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4090, o equivalentes en VRAM. También viable en CPU con 16 GB de RAM a velocidades bajas (unos pocos tokens por segundo).
+- Cabe perfectamente en GPUs de consumo: RTX 3060, RTX 4070, RTX 3090 o superiores ejecutarán el modelo sin problemas a velocidades interactivas.
+- Opciones de despliegue: llama.cpp (llama-cli o llama-server), Ollama, LM Studio, llama-cpp-python. No hay pesos en safetensors completos en el repositorio, por lo que vLLM o TGI no son directamente aplicables a los archivos publicados.
+- Latencia y throughput estimados: no disponibles; en una RTX 4090 con llama.cpp y Q4_K_M, un Llama 3.1 8B suele alcanzar 80-120 tokens/s, aunque estos números son orientativos y no provienen del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion GGUF | Licencia |
 |---|---|---|---|---|
-| HannHamidi/Llama-3.1-8B-Instruct__project-oracle_10 | no disponible (sugerido 8B) | no disponible | llama3.1 | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128 000 tokens | llama3.1 | Hugging Face, ampliamente adoptado |
-| Mistral-7B-Instruct-v0.3 | 7B | 32 768 tokens | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct | 7B | 32 768 tokens (128K en variantes) | Apache 2.0 (segun variante) | Hugging Face |
+| Llama-3.1-8B-Instruct__project-oracle_10 | 8.030 millones | 128k (heredado) | Q4_K_M | Llama 3.1 Community |
+| unsloth/Llama-3.1-8B-Instruct (base) | 8.030 millones | 128k | múltiples (Q2 a Q8) | Llama 3.1 Community |
+| Meta-Llama-3.1-8B-Instruct (original) | 8.030 millones | 128k | no oficial | Llama 3.1 Community |
 
-La comparativa es orientativa: el repositorio evaluado carece de datos publicados que permitan contrastar rendimiento, contexto real o calidad frente a estos modelos.
+Comparado con su modelo base, esta variante solo aporta el fine-tuning específico del proyecto "oracle" y una cuantización Q4_K_M; carece de documentación, benchmarks y variantes de cuantización adicionales que sí ofrecen repositorios como los de Unsloth o bartowski. Para producción general, el modelo base está mejor soportado y documentado; esta variante tiene sentido solo si el ajuste específico del autor es relevante para el caso de uso.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, evaluacion ni uso previsto, lo que impide valorar riesgos de sesgo o alucinacion.
-- Riesgo de alucinacion: desconocido, pero inherente a cualquier modelo de lenguaje sin evaluacion publicada.
-- Posibles sesgos: no documentados; si deriva de Llama 3.1, heredaria los sesgos del modelo base y podria anadir los del dataset de ajuste.
-- Restricciones de licencia: la licencia llama3.1 impone obligaciones especificas para uso comercial, incluida la necesidad de cumplir la politica de uso aceptable de Meta y las condiciones de atribucion.
-- Falta de trazabilidad: sin informacion sobre el proceso de creacion, no es posible garantizar que los pesos no hayan sido manipulados o que el ajuste sea seguro.
-- Recomendacion: no emplear en produccion sin una evaluacion propia exhaustiva y sin verificar la integridad de los pesos.
+- Sesgos conocidos: hereda los sesgos del modelo base Llama 3.1 (sesgos culturales anglocéntricos, riesgos de estereotipos); el fine-tuning adicional no está auditado, por lo que puede introducir sesgos nuevos no documentados.
+- Riesgo de alucinación: típico de modelos de 8B; sin datos de evaluación del fine-tuning, el riesgo podría ser mayor que en el modelo base si el entrenamiento fue limitado.
+- Limitaciones de idioma: solo se declaran inglés y malayo; el rendimiento en español u otros idiomas no está garantizado ni evaluado por el autor.
+- Restricciones de licencia: la Llama 3.1 Community License permite uso comercial solo si se cumplen los términos de Meta (atribución de "Llama", política de uso aceptable, límites de 700 millones de usuarios activos mensuales sin licencia especial).
+- Caveats para producción: repositorio comunitario con solo 116 descargas, sin model card descriptiva, sin benchmarks y con una única cuantización disponible; no se recomienda para entornos de producción sin validación propia exhaustiva.
+- La longitud de contexto de 128k es un dato heredado del modelo base y no confirmado explícitamente por el autor para esta variante.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/HannHamidi/Llama-3.1-8B-Instruct__project-oracle_10
-- Modelo base de referencia (Meta Llama 3.1 8B Instruct): https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/
-- No se han encontrado papers, blogs, repositorios adicionales ni demos asociados a este modelo en la informacion disponible.
+- Hugging Face: https://huggingface.co/HannHamidi/Llama-3.1-8B-Instruct__project-oracle_10
+- Modelo base: https://huggingface.co/unsloth/Llama-3.1-8B-Instruct
+- Unsloth (herramienta de conversión): https://github.com/unslothai/unsloth
+- llama.cpp: https://github.com/ggerganov/llama.cpp

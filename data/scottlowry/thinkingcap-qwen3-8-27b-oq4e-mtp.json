@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "scottlowry/ThinkingCap-Qwen3.8-27B-oQ4e-mtp · Hugging Face",
-      "url": "https://huggingface.co/scottlowry/ThinkingCap-Qwen3.8-27B-oQ4e-mtp",
-      "snippet": "This model was quantized using oQ (oMLX v0.7.0) mixed-precision quantization ..."
-    },
-    {
-      "title": "ThinkingCap-Qwen3.8-27B-oQ4e-fp16-mtp - Hugging Face",
-      "url": "https://huggingface.co/scottlowry/ThinkingCap-Qwen3.8-27B-oQ4e-fp16-mtp",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen3.8-27B-oQ4e-mtp by scottlowry | AI Market Cap",
-      "url": "https://aimarketcap.tech/models/scottlowry-qwen3-8-27b-oq4e-mtp",
-      "snippet": "Explore Qwen3.8-27B-oQ4e-mtp by scottlowry — benchmark coverage where available, pricing, and comparisons on AI Market Cap."
-    },
-    {
-      "title": "scottlowry--ThinkingCap-Qwen3.8-27B-oQ4e-mtp - omlx.ai",
-      "url": "https://omlx.ai/benchmarks/performance/jr9ltfrd",
-      "snippet": "874.3 PP tok/s, 29.4 TG tok/s — scottlowry--ThinkingCap-Qwen3.8-27B-oQ4e-mtp (4bit) on M5 Max (40c) 128GB"
-    },
-    {
-      "title": "scottlowry--Qwen3.8-27B-oQ4e-mtp on M3 Max (40c) — oMLX Benchmark",
-      "url": "https://omlx.ai/benchmarks/fasebea0",
-      "snippet": "214.1 PP tok/s, 40.0 TG tok/s — scottlowry--Qwen3.8-27B-oQ4e-mtp (4bit) on M3 Max (40c) 64GB"
-    }
-  ]
+  "sources": []
 }

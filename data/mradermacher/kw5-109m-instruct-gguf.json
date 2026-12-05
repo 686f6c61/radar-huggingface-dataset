@@ -53,26 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Login | Deutsche Bank Banking & Brokerage",
-      "url": "https://meine.deutsche-bank.de/trxm/db/",
-      "snippet": "Geben Sie im Feld \"Deutsche Bank ID\" Ihre bisherige Filialkontonummer ein - ohne Leerzeichen und ohne Unterkontonummer …"
-    },
-    {
-      "title": "Login | Deutsche Bank Banking & Brokerage",
-      "url": "https://meine.deutsche-bank.de/",
-      "snippet": "Schützen Sie sich und Ihr Online-Banking. Wir helfen Ihnen gern."
-    },
-    {
-      "title": "Deutsche Bank Banking & Brokerage",
-      "url": "https://meine.deutsche-bank.de/demo/",
-      "snippet": "Um den vollen Funktionsumfang dieser Webseite nutzen zu können, benötigen Sie einen aktuellen Browser mit aktiviertem …"
-    },
-    {
-      "title": "Deutsche Bank Banking & Brokerage",
-      "url": "https://meine.deutsche-bank.de/taf/",
-      "snippet": "Bitte aktualisieren Sie Ihren Browser und/oder aktivieren Sie JavaScript. Um den vollen Funktionsumfang dieser Webseite nutzen zu …"
-    }
-  ]
+  "sources": []
 }

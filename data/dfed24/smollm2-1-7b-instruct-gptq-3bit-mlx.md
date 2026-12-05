@@ -2,110 +2,101 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantizacion a 3 bits en formato MLX del modelo HuggingFaceTB/SmolLM2-1.7B-Instruct, publicada por el usuario dfed24. Se trata de un artefacto de pesos, no de un modelo entrenado desde cero: el autor ha aplicado un pipeline propio de cuantizacion GPTQ sobre los pesos originales en float16 para reducir el peso del repositorio hasta 778 MB (0,8 GB) manteniendo la calidad lo mas cerca posible del modelo sin cuantizar.
+SmolLM2-1.7B-Instruct-gptq-3bit-mlx es una cuantizacion a 3 bits del modelo instructivo SmolLM2-1.7B-Instruct de HuggingFaceTB, empaquetada en formato MLX para su ejecucion en Apple Silicon. La produce Domenic Federico (usuario dfed24) mediante un pipeline propio de GPTQ con mejoras sobre el algoritmo estandar, publicado en el repositorio mlx-gptq. El objetivo es reducir un modelo de 3,4 GB en fp16 a 778 MB manteniendo una perplejidad sustancialmente mejor que la cuantizacion ingenua de 4 bits de mlx-lm.
 
-El modelo cuenta con 1.711.376.384 parametros (~1,7 B) y emplea un esquema de 3 bits por peso con grupo de 64, embedding vinculado (tied) de 8 bits y el resto en float16, lo que da una media de 3,5 bits por peso. La innovacion principal del autor no esta en el modelo base, sino en el metodo de cuantizacion: redondeo con retroalimentacion de error (GPTQ) combinado con un ajuste de rejilla alternado por grupo, un refinamiento por descenso de coordenadas de los codigos sobre el objetivo de capa y un reajuste por minimos cuadrados de la rejilla de cada grupo.
+El modelo base SmolLM2-1.7B-Instruct es un transformer decoder-only de 1.711.376.384 parametros, entrenado por Hugging Face para generacion de texto y conversacion, con licencia Apache 2.0. Esta version cuantizada conserva esa licencia y esa funcion, pero solo es utilizable con la libreria MLX, es decir, en macOS sobre chips Apple M-series.
 
-Es relevante ahora porque demuestra que es posible bajar a 3 bits en hardware Apple Silicon sin la degradacion severa que suelen mostrar las cuantizaciones agresivas de 3 bits: la perplejidad en WikiText-2 test es de 10,20 frente a 8,94 del modelo en fp16 y 10,54 de una cuantizacion de 4 bits con redondeo al mas cercano, con un tamano un 16% menor que esta ultima. La licencia es Apache 2.0, heredada del modelo base.
+La relevancia de esta ficha es doble: por un lado, documenta una alternativa de muy bajo consumo de memoria para prototipado local en portatiles Apple; por otro, advierte de un limite importante medido por el propio autor, la degradacion severa en generacion de codigo con cuantizacion a 3 bits, que conviene conocer antes de desplegar el modelo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder estilo Llama (tag `llama`), basado en SmolLM2-1.7B-Instruct |
-| Parametros totales | 1.711.376.384 (~1,7 B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la ficha del repositorio; hereda la del modelo base |
-| Tipos de cuantizacion | 3 bits por peso, grupo de 64, embedding vinculado de 8 bits, float16 (media 3,5 bits/peso) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | Transformer decoder-only (arquitectura Llama, segun tag del repo) |
+| Parametros totales | 1.711.376.384 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base SmolLM2-1.7B-Instruct) |
+| Tipos de cuantizacion | 3 bits con group size 64, embedding atado en 8 bits, pesos en float16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria `mlx`) |
+| Formato de pesos | safetensors en formato MLX (libreria mlx, cuantizacion GPTQ) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base SmolLM2-1.7B-Instruct, un transformer decoder de tipo Llama. Este repositorio no aporta entrenamiento adicional: es una cuantizacion post-entrenamiento (PTQ) de los pesos en float16. El proceso parte del redondeo con retroalimentacion de error (GPTQ) y anade tres mejoras descritas por el autor en github.com/dfed25/mlx-gptq: un ajuste de rejilla alternado por grupo, un refinamiento por descenso de coordenadas de los codigos sobre el objetivo de capa y un reajuste por minimos cuadrados de la rejilla de cada grupo bajo el mismo objetivo.
+El modelo es una cuantizacion post-entrenamiento, no un modelo entrenado desde cero. Se parte de los pesos fp16 de SmolLM2-1.7B-Instruct y se aplica un pipeline GPTQ con redondeo con realimentacion de error, al que el autor anade tres mejoras: un ajuste de rejilla alternado por grupo, un refinamiento por descenso de coordenadas de los codigos sobre el objetivo de cada capa y un reajuste por minimos cuadrados de la rejilla de cada grupo bajo ese mismo objetivo. El resultado son 3,5 bits por peso efectivos, group size 64 y embedding atado cuantizado a 8 bits, con un peso total de 778 MB.
 
-Los datos de calibracion son WikiText-2 (conjunto de entrenamiento) y la evaluacion se realiza sobre WikiText-2 test, es decir, en dominio. El autor advierte explicitamente de este sesgo de calibracion: los numeros sobre otros tipos de texto diferiran. No se indica en la informacion proporcionada el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden a la ficha de HuggingFaceTB/SmolLM2-1.7B-Instruct y no se reproducen aqui.
+La calibracion se realizo sobre el split de entrenamiento de WikiText-2 y la evaluacion sobre el split de test del mismo corpus, lo que supone una evaluacion en dominio. El autor indica que los numeros sobre otros textos diferiran. No se dispone de informacion sobre el dataset de preentrenamiento, el volumen de tokens ni las fases de RLHF o DPO del modelo base en la informacion proporcionada; esos datos corresponden a la model card de HuggingFaceTB/SmolLM2-1.7B-Instruct.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: el pipeline declarado es `text-generation` y el tag `conversational` esta presente; el modelo base esta ajustado como asistente instruct.
-- Cuantizacion de 3 bits operativa en MLX: genera texto con `mlx-lm` mediante `python -m mlx_lm generate`.
-- Capacidades heredadas del modelo base: al ser una cuantizacion de SmolLM2-1.7B-Instruct, las capacidades de razonamiento, codigo y matematicas son las del modelo original, degradadas en la medida que indique la perdida de perplejidad (8,94 -> 10,20).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada para este repositorio.
+- Generacion de texto y conversacion multi-turno, heredadas del modelo instructivo base.
+- Razonamiento y respuesta a instrucciones en formato chat.
+- Generacion de codigo: tecnicamente posible, pero con degradacion severa medida por el autor (ver limitaciones).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles; no se declara ninguna.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (vision, audio, modo thinking): no disponible; el modelo es exclusivamente de texto.
+- Inferencia local en Apple Silicon mediante mlx-lm.
 
 ## Casos de uso
 
-- Despliegue local en portatiles Apple Silicon: con 778 MB de pesos, el modelo cabe holgadamente en la memoria unificada de cualquier Mac con chip M-series, lo que permite tener un asistente conversacional residente sin conexion a internet ni coste de API.
-- Prototipado rapido de aplicaciones de chat: al pesar menos de 1 GB, el ciclo de descarga, carga y prueba es casi inmediato, adecuado para validar prompts e interfaces antes de escalar a modelos mayores.
-- Aplicaciones de escritorio con recursos limitados: integrable en herramientas nativas de macOS donde el presupuesto de disco y memoria es critico y no se puede asumir un modelo de 3,4 GB en fp16.
-- Generacion de texto por lotes en segundo plano: tareas de resumen, reescritura o clasificacion de textos cortos ejecutadas en local sobre un Mac, aprovechando el bajo consumo de memoria del modelo cuantizado.
-- Educacion e investigacion sobre cuantizacion: sirve como caso de estudio reproducible de un pipeline GPTQ de 3 bits, con scripts enlazados y numeros reproducibles, para comparar metodos de cuantizacion sobre el mismo modelo base.
-- Evaluacion comparativa de tecnicas de cuantizacion: util como referencia de 3 bits frente a la cuantizacion de 4 bits de `mlx_lm` y frente al modelo en fp16 en la misma maquina (el autor reporta las mediciones en un MacBook Pro M4 Pro con MLX 0.32).
-- Asistente embebido en demos offline: entornos de feria, aula o puesto de trabajo sin red, donde se necesita un modelo conversacional pequeno y autocontenido.
+- Prototipado rapido en portatiles Apple: con 778 MB de pesos, el modelo cabe holgadamente en la memoria unificada de cualquier Mac con chip M-series y permite iterar sobre prompts y plantillas de chat sin depender de red ni de GPU externa.
+- Clasificacion y etiquetado de texto en local: tareas de categorizacion, extraccion de entidades sencilla o resumen de documentos cortos donde la perplejidad baja importa mas que el razonamiento complejo, aprovechando el bajo coste de memoria.
+- Generacion de respuestas conversacionales en aplicaciones de escritorio: integrado via mlx-lm en una app macOS para asistentes de texto, con latencia baja al no requerir carga de modelos grandes.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio mlx-gptq y los scripts asociados permiten reproducir los numeros de perplejidad y comparar el pipeline con la cuantizacion estandar de mlx-lm, util para investigadores que estudian compresion de modelos.
+- Filtrado y preprocesado de corpus: generacion de datos sinteticos o de reformulaciones de texto en pipelines offline donde el throughput no es critico y el objetivo es minimizar huella de memoria.
+- Educacion y experimentacion: modelo de tamano y coste reducidos para cursos o talleres sobre cuantizacion, GPTQ y despliegue en MLX, con resultados reproducibles segun el autor.
+- No recomendado para generacion de codigo en produccion ni para tareas que exijan alta precisionfactual, por la degradacion medida y el riesgo de alucinacion propio de un modelo de 1,7B.
 
 ## Benchmarks y rendimiento
 
-Datos de perplejidad en WikiText-2 test (20 ventanas de 2048 tokens, menor es mejor; MacBook Pro M4 Pro, MLX 0.32), segun la model card:
+Los unicos datos publicados en la informacion disponible son de perplejidad sobre WikiText-2 (20 ventanas de 2048 tokens, MacBook Pro M4 Pro, MLX 0.32):
 
-| Modelo | Bits/peso | Perplejidad | Tamano |
+| Modelo | Bits por peso | Perplejidad | Tamano |
 |---|---|---|---|
-| Original en fp16 | 16 | 8,94 | 3,4 GB |
-| 4-bit round to nearest (`mlx_lm convert -q`, embedding 4-bit) | 4,5 | 10,54 | 922 MB |
-| GPTQ 3-bit con rejilla de busqueda de rango (pipeline anterior) | 3,5 | 11,49 | no disponible |
+| Original fp16 | 16 | 8,94 | 3,4 GB |
+| 4 bits round-to-nearest (mlx_lm convert -q) | 4,5 | 10,54 | 922 MB |
+| GPTQ 3 bits con rejilla por busqueda de rango (pipeline anterior) | 3,5 | 11,49 | no disponible |
 | Este modelo | 3,5 | 10,20 | 778 MB |
 
-Datos adicionales reportados por el autor:
+El autor reporta ademas, como validacion del pipeline sobre otro modelo (Qwen2.5-1.5B-Instruct), una mejora de 10,90 a 10,38 de perplejidad frente a fp16 9,38, y una comparacion con la cuantizacion AWQ 3 bits de Apple de 12,43. La dispersion entre tres semillas del pipeline es de 0,02.
 
-- Misma receta sobre Qwen2.5-1.5B-Instruct: 10,90 -> 10,38 (fp16 9,38; cuantizacion AWQ de 3 bits de Apple: 12,43).
-- Dispersion entre tres semillas del pipeline: 0,02.
-- Aviso de calibracion: calibrado en WikiText-2 train y evaluado en WikiText-2 test (en dominio); la comparacion con AWQ uso el texto de calibracion generico de `mlx-lm`. Los numeros sobre otros textos diferiran.
-
-No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+En generacion de codigo, el autor mide sobre Qwen2.5-1.5B (NVIDIA A10G, vLLM 0.29, 2026-10-04) HumanEval pass@1 de 37,2% en fp16, 32-35% en modelos de 4 bits y aproximadamente 14% en modelos de 3 bits, y advierte que debe esperarse el mismo colapso en este modelo. No se han publicado resultados de MMLU, GSM8K ni otros benchmarks para este modelo concreto en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso en disco: 778 MB de pesos (repositorio de 0,8 GB); el modelo original en fp16 ocupa 3,4 GB.
-- VRAM/memoria unificada estimada para inferencia: en torno a 1-1,5 GB contando pesos y estados de activacion, dado el tamano de 1,7 B a 3,5 bits por peso.
-- Plataforma: el formato es MLX, por lo que requiere Apple Silicon (chips M1, M2, M3 o M4 y variantes Pro/Max/Ultra). El autor midio en un MacBook Pro M4 Pro. En GPU NVIDIA el formato MLX no es ejecutable directamente.
-- GPU consumer: cabe en cualquier Mac con memoria unificada, incluso en configuraciones base de 8 GB. No hay soporte declarado para GPUs NVIDIA/AMD de consumo mediante este formato.
-- Opciones de despliegue: `mlx-lm` (libreria declarada). Instalacion con `pip install mlx-lm` y ejecucion con `python -m mlx_lm generate --model dfed24/SmolLM2-1.7B-Instruct-gptq-3bit-mlx --prompt "Hello"`. Otros motores como vLLM, llama.cpp, Ollama o TGI no se mencionan y no consumen formato MLX nativo.
+- VRAM/memoria: 778 MB de pesos en disco; en ejecucion, la huella tipica en memoria unificada ronda 1-2 GB incluyendo cache de contexto y overhead de MLX (estimacion, no publicada por el autor).
+- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) por el uso de la libreria MLX; no es compatible con CUDA ni con GPUs NVIDIA o AMD.
+- Cabe en cualquier Mac con chip Apple M-series; el autor lo valida en un MacBook Pro M4 Pro.
+- Opciones de despliegue: mlx-lm (comando `python -m mlx_lm generate`), con posibilidad de integracion en aplicaciones macOS mediante la API de MLX. No es compatible con vLLM, TGI, llama.cpp ni Ollama, al no estar en formato GGUF.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparativa dentro de la misma familia (SmolLM2-1.7B-Instruct cuantizado) y con un modelo de tamano equivalente bajo la misma receta:
-
-| Modelo | Parametros | Bits/peso | Perplejidad (WikiText-2 test) | Tamano | Licencia |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (GPTQ 3-bit MLX) | 1,7 B | 3,5 | 10,20 | 778 MB | Apache 2.0 |
-| SmolLM2-1.7B-Instruct fp16 | 1,7 B | 16 | 8,94 | 3,4 GB | Apache 2.0 |
-| SmolLM2-1.7B-Instruct 4-bit RTN (mlx_lm) | 1,7 B | 4,5 | 10,54 | 922 MB | Apache 2.0 |
-| Qwen2.5-1.5B-Instruct, misma receta GPTQ 3-bit | 1,5 B | 3,5 | 10,38 | no disponible | Apache 2.0 |
-| Qwen2.5-1.5B-Instruct fp16 | 1,5 B | 16 | 9,38 | no disponible | Apache 2.0 |
-| Qwen2.5-1.5B-Instruct AWQ 3-bit (Apple) | 1,5 B | 3 | 12,43 | no disponible | Apache 2.0 |
+| Este modelo (3 bits MLX) | 1,71B | no disponible | 10,20 | Apache 2.0 | Hugging Face, solo MLX |
+| SmolLM2-1.7B-Instruct fp16 | 1,71B | no disponible | 8,94 | Apache 2.0 | Hugging Face, multiplataforma |
+| SmolLM2-1.7B-Instruct 4 bits mlx-lm | 1,71B | no disponible | 10,54 | Apache 2.0 | Hugging Face, MLX |
+| Qwen2.5-1.5B-Instruct 3 bits (mismo pipeline) | 1,54B | no disponible | 10,38 | Apache 2.0 | Hugging Face, MLX |
 
-No se dispone de comparativas con otros modelos de la misma categoria fuera de las facilitadas por el autor.
+La comparativa se limita a variantes del mismo modelo base y al experimento del autor con Qwen2.5, que son los unicos datos numericos disponibles. Frente a la cuantizacion de 4 bits de mlx-lm, este modelo ofrece mejor perplejidad (10,20 frente a 10,54) y menor tamano (778 MB frente a 922 MB), a costa de una perdida notable en generacion de codigo.
 
 ## Limitaciones y advertencias
 
-- Sesgo de calibracion: los numeros de perplejidad estan medidos en dominio (calibracion en WikiText-2 train, evaluacion en WikiText-2 test). El rendimiento sobre otros dominios de texto no esta caracterizado y previsiblemente sera peor.
-- Degradacion por cuantizacion: la perplejidad sube de 8,94 a 10,20 respecto al modelo en fp16, lo que implica una perdida de calidad medible en generacion. No es un modelo equiparable al original para tareas sensibles a la precision.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de 1,7 B; no se han publicado evaluaciones de veracidad en la informacion disponible.
-- Sesgos conocidos: no disponibles para este repositorio; dependeran del modelo base SmolLM2-1.7B-Instruct.
-- Limitaciones de idioma y contexto: no disponibles en la informacion proporcionada para esta cuantizacion.
-- Restricciones de licencia: Apache 2.0, que permite uso comercial, pero se heredan los terminos del modelo base; conviene verificar la ficha de origen.
-- Dependencia de plataforma: el formato MLX limita la ejecucion a hardware Apple Silicon; no es portable a CUDA ni a `llama.cpp` sin reconversion.
-- Artefacto de cuantizacion, no modelo entrenado: no aporta mejoras de capacidades respecto al base, solo reduccion de tamano.
-- Repositorio sin adopcion: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- Autor unico e independiente y uso declarado de asistencia de IA en el desarrollo: conviene auditar los scripts publicados si se va a usar en produccion.
+- Degradacion severa en codigo: el autor advierte que en modelos de 3 bits HumanEval pass@1 cae a aproximadamente 14% frente a 32-35% en 4 bits; debe tratarse como modelo de texto, no de codigo.
+- Evaluacion en dominio: la calibracion y la evaluacion usan WikiText-2 (train y test respectivamente), por lo que los numeros de perplejidad no se trasladan necesariamente a otros dominios.
+- Dependencia de plataforma: solo funciona con MLX en Apple Silicon; no hay pesos GGUF ni compatibilidad con CUDA, lo que limita su uso en servidores Linux o GPUs NVIDIA.
+- Riesgo de alucinacion: inherente a un modelo de 1,7B; no se han publicado evaluaciones de factualidad en la informacion disponible.
+- Sesgos: no se han documentado sesgos especificos para esta cuantizacion en la informacion proporcionada; los del modelo base deben consultarse en su model card.
+- Idiomas: no se especifica la cobertura linguistica de esta version; debe consultarse la del modelo base.
+- Licencia: Apache 2.0 permite uso comercial, pero se heredan los terminos del modelo base; conviene revisar la model card de HuggingFaceTB/SmolLM2-1.7B-Instruct.
+- Reproducibilidad: el autor afirma que todos los numeros son reproducibles con los scripts enlazados, pero no se han verificado de forma independiente en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dfed24/SmolLM2-1.7B-Instruct-gptq-3bit-mlx
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
 - Repositorio del pipeline de cuantizacion: https://github.com/dfed25/mlx-gptq
-- Libreria de inferencia: https://github.com/ml-explore/mlx-lm
+- Libreria MLX: https://github.com/ml-explore/mlx
+- mlx-lm: https://github.com/ml-explore/mlx-lm

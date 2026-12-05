@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ING Bank Śląski Spółka Akcyjna (INGBSK) - Notowania GPW - Giełda ...",
-      "url": "https://www.bankier.pl/inwestowanie/profile/quote.html?symbol=INGBSK",
-      "snippet": "Jul 30, 2026 · ING Bank Śląski Spółka Akcyjna (INGBSK) - najnowsze wiadomości, aktualne notowania, forum dyskusyjne, …"
-    },
-    {
-      "title": "ING Bank Śląski - najnowsze wiadomości - Bankier.pl",
-      "url": "https://www.bankier.pl/tag/ing-bank-slaski",
-      "snippet": "Aug 26, 2026 · ING Bank Śląski pozostaje instytucją, która kusi nowych klientów zarówno podwyższoną stawką na koncie …"
-    },
-    {
-      "title": "Kody SWIFT i numery IBAN - Społeczność ING - 1381",
-      "url": "https://spolecznosc.ing.pl/-/Konta-osobiste-i-firmowe/Kody-SWIFT-i-numery-IBAN/td-p/1381",
-      "snippet": "Dec 23, 2015 · W pierwszych tygodniach działania Społeczności ING w wyszukiwarkę często wpisywaliście hasła: \"iban\" czy \"swift\". …"
-    },
-    {
-      "title": "Gdzie są bankomaty realizujące wypłaty euro? - Społeczność ING",
-      "url": "https://spolecznosc.ing.pl/-/Oddzia%C5%82y-bankomaty-wp%C5%82atomaty/Gdzie-s%C4%85-bankomaty-realizuj%C4%85ce-wyp%C5%82aty-euro/td-p/13958",
-      "snippet": "Apr 26, 2018 · @Greg102 przedstawiam ci listę dostępnych urządzeń w euro Bankomaty ING, w których wypłacisz walutę EUR, …"
-    },
-    {
-      "title": "ING Bank Śląski – aplikacja Moje ING - analiza, opinia, funkcje",
-      "url": "https://www.bankier.pl/smart/ing-bank-slaski-aplikacja-moje-ing-analiza-opinia-funkcje",
-      "snippet": "Mar 19, 2026 · Aplikacja Moje ING to codzienny asystent klientów banku, którzy oczekują stałego, wygodnego, szybkiego, ale …"
-    }
-  ]
+  "sources": []
 }

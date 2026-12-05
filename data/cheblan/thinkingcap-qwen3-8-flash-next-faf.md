@@ -1,95 +1,98 @@
 # Cheblan/ThinkingCap-Qwen3.8-Flash-Next-faf
 
 ## Resumen
-ThinkingCap-Qwen3.8-Flash-Next-faf es una distribución cuantizada y empaquetada del modelo ThinkingCap-Qwen3.8-Flash-Next, desarrollado originalmente por BottleCap AI sobre la base Qwen3.8-Flash-Next del equipo Qwen. El paquete lo publica Cheblan dentro de su colección de cuantizaciones "fastasfuck" y está específicamente orientado al motor de inferencia homónimo sobre la arquitectura de memoria unificada AMD Strix Halo (gfx1151, Ryzen AI Max+ 395 con 128 GB de LPDDR5X-8533).
 
-El modelo aplica un ajuste por refuerzo orientado a razonamiento eficiente: según la model card, reduce los tokens de razonamiento en torno a un 38,5 % de media manteniendo la precisión en benchmarks. Es un modelo MoE multimodal (pipeline image-text-to-text) con decodificación especulativa mediante MTP y una tabla n-gram de prefijos de 8,4 millones de filas.
+ThinkingCap Qwen3.8-Flash-Next-faf es una release cuantizada del modelo ThinkingCap Qwen3.8-Flash-Next, desarrollado originalmente por bottlecapai y empaquetado por el usuario Cheblan. Se trata de un modelo Mixture-of-Experts (MoE) de 125B de parámetros totales con aproximadamente 6B activos, construido sobre la familia Qwen3.8, que combina capacidades de razonamiento, generación de código y procesamiento de imagen y texto. El paquete incluye 48 capas híbridas (36 GDN y 12 QSA) y 512 expertos enrutados con top-10 más un experto compartido.
 
-Su relevancia es doble: por un lado, demuestra un flujo de cuantización híbrida Q6/Q4/Q8 en formato binario propietario `.faf`; por otro, es un caso práctico de despliegue de un modelo grande en hardware de consumo de gama alta con memoria unificada, alcanzando 73,8 tok/s en decodificación greedy individual y 104,4 tok/s agregados con cuatro slots concurrentes.
+La particularidad de esta ficha es su formato de pesos propietario `.faf` (fastasfuck), diseñado específicamente para el motor de inferencia homónimo sobre hardware AMD Strix Halo con memoria unificada (gfx1151, Ryzen AI Max+ 395, 128 GB LPDDR5X-8533). Esta edición aplica cuantización GPTQ con ActOrder y calibración en FP64 sobre un corpus de 61.440 tokens, reduciendo la divergencia KL respecto a BF16 en un 30,7% frente a la versión RTN previa, manteniendo paridad exacta de tamaño (65,51 GiB) y sin penalización de velocidad.
 
-## Especificaciones tecnicas
+El modelo es relevante para quienes despliegan modelos grandes en hardware de consumo AMD con memoria unificada, ya que demuestra que es posible ejecutar un MoE de 125B parámetros en un único equipo con 128 GB de memoria compartida entre CPU y GPU. No obstante, su utilidad está fuertemente ligada al motor fastasfuck y al hardware específico para el que fue optimizado.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (image-text-to-text) con decodificación especulativa MTP; dimensiones exactas no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base es MoE) |
-| Longitud de contexto | al menos 128k tokens (se documentan prefill a 32k y 128k); máximo exacto no disponible |
-| Tipos de cuantizacion | Híbrida Q6 / Q4 / Q8 en formato `.faf`; tabla n-gram int8 |
-| Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 |
-| Formato de pesos | `.faf` (binario propietario del motor fastasfuck); no se incluyen safetensors ni GGUF |
+| Arquitectura | Transformer MoE híbrido (36 capas GDN + 12 capas QSA, 48 capas totales) |
+| Parámetros totales | 125B |
+| Parámetros activos | ~6B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GPTQ ActOrder (q4g128, q6g64, q8g64), RTN, BF16 para embeddings |
+| Idiomas soportados | no disponible (el corpus de calibración incluye inglés y ruso) |
+| Licencia | qwen-community-license-1.0 |
+| Formato de pesos | `.faf` (fastasfuck), safetensors como tag secundario |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer con mezcla de expertos (MoE) y capacidad multimodal de entrada de imagen y texto, tal como indica el `pipeline_tag`. Sobre esa base, BottleCap AI aplica un entrenamiento por refuerzo (RL) para reducir la verbosidad del razonamiento sin degradar la precisión, según declara la model card del paquete cuantizado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas adicionales como DPO.
 
-La innovación más destacable del paquete es el pipeline de inferencia: combina decodificación especulativa MTP con 7 pasos de borrador y una tabla de prefijos n-gram (PLE, Prefix Lookahead Engine) de 8.388.608 filas en int8, lo que reduce la latencia inter-token efectiva a un rango de 13,0 a 32,2 ms. El motor garantiza reproducibilidad bit a bit (100 % de coincidencia SHA-256) a temperatura 0,0. La cuantización es híbrida: los pesos MoE se reparten entre Q6, Q4 y Q8 según la sensibilidad de cada tensor, y el paquete incluye además una torre de proyección visual nativa (`vision.faf`, ~856 MiB).
+El modelo base es un transformer MoE con 48 capas híbridas: 36 capas GDN (probablemente Gated DeltaNet u operador lineal similar) y 12 capas QSA (atención con algún esquema de compresión o sparse attention). El componente MoE cuenta con 512 expertos enrutados, activando los top-10 por token, más un experto compartido. Incluye además una capa MTP (multi-token prediction) en `mtp.layers.0`, lo que habilita decodificación especulativa nativa.
+
+Esta release concreta no entrena el modelo, sino que lo cuantiza. El proceso de cuantización aplica GPTQ con ActOrder y acumulación de Hessianos en FP64 sobre un corpus de calibración disjunto de 61.440 tokens (40 secuencias de 1.536 tokens) compuesto por issues de ingeniería de software, código multilingüe, documentación de sistemas y trazas matemáticas y de herramientas en ruso. Se aplica shrinkage empírico bayesiano normalizado sobre los 512 expertos para estabilizar los expertos con pocos impactos. Los métodos AWQ/Imatrix y Coordinate Descent fueron probados y descartados por degradar la KL en evaluación held-out. La calibración de `mtp.layers.0` se consideró innecesaria al operar ya dentro del 0,05%-0,4% del modelo sin cuantizar.
 
 ## Capacidades
-- Generación de texto y razonamiento con modo de pensamiento eficiente (bloques de thinking en la plantilla de chat), optimizado para gastar menos tokens de razonamiento.
-- Procesamiento de imagen y texto (image-text-to-text) mediante torre de proyección visual nativa.
-- Soporte de tool calling y function calling a través de la plantilla Jinja2 (`chat_template.jinja`) que contempla llamadas a herramientas.
-- Capacidad de razonamiento multi-paso y uso en agentes, con soporte de múltiples slots concurrentes en el servidor.
-- Decodificación especulativa integrada (MTP + tabla n-gram) para acelerar la generación.
-- API compatible con OpenAI (`/v1/chat/completions` y `/v1/responses`), integrable con Codex CLI, OpenCode 2 y Cursor.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento eficiente (efficient-thinking) y etiquetas think según la model card.
+- Generación y comprensión de código en múltiples lenguajes, con calibración específica sobre issues de software y parches tipo SWE-bench.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que implica capacidades multimodales de entrada.
+- Soporte de tool calling y function calling, evidenciado por las trazas de herramientas del corpus de calibración.
+- Decodificación especulativa mediante MTP (multi-token prediction), orientada a reducir latencia en generación.
+- Razonamiento matemático, con calibración específica sobre trazas matemáticas.
+- Capacidades multilingües parciales (inglés y ruso documentados en calibración; el resto no disponible).
 
 ## Casos de uso
-- Asistentes de código en IDE: el modelo se integra con Cursor, Codex CLI y OpenCode 2 mediante la API `/v1/responses`, con reutilización de caché KV entre turnos, lo que lo hace adecuado para autocompletado y refactorización en sesiones largas.
-- Agentes concurrentes en local: con cuatro slots activos y 104,4 tok/s agregados, puede atender varios agentes en paralelo en una sola máquina Strix Halo, por ejemplo para orquestación de tareas o pipelines de CI/CD.
-- Análisis de documentación técnica extensa: con contexto de al menos 128k tokens y prefill de ~1.378 tok/s, permite procesar corpus grandes de código C++ o documentación en una sola pasada.
-- Razonamiento eficiente en producción: la reducción del ~38,5 % de tokens de razonamiento abarata el coste por consulta en tareas de análisis, clasificación o resolución de problemas donde el modelo base gastaría más presupuesto de decodificación.
-- Procesamiento multimodal de capturas y diagramas: la torre de visión permite describir imágenes, extraer información de diagramas técnicos o interpretar capturas de pantalla en flujos de soporte.
-- Reproducibilidad y auditoría: la garantía de coincidencia SHA-256 bit a bit a temperatura 0,0 lo hace apto para entornos donde se exige reproducibilidad exacta de las salidas, como pruebas de regresión o generación de informes deterministas.
-- Despliegue en hardware de consumo de gama alta: al ejecutarse sobre memoria unificada de 128 GB, permite servir un modelo MoE grande sin GPUs de datacenter.
+
+- Despliegue local en estaciones AMD Strix Halo: el modelo está optimizado para ejecutarse en un Ryzen AI Max+ 395 con 128 GB de memoria unificada usando el motor fastasfuck, lo que permite tener un MoE de 125B en un equipo de sobremesa sin GPU dedicada de datacenter.
+- Asistente de código en IDE: con 6B parámetros activos y decodificación especulativa MTP, ofrece latencia baja para autocompletado y generación de parches, integrándose vía tool calling en pipelines de CI/CD.
+- Análisis de documentos técnicos con imágenes: al ser image-text-to-text, puede procesar capturas de pantalla, diagramas o documentación escaneada junto con texto para extraer información estructurada.
+- Agentes autónomos de resolución de issues: la calibración sobre SWE-bench y trazas de herramientas sugiere buen desempeño en tareas de edición de código guiadas por tests y llamadas a funciones.
+- Razonamiento matemático asistido: útil para tutoría o verificación de cálculos, con modo de pensamiento que permite cadenas de razonamiento largas.
+- Prototipado de investigación en cuantización: el repositorio incluye scripts de calibración, telemetría y benchmarks, lo que lo convierte en una referencia para estudiar GPTQ con ActOrder en MoE grandes.
+- Servicio de inferencia con caché de prompts: el header `.faf` incluye fingerprint que aísla cachés `.pcache` y `mtp_calib_cache.json`, facilitando despliegues con prompts recurrentes.
 
 ## Benchmarks y rendimiento
-La información disponible incluye métricas de rendimiento del motor sobre AMD Ryzen AI Max+ 395, no resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.).
 
-| Métrica | Valor medido | Condición |
-|---|---|---|
-| Decodificación greedy individual (T = 0,0) | 73,8 tok/s de media (pico 89,7 tok/s) | 1 slot, prefill en frío, prompt-cache off |
-| Decodificación multi-agente (4 slots) | 104,4 tok/s agregados (pico 115,5 tok/s) | 4 slots concurrentes bajo carga continua |
-| Prefill a 32k de contexto | ~1.458 tok/s (TTFT 21,2 s) | Corpus de código C++ no repetitivo |
-| Prefill a 128k de contexto | ~1.378 tok/s (TTFT 91,8 s) | Corpus de código C++ no repetitivo |
-| Latencia inter-token efectiva | 13,0–32,2 ms | 7 pasos MTP + tabla PLE de 8M filas |
-| Reproducibilidad | 100,000 % coincidencia SHA-256 | Determinista a T = 0,0 |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento proporcionados son métricas internas de cuantización:
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Métrica | RTN (previo) | GPTQ ActOrder (esta release) | Variación |
+|---|---|---|---|
+| KL divergence held-out vs BF16 | 0,031249 | 0,021643 | -30,7% |
+| Tamaño de pesos | 70.337.409.024 B | 70.337.409.024 B | 0% |
+| MSE gdn_in (q4g128, 36 capas) | 1,0× | 0,505× | -49,5% |
+| MSE exp_gu (q4g128, 512 expertos) | 1,0× | 0,513× | -48,7% |
+| MSE exp_down (q4g128, 512 expertos) | 1,0× | 0,585× | -41,5% |
 
 ## Requisitos de hardware
-- Memoria: el repositorio ocupa 123,1 GB; los pesos cuantizados (`weights.faf`) son ~65,5 GiB y la tabla n-gram ~48,3 GiB, más ~856 MiB de la torre de visión. Se requiere memoria unificada o VRAM del orden de 120 GB para cargar el paquete completo.
-- GPU recomendadas: el objetivo declarado es AMD Strix Halo (Ryzen AI Max+ 395, 40 CUs RDNA 3.5 `gfx1151`, 128 GB LPDDR5X-8533 a 273 GB/s). No se documenta soporte para A100, H100 ni RTX 4090.
-- GPU de consumo: no cabe en GPUs de consumo con VRAM discreta convencional (24 GB o menos); está pensado para sistemas de memoria unificada de 128 GB como Strix Halo.
-- Despliegue: exclusivamente mediante el motor fastasfuck (binario nativo `fastasfuck_server` o contenedor Podman/Docker `ghcr.io/cheblan/fastasfuck:latest`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 73,8 tok/s individuales y 104,4 tok/s con 4 slots; TTFT de 21,2 s a 32k y 91,8 s a 128k de contexto.
+
+- VRAM/memoria: aproximadamente 65,51 GiB para los pesos en formato `.faf`; se requiere memoria unificada de al menos 128 GB para dejar margen a caché KV, buffers y sistema operativo.
+- Hardware objetivo: AMD Ryzen AI Max+ 395 con iGPU Strix Halo (gfx1151, RDNA 3.5) y 128 GB de LPDDR5X-8533. No está pensado para GPUs NVIDIA ni para GPUs de consumo con VRAM discreta insuficiente.
+- Cabe en GPU de consumo: solo en el caso concreto de Strix Halo con 128 GB unificados; no cabe en RTX 4090 (24 GB), RTX 5090 (32 GB) ni similares.
+- Opciones de despliegue: motor fastasfuck (servidor `fastasfuck_server`), con kernels `linear_q4.hip` y `linear_wmma.hip`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se proporcionan cifras absolutas; la model card afirma cero penalización de velocidad de decode/prefill respecto a la versión RTN y una mejora del 5,9% en prefill al evitar Q5 por la ruta F16 WMMA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / motor | Licencia | Disponibilidad |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato/Disponibilidad |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen3.8-Flash-Next-faf (este) | no disponible (MoE) | ≥128k | `.faf` / fastasfuck | Qwen Community License 1.0 | Hugging Face, 0 descargas |
-| bottlecapai/ThinkingCap-Qwen3.8-Flash-Next | no disponible | no disponible | safetensors (presumible) | no disponible | Hugging Face (modelo base) |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | safetensors (presumible) | Qwen Community License 1.0 | Hugging Face (modelo fundacional) |
+| ThinkingCap Qwen3.8-Flash-Next-faf | 125B | ~6B | no disponible | qwen-community-license-1.0 | `.faf`, optimizado para fastasfuck y Strix Halo |
+| ThinkingCap Qwen3.8-Flash-Next (base) | 125B | ~6B | no disponible | qwen-community-license-1.0 | BF16, disponible en Hugging Face |
+| Qwen3-235B-A22B (referencia de familia) | 235B | 22B | 128K (típico en la familia) | qwen-community-license-1.0 | safetensors, GGUF, múltiples motores |
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones detalladas de los modelos base en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
+La comparación con otras alternativas de la misma categoría (MoE de gran tamaño con activación reducida) queda limitada porque no se dispone de datos de benchmarks de esta release ni del modelo base en la información proporcionada. El competidor más directo es la versión BF16 del mismo modelo base, que ofrece mayor fidelidad numérica pero requiere el doble de memoria y no está optimizada para Strix Halo.
 
 ## Limitaciones y advertencias
-- Dependencia total del motor fastasfuck: el formato `.faf` es propietario y no es compatible con ecosistemas estándar como llama.cpp, vLLM u Ollama, lo que limita la portabilidad.
-- Hardware muy específico: está optimizado para AMD Strix Halo (`gfx1151`); no hay evidencia de funcionamiento en GPUs NVIDIA ni en otras arquitecturas.
-- La cuantización híbrida Q6/Q4/Q8 puede introducir degradación de calidad respecto al modelo original en tareas sensibles; no se publican evaluaciones comparativas.
-- Riesgo de alucinación inherente a los modelos de lenguaje, agravado si la cuantización afecta a capas críticas; no hay datos que lo cuantifiquen.
-- Idiomas soportados no documentados; no se puede garantizar un rendimiento multilingüe equilibrado.
-- Licencia Qwen Community License 1.0: conviene revisar sus condiciones antes de un uso comercial, ya que puede imponer restricciones adicionales a las de una licencia puramente permisiva.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación prácticamente inexistente y sin retroalimentación de la comunidad.
-- El tamaño del paquete (123,1 GB) y la tabla n-gram (48,3 GiB) exigen almacenamiento y memoria considerables, lo que descarta su uso en entornos con recursos limitados.
-- La fecha de creación indicada (2026-11-24) debe tomarse con cautela a efectos de trazabilidad.
+
+- El formato `.faf` es propietario del motor fastasfuck; no es portable a vLLM, llama.cpp, Ollama ni TGI, lo que limita su uso fuera del stack indicado.
+- El modelo está optimizado exclusivamente para AMD gfx1151 (RDNA 3.5); no se garantiza funcionamiento en otras GPUs.
+- La licencia qwen-community-license-1.0 impone restricciones al uso comercial que deben revisarse antes de desplegar en producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad factual en la información disponible.
+- Idiomas soportados no documentados oficialmente; la calibración incluye inglés y ruso, pero el comportamiento en castellano no está verificado.
+- Longitud de contexto no disponible, lo que impide planificar despliegues con prompts largos.
+- La cuantización q4g128 introduce un error RMS del 13,2%-15,9% en las capas objetivo; aunque la KL se reduce un 30,7% frente a RTN, sigue existiendo degradación respecto a BF16.
+- El corpus de calibración es reducido (61.440 tokens) y podría no representar dominios distintos a código, documentación y matemáticas.
+- No se han publicado benchmarks estándar que permitan comparar su calidad con modelos similares.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Cheblan/ThinkingCap-Qwen3.8-Flash-Next-faf
-- Modelo base (BottleCap AI): https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-Flash-Next
-- Modelo fundacional (Qwen): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-Flash-Next
 - Repositorio del motor fastasfuck: https://github.com/Cheblan/fastasfuck
-- Documentación de benchmarks: https://github.com/Cheblan/fastasfuck/blob/main/docs/BENCHMARKS.md
 - Colección de cuantizaciones fastasfuck: https://huggingface.co/collections/Cheblan/fastasfuck-quantizations
-- Imagen de contenedor: https://ghcr.io/cheblan/fastasfuck
+- Licencia: https://huggingface.co/Cheblan/ThinkingCap-Qwen3.8-Flash-Next-faf/blob/main/LICENSE

@@ -2,106 +2,100 @@
 
 ## Resumen
 
-Citrinet-256 LibriSpeech es un modelo de reconocimiento automático del habla (ASR) en inglés basado en la arquitectura Citrinet de NVIDIA NeMo, con 9.758.306 parámetros y entrenado sobre LibriSpeech. Esta ficha describe la exportación publicada por loom-ai-org, que convierte el modelo original `nvidia/stt_en_citrinet_256_ls` al formato GGUF propio de loom.cpp, un único fichero autodescriptivo que incluye las topologías del grafo, el tokenizer y el script de control necesarios para ejecutarlo.
+Citrinet-256-ls-loom es un export del modelo de reconocimiento automatico del habla (ASR) `nvidia/stt_en_citrinet_256_ls` de NVIDIA NeMo, un reconocedor CTC en ingles entrenado sobre LibriSpeech con aproximadamente 10 millones de parametros (9.757.298 exactos segun los safetensors). Lo publica la organizacion `loom-ai-org` como parte del ecosistema loom.cpp, un motor de inferencia alternativo que empaqueta el modelo en un unico fichero GGUF autodescriptivo que incluye las topologias del grafo, el tokenizador y el script controlador.
 
-El modelo resuelve transcripción de audio mono a 16 kHz a texto mediante decodificación CTC (no autoregresiva), lo que elimina la latencia de generación token a token y permite ejecutarlo en hardware muy limitado: el autor documenta inferencia funcional en una Raspberry Pi Zero. Se distribuye en dos precisiones, F32 (40 MB) y Q8_0 (13 MB), con licencia CC-BY-4.0 heredada del modelo base.
+El modelo no introduce cambios en los pesos: la version F32 replica los parametros originales de NeMo, y el resto de ficheros son cuantizaciones derivadas. Su interes practico esta en el formato y el runtime: permite ejecutar un ASR CTC de NeMo sin depender del stack de PyTorch/NVIDIA NeMo, con un consumo de memoria muy bajo (13 MB en q8_0) y un rendimiento adecuado incluso en hardware de gama muy baja, como una Raspberry Pi Zero.
 
-Su relevancia práctica es la de un componente ASR de bajo coste y huella mínima para inglés: la cuantización Q8_0 mantiene el mismo WER que F32 (9,39 %) sobre el conjunto de 73 clips de prueba reportado, con un 70/73 de transcripciones idénticas a nivel de token. No es un modelo conversacional ni multilingüe: solo transcribe inglés y no incorpora puntuación ni mayúsculas.
+Es relevante para desarrolladores que necesitan transcripcion de audio en ingles en entornos con recursos limitados, despliegues embebidos o pipelines ligeros donde cargar un framework completo de deep learning resulta desproporcionado. Su alcance es deliberadamente acotado: reconocimiento de voz en ingles, salida en minusculas sin puntuacion y sin soporte multilingue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Citrinet (convolucional, CTC, no autoregresiva), familia NVIDIA NeMo |
-| Parametros totales | 9.758.306 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo CTC; el pipeline aplica ventanas de audio internamente, sin cifra publicada) |
-| Tipos de cuantizacion | F32 y Q8_0 |
-| Idiomas soportados | Ingles (`en`) unicamente |
-| Licencia | CC-BY-4.0 (heredada del modelo base) |
-| Formato de pesos | GGUF (formato de loom.cpp; el modelo original de NeMo se exporta con loom-exporter) |
+| Arquitectura | Citrinet (red convolucional 1D con CTC), exportada a grafo loom.cpp en GGUF |
+| Parametros totales | 9.757.298 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de inferencia gestionada por el driver) |
+| Tipos de cuantizacion | F32 y q8_0 (incluidas en el repo) |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | GGUF (F32 y q8_0); modelo base en NeMo |
 
 ## Arquitectura y entrenamiento
 
-Citrinet es una red convolucional (no transformer) con decodificación CTC y tokenizacion WordPiece (el tokenizer `wpe` de NeMo). El modelo base fue entrenado por NVIDIA sobre LibriSpeech, un corpus de audiolibros en inglés, y esta exportación conserva sin modificar los mismos parámetros: el fichero F32 es token por token idéntico a la salida CTC de NeMo en los 73 clips de prueba indicados por el autor. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables en un modelo CTC de ASR).
+Citrinet es una arquitectura convolucional para ASR que combina convoluciones 1D con conexiones residuales y un cabezal CTC (Connectionist Temporal Classification) para alinear secuencias de audio con transcripciones sin necesidad de alineamientos forzados. La variante de 256 canales es la mas pequena de la familia, con unos 10 millones de parametros, pensada para inferencia de bajo coste.
 
-La innovación técnica de esta distribución no está en el modelo, sino en el formato: loom.cpp empaqueta en un solo GGUF el grafo, el tokenizer y el driver de inferencia, de modo que el modelo es autodescriptivo y no requiere código específico por arquitectura. La exportación cuantizada empaqueta únicamente los pesos de convolución y proyección (`loom-export --quantize <tipo>`). El fichero usa el operador `STFT` del motor, introducido en loom-py-rt 1.0.0rc18, y el decodificado del vocabulario WordPiece está soportado desde rc17.
+El entrenamiento original de NVIDIA se realizo exclusivamente sobre LibriSpeech, un corpus de audiolibros en ingles leidos, lo que explica sus buenas cifras en ese dominio y su degradacion fuera de el. El export a loom.cpp no reentrena ni modifica los pesos en la version F32; las versiones cuantizadas aplican cuantizacion a los pesos de convolucion y proyeccion. No hay informacion sobre RLHF, DPO ni datos adicionales de ajuste, algo que tampoco aplica a un modelo CTC supervisado.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés: transcripción de audio mono float a 16 kHz a texto plano mediante CTC.
-- Decodificación no autoregresiva: una sola pasada, sin generación secuencial de tokens.
-- Salida en minúsculas y sin puntuación, acorde con el tokenizer WordPiece del modelo original.
-- Inferencia en CPU y en dispositivos de muy baja potencia (validado en Raspberry Pi Zero).
-- Dos precisiones intercambiables (F32 y Q8_0) con el mismo grafo y driver.
-- API de alto nivel `model.speech2text.infer(audio)` y acceso de bajo nivel `model.infer(...)` para argumentos del driver.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No es multilingüe: solo inglés, y no acepta el argumento `language=` (se ignora con aviso).
-- No dispone de modo thinking, visión ni audio de salida.
+- Reconocimiento automatico del habla en ingles con salida CTC.
+- Transcripcion de audio mono a 16 kHz, en formato de lista de floats.
+- Modo streaming: envio incremental de audio con actualizaciones parciales del texto y bandera `revised` cuando se reescribe texto previo.
+- Inferencia por lotes sobre ficheros completos mediante `speech2text.infer`.
+- Acceso al driver embebido (`model.infer`) para ajustar parametros no expuestos por la API de alto nivel.
+- No soporta seleccion de idioma: cualquier argumento `language=` se ignora con aviso.
+- No incluye tool calling, agentes, vision ni audio generativo; es exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción de audiolibros y contenido leído en voz alta: es el dominio exacto de LibriSpeech (lectura de libros), donde el modelo presenta su menor tasa de error; encaja en la digitalizacion de archivos de audio narrados en ingles.
-- Subtitulado offline en dispositivos embebidos: con 13 MB en Q8_0 y 71 MB de memoria pico en Raspberry Pi Zero, se puede integrar en un pipeline local de generacion de subtitulos sin conexion ni GPU.
-- Notas de voz y dictado en inglés en aplicaciones de escritorio: la ventana de audio se procesa en una sola pasada CTC, sin la latencia de un decodificador autoregresivo, adecuado para interfaces de dictado con respuesta casi inmediata en hardware modesto.
-- Preprocesado de corpus de investigación: transcripcion masiva de grabaciones en ingles para construir datasets de texto, aprovechando que el coste por hora de audio es muy bajo al no requerir GPU.
-- Comandos de voz y activación por palabra en inglés: al ser un modelo de 10 M de parametros, puede ejecutarse de forma continua en el mismo dispositivo que captura el audio, sin enviar datos a la nube.
-- Evaluación y línea base de ASR: sirve como referencia reproducible (WER 9,39 % en 73 clips) para comparar motores de inferencia, estrategias de cuantización o pipelines de audio en un entorno controlado.
-- Pruebas de integración de loom.cpp: al ser un GGUF autodescriptivo con driver embebido, es un caso de prueba pequeño y rápido para validar el runtime y el exportador en CI.
-- Transcripción con requisitos de privacidad: al ejecutarse íntegramente en local, el audio no abandona el dispositivo, lo que facilita el cumplimiento en entornos con datos sensibles.
+- Transcripcion de audiolibros y contenido leido en ingles: el modelo esta entrenado sobre LibriSpeech, por lo que rinde mejor en voz clara y ritmo pausado; ideal para digitalizar audiolibros o verificar narraciones.
+- Subtitulado por streaming en aplicaciones de escritorio: la API `stream()` permite enviar audio en bloques de un segundo y mostrar el texto a medida que crece, adecuada para subtitulos en directo de voz leida.
+- Despliegue en dispositivos embebidos: con 13 MB en q8_0 y un pico de 71 MB de memoria, cabe en una Raspberry Pi Zero y procesa 11 segundos de audio en 37 segundos, suficiente para dictado offline o registro de notas de voz.
+- Preprocesado de pipelines de datos: transcribir grandes lotes de audio en ingles en servidores sin GPU, ya que el modelo es convolucional y ligero, para alimentar indices de busqueda o sistemas de analitica.
+- Prototipado y evaluacion de runtimes: sirve como banco de pruebas para comparar el rendimiento de loom.cpp frente a NeMo, con la garantia de que la version F32 produce salida identica token a token en los 73 clips de test.
+- Educacion e investigacion: modelo de referencia para estudiar arquitecturas CTC y cuantizacion, con licencia CC-BY-4.0 que permite uso academico y comercial con atribucion.
+- Asistentes de voz locales: integrado en aplicaciones de escritorio o moviles que requieran transcripcion sin conexion y con huella de memoria minima.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de la exportación sobre 73 clips de prueba. No se dispone de resultados en MMLU, HumanEval, GSM8K ni otros benchmarks de texto, por no ser aplicables a un modelo ASR.
+Los unicos datos publicados en la informacion disponible son del propio autor del export:
 
-| Metrica | F32 | Q8_0 |
+| Metrica | F32 | q8_0 |
 |---|---|---|
-| Word error rate (73 clips) | 9,39 % | 9,39 % |
-| Transcripciones identicas a token con la salida CTC de NeMo | 73/73 | No disponible |
-| Transcripciones identicas a token respecto a F32 | Referencia | 70/73 |
-| Latencia en Raspberry Pi Zero (jfk.wav, 11 s de audio) | 64 s | 37 s (aprox. 1,7x mas rapido) |
-| Memoria pico en Raspberry Pi Zero | 96 MB | 71 MB |
+| Tasa de error de palabra (WER) en 73 clips de test | 9,39 % | 9,39 % |
+| Transcripciones identicas token a token frente a F32 | 73/73 | 70/73 |
 | Tamano del fichero | 40 MB | 13 MB |
+| Tiempo de procesado de jfk.wav (11 s) en Raspberry Pi Zero | 64 s | 37 s |
+| Pico de memoria en Raspberry Pi Zero | 96 MB | 71 MB |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no aplican a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cualquier precision; el modelo puede ejecutarse en CPU sin GPU.
-- Memoria: 96 MB de pico en F32 y 71 MB en Q8_0 medidos en Raspberry Pi Zero; en equipos de escritorio la cifra real depende del runtime y del búfer de audio.
-- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) excede ampliamente las necesidades; el cuello de botella sería el preprocesado STFT y la transferencia de audio, no el modelo.
-- Cabe en cualquier GPU consumer e integrada, y en placas SBC tipo Raspberry Pi Zero.
-- Opciones de despliegue: `loom-py-rt` (paquete de PyPI, con extra `[hub]`), que requiere la version 1.0.0rc18 o superior por el operador `STFT`; el decodificado del tokenizer WordPiece necesita rc17 o superior. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Throughput y latencia: en Raspberry Pi Zero, 11 s de audio en 37 s (Q8_0), es decir, aproximadamente 0,3x tiempo real en ese hardware; no se publican cifras para CPU de escritorio ni GPU.
+- VRAM estimada: inferior a 100 MB en F32 y en torno a 20-70 MB en q8_0; el modelo puede ejecutarse en CPU sin GPU.
+- GPU recomendadas: cualquiera con soporte de loom.cpp; el modelo es tan pequeno que no requiere aceleracion dedicada. Funciona en CPU de escritorio, Raspberry Pi Zero y similares.
+- Cabe en cualquier GPU consumer, incluida una GTX 1050 o una iGPU moderna; tambien en CPU.
+- Opciones de despliegue: exclusivamente mediante loom.cpp y `loom-py-rt` (PyPI, version 1.0.0-rc17 o superior). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en Raspberry Pi Zero, q8_0 procesa 11 segundos de audio en 37 segundos (aproximadamente 0,3x tiempo real); en hardware de escritorio cabe esperar velocidades muy superiores, aunque no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Formato y disponibilidad |
+| Modelo | Parametros | Contexto/audio | WER (LibriSpeech test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| citrinet-256-ls-loom (esta ficha) | 9.758.306 | Audio 16 kHz, ventanas internas no documentadas | WER 9,39 % en 73 clips; salida identica a NeMo en F32 | CC-BY-4.0 | GGUF para loom.cpp; 59 descargas en Hugging Face |
-| nvidia/stt_en_citrinet_256_ls (modelo base) | No disponible en la informacion proporcionada | No disponible | Referencia de la que deriva la exportacion (F32 identico token a token) | No disponible en la informacion proporcionada | Formato NeMo original |
-| citrinet-1024-loom (mencionado por el autor) | No disponible | No disponible | Segun el autor, menos errores en habla conversacional, con acento o con ruido por haber sido entrenado con mas datos | No disponible | GGUF para loom.cpp |
+| citrinet-256-ls-loom | 9,76 M | ventana gestionada por driver | 9,39 % (73 clips) | CC-BY-4.0 | GGUF en HF, runtime loom.cpp |
+| nvidia/stt_en_citrinet_256_ls | 9,76 M | ventana gestionada por NeMo | mismo modelo original | CC-BY-4.0 | NeMo en HF |
+| citrinet-1024-loom (mencionado en la model card) | no disponible | no disponible | no disponible (mejor en conversacional/ruido) | no disponible | loom.cpp |
+| whisper-small (referencia externa) | 244 M | 30 s | no disponible en esta informacion | MIT | transformers, whisper.cpp, etc. |
 
-No se han identificado en la busqueda web modelos comparables adicionales; los resultados obtenidos corresponden a servicios y marcas homonimas sin relacion con el modelo.
+La comparativa con Whisper u otros ASR no se puede completar con datos de la informacion proporcionada; solo se dispone de la referencia interna al modelo base y a la variante citrinet-1024-loom, que segun el autor generaliza mejor fuera de LibriSpeech.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con LibriSpeech: el dominio es lectura de audiolibros en inglés. Cabe esperar más errores en habla conversacional, con acento o con ruido que en un modelo entrenado con más datos, como el citrinet-1024 del mismo autor.
-- La transcripción sale en minúsculas y sin puntuación; cualquier salida legible requiere un postprocesado de capitalización y puntuación.
-- El tokenizer separa el apóstrofo de la palabra (`frederick ' s`), lo que afecta a la limpieza posterior del texto y a las métricas de evaluación.
-- Solo inglés: no acepta el argumento `language=` (se emite un aviso y se ignora), por lo que no sirve para audio multilingüe ni para otros idiomas.
-- Dependencia estricta del runtime: el fichero usa el operador `STFT` y exige loom-py-rt 1.0.0rc18 o superior; versiones anteriores fallan con `unknown op 'STFT'`. El decodificado WordPiece requiere rc17 o superior.
-- Licencia CC-BY-4.0: permite uso comercial, pero obliga a atribuir la autoría (NVIDIA como modelo base y loom-ai-org como exportación) y a indicar cambios, si los hay.
-- Riesgo de alucinación y de transcripciones plausibles pero incorrectas: al ser CTC con vocabulario cerrado no genera texto libre, pero puede producir palabras del vocabulario que no corresponden al audio en segmentos ruidosos o silencios.
-- Validación comunitaria muy baja: 59 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción a escala.
-- No se documentan sesgos especificos ni evaluaciones de robustez por acento o género en la informacion disponible; la composición de LibriSpeech condiciona el comportamiento esperado.
-- No se documentan cifras de rendimiento en GPU ni de latencia en CPU de escritorio, por lo que las estimaciones de producción deben medirse en el hardware objetivo.
+- Entrenado solo con LibriSpeech: rinde mal en habla conversacional, con acentos marcados o ruido de fondo; el propio autor recomienda citrinet-1024-loom para esos casos.
+- Salida en minusculas y sin puntuacion; los apostrofes se separan de la palabra (`frederick ' s`), lo que complica su uso directo en produccion sin postprocesado.
+- Solo ingles: no admite seleccion de idioma y el argumento `language=` se ignora.
+- Requiere loom 1.0.0-rc17 o superior para decodificar el tokenizador WordPiece (wpe) de NeMo; versiones anteriores rechazan el fichero con error de tokenizador no soportado.
+- Riesgo de alucinacion: como todo modelo CTC, puede producir transcripciones plausibles pero incorrectas en audio degradado; no hay mecanismo de confianza documentado.
+- Sesgos: no se documentan analisis de sesgo; al entrenarse sobre audiolibros, puede tener peor desempeno con voces no nativas o variedades dialectales.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; hay que conservar la atribucion a NVIDIA y a loom-ai-org.
+- Ecosistema limitado: solo funciona con loom.cpp/loom-py-rt, lo que reduce la portabilidad frente a formatos mas extendidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/loom-ai-org/citrinet-256-ls-loom
 - Modelo base: https://huggingface.co/nvidia/stt_en_citrinet_256_ls
-- Repositorio del motor loom.cpp: https://github.com/loom-ai-org/loom.cpp
-- Exportador loom-exporter: https://github.com/loom-ai-org/loom-exporter
-- API de Python loom-py: https://github.com/loom-ai-org/loom-py
-- Paquete en PyPI: `loom-py-rt` (con extra `[hub]`)
-- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada; la busqueda web no devolvio resultados relacionados con este modelo.
+- Repositorio loom.cpp: https://github.com/loom-ai-org/loom.cpp
+- Repositorio loom-exporter: https://github.com/loom-ai-org/loom-exporter
+- Repositorio loom-py: https://github.com/loom-ai-org/loom-py
+- Paquete PyPI loom-py-rt: https://pypi.org/project/loom-py-rt/

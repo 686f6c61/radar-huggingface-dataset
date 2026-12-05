@@ -41,16 +41,5 @@
   "renamed_to": "Phoonnx/vits-ru_ru-luka-espeak",
   "renamed_at": "2026-11-17T04:04:09.876Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Chris Clark - United Kingdom | Professional Profile | LinkedIn",
-      "url": "https://uk.linkedin.com/in/christopheraclark",
-      "snippet": "Location: United Kingdom · 500+ connections on LinkedIn. View Chris Clark’s profile on LinkedIn, a professional community of 1 …"
-    },
-    {
-      "title": "Rachel Clark - London, England, United Kingdom - LinkedIn",
-      "url": "https://uk.linkedin.com/in/rachel-clark-335721",
-      "snippet": "Location: London · 500+ connections on LinkedIn. View Rachel Clark’s profile on LinkedIn, a professional community of 1 billion …"
-    }
-  ]
+  "sources": []
 }

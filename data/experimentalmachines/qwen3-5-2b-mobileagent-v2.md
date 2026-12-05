@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-2B-MobileAgent-v2 es un ajuste fino (fine-tuning) del modelo multimodal Qwen/Qwen3.5-2B, desarrollado por el usuario experimentalmachines, orientado a la actuación autónoma sobre interfaces de Android (GUI agents). El modelo recibe una captura de pantalla y un objetivo en lenguaje natural, y devuelve una única acción siguiente en formato JSON (clic, scroll, entrada de texto, navegación, etc.), lo que lo convierte en un componente de control para agentes móviles.
+Qwen3.5-2B-MobileAgent-v2 (renombrado por el autor como Qwen3.5-2B-MobileAgent-Dev-MultiSource) es un modelo de vision-lenguaje de 2.213 millones de parametros desarrollado por ExperimentalMachines, un ajuste fino del modelo base Qwen/Qwen3.5-2B orientado a la operacion de telefonos Android mediante capturas de pantalla. El modelo recibe un objetivo en lenguaje natural, el historial de los ultimos ocho pasos y la captura actual, y devuelve una unica accion en JSON con coordenadas normalizadas en una rejilla de 0 a 1000.
 
-Se trata de un modelo de comparación, no de la línea principal del proyecto: fue entrenado con la misma receta y datos que LFM3-VL-2B-MobileAgent-v2 para medir el efecto del modelo base. El ajuste se realizó mediante LoRA SFT (rank 64, alpha 128) sobre el modelo de lenguaje, con la torre de visión congelada, y los pesos resultantes se fusionaron en el checkpoint final (el adaptador se conserva en `lora_adapter/`).
+El modelo se entrena con LoRA SFT (rank 64, alpha 128) sobre el modelo de lenguaje, manteniendo congelado el tower de vision, y los pesos resultantes se fusionan en el checkpoint final (el adaptador se conserva en `lora_adapter/`). El autor lo clasifica explicitamente como modelo de desarrollo y de comparacion, no recomendado para uso en produccion: su proposito es reproducir resultados y contrastar el rendimiento del base Qwen3.5-2B frente al modelo principal del proyecto, LFM3-VL-2B-MobileAgent, sobre el mismo dataset.
 
-Con 2.213.241.664 parámetros totales y licencia Apache-2.0, su relevancia radica en que demuestra que un modelo de 2B puede alcanzar precisiones de paso de ~0,74 (high-level) y ~0,91 (low-level) en AndroidControl, compitiendo con alternativas del mismo tamaño. No obstante, el propio autor advierte que la mezcla de datos v2 rompió el bucle agéntico en AndroidWorld, por lo que el modelo es estrictamente offline y de investigación.
+Es relevante ahora porque ejemplifica el ajuste fino de VLMs pequenos para control de interfaz grafica movil, un area donde el coste de inferencia y la latencia importan, y porque publica resultados comparativos honestos entre bases. No obstante, el propio autor advierte que la mezcla de datos MultiSource rompio el bucle de agente en AndroidWorld (3 de 116), por lo que este modelo no se evaluo en ese entorno.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basado en Qwen3.5-2B, con torre de visión congelada durante el ajuste |
-| Parámetros totales | 2.213.241.664 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (historial de texto limitado a los últimos 8 pasos; una captura por paso, ~720 tokens de imagen) |
-| Tipos de cuantización | 4-bit GGUF (variante publicada como Qwen3.5-2B-MobileAgent-v2-GGUF); otros formatos no disponibles |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer vision-lenguaje (base Qwen3.5-2B) con tower de vision congelado y LoRA SFT fusionado en el modelo de lenguaje |
+| Parametros totales | 2.213.241.664 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF 4 bits (variante publicada: Qwen3.5-2B-MobileAgent-Dev-MultiSource-GGUF); otras no disponibles |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 (heredada de Qwen/Qwen3.5-2B) |
-| Formato de pesos | safetensors (transformers); GGUF en el repo derivado |
+| Formato de pesos | safetensors (checkpoint fusionado) y adaptador LoRA en `lora_adapter/`; GGUF 4 bits en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer multimodal que procesa una captura de pantalla por paso (redimensionada a un máximo de 880 × 880 píxeles de área, aproximadamente 720 tokens de imagen) junto con texto en inglés que incluye el objetivo (`Goal: …`), los últimos 8 pasos (`Previous steps:`) y la pregunta `What is the next action?`. La salida es un bloque `<think>short intent</think>` seguido de una única acción JSON compacta, con coordenadas enteras normalizadas en una rejilla de 0–1000. La decodificación se realiza con el modo de pensamiento activado y temperatura 0.
+El modelo parte de Qwen/Qwen3.5-2B, un VLM de 2.213 millones de parametros con un tower de vision y un modelo de lenguaje transformer. El ajuste se realiza con LoRA SFT de rank 64 y alpha 128 aplicado exclusivamente al modelo de lenguaje, dejando el tower de vision congelado; posteriormente los pesos del adaptador se fusionan en el checkpoint final, aunque se conserva una copia en `lora_adapter/`. El entrenamiento consta de 1.250 pasos con batches de 32 filas y una tasa de aprendizaje de 2e-4.
 
-El ajuste consistió en LoRA SFT (rank 64, alpha 128) aplicado únicamente al modelo de lenguaje, manteniendo congelada la torre de visión. Se entrenó durante 1.250 pasos con batches de 32 filas y una tasa de aprendizaje de 2e-4, sobre el dataset MobileAgent-SFT-v2 (commit `42f7f763`), compuesto por 78.982 filas procedentes de AndroidControl, GUI-Odyssey, AMEX y ScreenQA. Los adaptadores se fusionaron en los pesos finales y se conservan aparte en `lora_adapter/`. El modelo fue entrenado exclusivamente con demostraciones grabadas y nunca interactuó con un teléfono real durante el entrenamiento.
+Los datos proceden del dataset MobileAgent-SFT-MultiSource en la revision `42f7f763`, compuesto por 78.982 filas agregadas de AndroidControl, GUI-Odyssey, AMEX y ScreenQA. Cada muestra incluye una captura de pantalla redimensionada a un maximo de 880x880 pixeles de area (aproximadamente 720 tokens de imagen), el objetivo del usuario, los ultimos ocho pasos en formato `n. <intent> -> <action JSON>` y la pregunta "What is the next action?". La salida esperada combina una etiqueta think con una intencion breve seguida de una unica accion JSON compacta. La decodificacion se realiza con thinking activado y temperatura 0. No se documenta el uso de RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generación de acciones de agente móvil: clic, pulsación larga, entrada de texto, scroll direccional, apertura de apps, navegación atrás/inicio, tecla enter, espera, respuesta a preguntas sobre la pantalla y finalización de tarea (completa o infactible).
-- Comprensión de capturas de pantalla de Android (image-text-to-text) con una imagen por paso.
-- Razonamiento breve explícito mediante el bloque `<think>`, que emite una intención corta antes de la acción.
-- Salida estructurada en JSON con coordenadas normalizadas en rejilla 0–1000, adecuada para parseo programático.
-- Seguimiento de historial de los últimos 8 pasos en formato `n. <intent> -> <action JSON>`.
-- Respuesta a preguntas sobre el contenido de la pantalla mediante la acción `answer`.
-- Capacidades multilingües: únicamente inglés.
-- No dispone de soporte documentado de tool calling genérico ni de visión más allá de la captura de pantalla.
+- Generacion de acciones de interfaz grafica sobre capturas de pantalla de Android: click, long_press, input_text, scroll, open_app, navigate_back, navigate_home, keyboard_enter, wait, answer y status.
+- Razonamiento de intencion en modo thinking: emite una etiqueta think con la intencion antes de la accion JSON.
+- Comprension de imagenes: procesa una captura por paso con hasta 880x880 pixeles de area (unos 720 tokens de imagen).
+- Seguimiento de contexto de tarea: utiliza el objetivo y los ultimos ocho pasos previos para decidir la siguiente accion.
+- Respuesta a preguntas sobre la pantalla mediante la accion `answer`.
+- Deteccion de finalizacion de tarea o imposibilidad mediante la accion `status` con valores `complete` o `infeasible`.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Soporte de tool calling o function calling generico: no disponible; la interfaz es un esquema JSON de acciones fijo.
+- Soporte de agentes multi-paso: si, mediante el bucle objetivo-historial-captura, aunque el autor advierte que la mezcla de datos rompio el bucle en AndroidWorld.
 
 ## Casos de uso
 
-- Automatización de pruebas de UI en Android: el modelo puede generar secuencias de acciones a partir de capturas para validar flujos de aplicación en entornos de CI, usando la salida JSON directamente como script de pasos.
-- Agente de accesibilidad para navegación guiada: dado un objetivo en inglés, el modelo propone la siguiente acción sobre la pantalla, útil en prototipos de asistencia paso a paso con supervisión humana.
-- Investigación en GUI agents: sirve como baseline de 2B para comparar recetas de datos y modelos base, tal como lo plantea el autor al enfrentarlo a LFM3-VL-2B v2.
-- Extracción de intenciones desde pantallas: la acción `answer` permite responder preguntas sobre el contenido visible, aprovechable en pipelines de anotación o QA de interfaces.
-- Generación de datos sintéticos de interacción: las trazas `intent -> action JSON` pueden emplearse para aumentar datasets de entrenamiento de agentes móviles.
-- Evaluación offline de políticas de control: con temperatura 0 y formato fijo, es adecuado para medir precisión de paso (high-level y low-level) sobre AndroidControl y otros splits de desarrollo.
-- Prototipado de automatización de tareas repetitivas en apps: apertura de apps, entrada de texto y scroll encadenados, siempre en entornos controlados y sin cuentas reales.
+- Automatizacion de pruebas de interfaz en Android: el modelo puede generar secuencias de acciones sobre capturas para validar flujos de UI en pipelines de QA, sustituyendo scripts fragiles por decisiones basadas en imagen.
+- Reproduccion de experimentos academicos: sirve como modelo de comparacion frente a LFM3-VL-2B-MobileAgent sobre el mismo dataset, permitiendo contrastar el efecto del modelo base en tareas de control movil.
+- Investigacion en agentes GUI: util como punto de partida para estudiar el ajuste fino de VLMs pequenos en tareas de navegacion de pantallas, con receta y datos publicos.
+- Generacion de datos sinteticos de interaccion: puede producir acciones etiquetadas sobre capturas para ampliar datasets de entrenamiento de agentes moviles en entornos controlados.
+- Asistencia a usuarios en tareas de accesibilidad: con supervision humana, podria sugerir el siguiente paso en una aplicacion a partir de la pantalla, aunque el autor desaconseja el uso desatendido.
+- Despliegue en dispositivos con recursos limitados: su tamano de 2,2 mil millones de parametros y la variante GGUF de 4 bits permiten ejecucion en hardware modesto para prototipos offline.
+- Evaluacion de comprension visual general: los resultados en MMStar (54,0%) y MMLU (56,0%) permiten usar el modelo como referencia de capacidades visuales y de conocimiento en comparaciones controladas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3.5-2B v2 | LFM3-VL-2B v2 |
+| Benchmark | Qwen3.5-2B MultiSource | LFM3-VL-2B MultiSource |
 |---|---|---|
-| AndroidControl test, precisión de paso high-level | 0.739 | 0.716 |
-| AndroidControl test, precisión de paso low-level | 0.907 | 0.893 |
-| Terminal `complete` accuracy | 0.750 | 0.732 |
-| Dev split GUI-Odyssey (respuestas) | 0.724 | 0.644 |
-| Dev split AMEX (respuestas) | 0.739 | 0.735 |
-| Dev split ScreenQA (respuestas) | 0.756 | 0.764 |
-| MMStar | 54,0 % | 54,6 % |
-| MMLU | 56,0 % | 50,9 % |
+| AndroidControl test, precision de paso high-level / low-level | 0,739 / 0,907 | 0,716 / 0,893 |
+| Precision terminal `complete` | 0,750 | 0,732 |
+| Dev GUI-Odyssey (respuestas) | 0,724 | 0,644 |
+| Dev AMEX (respuestas) | 0,739 | 0,735 |
+| Dev ScreenQA (respuestas) | 0,756 | 0,764 |
+| MMStar | 54,0% | 54,6% |
+| MMLU | 56,0% | 50,9% |
 
-Evaluación exclusivamente offline; el modelo no se ejecutó en AndroidWorld porque la mezcla de datos v2 rompió el bucle agéntico (LFM3 v2 obtuvo 3/116 en AndroidWorld).
+El autor indica que el modelo no se evaluo en AndroidWorld porque la mezcla MultiSource rompio el bucle de agente en el modelo LFM3 (3 de 116). No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 2,21B parámetros, en FP16 requiere aproximadamente 4,4 GB solo para pesos, y en 4-bit GGUF alrededor de 1,2–1,5 GB, más el coste de la torre de visión y los ~720 tokens de imagen por paso.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría en GPUs de consumo con suficiente VRAM, aunque el dato no está confirmado por el autor.
-- Cabe en GPU de consumo: probable por el tamaño del modelo, pero no confirmado en la documentación.
-- Opciones de despliegue: transformers (librería declarada); existe variante 4-bit GGUF para despliegue con llama.cpp u Ollama, aunque no se documentan integraciones concretas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 4,5 GB en FP16 para los 2,213 mil millones de parametros, mas el coste de la torre de vision y los tokens de imagen (unos 720 por captura); en GGUF de 4 bits se reduce a alrededor de 1,5-2 GB.
+- GPU recomendadas: NVIDIA A100 o H100 para lotes grandes y evaluacion por lotes; RTX 4090, RTX 3090 o RTX 4080 para inferencia interactiva en FP16.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en FP16 y en tarjetas con 4-6 GB usando la variante GGUF de 4 bits.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp u Ollama para la variante GGUF, y servidores compatibles con endpoints (tag `endpoints_compatible`); vLLM y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | AndroidControl high/low | MMLU | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | AndroidControl (high/low) | MMStar | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen3.5-2B-MobileAgent-v2 | 2,21B | no disponible (historial de 8 pasos) | 0.739 / 0.907 | 56,0 % | Apache-2.0 | Hugging Face (offline) |
-| LFM3-VL-2B-MobileAgent-v2 | no disponible | no disponible (historial de 8 pasos) | 0.716 / 0.893 | 50,9 % | no disponible | Hugging Face |
-| LFM3-VL-2B-MobileAgent-v4 | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo principal del proyecto) |
+| Qwen3.5-2B-MobileAgent-v2 (este) | 2,213 M | No disponible | 0,739 / 0,907 | 54,0% | Apache-2.0 | Hugging Face, GGUF 4 bits |
+| LFM3-VL-2B-MobileAgent (modelo principal del proyecto) | No disponible | No disponible | 0,716 / 0,893 | 54,6% | No disponible | Hugging Face |
+| Qwen/Qwen3.5-2B (base sin ajustar) | 2,213 M | No disponible | No disponible | No disponible | Apache-2.0 | Hugging Face |
+
+El modelo principal del proyecto, LFM3-VL-2B-MobileAgent, es la alternativa recomendada por el propio autor frente a este checkpoint de desarrollo. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor prohíbe explícitamente su uso desatendido en un teléfono con cuentas, mensajes o pagos reales.
-- Solo acepta objetivos en inglés y una captura por paso; no hay memoria más allá de los 8 pasos de historial textual.
-- Entrenado únicamente con demostraciones grabadas; nunca interactuó con un teléfono en vivo, lo que limita su robustez ante estados no vistos.
-- La mezcla de datos v2 rompió el bucle agéntico (3/116 en AndroidWorld para el modelo hermano), por lo que no se validó en ese benchmark y su fiabilidad en entornos reales es dudosa.
-- Riesgo de alucinación en la selección de acciones y coordenadas, especialmente en pantallas fuera de la distribución de AndroidControl, GUI-Odyssey, AMEX o ScreenQA.
-- Sesgos: no documentados por el autor; al entrenarse solo con datos en inglés, el rendimiento en otros idiomas no está garantizado.
-- Licencia Apache-2.0 permite uso comercial, pero las advertencias del autor sobre uso desatendido deben respetarse en producción.
-- Es un modelo de comparación, no la línea principal del proyecto, y tiene un uso muy reducido (2 descargas, 0 likes) en el momento de la ficha.
+- Modelo de desarrollo y comparacion: el autor lo marca explicitamente como no recomendado y lo mantiene solo para reproducibilidad.
+- No debe operar de forma desatendida en telefonos con cuentas reales, mensajes o pagos.
+- Solo admite objetivos en ingles; no se documenta soporte multilingue.
+- Procesa una unica captura por paso y no tiene memoria mas alla de los ocho pasos de historial textual.
+- Entrenado unicamente con demostraciones grabadas; nunca interactuo con un telefono real durante el entrenamiento.
+- La mezcla de datos MultiSource rompio el bucle de agente en AndroidWorld (3 de 116 en el modelo LFM3 equivalente), por lo que no se evaluo en ese entorno y su robustez en ejecucion real es dudosa.
+- Riesgo de alucinacion en la identificacion de elementos de la pantalla y en la generacion de coordenadas, especialmente en interfaces no vistas durante el entrenamiento.
+- Licencia Apache-2.0: permite uso comercial, pero las limitaciones tecnicas y la advertencia del autor desaconsejan su uso en produccion sin validacion adicional.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/experimentalmachines/Qwen3.5-2B-MobileAgent-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Variante GGUF: https://huggingface.co/experimentalmachines/Qwen3.5-2B-MobileAgent-v2-GGUF
-- Modelo principal del proyecto: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4
-- Dataset: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-v2
+- Modelo principal recomendado: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent
+- Variante GGUF 4 bits: https://huggingface.co/experimentalmachines/Qwen3.5-2B-MobileAgent-Dev-MultiSource-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-MultiSource
 - Repositorio del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent
-- Documentación de modelos: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/models.md
-- Resultados: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md
+- Guia de nombres: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/naming.md
+- Documentacion de modelos: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/models.md
+- Resultados del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md
+- Licencia: https://huggingface.co/experimentalmachines/Qwen3.5-2B-MobileAgent-v2/blob/main/LICENSE

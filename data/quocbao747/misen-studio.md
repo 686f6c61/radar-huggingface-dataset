@@ -2,104 +2,97 @@
 
 ## Resumen
 
-`quocbao747/misen-studio` no es un modelo de lenguaje en el sentido habitual, sino un repositorio de pesos de inferencia empaquetado para el servidor de Misen Studio, una aplicación de generación de imagen, vídeo y 3D construida sobre ComfyUI y otros runtimes. El repositorio agrupa 89 archivos (438 GB según la model card; 470,8 GB según el tamaño reportado del repo) con checkpoints de difusión, LoRAs, text encoders, VAEs, modelos de upscaling, motores TensorRT y pesos de reconocimiento facial, todos ellos de terceros.
+Misen Studio es un repositorio de pesos de inferencia publicado por el usuario quocbao747 en Hugging Face, que agrupa todos los modelos utilizados por el servidor de inferencia de la aplicación Misen Studio (github.com/baonq-me/misen-studio). No se trata de un modelo entrenado por el autor, sino de una distribución empaquetada de pesos de terceros con una estructura de directorios concreta (equivalente a `~/misen-runtime`) pensada para restaurarse con `huggingface-cli download` y arrancar la aplicación sin configuración adicional.
 
-El dato de 9.078.581.248 parámetros que aparece en las etiquetas de safetensors corresponde a un único tensor inspeccionado por Hugging Face, no al conjunto del repositorio, que contiene docenas de modelos independientes de distintos tamanos (desde LoRAs de 60 MB hasta checkpoints de difusión de 33 GB). No existe un pipeline declarado ni una arquitectura unificada: cada subcarpeta corresponde a un componente distinto del stack de Misen Studio.
+El repositorio contiene 96 archivos y unos 450 GB de datos, entre los que se incluyen checkpoints de difusión (SDXL, FLUX.2-dev, Z-Image, Kandinsky), modelos 3D (Hunyuan3D 2.1), modelos de restauración facial (GFPGAN, GPEN-BFR), upscalers (Real-ESRGAN), codificadores de texto, VAE, LoRAs, motores TensorRT precompilados y un modelo de reconocimiento de voz en streaming (Nemotron 3.5 ASR 0.6B). El dato de parámetros totales reportado en safetensors (9.078.581.248) corresponde a la suma agregada de los pesos del repositorio, no a un único modelo.
 
-Su relevancia es operativa, no investigadora: sirve para restaurar un entorno de inferencia reproducible mediante `huggingface-cli download quocbao747/misen-studio --local-dir ~/misen-runtime`. La licencia es mixta (`mixed-third-party`) y cada peso conserva su licencia original, con una mezcla de componentes no comerciales, de investigación y comunitarios, además de checkpoints capaces de generar contenido NSFW. No es un modelo para evaluar como LLM ni para integrar en pipelines de texto.
+Su relevancia es práctica: actúa como espejo reproducible de un stack de inferencia multimodal completo, con verificación por sha256 cuando es posible y una model card individual por archivo que documenta origen, uso y licencia. La licencia es mixta (`mixed-third-party`), de modo que cada peso conserva su licencia original y el usuario final es responsable de cumplirla. Varios checkpoints son capaces de generar contenido NSFW, lo que se refleja en el tag `not-for-all-audiences`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica como modelo unico; conjunto heterogeneo de modelos de difusion (FLUX.2, Qwen-Image, SDXL, SeedVR2, Chroma), text encoders (T5-XXL, Qwen3-VL, Mistral 3 Small, Qwen2.5-VL), VAE, LoRAs y motores TensorRT |
-| Parametros totales | No disponible como cifra unica; el tensor safetensors inspeccionado suma 9.078.581.248, pero el repo contiene multiples modelos independientes |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP16, BF16, FP8 mixed, INT8 (SeedVR2 `int8_convrot`), GGUF Q8_0, TensorRT engines (sm89) |
-| Idiomas soportados | No disponibles de forma explicita; los text encoders incluidos (T5-XXL, Qwen, Mistral) soportan multilingue, pero el autor no declara lista |
-| Licencia | `mixed-third-party` (cada peso conserva su licencia original: FLUX.2-dev no comercial, MiniMax H3 Community License, Tencent Hunyuan Community License, InsightFace non-commercial research, CreativeML Open RAIL++-M para SDXL) |
-| Formato de pesos | safetensors, GGUF, `.ckpt`, TensorRT `.engine` |
+| Arquitectura | Agregado heterogeneo: difusion (SDXL, FLUX.2-dev, Z-Image, Kandinsky ImageSR), 3D (Hunyuan3D 2.1), restauracion facial (GFPGAN, GPEN-BFR), upscaling (Real-ESRGAN), ASR (Nemotron 3.5 Streaming 0.6B), VAE y text encoders |
+| Parametros totales | 9.078.581.248 (suma agregada de safetensors del repo; no corresponde a un unico modelo) |
+| Parametros activos | no disponible (no es un modelo MoE unico) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (Q8_0 en Kandinsky ImageSR 2.0), FP16/BF16 en safetensors, motores TensorRT precompilados (sm89) |
+| Idiomas soportados | no disponible (el ASR Nemotron 3.5 Streaming 0.6B esta orientado a ingles; el resto son modelos de imagen/3D) |
+| Licencia | mixed-third-party (FLUX.2-dev no comercial, MiniMax H3 Community License, Tencent Hunyuan Community License, InsightFace research non-commercial, CreativeML Open RAIL++-M para SDXL) |
+| Formato de pesos | safetensors, GGUF, .pth, .ckpt, .engine (TensorRT) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta entrenamiento propio: es una coleccion de artefactos de terceros organizados segun el layout `~/misen-runtime` que espera la aplicacion Misen Studio. La estructura se divide en tres bloques principales. `comfyui/` contiene el stack de generacion de imagen: checkpoints SDXL (RealVisXL V5.0, Juggernaut XL Ragnarok, Animagine XL 4.0, CyberRealistic Pony, WAI Illustrious), modelos de difusion FLUX.2 (dev fp8mixed de 33 GB, klein 9B en GGUF Q8_0), Qwen-Image 2.1 y Qwen-Image-Edit 2511, text encoders (T5-XXL fp8, Qwen3 8B, Qwen3-VL 8B, Qwen2.5-VL 7B, Mistral 3 Small), VAEs y upscalers (4x-UltraSharpV2, 4xNomos2).
+El repositorio no define una arquitectura propia: es un contenedor de pesos de terceros organizado por carpetas funcionales. La carpeta `comfyui/models/` agrupa checkpoints SDXL (RealVisXL V5.0 y su variante Lightning, Juggernaut XL Ragnarok, Animagine XL 4.0, CyberRealistic Pony v18, WAI-illustrious-SDXL v17, LUSTIFY Zenith V9, Z-Image Turbo Zenith 2.1 AIO), modelos de difusion (117,6 GB en 10 archivos, incluyendo FLUX.2-dev), LoRAs, text encoders (54,7 GB), VAE y upscalers. La carpeta `h3/models/` contiene modelos de difusion (98,1 GB), LoRAs, text encoders, VAE, el upscaler de video SeedVR2 (32,7 GB) y VibeVoice (5,0 GB).
 
-`h3/` agrupa los componentes de video y audio: modelos de difusion (98,1 GB), LoRAs, text encoders, VAE, SeedVR2 para restauracion/upscaling de video (3B y 7B, en fp16 e int8) y VibeVoice (5,0 GB) para sintesis de voz. `cache/` incluye motores TensorRT precompilados para `sm89` (RTX 40xx) usados por DeepCam y un checkpoint de reconocimiento de voz Nemotron extraido (2,38 GB). `comfyui-3d/` aporta pesos para generacion 3D, presumiblemente Hunyuan3D segun la licencia citada.
-
-No hay innovaciones arquitectonicas propias ni datos de entrenamiento publicados. La "innovacion" practica es el empaquetado: un unico repo con todos los pesos en el layout exacto que el servidor de inferencia espera, incluyendo alias entre rutas (`h3/models/seedvr2/ema_vae_fp16.safetensors` apunta al mismo archivo que `comfyui/models/vae/seedvr2_ema_vae_fp16.safetensors`).
+La carpeta `comfyui-3d/` aloja Hunyuan3D 2.1 para generacion de forma 3D (6,86 GB) y Real-ESRGAN x4plus para superresolucion. `cache/deepcam-trt/` incluye tres motores TensorRT compilados para SM89 (probablemente GFPGAN 1024, GPEN-BFR 256 y GPEN-BFR 512, identificados por tamano), y `cache/stt/` contiene los pesos extraidos de Nemotron 3.5 ASR Streaming 0.6B (2,38 GB). No hay informacion sobre datasets de entrenamiento, tokens procesados ni tecnicas de alineacion (RLHF/DPO), ya que el autor no entrena estos modelos: solo los redistribuye. La innovacion tecnica relevante es la ingenieria de empaquetado (layout reproducible, alias de archivos duplicados, motores TensorRT precompilados para evitar compilacion en el primer arranque).
 
 ## Capacidades
 
-- Generacion de imagen texto-a-imagen con SDXL, FLUX.2, Qwen-Image y Chroma, incluyendo estilos fotografico, anime e ilustracion.
-- Edicion de imagen guiada por instrucciones con Qwen-Image-Edit 2511 y LoRAs de 4-8 pasos para inferencia acelerada.
-- Generacion y edicion de video mediante los modelos del bloque `h3/` (98,1 GB de pesos de difusion).
-- Restauracion y upscaling de video con SeedVR2 3B y 7B en variantes fp16 e int8.
-- Generacion 3D a partir de los pesos de `comfyui-3d/` (6,9 GB de modelos y 0,1 GB de checkpoint).
-- Sintesis de voz con VibeVoice y transcripcion con el checkpoint Nemotron extraido.
-- Deteccion y analisis facial con DeepCam (motores TensorRT para sm89).
-- Control fino de estilo mediante 20 LoRAs (film stills, grano, consistencia anime, estetica fotografica, estilos de cartas, etc.).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto conversacional: no es un LLM.
+- Generacion de imagenes fotorrealistas y estilizadas mediante checkpoints SDXL y modelos de difusion (RealVisXL, Juggernaut, Animagine, FLUX.2-dev, Z-Image Turbo).
+- Generacion de imagenes anime/ilustracion con Animagine XL 4.0 y WAI-illustrious-SDXL v17.
+- Superresolucion y mejora de imagen con Kandinsky ImageSR 2.0 (GGUF Q8_0 y BF16), Real-ESRGAN x4plus y SeedVR2 para video.
+- Restauracion y mejora facial con motores TensorRT de GFPGAN y GPEN-BFR (Deep Cam).
+- Generacion de malla 3D a partir de imagen con Hunyuan3D 2.1 (shape).
+- Reconocimiento de voz en streaming con Nemotron 3.5 ASR 0.6B.
+- Control fino mediante LoRAs (20 en `comfyui/models/loras/`, 7 en `h3/models/loras/`).
+- Integracion con ComfyUI como backend de grafo de nodos.
+- Soporte de tool calling / function calling: no disponible (no es un LLM).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el modulo ASR esta orientado a ingles.
 
 ## Casos de uso
 
-- Restauracion de un entorno de inferencia reproducible: descargar el repo con `hf download` en `~/misen-runtime` y arrancar Misen Studio siguiendo `docs/inference-infrastructure.md`, evitando resolver manualmente decenas de dependencias entre checkpoints, VAEs y text encoders.
-- Pipeline de generacion de imagen por lotes para marketing: usar FLUX.2-dev o Qwen-Image 2.1 con los LoRAs de estetica fotografica incluidos para producir variantes de un mismo brief con estilos consistentes, aprovechando los LoRAs de 4-8 pasos para reducir latencia.
-- Edicion y retoque fotografico asistido: Qwen-Image-Edit 2511 permite modificar imagenes existentes por instruccion, util para catalogo de producto o correccion de fondos sin reentrenar.
-- Postproduccion de video: SeedVR2 7B en int8 (`seedvr2_7b_int8_convrot.safetensors`, 7,76 GB) permite upscaling y restauracion en GPUs con VRAM limitada, al reducir el peso a menos de la mitad del fp16.
-- Generacion de assets 3D para prototipado: los pesos de `comfyui-3d/` permiten producir mallas a partir de imagenes o texto dentro del mismo stack, sin salir de ComfyUI.
-- Doblaje y transcripcion de contenido audiovisual: combinar VibeVoice (TTS) con el checkpoint Nemotron de `cache/stt/` para generar narraciones o subtitulos sobre los videos generados.
-- Aceleracion en produccion con TensorRT: los motores precompilados `sm89` de DeepCam permiten desplegar deteccion facial con latencia reducida en RTX 40xx sin recompilar.
-- Investigacion en modelos generativos: comparar salidas de SDXL, FLUX.2 y Qwen-Image bajo los mismos prompts y LoRAs, con todos los pesos en un solo checkout.
+- Despliegue local de un estudio de generacion de imagen: restaurar el repo en `~/misen-runtime` y arrancar Misen Studio permite disponer de ocho checkpoints SDXL seleccionables desde la pestana Photo sin descargar pesos uno a uno.
+- Restauracion de retratos antiguos o danados: los motores TensorRT de GFPGAN y GPEN-BFR en `cache/deepcam-trt/` se cargan ya compilados para SM89, lo que elimina la compilacion JIT en el primer uso y reduce la latencia de arranque.
+- Pipeline de upscaling de video: SeedVR2 (32,7 GB) y Real-ESRGAN x4plus permiten escalar fotogramas o clips en un flujo ComfyUI, util para remasterizacion de material de baja resolucion.
+- Prototipado de assets 3D: Hunyuan3D 2.1 genera mallas a partir de una sola imagen, adecuado para previsualizacion rapida en videojuegos o diseno de producto antes de modelado manual.
+- Transcripcion en tiempo real: Nemotron 3.5 ASR Streaming 0.6B (2,38 GB) esta pensado para dictado o subtitulado en directo con baja huella de memoria, integrable en la pestana Speech to text de la aplicacion.
+- Generacion de imagen con control estilistico: los 20 LoRAs de `comfyui/models/loras/` permiten fijar estilos concretos sobre los checkpoints base sin reentrenar, util para produccion de contenido con identidad visual consistente.
+- Investigacion sobre difusion y evaluacion comparativa: al reunir varios checkpoints SDXL y FLUX.2-dev con sus fichas y hashes, el repo sirve como base reproducible para comparar calidad y velocidad entre modelos bajo el mismo entorno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de FID, CLIP score, throughput ni latencia para ningun componente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el repo completo no cabe en ninguna GPU consumer (438 GB en disco). Cada componente se carga por separado; los pesos mayores son `flux2_dev_fp8mixed.safetensors` (33,02 GB) y los checkpoints de difusion de `h3/` (98,1 GB en total, varios modelos).
-- Para FLUX.2-dev en fp8 mixed se necesita una GPU de 40-48 GB (A100 40GB, L40S, A6000) o descargar la variante GGUF Q8_0 de 9,29 GB para GPUs de 12-16 GB.
-- SDXL checkpoints (6,46 GB cada uno) caben en RTX 3060 12 GB, RTX 4070, RTX 4090; con text encoders T5-XXL fp8 (4,80 GB) adicionales se recomienda 16-24 GB.
-- SeedVR2 7B int8 (7,76 GB) es viable en RTX 4070 Ti / 4080; la variante fp16 requiere 16 GB o mas.
-- Los motores TensorRT incluidos estan compilados para `sm89`, es decir, exclusivamente Ada Lovelace (RTX 40xx y L40/L4). En Ampere o Hopper habria que recompilar.
-- Despliegue: Misen Studio orquesta ComfyUI como backend principal; tambien se pueden cargar los pesos directamente en ComfyUI, Diffusers o llama.cpp (para los GGUF). No hay soporte documentado para vLLM ni TGI porque no son modelos de lenguaje.
+- VRAM estimada: no disponible de forma agregada. Los checkpoints SDXL en FP16 (6,46 GB cada uno) requieren del orden de 8-10 GB de VRAM para inferencia a 1024x1024; FLUX.2-dev y Z-Image Turbo Zenith 2.1 AIO (19,11 GB) exigen bastante mas. Hunyuan3D 2.1 (6,86 GB) y SeedVR2 (32,7 GB) son los componentes mas pesados.
+- GPU recomendadas: los motores TensorRT incluidos estan compilados para SM89, es decir, arquitectura Ada Lovelace (RTX 4090, RTX 4080, L4, L40S). Para el resto de componentes no se especifica GPU recomendada.
+- Cabe en GPU de consumo: si, los checkpoints SDXL y los LoRAs caben en RTX 4090/4080; los modelos de mayor tamano (SeedVR2, Z-Image AIO) requieren GPUs profesionales o cuantizacion.
+- Opciones de despliegue: la aplicacion Misen Studio con backend ComfyUI; los pesos GGUF (Kandinsky ImageSR Q8_0) pueden cargarse con runners compatibles GGUF; los motores TensorRT se ejecutan via TensorRT Execution Provider (ONNX Runtime).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No existe un modelo comparable directo: este repositorio no es un modelo, es un bundle de pesos. Como referencia de bundles alternativos:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Misen Studio (este repo) | Paquete de pesos de terceros para un stack multimodal | 9.078.581.248 agregados | no disponible | mixed-third-party | Hugging Face, 111 descargas |
+| Repositorio ComfyUI oficial / Comfy-Org | Pesos y nodos para ComfyUI | no disponible | no disponible | varía por modelo | Hugging Face |
+| Checkpoint SDXL individual (p. ej. RealVisXL V5.0) | Modelo de difusion de imagen | ~2.600 M (UNet) + VAE + text encoders | no disponible | CreativeML Open RAIL++-M | Hugging Face |
+| FLUX.2-dev | Modelo de difusion de imagen | no disponible | no disponible | no comercial | Hugging Face / BFL |
 
-| Alternativa | Contenido | Licencia | Disponibilidad |
-|---|---|---|---|
-| `quocbao747/misen-studio` | 89 archivos, 438 GB, stack completo ComfyUI + H3 + 3D + STT/TTS | Mixta de terceros | Hugging Face |
-| Repos oficiales de FLUX.2 (BFL) | Solo pesos FLUX.2 | FLUX.2-dev no comercial | Hugging Face / BFL |
-| Repos oficiales de Qwen-Image | Solo pesos Qwen-Image y Edit | Apache 2.0 (segun release de Alibaba) | Hugging Face |
-| Checkpoints SDXL individuales | Un unico checkpoint | CreativeML Open RAIL++-M | Civitai / Hugging Face |
-
-La ventaja del bundle es la integracion y el layout listo para `~/misen-runtime`; la desventaja es la opacidad sobre versiones exactas y la mezcla de licencias.
+La comparativa directa es limitada porque Misen Studio no es un modelo sino una distribucion. Frente a descargar cada checkpoint por separado, la ventaja es la reproducibilidad del layout y la inclusion de motores TensorRT precompilados; la desventaja es el tamano del repo (483,1 GB) y la mezcla de licencias.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier evaluacion como LLM es un error de categoria.
-- La cifra de 9.078.581.248 parametros corresponde a un unico tensor safetensors inspeccionado, no al conjunto; no debe citarse como tamano del modelo.
-- Licencia mixta: FLUX.2-dev es no comercial, InsightFace es solo para investigacion, MiniMax H3 y Tencent Hunyuan tienen licencias comunitarias con restricciones. El uso comercial requiere revisar cada licencia por separado; los archivos estan en `h3/models/licenses/`.
-- Algunos checkpoints son capaces de generar contenido NSFW (etiqueta `not-for-all-audiences`, LoRAs como `NSFW_Qwen_Lora_v1`, checkpoints como `lustify_zenith_v9`). Requiere moderacion y cumplimiento normativo en produccion.
-- Riesgo de alucinacion visual: los modelos de difusion pueden generar anatomia incorrecta, texto ilegible en imagenes y artefactos en manos y rostros; no hay garantia de fidelidad al prompt.
-- Idiomas no declarados: la cobertura multilingue depende del text encoder usado; no hay evaluacion publicada.
-- Los motores TensorRT estan atados a `sm89`; en otras arquitecturas hay que recompilar y el rendimiento puede degradarse.
-- El repo ocupa 438-470 GB en disco; el download es costoso y no hay versiones parciales documentadas mas alla de descargar subcarpetas con `--include`.
-- Sin benchmarks, sin model card tecnica y sin pipeline declarado: la evaluacion de calidad debe hacerse empiricamente.
-- Fecha de creacion futura (2026-11-24) en los metadatos de Hugging Face; conviene verificar la integridad de los archivos tras la descarga.
+- No es un modelo entrenado por el autor: todos los pesos son de terceros y cada uno conserva su licencia original; el usuario debe revisar cada ficha individual antes de uso comercial.
+- FLUX.2-dev es no comercial; InsightFace es de investigacion no comercial; MiniMax H3 y Tencent Hunyuan tienen licencias comunitarias con restricciones propias; los checkpoints SDXL usan CreativeML Open RAIL++-M.
+- Varios checkpoints son capaces de generar contenido NSFW (tag `not-for-all-audiences`); su uso en produccion exige moderacion y cumplimiento normativo.
+- El repositorio ocupa 483,1 GB, lo que impide descargas parciales sencillas sin usar patrones de `hf download`; el espacio en disco y el ancho de banda son un cuello de botella real.
+- Los motores TensorRT estan compilados para SM89 (Ada Lovelace); en GPUs de otras arquitecturas habra que recompilarlos, perdiendo la ventaja de arranque.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto porque no es un modelo de lenguaje; esos riesgos aplican a los componentes individuales segun su propia model card.
+- La fecha de creacion (2026-11-24) y actualizacion (2026-11-30) son las reportadas por Hugging Face; no hay historial de versiones documentado en la informacion disponible.
+- Solo 111 descargas y 0 likes: la validacion comunitaria es practicamente nula, por lo que conviene verificar los hashes sha256 antes de usar los pesos en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/quocbao747/misen-studio
 - Repositorio de la aplicacion Misen Studio: https://github.com/baonq-me/misen-studio
-- Documentacion de infraestructura de inferencia (referenciada en la model card): `docs/inference-infrastructure.md` dentro del repo de GitHub
-- ComfyUI (backend de inferencia): https://github.com/comfyanonymous/ComfyUI
-- FLUX.2 (Black Forest Labs): https://huggingface.co/black-forest-labs
-- Qwen-Image (Alibaba): https://huggingface.co/Qwen
-- SeedVR2: https://huggingface.co/ByteDance-Seed
+- Documentacion de infraestructura de inferencia (referenciada en la model card): `docs/inference-infrastructure.md` dentro del repositorio de la aplicacion
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI
+- Hunyuan3D 2.1: https://huggingface.co/tencent/Hunyuan3D-2.1
+- FLUX.2-dev: https://huggingface.co/black-forest-labs/FLUX.2-dev
+- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
 - InsightFace: https://github.com/deepinsight/insightface
-- Hunyuan3D (Tencent): https://huggingface.co/tencent
+- Nemotron 3.5 ASR Streaming 0.6B: https://huggingface.co/nvidia (buscar la ficha especifica del modelo)

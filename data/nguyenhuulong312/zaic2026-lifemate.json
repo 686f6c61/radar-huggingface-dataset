@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "nguyenhuulong312/zaic2026-lifemate",
+  "slug": "nguyenhuulong312-zaic2026-lifemate",
+  "author": "nguyenhuulong312",
+  "url": "https://huggingface.co/nguyenhuulong312/zaic2026-lifemate",
+  "created_at": "2026-11-06T12:55:07.000Z",
+  "updated_at": "2026-11-16T05:59:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "vi",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6038124190,
+  "storage_human": "6.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,77 +2,104 @@
 
 ## Resumen
 
-Sonke es un modelo de generacion de texto publicado por ProjectAstroAI en Hugging Face bajo licencia Apache 2.0. Se distribuye con la libreria `transformers` y esta etiquetado como compatible con endpoints, lo que sugiere que puede desplegarse detras de una API compatible con la interfaz de Hugging Face. El unico idioma declarado es el ingles (`en`).
+Sönke-1.0-350M es un modelo de lenguaje de 350 millones de parámetros (348.743.986 exactos según los pesos en safetensors) desarrollado desde cero por ProjectAstroAI, un autor individual que entrena el modelo en su propia GPU. Está diseñado como un pequeño modelo conversacional capaz de mantener diálogos, resolver operaciones matemáticas básicas, escribir fragmentos cortos de código y, de forma destacable para su tamaño, razonar antes de responder mediante un modo de pensamiento opcional.
 
-La model card publicada es practicamente vacia: solo incluye metadatos YAML (licencia, idioma, pipeline y libreria) sin descripcion, sin detalles de arquitectura, sin datos de entrenamiento y sin resultados de evaluacion. No se especifican parametros, longitud de contexto ni formato de pesos. El repositorio registra cero descargas y cero likes en el momento de la consulta.
+El modelo se encuentra en fase de entrenamiento activo: la versión publicada corresponde al paso 58.666, tras 22.800 millones de tokens procesados, y el autor indica que subirá nuevos checkpoints a medida que avance el entrenamiento. Utiliza una arquitectura propia (requiere `trust_remote_code=True`) y está orientado exclusivamente al inglés.
 
-Por tanto, esta ficha recoge unicamente los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de idoneidad para produccion requiere inspeccionar directamente los archivos del repositorio (config.json, tokenizer, pesos) antes de adoptar el modelo.
+Su relevancia radica en ser un ejemplo de entrenamiento desde cero a pequeña escala con un pipeline de datos muy cuidado —combina corpus web filtrados, datos de código, matemáticas, instrucciones y datasets de NVIDIA Nemotron— y con soporte nativo de etiquetas think para razonamiento. Con licencia Apache 2.0, es un modelo interesante para experimentación, investigación educativa y despliegue en hardware muy limitado, aunque sus capacidades absolutas siguen siendo modestas y el propio autor desaconseja su uso en aplicaciones críticas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer propio (custom_code, requiere `trust_remote_code=True`) |
+| Parámetros totales | 348.743.986 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio basado en `transformers`) |
+| Tipos de cuantización | no disponible (pesos publicados en bfloat16; compatibles con cuantización estándar vía safetensors) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0, con restricciones adicionales de LICENSE-DEEPSEEK-MODEL (párrafo 5 y Anexo A) |
+| Formato de pesos | safetensors (repo de 1,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer denso, MoE, SSM o hibrida) ni sobre el numero de parametros. La unica pista tecnica es la libreria declarada (`transformers`) y la etiqueta `endpoints_compatible`, que indica compatibilidad con el despliegue gestionado de Hugging Face, pero no implica ninguna arquitectura concreta.
+La arquitectura es un transformer de 350M parámetros con implementación propia del autor, lo que obliga a cargar el modelo con `trust_remote_code=True`. No se detalla en la información disponible el número de capas, dimensión oculta, cabezas de atención ni el mecanismo exacto de atención. El modelo incorpora un modo de pensamiento opcional controlado mediante el parámetro `enable_thinking` en la plantilla de chat, que activa la generación de etiquetas think antes de la respuesta final.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. No se documentan innovaciones tecnicas (atencion lineal, decodificacion especulativa, modos de razonamiento extendido, etc.).
+El entrenamiento se realiza desde cero sobre una mezcla extensa de datasets: corpus web filtrados (finepdfs_edu, dclm, fineweb_edu, Ultra-FineWeb-L3), datos de código y matemáticas (UltraData-Code, UltraData-Math, Code-Reasoning, Math-Reasoning), instrucciones y comportamientos (TxT360-v2, Pretrain-Behaviors), Wikipedia, y varios conjuntos especializados de NVIDIA (Nemotron-Pretraining-Specialized-v1.2, Nemotron-SFT-Competitive-Programming-v2, Nemotron-SFT-Math-v4, Nemotron-SFT-Science-v2, Nemotron-SFT-Instruction-Following-Chat-v3 y Nemotron-Cascade-2-SFT-Data). La presencia de datasets SFT de NVIDIA sugiere una fase de ajuste supervisado sobre instrucciones, matemáticas, ciencia y programación competitiva. El checkpoint publicado corresponde a 22.800 millones de tokens de entrenamiento (paso 58.666). No se especifica si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles, segun la etiqueta `pipeline_tag: text-generation`.
-- Compatibilidad declarada con endpoints de Hugging Face.
-- Carga mediante la libreria `transformers`.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue mas alla del ingles.
-- No se documenta vision, audio ni modos especiales (thinking mode, etc.).
+- Generación de texto conversacional en inglés, con soporte de plantilla de chat multi-turno.
+- Razonamiento previo a la respuesta mediante modo thinking opcional (`enable_thinking`).
+- Matemáticas básicas: el autor lo describe como capaz de hacer «basic math».
+- Generación de código en fragmentos pequeños, con entrenamiento específico en programación competitiva y razonamiento de código.
+- Instrucciones: ajustado con datasets SFT de seguimiento de instrucciones y conversación.
+- Ciencia: entrenado con Nemotron-SFT-Science-v2.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés.
+- Visión o audio: no disponible.
 
 ## Casos de uso
 
-- Prototipado rapido en ingles: al cargarse con `transformers` y tener licencia Apache 2.0, puede usarse para validar pipelines de generacion de texto sin restricciones de licencia, siempre que se verifique primero su calidad real.
-- Experimentacion academica: util como punto de partida para comparativas internas, dado que la licencia permisiva facilita su inclusion en entornos de investigacion.
-- Pruebas de integracion con endpoints: la etiqueta `endpoints_compatible` permite desplegarlo en la infraestructura gestionada de Hugging Face para validar flujos de API antes de migrar a un modelo mayor.
-- Generacion de texto auxiliar en ingles: tareas de completado o redaccion breve donde la latencia y el coste importen mas que la calidad puntera, previa evaluacion empirica.
-- Base para fine-tuning: la licencia Apache 2.0 permite ajuste fino y redistribucion, aunque la ausencia de datos de arquitectura obliga a inspeccionar el repositorio antes de planificar el entrenamiento.
-- Entornos de formacion: adecuado para demostrar el ciclo completo de carga, inferencia y despliegue de un modelo de `transformers` sin las restricciones de licencias copyleft.
+- Experimentación e investigación educativa: por su tamaño reducido y su arquitectura propia, es útil para estudiar el efecto de mezclas de datos curadas (web, código, matemáticas, instrucciones) en modelos pequeños y para reproducir curvas de entrenamiento desde cero.
+- Prototipado de asistentes conversacionales en inglés: puede gestionar diálogos multi-turno básicos mediante la plantilla de chat, adecuado para demos y pruebas de concepto donde no se requiere precisión factual.
+- Generación de fragmentos de código de ejemplo: entrenado con datos de programación competitiva y razonamiento de código, puede producir snippets cortos para ilustrar conceptos en documentación o tutoriales, siempre con revisión humana.
+- Prácticas de matemáticas elementales: su ajuste con Nemotron-SFT-Math-v4 y GSM8K permite generar explicaciones paso a paso de operaciones sencillas en entornos educativos no críticos.
+- Evaluación de técnicas de razonamiento en modelos pequeños: el modo thinking permite comparar respuestas con y sin cadena de pensamiento en un modelo de 350M, útil para investigar cuándo el razonamiento explícito aporta valor a esta escala.
+- Despliegue en hardware muy limitado: con 348M parámetros y pesos en bfloat16 (~0,7 GB), cabe en GPUs de consumo con poca VRAM o incluso en CPU, lo que permite ejecutar inferencia local en portátiles y dispositivos embebidos para pruebas.
+- Fine-tuning ligero: al ser Apache 2.0 y de tamaño pequeño, sirve como base para ajuste supervisado en tareas concretas de inglés con recursos computacionales mínimos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | MMLU | HellaSwag | ARC-C | GSM8K | HumanEval |
+|---|---|---|---|---|---|
+| Sönke-1.0-350M | 28,6 | 42,0 | 28,8 | 12,3 | 12,2 |
+| SmolLM2-360M | 25,0 | 54,5 | 38,4 | 3,2 | 12,2 |
+| Qwen2.5-0.5B | 47,5 | 52,1 | 35,6 | 41,6 | 30,5 |
+| Qwen2.5-1.5B | 60,9 | 67,9 | 54,7 | 68,5 | 37,2 |
+
+Metodología declarada por el autor: MMLU en 5-shot, HellaSwag y ARC-C en 0-shot, GSM8K en 0-shot sin thinking y HumanEval pass@1. Los resultados de SmolLM2 en MMLU, ARC-C y HumanEval se ejecutaron con la misma metodología; el resto proviene de las model cards originales con distinto número de shots, por lo que las diferencias pequeñas no son concluyentes. Sönke supera a SmolLM2-360M en MMLU (28,6 frente a 25,0) y GSM8K (12,3 frente a 3,2), pero queda por detrás en HellaSwag y ARC-C, y muy lejos de Qwen2.5-0.5B en todas las métricas salvo HellaSwag.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga mediante `transformers`; despliegue gestionado via endpoints de Hugging Face (segun la etiqueta `endpoints_compatible`). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en bfloat16 (348M parámetros × 2 bytes), más overhead de activaciones y caché KV; en cuantización de 8 bits rondaría 0,35 GB y en 4 bits unos 0,18 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para bfloat16; tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores son más que suficientes. También funciona en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en iGPU con memoria compartida.
+- Opciones de despliegue: transformers (requerido `trust_remote_code=True`); al tener arquitectura propia, la compatibilidad con vLLM, llama.cpp, Ollama o TGI no está garantizada y no se documenta en la información disponible.
+- Latencia y throughput: no disponible. El autor advierte que los batches requieren prompts de la misma longitud por ahora, lo que limita el batching dinámico.
 
 ## Comparativa con modelos similares
 
-No disponible: sin datos de parametros, contexto ni rendimiento no es posible establecer una comparativa rigurosa con alternativas de la misma categoria.
+| Modelo | Parámetros | Contexto | MMLU | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sönke-1.0-350M | 348M | no disponible | 28,6 | 12,3 | Apache 2.0 (+ restricciones DeepSeek) | Hugging Face, transformers |
+| SmolLM2-360M | 360M | no disponible | 25,0 | 3,2 | Apache 2.0 | Hugging Face, amplio ecosistema |
+| Qwen2.5-0.5B | 500M | no disponible | 47,5 | 41,6 | Apache 2.0 | Hugging Face, vLLM, Ollama, etc. |
+
+Sönke compite en la categoría de modelos sub-500M. Frente a SmolLM2-360M muestra mejor MMLU y GSM8K, pero peor HellaSwag y ARC-C. Frente a Qwen2.5-0.5B queda claramente por detrás en todas las métricas salvo HellaSwag, aunque hay que tener en cuenta que Sönke sigue en entrenamiento y que su arquitectura propia limita la compatibilidad con herramientas estándar de despliegue.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre arquitectura, entrenamiento ni evaluacion, lo que impide validar su calidad de forma objetiva.
-- Cero descargas y cero likes registrados: no existe evidencia de uso por parte de la comunidad.
-- Solo declara ingles: no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinacion: no evaluado ni documentado por el autor.
-- Sesgos: no documentados; al desconocerse el corpus de entrenamiento no puede estimarse su naturaleza.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion, pero la ausencia de documentacion tecnica traslada al adoptante toda la responsabilidad de validacion.
-- Para produccion: se recomienda inspeccionar `config.json`, tokenizer y pesos del repositorio, y ejecutar una evaluacion propia antes de cualquier despliegue.
+- Modelo en entrenamiento activo (paso 58.666, 22.800 millones de tokens): el autor indica explícitamente que no está terminado y que subirá nuevos checkpoints.
+- El propio autor advierte: «It gets facts wrong, loses track in long chats, and sometimes messes up formatting. Don't use it for anything that matters». Riesgo alto de alucinación y de pérdida de coherencia en conversaciones largas.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Longitud de contexto no documentada; el requisito de prompts de igual longitud en batches sugiere limitaciones prácticas en el serving.
+- Arquitectura propia con `custom_code`: requiere `trust_remote_code=True`, lo que implica ejecutar código del autor y reduce la compatibilidad con frameworks de inferencia optimizados.
+- Licencia Apache 2.0 pero con restricciones adicionales: parte de los datos de entrenamiento se generó con modelos DeepSeek, por lo que aplican las restricciones de uso de LICENSE-DEEPSEEK-MODEL (párrafo 5 y Anexo A). Es necesario revisarlas antes de un uso comercial.
+- Rendimiento muy por debajo de modelos del mismo rango de parámetros en matemáticas y código (GSM8K 12,3 y HumanEval 12,2), lo que limita su uso en tareas que requieran precisión.
+- Sin datos publicados sobre sesgos específicos, pero al entrenarse sobre corpus web filtrados es probable que herede sesgos presentes en esos datos.
+- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines agénticos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ProjectAstroAI/Sonke
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/ProjectAstroAI/Sonke
+- Repositorio del autor en Hugging Face: https://huggingface.co/ProjectAstroAI
+- Licencia DeepSeek referenciada: LICENSE-DEEPSEEK-MODEL (incluida en el repositorio del modelo)
+- Créditos de datasets: NOTICE (incluido en el repositorio del modelo)
+- Dataset principal de preentrenamiento: https://huggingface.co/datasets/HuggingFaceFW/finepdfs_edu_50BT-dclm_30BT-fineweb_edu_20BT-shuffled
+- Dataset Ultra-FineWeb-L3: https://huggingface.co/datasets/openbmb/Ultra-FineWeb-L3
+- Dataset UltraData-Code: https://huggingface.co/datasets/openbmb/UltraData-Code
+- Dataset UltraData-Math: https://huggingface.co/datasets/openbmb/UltraData-Math
+- Dataset Nemotron-Pretraining-Specialized-v1.2: https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Specialized-v1.2
+- Dataset Nemotron-SFT-Instruction-Following-Chat-v3: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Instruction-Following-Chat-v3

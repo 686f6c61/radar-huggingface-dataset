@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "sferical-ai/sferical-8B-chat",
+  "slug": "sferical-ai-sferical-8b-chat",
+  "author": "sferical-ai",
+  "url": "https://huggingface.co/sferical-ai/sferical-8B-chat",
+  "created_at": "2026-11-15T14:05:15.000Z",
+  "updated_at": "2026-12-03T09:08:48.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "text-generation",
+    "llama",
+    "trained-from-scratch",
+    "educational",
+    "english",
+    "chat",
+    "sft",
+    "en",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 92,
+  "trending_score": 0,
+  "parameters": 7390629888,
+  "parameters_human": "7.39B",
+  "storage_bytes": 14781279680,
+  "storage_human": "14.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

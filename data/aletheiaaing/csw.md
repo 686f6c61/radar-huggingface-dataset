@@ -2,50 +2,51 @@
 
 ## Resumen
 
-csw es un ajuste fino supervisado (SFT) del modelo google/gemma-3-270m-it, desarrollado por AletheiaAING, especializado en tareas de traduccion, code-switching e reescritura informal con idioms sobre 37 lenguas africanas. Con 301,5 millones de parametros, es un modelo compacto pensado para escenarios de generacion de texto multilingue donde el hablante nativo mezcla lenguas de forma natural, algo que los modelos multilingues genericos rara vez reproducen con fidelidad.
+csw (301M) es un modelo de lenguaje derivado de google/gemma-3-270m-it, desarrollado por AletheiaAING, especializado en code-switching (mezcla de lenguas en un mismo enunciado) y reescritura idiomática en 37 lenguas africanas, además de traducción desde el inglés. El modelo resuelve un problema concreto y poco cubierto: la mayoria de los modelos multilingues tratan cada lengua de forma aislada, mientras que los hablantes reales alternan idiomas dentro de una misma frase (por ejemplo, yoruba con insertos de inglés). csw se entrena especificamente para generar y transformar ese tipo de texto.
 
-El modelo resuelve seis tareas concretas: traduccion del ingles a una lengua base, generacion de texto con code-switching (mezcla de una segunda lengua en la lengua base), y reescritura informal rica en expresiones idiomaticas, cada una en variantes con y sin punto de partida en ingles. Emplea un formato de prompt muy estricto con etiquetas especiales (`<hm>`, `<ood>`, `<dev>`) y codigos de tres letras entre angulos, lo que lo hace dependiente de una plantilla de entrada muy concreta.
+Con 301.539.968 parámetros reales (según safetensors) y un repositorio de 2,3 GB, es un modelo pequeño pensado para generación de datos sintéticos, aumento de corpus para ASR/TTS, pruebas de robustez de sistemas NLP y aprendizaje de lenguas. Su linaje es Gemma 3 (arquitectura gemma3_text), lo que implica que hereda las condiciones de uso de Gemma además de la licencia propia del autor.
 
-Su relevancia actual radica en la escasez de modelos que aborden el code-switching real (no solo la traduccion) en lenguas africanas de bajos recursos, y en su tamano reducido, que permite desplegarlo en hardware modesto. La licencia es research-only-gemma-derived, lo que restringe el uso comercial.
+Es relevante ahora porque cubre tareas de baja cobertura (mezcla de lenguas africanas con inglés, francés, árabe, portugués u otras lenguas locales) con un coste computacional mínimo, y porque expone tareas mediante etiquetas de prompt explícitas (eng_m, eng_hm, m_hm, eng_ood, m_ood, hm_ood) que permiten integrarlo en pipelines de generación de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (gemma3_text) |
+| Arquitectura | Transformer decoder-only (gemma3_text, derivado de google/gemma-3-270m-it) |
 | Parametros totales | 301.539.968 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repo publico (el autor menciona GGUF en repos privados) |
-| Idiomas soportados | 37 lenguas africanas + ingles (afr, amh, bam, ewe, fon, ful, gpe, hau, ibo, kik, kin, kon, lin, lug, luo, mlg, nde, nso, nya, orm, pcm, run, sna, som, sot, ssw, swh, tir, tsn, tso, tum, twi, wes, wol, xho, yor, zul, en) |
-| Licencia | research-only-gemma-derived (uso solo de investigacion) |
-| Formato de pesos | safetensors (fp32, model.safetensors, 1,2 GB) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor menciona una variante CPU-friendly de 0.8B, no cuantizaciones de este modelo) |
+| Idiomas soportados | 37 lenguas africanas + inglés: afr, amh, bam, ewe, fon, ful, gpe, hau, ibo, kik, kin, kon, lin, lug, luo, mlg, nde, nso, nya, orm, pcm, run, sna, som, sot, ssw, swh, tir, tsn, tso, tum, twi, wes, wol, xho, yor, zul, en |
+| Licencia | other: uso comercial y no comercial libre con atribución a AletheiaAING; se aplican además los Gemma Terms of Use por derivar de Google Gemma |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-3-270m-it, un transformer decoder-only de la familia Gemma 3 en su variante de texto. El ajuste es un SFT sobre el modelo instruct base, orientado a seis tareas de generacion condicionada por etiquetas especiales de vocabulario (`<yor>`, `<hm>`, `<ood>`, `<dev>`), que actuan como tokens unicos de control. El autor menciona experimentos adicionales en repos privados (`BeardedMonster/csw-sft` y `BeardedMonster/csw-rl`), lo que sugiere una fase posterior de RL no publicada en este repositorio.
+El modelo es un fine-tune de google/gemma-3-270m-it, un transformer decoder-only de la familia Gemma 3 en su variante de texto. El repositorio declara la arquitectura como gemma3_text y los pesos en safetensors con 301,5M parámetros. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron fases de RLHF o DPO.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas como RLHF o DPO en esta version publica. La innovacion principal es el diseno de tareas y el formato de prompt: distingue explicitamente entre traduccion (que usa el nombre de la lengua) y code-switching/reescritura idiomatica (que usan codigos de tres letras entre angulos), y exige pares de lengua de cambio predefinidos por lengua base. El formato de salida para tareas distintas de la traduccion incluye una estructura `<dev>dispositivo uno | dispositivo dos</dev>`, lo que indica un control estructural fino sobre la generacion.
+La innovación técnica principal no está en la arquitectura sino en la interfaz de tareas: el modelo se controla mediante etiquetas de prompt que seleccionan la transformación deseada (traducción, code-switching o reescritura idiomática) y mediante un bloque de desarrollo que marca los tramos mezclados o las expresiones idiomáticas generadas. El autor documenta además una tabla de lenguas de cambio permitidas por lengua base (por ejemplo, yoruba con inglés y pidgin nigeriano; hausa con inglés y árabe; suajili con inglés, árabe y sheng), lo que restringe el espacio de mezclas a las combinaciones vistas en entrenamiento y evita generar pares fuera de distribución.
 
 ## Capacidades
 
-- Traduccion del ingles a 37 lenguas africanas mediante prompt con nombre de lengua (`Translate the text to Yoruba:  TEXT`).
-- Generacion de code-switching: mezcla una segunda lengua en la lengua base al estilo de hablantes nativos, con pares de cambio predefinidos por lengua (por ejemplo, `<hm> <yor>+<eng>:  TEXT`).
-- Reescritura informal rica en idioms a partir de texto en ingles, en lengua base o en texto ya code-switched.
-- Generacion de texto conversacional de un solo turno de usuario, sin system prompt.
-- Control estructural de salida mediante etiquetas especiales de vocabulario (`<hm>`, `<ood>`, `<dev>`).
-- Cobertura multilingue de 37 lenguas africanas mas ingles, con pares de cambio especificos por lengua.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Traducción del inglés a 37 lenguas africanas (tarea eng_m), usando el nombre de la lengua en el prompt.
+- Generación de texto con code-switching a partir de inglés (eng_hm) o de texto monolingüe en la lengua base (m_hm), mezclando la lengua base con una lengua de cambio permitida.
+- Reescritura idiomática e informal a partir de inglés (eng_ood), de la lengua base (m_ood) o de texto ya mezclado (hm_ood), produciendo lenguaje coloquial rico en expresiones.
+- Marcado de tramos: las salidas incluyen un bloque dev con las frases mezcladas o los modismos empleados, útil para etiquetado de spans.
+- Generación de datos sintéticos para entrenamiento de chatbots, sistemas ASR/TTS y modelos de identificación de lengua.
+- Generación de texto conversacional de un solo turno de usuario, sin system prompt, mediante tokenizer.apply_chat_template.
+- Capacidades multilingues limitadas a las 37 lenguas africanas listadas y al inglés; no se documentan otras lenguas.
+- No se documentan tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Traduccion de contenido editorial a lenguas africanas de bajos recursos: el modelo traduce del ingles a cualquiera de las 37 lenguas con un prompt de nombre de lengua, util para localizar documentacion, noticias o material educativo donde los traductores automaticos genericos fallan.
-- Generacion de dialogos realistas para datos de entrenamiento: produce texto code-switched al estilo nativo (`<hm> <yor>+<eng>:  TEXT`), lo que permite aumentar corpus para entrenar otros modelos o sistemas de ASR/NLP en habla mezclada.
-- Creacion de contenido informal para redes sociales: la tarea `<ood>` reescribe texto en registro informal con idioms, adecuada para campanas de marketing dirigidas a audiencias que usan expresiones coloquiales.
-- Preservacion y documentacion linguistica: la reescritura idiomatica permite generar ejemplos de expresiones vernacular en lenguas con pocos recursos digitales, apoyando diccionarios y estudios sociolinguisticos.
-- Prototipado de asistentes conversacionales locales: con 301M parametros y pesos fp32 de 1,2 GB, puede ejecutarse en hardware modesto para demos de atencion al cliente en lenguas africanas, aunque solo con un turno de usuario.
-- Investigacion en code-switching computacional: sirve como linea base reproducible para estudiar la mezcla de lenguas en 37 idiomas, con pares de cambio documentados y formato de evaluacion controlado.
-- Generacion de variantes estilisticas para evaluacion de modelos: la distincion entre texto estandar, code-switched e idiomatico permite construir conjuntos de prueba controlados por estilo.
+- Generación de datos de chat code-switched: convertir consultas de usuario en inglés a versiones mezcladas con la lengua base (eng_hm) para entrenar asistentes que respondan a como la gente escribe realmente en contextos bilingües.
+- Creación de corpus para ASR y TTS: generar frases mezcladas y listas de palabras con los tramos cambiados para guiones de grabación; el audio debe grabarlo hablantes reales y el texto revisarse por un nativo.
+- Pruebas de robustez de sistemas NLP: producir entradas mezcladas para evaluar cómo responden chatbots, traductores, detectores de lengua y modelos de sentimiento o NER ante code-switching.
+- Entrenamiento y evaluación de detectores de cambio de lengua: el bloque dev proporciona spans etiquetados de las frases mezcladas, aprovechables directamente como datos supervisados.
+- Copy y diálogo con tono natural: reescribir texto plano en estilo idiomático y conversacional (ood) para relatos, diálogos de videojuegos, publicaciones sociales o textos publicitarios, con revisión posterior por un hablante nativo.
+- Didáctica de lenguas: mostrar a estudiantes cómo los hablantes alternan lenguas y qué expresiones idiomáticas usan en contextos reales.
+- Aumento de datos para modelos propios: muestrear varias salidas por prompt (o aplicar MBR para seleccionar la mejor) y filtrarlas para ampliar corpus de entrenamiento de terceros modelos.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 2-3 GB para contextos cortos.
-- En cuantizacion de 8 bits, el peso baja a unos 0,3 GB; en 4 bits, a unos 0,15 GB, aunque el autor no publica archivos GGUF en este repositorio.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente en fp32 para contextos cortos; A100/H100 no son necesarias.
-- Cabe en GPU consumer y en CPU: por tamano, es viable en llama.cpp u Ollama si se generan cuantizaciones, y en GPUs integradas con suficiente memoria.
-- Opciones de despliegue: transformers con safetensors; vLLM y TGI son viables por arquitectura Gemma 3, aunque no se documenta soporte explicito; llama.cpp/Ollama requeririan conversion a GGUF, no incluida en el repo publico.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16/bf16: en torno a 0,6-0,7 GB solo para pesos; con overhead de activaciones y KV cache, aproximadamente 1-2 GB según longitud de secuencia.
+- VRAM estimada en cuantización de 8 bits: alrededor de 0,3-0,4 GB de pesos; en 4 bits, alrededor de 0,15-0,2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; también GPU de datacenter (A100, H100) para despliegues de alto throughput con muchas réplicas.
+- Cabe holgadamente en GPU consumer e incluso en CPU para inferencia en cuantización baja; el autor comercializa una variante separada de 0.8B descrita como CPU-friendly.
+- Opciones de despliegue: transformers (código de ejemplo del autor), llama.cpp/Ollama si se generan pesos GGUF (no publicados en la información disponible), vLLM o TGI para servir en lote.
+- Latencia y throughput estimados: no disponibles; por el tamaño (301M), se espera latencia de decenas de milisegundos por token en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AletheiaAING/csw | 301,5 M | no disponible | 37 lenguas africanas + en | research-only-gemma-derived | publico en HF |
-| google/gemma-3-270m-it | 270 M | no disponible | multilingue general | Gemma terms | publico en HF |
-| AletheiaAING/gemma-3-1b-csw-best | no disponible | no disponible | lenguas africanas (sucesor 1B) | no disponible | publico en HF |
-| AletheiaAING/gemma-3-0.8b-csw | no disponible | no disponible | lenguas africanas (sucesor 0.8B) | no disponible | publico en HF |
-
-La comparativa con modelos de traduccion multilingue de gran escala (NLLB, M2M-100) no esta disponible en la informacion proporcionada; ademas, csw no es un modelo de traduccion general, sino un SFT especializado en seis tareas con formato estricto.
+| AletheiaAING/csw | 301,5M | no disponible | Code-switching e idiomas en 37 lenguas africanas | other (atribución + Gemma Terms) | Hugging Face |
+| AletheiaAING/gemma-3-1b-csw-best | no disponible (familia 1B) | no disponible | Misma tarea, mayor tamaño | other (atribución + Gemma Terms) | Hugging Face |
+| AletheiaAING/gemma-3-0.8b-csw | no disponible (familia 0.8B) | no disponible | Misma tarea, orientado a CPU | other (atribución + Gemma Terms) | Hugging Face |
+| google/gemma-3-270m-it | 270M | no disponible | Modelo base instructivo general | Gemma Terms of Use | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia research-only: prohibido el uso comercial segun la licencia research-only-gemma-derived; cualquier despliegue en produccion requiere revisar los terminos de Gemma y del autor.
-- Formato de prompt extremadamente rigido: el uso del nombre de lengua en tareas de code-switching o de codigos en la traduccion produce resultados fuera de distribucion; dos espacios tras cada dos puntos son obligatorios.
-- Dependencia de pares de cambio predefinidos: solo se entrenaron los pares listados por lengua; otros pares no estan soportados.
-- Salida estructurada fragil: si la estructura `<dev>...</dev>` no es correcta, la salida es invalida y debe remuestrearse.
-- Un solo turno de usuario: no hay soporte documentado de multi-turno ni de system prompt.
-- Riesgo de alucinacion en lenguas de bajos recursos, donde los datos de entrenamiento son escasos.
-- Sesgos potenciales derivados de los datos de ajuste, no documentados por el autor.
-- Contexto maximo no documentado, lo que limita la planificacion de despliegues con entradas largas.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
-- El repositorio publico solo incluye pesos fp32; las cuantizaciones GGUF y el modelo RL estan en repos privados.
+- Todo el texto generado es sintético: el autor recomienda filtrarlo y revisarlo por hablantes nativos antes de usarlo en producción o en datasets.
+- Solo se entrenaron los pares de lenguas de cambio listados en la tabla SWITCH; cualquier otra combinación queda fuera de distribución y puede producir salidas incoherentes.
+- El formato de salida es estricto (código de lengua inicial, bloque dev, dos espacios tras los dos puntos); si la estructura falta, el autor indica volver a muestrear, lo que complica su uso en pipelines deterministas.
+- Solo soporta un turno de usuario y sin system prompt; no está pensado para diálogo multi-turno ni para instrucciones complejas.
+- Riesgo de alucinación y de modismos incorrectos o inventados en lenguas de bajos recursos; la calidad varía entre las 37 lenguas.
+- La licencia exige atribución a AletheiaAING y mantener el aviso, y añade los Gemma Terms of Use; conviene revisar ambas antes de uso comercial.
+- No se documentan contexto máximo, cuantizaciones oficiales ni resultados de benchmarks, lo que limita la evaluación previa a su adopción.
+- No dispone de tool calling, agentes, visión ni audio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AletheiaAING/csw
+- Perfil del autor: https://huggingface.co/AletheiaAING
+- Modelo relacionado: https://huggingface.co/AletheiaAING/gemma-3-1b-csw-best
+- Modelo relacionado orientado a CPU: https://huggingface.co/AletheiaAING/gemma-3-0.8b-csw
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Sucesor 1B: https://huggingface.co/AletheiaAING/gemma-3-1b-csw-best
-- Sucesor 0.8B: https://huggingface.co/AletheiaAING/gemma-3-0.8b-csw
-- Repos de experimentos (privados, segun el autor): BeardedMonster/csw-sft y BeardedMonster/csw-rl

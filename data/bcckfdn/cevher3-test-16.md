@@ -2,89 +2,94 @@
 
 ## Resumen
 
-cevher3-test-16 es un modelo de lenguaje de 1.256.312.832 parámetros (aproximadamente 1,26 mil millones) publicado por el usuario bcckfdn en Hugging Face. Se presenta como un modelo basado en la arquitectura Gemma3 con atención de ventana deslizante (SWA, sliding window attention), entrenado específicamente para turco e inglés con un enfoque conversacional. El repositorio ocupa 2,5 GB e incluye pesos en formato safetensors compatibles con la librería transformers.
+cevher3 (publicado como `bcckfdn/cevher3-test-16`) es un modelo de lenguaje de tipo decoder-only con 1.256.312.832 parámetros, entrenado por el usuario de Hugging Face bcckfdn sobre la arquitectura Gemma 3 SWA (sliding window attention). Está orientado a generación de texto conversacional en turco e inglés, y se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-El modelo emplea una configuración de 34 capas, dimensión oculta de 1792, 28 cabezas de atención para consultas y 4 para claves/valores, con un vocabulario de 65.536 tokens y una longitud de contexto de 8192 tokens. Según la model card, se entrenó sobre 34.898 millones de tokens (34,898 B, presumiblemente miles de millones) alcanzando una pérdida de validación de 2,7558.
+El modelo emplea 34 capas con dimensión oculta de 1792, 28 cabezas de atención para consultas y 4 para claves/valores (GQA), un vocabulario de 65.536 tokens y una ventana de contexto de 8192 tokens. Según la model card, se entrenó sobre 37.552 millones de tokens y alcanzó una pérdida de validación de 2,7513.
 
-La relevancia de esta ficha es limitada: se trata de un modelo de prueba (el sufijo "test-16" y el nombre del autor sugieren un experimento) con cero descargas y cero likes en el momento de la consulta. No se han publicado benchmarks, detalles de composición del dataset ni información sobre alineación. La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación técnica adicional limita seriamente su evaluación para producción.
+Su relevancia radica en ser un modelo compacto (~1,25 B) con contexto de 8 K y licencia permisiva, lo que lo hace apto para despliegue en hardware modesto y para ajuste fino sobre dominio específico en turco. El repositorio ocupa 17,6 GB y acumula 110 descargas en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Gemma3 con atención de ventana deslizante (SWA) |
-| Parametros totales | 1.256.312.832 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only con sliding window attention (Gemma 3 SWA) |
+| Parámetros totales | 1.256.312.832 |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
 | Idiomas soportados | turco (tr), inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Capas | 34 |
+| Dimensión oculta | 1792 |
+| Cabezas Q / KV | 28 / 4 (GQA) |
+| Vocabulario | 65.536 |
+| Tokens de entrenamiento | 37.552 millones |
+| Pérdida de validación | 2,7513 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con atención de ventana deslizante (SWA), siguiendo el diseño de Gemma3. La configuración concreta incluye 34 capas, dimensión oculta de 1792, 28 cabezas de consulta y 4 cabezas de clave/valor (ratio GQA de 7:1), vocabulario de 65.536 tokens y contexto máximo de 8192 tokens. La atención de ventana deslizante reduce el coste computacional en secuencias largas al limitar el número de tokens previos considerados por cada posición, aunque la model card no especifica el tamaño de la ventana ni si se combina con capas de atención global.
+El modelo sigue la arquitectura Gemma 3 con atención de ventana deslizante (SWA), un diseño que limita el coste computacional de la atención a ventanas locales en determinadas capas, reduciendo el consumo de memoria y mejorando el rendimiento en secuencias largas sin renunciar a la ventana total de 8192 tokens. La combinación de 28 cabezas de consulta y 4 de clave/valor implementa grouped-query attention, que disminuye el tamaño de la caché KV durante la inferencia.
 
-El entrenamiento se realizó sobre 34.898 millones de tokens según la model card, con una pérdida de validación mínima de 2,7558. No se documenta la composición del dataset, la proporción entre turco e inglés, ni si se aplicaron fases de instrucción (SFT), RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal. La información disponible es insuficiente para reproducir o auditar el proceso de entrenamiento.
+Según la model card, el entrenamiento se realizó sobre 37.552 millones de tokens con un vocabulario de 65.536 entradas, alcanzando una pérdida de validación de 2,7513. No se detalla la composición del dataset, la proporción entre turco e inglés, ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal más allá del esquema SWA propio de Gemma 3.
 
 ## Capacidades
 
-- Generación de texto en turco e inglés, con orientación conversacional según los tags del repositorio.
-- Soporte de contexto de hasta 8192 tokens, adecuado para conversaciones multi-turno y documentos de longitud media.
-- Compatibilidad con text-generation-inference y endpoints compatibles, lo que facilita su despliegue en infraestructuras estándar.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documenta razonamiento multi-paso explícito, modo thinking ni capacidades de visión o audio.
-- Capacidades multilingües limitadas a turco e inglés; no hay evidencia de otros idiomas.
-- No se documentan capacidades de código o matemáticas de forma específica.
+- Generación de texto autoregresiva en turco e inglés.
+- Conversación multi-turno con contexto de hasta 8192 tokens.
+- Razonamiento básico y respuesta a instrucciones, aunque no se documenta un modo de pensamiento explícito ni etiquetas think.
+- Generación de código y matemáticas a nivel no verificado (no hay benchmarks publicados).
+- Soporte de tool calling / function calling: no disponible en la documentación.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multimodales (visión, audio): no disponibles; el tag `gemma3_text` indica que solo se emplea la torre de texto.
+- Compatible con text-generation-inference y endpoints compatibles según los tags del repositorio.
 
 ## Casos de uso
 
-- Chatbot conversacional en turco: el modelo puede gestionar diálogos multi-turno gracias a su contexto de 8192 tokens y a su entrenamiento orientado a conversación, adecuado para asistentes de atención al cliente en mercados turcoparlantes.
-- Generación de texto en inglés para prototipos: su tamaño de 1,26 mil millones permite ejecución en hardware modesto, útil para experimentación rápida en generación de contenido.
-- Traducción asistida turco-inglés: aunque no se documenta entrenamiento específico de traducción, el bilingüismo declarado permite usarlo como base para tareas de traducción con ajuste fino posterior.
-- Clasificación y etiquetado de texto: el modelo puede adaptarse mediante fine-tuning a tareas de análisis de sentimiento o categorización en turco, dado su tamaño manejable.
-- Generación de resúmenes de documentos cortos: con 8192 tokens de contexto puede procesar artículos o informes de longitud media en ambos idiomas.
-- Base para investigación en modelos pequeños: su licencia Apache 2.0 y su tamaño permiten usarlo como punto de partida en experimentos académicos sobre arquitecturas SWA o ajuste fino eficiente.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 1,26 B, puede servirse en una única GPU consumer con cuantización, aunque no se publican pesos cuantizados oficiales.
+- Asistente conversacional en turco: el modelo puede gestionar diálogos multi-turno con hasta 8192 tokens de contexto, adecuado para chatbots de atención al cliente en empresas turcas que necesiten mantener el hilo de conversaciones largas.
+- Generación de contenido editorial: redacción de artículos, resúmenes y borradores en turco e inglés, aprovechando la licencia Apache 2.0 para integrarlo en productos comerciales sin coste de licencia.
+- Ajuste fino sobre dominio específico: al ser un modelo de 1,25 B, se puede hacer fine-tuning con LoRA o QLoRA en una única GPU de gama alta consumer, adaptándolo a sectores como legal, sanitario o e-commerce.
+- Clasificación y extracción de información: uso como base para tareas de etiquetado, análisis de sentimiento o extracción de entidades en textos turcos, dado su vocabulario específico para ese idioma.
+- Prototipado rápido y experimentación académica: su tamaño reducido permite iterar rápido en investigación sobre arquitecturas SWA y técnicas de entrenamiento en lenguas de bajos recursos.
+- Despliegue en entornos con recursos limitados: puede servirse con llama.cpp u Ollama en cuantización de 4 bits en GPUs consumer de 8-12 GB, útil para demos locales o aplicaciones de escritorio.
+- Traducción asistida turco-inglés: aunque no está especializado en traducción, el bilingüismo declarado permite usarlo como borrador inicial en pipelines de traducción con revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la pérdida de validación de 2,7558, que no es comparable directamente con métricas estándar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta la pérdida de validación (2,7513) y el número de tokens de entrenamiento (37.552 M), sin métricas como MMLU, HumanEval, GSM8K o similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2,5 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 6-8 GB de VRAM.
-- VRAM estimada en cuantización de 8 bits: alrededor de 1,3-2 GB para pesos, con 4-6 GB totales recomendados.
-- VRAM estimada en cuantización de 4 bits: alrededor de 0,7-1 GB para pesos, con 3-4 GB totales recomendados.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues de mayor throughput.
-- Cabe en GPU consumer: sí, en tarjetas con al menos 6-8 GB de VRAM en precisión completa y en tarjetas con 4 GB o más si se cuantiza.
-- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (tag declarado), vLLM y llama.cpp/Ollama requerirían conversión a GGUF, no documentada oficialmente.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2,5 GB solo para pesos, más caché KV y overhead, en torno a 4-6 GB en total para contextos largos.
+- VRAM estimada en cuantización de 8 bits: ~1,3 GB de pesos; en 4 bits: ~0,7 GB de pesos.
+- GPU recomendadas: A100, H100 o L40S para despliegue en producción con vLLM o TGI; RTX 4090, RTX 3090 o RTX 4080 para desarrollo y fine-tuning.
+- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más en FP16; en 4 bits puede ejecutarse en GPUs de 6 GB o incluso en CPU con llama.cpp.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (tag `text-generation-inference`), vLLM, llama.cpp y Ollama (previa conversión a GGUF, no publicada oficialmente).
+- Latencia y throughput: no disponibles; al ser un modelo de 1,25 B, se espera un throughput alto en GPUs modernas, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Benchmarks publicados |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cevher3-test-16 | 1,26 B | 8192 | tr, en | Apache 2.0 | no |
-| Gemma 2 2B | 2,6 B | 8192 | multilingüe | Gemma license | sí |
-| Qwen2.5 1.5B | 1,54 B | 32768 | multilingüe | Apache 2.0 | sí |
-| SmolLM2 1.7B | 1,7 B | 8192 | inglés principalmente | Apache 2.0 | sí |
+| cevher3 (bcckfdn/cevher3-test-16) | 1,25 B | 8192 | tr, en | Apache 2.0 | Hugging Face |
+| Gemma 3 1B (Google) | ~1 B | 32 K | multilingüe | Gemma Terms | Hugging Face, Vertex AI |
+| Llama 3.2 1B (Meta) | 1,24 B | 128 K | multilingüe | Llama Community License | Hugging Face, Meta |
+| Qwen2.5 1.5B (Alibaba) | 1,54 B | 32 K | multilingüe | Apache 2.0 | Hugging Face |
 
-La comparación es desfavorable para cevher3-test-16 en términos de documentación: los tres modelos alternativos publican resultados de benchmarks, detalles de entrenamiento y variantes cuantizadas, mientras que cevher3-test-16 carece de todos ellos. Su única ventaja diferencial es el enfoque específico en turco, aunque sin evaluaciones que lo respalden.
+cevher3 se posiciona como una variante de Gemma 3 1B entrenada específicamente para turco, con contexto más corto (8192 frente a 32 K o 128 K de sus competidores) pero con licencia Apache 2.0 plenamente permisiva, a diferencia de Gemma y Llama, cuyas licencias imponen restricciones adicionales. No hay datos de rendimiento comparativo para validar su calidad frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de prueba sin benchmarks publicados: no hay evidencia de calidad en tareas estándar, lo que impide recomendar su uso en producción.
-- Cero descargas y cero likes en Hugging Face: no existe validación por parte de la comunidad.
-- Sesgos desconocidos: no se documenta la composición del dataset ni procesos de mitigación de sesgos.
-- Riesgo de alucinación: inherente a modelos de este tamaño y sin información sobre alineación (RLHF/DPO no documentados).
-- Cobertura lingüística limitada a turco e inglés; el rendimiento en otros idiomas no está evaluado.
-- Contexto de 8192 tokens: suficiente para conversaciones, pero inferior a modelos contemporáneos que ofrecen 32K o más.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación técnica traslada todo el riesgo de evaluación al usuario.
-- No se publican pesos cuantizados oficiales ni scripts de conversión, lo que complica el despliegue en entornos con recursos limitados.
-- Fecha de creación futura (2026-11-22) en los metadatos: posible inconsistencia que sugiere datos de prueba o error en el repositorio.
+- Sesgos: al no documentarse la composición del dataset, se desconocen los sesgos demográficos, culturales o políticos que pueda arrastrar; es probable que herede sesgos de los corpus turcos e ingleses empleados.
+- Riesgo de alucinación: como todo modelo de 1,25 B, la tasa de alucinación puede ser elevada, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Limitaciones de contexto: 8192 tokens es una ventana modesta frente a los 32 K-128 K de modelos contemporáneos de tamaño similar; los documentos largos requieren truncado o fragmentación.
+- Limitaciones de idioma: solo se declaran turco e inglés; el rendimiento en otros idiomas no está garantizado y probablemente sea deficiente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones, pero el autor no ofrece garantías sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
+- Caveat para producción: el modelo se publica con el sufijo `test-16`, lo que sugiere que es una versión experimental; no hay evidencia de evaluación rigurosa ni de estabilidad en despliegues reales.
+- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en pipelines que dependan de function calling.
+- El repositorio ocupa 17,6 GB, un tamaño desproporcionado para 1,25 B parámetros en FP16 (~2,5 GB), lo que sugiere la presencia de múltiples checkpoints o artefactos adicionales; conviene revisar los archivos antes de descargar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bcckfdn/cevher3-test-16
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Hugging Face: https://huggingface.co/bcckfdn/cevher3-test-16
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.

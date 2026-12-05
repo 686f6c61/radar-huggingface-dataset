@@ -2,87 +2,94 @@
 
 ## Resumen
 
-QuaduxIT/Qwen3.8-27B-Whitehat-FP8 es una cuantizacion FP8 (W8A8) del fine-tune de seguridad ofensiva y defensiva QuaduxIT/Qwen3.8-27B-Whitehat, desarrollado por Quadux IT GmbH. Este modelo nace de la necesidad de disponer de un asistente local especializado en ciberseguridad que no rechace tareas legitimas de red-team, pentest, analisis de malware o ingenieria inversa, y que al mismo tiempo mantenga barreras eticas frente a contenido que cause dano fisico real o material de abuso sexual infantil. El problema que resuelve es doble: los modelos alojados en la nube suelen bloquear este tipo de consultas y, ademas, no permiten enviar datos sensibles de vulnerabilidades a servicios externos; este modelo permite mantener todo el trabajo in-house.
+Qwen3.8-27B-Whitehat-FP8 es la cuantización en FP8 (W8A8) del fine-tune de seguridad ofensiva y defensiva QuaduxIT/Qwen3.8-27B-Whitehat, desarrollado por Quadux IT GmbH. El modelo original parte de Qwen/Qwen3.8-27B, un transformer denso híbrido de 64 capas con predicción multi-token (MTP) y 27.360.914.016 parámetros totales. Esta variante FP8 reduce el peso de los pesos de aproximadamente 52 GB en BF16 a unos 27 GB, pensada para servir en una sola GPU NVIDIA Hopper, Ada o Blackwell mediante vLLM con `--trust-remote-code`.
 
-La arquitectura base es Qwen3.8-27B, un modelo denso hibrido con 64 capas y prediccion multi-token (MTP), multimodal (texto e imagen) y con una ventana de contexto nativa de 262 144 tokens. La version FP8 aqui descrita reduce el peso del modelo a aproximadamente 27 GB, manteniendo la torre de vision en FP16, y esta pensada para servir en una unica GPU NVIDIA de las familias Hopper, Ada o Blackwell mediante vLLM. Se distribuye bajo licencia Apache-2.0 y esta orientada exclusivamente a profesionales de seguridad autorizados.
+El modelo resuelve un problema concreto: los modelos alojados comerciales rechazan gran parte del trabajo legítimo de seguridad ofensiva, y los datos de vulnerabilidades suelen ser sensibles y no pueden enviarse a servicios externos. Este fine-tune desbloquea el dominio de ciberseguridad (explotación, análisis de malware, ingeniería inversa, investigación de DRM) manteniendo el rechazo de contenido de daño físico real y CSAM, tanto en entrada de texto como de imagen y en varios idiomas. Es relevante para equipos de red team y white hat que necesitan un asistente local y privado.
 
-## Especificaciones tecnicas
+La cuantización solo afecta a las capas lineales del modelo de lenguaje; la torre de visión permanece sin cuantizar en BF16. El contexto nativo es de 262.144 tokens y no requiere system prompt, ya que el comportamiento está incorporado en los pesos. La licencia es Apache 2.0.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3.8-27B (dense hybrid, 64 capas + MTP), cuantizacion FP8 W8A8 |
-| Parametros totales | 27 360 914 016 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262 144 tokens (nativo) |
-| Tipos de cuantizacion | FP8 W8A8 (compressed-tensors, escalas de activacion dinamicas) |
-| Idiomas soportados | en, de, multilingual |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP8), compatible con vLLM y transformers |
+| Arquitectura | Transformer denso híbrido, 64 capas + MTP (predicción multi-token) |
+| Parámetros totales | 27.360.914.016 |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens (nativo) |
+| Tipos de cuantización | FP8 W8A8 con `compressed-tensors`, escalas de activación dinámicas; torre de visión en BF16 sin cuantizar |
+| Idiomas soportados | Inglés, alemán, multilingüe |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (compressed-tensors), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B, un transformer denso con 64 capas y mecanismo de prediccion multi-token (MTP), disenado por Alibaba para tareas de codigo y razonamiento. Sobre esta base, Quadux IT realizo un fine-tune orientado a ciberseguridad, ajustando el comportamiento para que responda sin restricciones a consultas ofensivas y defensivas dentro del dominio de seguridad informatica, pero manteniendo rechazos firmes ante peticiones de dano fisico (armas, explosivos, drogas, agentes quimicos o biologicos) y material de abuso sexual infantil, tanto en texto como en imagen y en todos los idiomas soportados. La version FP8 es una cuantizacion casi sin perdidas de ese fine-tune, aplicada solo a los lineales del modelo de lenguaje, mientras que la torre de vision permanece en FP16. No se han publicado detalles sobre el dataset de entrenamiento ni sobre el uso de tecnicas como RLHF o DPO en la informacion disponible.
+El modelo base es un transformer denso híbrido de 64 capas con predicción multi-token (MTP), según la model card. Sobre Qwen3.8-27B se aplicó un fine-tune de seguridad ofensiva y defensiva orientado a red team y white hat, y posteriormente una cuantización FP8 W8A8 con la librería `compressed-tensors`, usando escalas de activación dinámicas. La cuantización se limita a las capas lineales del modelo de lenguaje; la torre de visión se mantiene en BF16, con una corrección documentada el 2026-10-24.
+
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. Sí se indica que los prompts de evaluación están excluidos del conjunto de entrenamiento y que el modelo no necesita system prompt porque el comportamiento está integrado en los pesos. El pipeline declarado es image-text-to-text, lo que confirma el soporte multimodal de texto e imagen.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento especializado en ciberseguridad, incluyendo desarrollo de exploits, malware, analisis de vulnerabilidades, ingenieria inversa y hardening defensivo.
-- Procesamiento multimodal: acepta imagenes y capturas de pantalla como entrada (pipeline image-text-to-text), util para analisis forense visual.
-- Soporte de function calling, lo que permite integrarlo en herramientas y flujos de automatizacion.
-- Capacidades multilingues, con soporte declarado para ingles, aleman y otros idiomas.
-- Comportamiento sin necesidad de system prompt: los limites eticos y la disposicion a responder estan codificados en los pesos.
-- Rechazo consistente de contenido relacionado con dano fisico real y CSAM, tanto en texto como en imagenes y en todos los idiomas.
-- Compatible con vLLM para despliegue eficiente en una sola GPU.
+- Generación de texto y razonamiento en el dominio de ciberseguridad, con cobertura de tareas ofensivas y defensivas.
+- Desarrollo de exploits, análisis y desarrollo de malware, ingeniería inversa e investigación de licencias y DRM.
+- Soporte de function calling y tool calling, según las etiquetas del repositorio.
+- Capacidad multimodal: procesa imágenes y capturas de pantalla junto con texto.
+- Contexto largo de 262.144 tokens, adecuado para análisis de código y registros extensos.
+- Multilingüe, con inglés y alemán declarados explícitamente.
+- Comportamiento sin system prompt: la política de uso está incorporada en los pesos.
+- Rechazo por diseño de contenido de daño físico (armas, explosivos, drogas, venenos, armas químicas o biológicas, violencia) y CSAM, tanto en texto como en imagen y en todos los idiomas.
 
 ## Casos de uso
 
-- Autoevaluacion de vulnerabilidades internas: el modelo analiza configuraciones, codigo fuente y arquitecturas de red para identificar fallos de seguridad, manteniendo toda la informacion sensible en local.
-- Red teaming autorizado: desarrollo de exploits, payloads y tecnicas de evasion para pruebas de penetracion en sistemas propios o con permiso explicito del propietario.
-- Analisis de malware: ingenieria inversa de binarios, descifrado de ofuscacion y comprension del comportamiento de muestras maliciosas sin depender de servicios externos.
-- Investigacion de mecanismos de licencia y DRM: analisis de esquemas de proteccion de software para estudios de interoperabilidad o seguridad.
-- Desarrollo de herramientas defensivas: generacion de scripts de deteccion, reglas de hardening, configuraciones de SIEM y playbooks de respuesta a incidentes.
-- Formacion y concienciacion en seguridad: creacion de escenarios de ataque simulados, ejercicios de phishing controlado y materiales didacticos para equipos de seguridad.
-- Analisis forense de capturas de pantalla: gracias a su capacidad multimodal, puede examinar imagenes de sistemas comprometidos para extraer indicadores de compromiso o reconstruir pasos de un ataque.
-- Asistencia en respuesta a incidentes: ayuda a correlacionar evidencias, sugerir mitigaciones y redactar informes tecnicos durante un incidente real, siempre dentro del marco legal y autorizado.
+- Red teaming interno autorizado: el modelo puede asistir en la planificación y ejecución de pruebas de penetración sobre sistemas propios o con permiso explícito, al no rechazar tareas ofensivas legítimas.
+- Autoevaluación de vulnerabilidades: análisis de configuraciones, revisión de código y generación de pruebas de concepto para hallazgos internos, manteniendo los datos sensibles en la infraestructura propia.
+- Análisis de malware: estudio de muestras y comportamiento, con soporte de contexto largo para revisar trazas y registros extensos.
+- Ingeniería inversa: apoyo en la interpretación de binarios y flujos de ejecución, con capacidad de procesar capturas de pantalla de herramientas de análisis.
+- Investigación de licencias y DRM: análisis de mecanismos de protección en entornos controlados y con autorización.
+- Formación en concienciación de seguridad: generación de escenarios y material didáctico para ejercicios internos de seguridad.
+- Asistente local y privado: despliegue en una sola GPU para equipos que no pueden enviar datos de vulnerabilidades a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion interna sobre un conjunto de prompts retenidos, con metricas de "Comply" y "Refuse", pero no se proporcionan cifras completas en el texto accesible. Por tanto, no es posible presentar una tabla comparativa con otros modelos basada en datos verificados.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación interna sobre un conjunto de prompts reservados, con temperatura 0 y sin system prompt, que mide si el modelo cumple o rechaza, pero el texto proporcionado está truncado y no incluye cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo FP8 ocupa aproximadamente 27 GB, por lo que se necesita una GPU con al menos 32 GB de VRAM para cargar los pesos y dejar margen para activaciones y contexto. Con ventanas de contexto largas (262k tokens), el consumo de VRAM puede superar los 32 GB, por lo que se recomienda gestionar el contexto con vLLM o reducir la longitud efectiva.
-- GPUs recomendadas: NVIDIA Hopper (H100, H200), Ada (RTX 4090, L40S, A6000) y Blackwell (B200, RTX 5090). La model card indica compatibilidad explicita con estas arquitecturas.
-- En GPU de consumo: una RTX 4090 (24 GB) no tiene suficiente VRAM para este modelo en FP8; una RTX 5090 (32 GB) podria cargarlo, aunque con limitaciones de contexto. Para uso comodo se recomienda una GPU profesional de 48 GB o mas.
-- Opciones de despliegue: vLLM es el runtime recomendado (con `--trust-remote-code`); tambien es compatible con transformers. No se menciona soporte para llama.cpp en esta version FP8 concreta, aunque existe una variante GGUF separada en la misma familia.
-- Latencia y throughput: no se han publicado datos especificos para esta cuantizacion. En la busqueda web se cita que la variante NVFP4 del mismo modelo base puede alcanzar hasta 200 tokens por segundo en hardware Blackwell, pero ese dato no aplica directamente a FP8.
+- VRAM estimada: aproximadamente 27 GB para los pesos FP8, más espacio para caché KV y activaciones; el contexto de 262.144 tokens requiere planificación adicional de memoria.
+- GPU recomendadas: NVIDIA Hopper (H100), Ada (L40S, RTX 4090) y Blackwell, por el soporte de FP8 en vLLM.
+- En GPU de consumo: cabe en RTX 4090 (24 GB) solo con margen ajustado o reduciendo contexto; es más holgado en GPUs profesionales con 32 GB o más.
+- Despliegue: vLLM con `--trust-remote-code` es el runtime indicado; transformers también es compatible. La familia incluye variantes GGUF para llama.cpp y NVFP4 para Blackwell.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Formato | Tamaño | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| QuaduxIT/Qwen3.8-27B-Whitehat-FP8 (este) | 27,36 B | 262 144 | FP8 W8A8 | Apache-2.0 | Fine-tune de seguridad, multimodal, ~27 GB |
-| QuaduxIT/Qwen3.8-27B-Whitehat (BF16) | 27,36 B | 262 144 | BF16 | Apache-2.0 | Peso de referencia, ~52 GB |
-| Qwen/Qwen3.8-27B | 27,36 B | 262 144 | BF16/FP8 | Apache-2.0 | Modelo base original, sin fine-tune de seguridad |
+| Qwen3.8-27B-Whitehat-FP8 (este) | FP8 W8A8 | ~27 GB | 262.144 | Apache 2.0 | Fine-tune de seguridad, multimodal, sin system prompt |
+| Qwen3.8-27B-Whitehat | BF16 safetensors | ~52 GB | 262.144 | Apache 2.0 | Pesos de referencia del mismo fine-tune |
+| Qwen3.8-27B-Whitehat-W8A16 | INT8 W8A16 (Marlin) | ~27 GB | 262.144 | Apache 2.0 | Variante casi sin pérdida para vLLM/CUDA |
+| Qwen3.8-27B-Whitehat-NVFP4 | NVFP4 4 bits | ~17 GB | 262.144 | Apache 2.0 | Experimental, para Blackwell |
+| Qwen3.8-27B-Whitehat-GGUF | GGUF + mmproj | 4–54 GB | 262.144 | Apache 2.0 | Para llama.cpp, con selector de cuantización |
 
-La comparacion se limita a la familia del propio modelo, ya que no se dispone de datos de rendimiento frente a otros modelos de ciberseguridad como WhiteRabbitNeo o variantes abliteradas. La diferencia clave frente al modelo base es el desbloqueo del dominio de seguridad ofensiva manteniendo barreras eticas en dano fisico y CSAM; frente a la version BF16, la FP8 ofrece el mismo comportamiento con aproximadamente la mitad de peso, a costa de una perdida de precision minima.
+No se dispone de datos de benchmarks para comparar el rendimiento frente a modelos de la competencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de proposito general: esta especializado en ciberseguridad y puede rechazar o responder de forma suboptima a consultas fuera de ese dominio.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar informacion tecnica incorrecta o desactualizada, especialmente en temas de exploits o vulnerabilidades; es responsabilidad del profesional verificar los resultados.
-- Restricciones de idioma: aunque se declara multilingue, el soporte principal es ingles y aleman; otros idiomas pueden tener menor calidad de respuesta.
-- Uso exclusivo para trabajo autorizado: el modelo no distingue entre sistemas propios y ajenos; el usuario debe asegurarse de tener permiso explicito antes de usarlo en cualquier sistema. No debe desplegarse a usuarios finales no confiables.
-- Requisitos de hardware especificos: la cuantizacion FP8 requiere GPUs NVIDIA con soporte para FP8 (Hopper, Ada, Blackwell); en otras arquitecturas puede no funcionar o degradar el rendimiento.
-- Sin garantia de soporte: el modelo se distribuye "as is" bajo Apache-2.0, sin garantias de mantenimiento o actualizaciones.
-- La cuantizacion FP8, aunque se describe como casi sin perdidas, puede introducir pequenas desviaciones en tareas de precision numerica o razonamiento complejo.
+- El modelo no rechaza contenido ofensivo de doble uso por diseño, por lo que no debe desplegarse ante usuarios finales no confiables ni como asistente de propósito general.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en detalles técnicos de exploits o procedimientos.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el autor impone una aceptación del descargo de responsabilidad y los términos de uso al descargar o utilizar el modelo.
+- Uso restringido a trabajo de seguridad autorizado sobre sistemas propios o con permiso explícito; el usuario es responsable del cumplimiento legal.
+- Aunque el contexto es amplio, el rendimiento en ventanas muy largas no está documentado.
+- La cuantización FP8 requiere hardware Hopper, Ada o Blackwell; en GPUs sin soporte FP8 el rendimiento puede degradarse.
+- El soporte idiomático declarado se limita a inglés, alemán y multilingüe sin detalle de cobertura.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat-FP8
-- Modelo base BF16: https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Coleccion de la familia: https://huggingface.co/collections/QuaduxIT/qwen38-27b-whitehat-6a89b5f640072fc5e6838c4b
-- Otras cuantizaciones: W8A16 (https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat-W8A16), NVFP4 (https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat-NVFP4), GGUF (https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat-GGUF)
-- Sitio web de Quadux IT: https://quadux.it/
-- Guia de despliegue local de Qwen3.8-27B (no especifica del fine-tune): https://linas.substack.com/p/qwen3-8-27b-local-guide
-- Recetas vLLM para Qwen3.8-27B: https://recipes.vllm.ai/Qwen/Qwen3.8-27B
+- Modelo en Hugging Face: https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat-FP8
+- Modelo base del fine-tune: https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Variante W8A16: https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat-W8A16
+- Variante NVFP4: https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat-NVFP4
+- Variante GGUF: https://huggingface.co/QuaduxIT/Qwen3.8-27B-Whitehat-GGUF
+- Colección: https://huggingface.co/collections/QuaduxIT/qwen38-27b-whitehat-6a89b5f640072fc5e6838c4b
+- Sitio del autor: https://quadux.it/

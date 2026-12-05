@@ -2,77 +2,89 @@
 
 ## Resumen
 
-El modelo `pyaging/stubbs` es un reloj epigenético (aging clock) diseñado para predecir la edad cronológica de ratones (*Mus musculus*) a partir de datos de metilación de ADN. Fue desarrollado por el grupo de Stubbs et al. en 2017 y publicado en *Genome Biology*. Se trata de un modelo de regresión elastic net con calibración cuadrática que, partiendo de 17.992 loci de entrada normalizados, reduce la señal a 329 sitios CpG con coeficientes no nulos para estimar la edad.
+Stubbs es un predictor de edad cronologica para raton (Mus musculus) basado en metilacion de ADN, publicado originalmente por Stubbs et al. en 2017 en Genome Biology y empaquetado para su uso dentro de la libreria pyaging. No es un modelo de lenguaje ni una red neuronal: se trata de una regresion elastic net con calibracion cuadratica que opera sobre un conjunto reducido de sitios CpG medidos mediante RRBS (reduced representation bisulfite sequencing). El modelo parte de 17.992 loci de entrada comunes y los reduce a 329 sitios con coeficiente distinto de cero, que constituyen el reloj propiamente dicho.
 
-Este modelo no es un sistema de IA generativa ni un LLM, sino un predictor estadístico especializado en biología del envejecimiento. Su relevancia radica en que permite cuantificar la edad biológica en múltiples tejidos de ratón (hígado, pulmón, corazón, corteza cerebral, músculo esquelético, cerebelo y bazo), lo que lo convierte en una herramienta útil para la investigación biomédica sobre envejecimiento y para evaluar intervenciones que modulan la velocidad de envejecimiento en modelos murinos.
+Su relevancia actual es la de un reloj epigenetico de referencia en modelos murinos: permite estimar la edad biologica frente a la cronologica en estudios de envejecimiento, intervenciones dieteticas, farmacologicas o geneticas, y comparar el efecto de dichas intervenciones sobre el ritmo de envejecimiento epigenetico. Al estar integrado en pyaging, se puede aplicar de forma estandarizada junto a otros relojes sobre un objeto AnnData de metilacion.
 
-Se distribuye bajo licencia BSD-3-Clause y se integra en la librería `pyaging`, un ecosistema de relojes epigenéticos de código abierto. El repositorio en Hugging Face no contiene pesos ni artefactos descargables (tamaño 0.0 GB), sino que actúa como una entrada del catálogo de relojes de `pyaging`; la predicción se realiza mediante la función `pya.pred.predict_age()`.
+La ficha se elabora a partir de la informacion disponible en Hugging Face y en la model card; los datos no publicados se indican explicitamente como no disponibles. El modelo se distribuye con licencia MIT para el empaquetado, si bien los pesos conservan los terminos de los autores originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión elastic net con calibración cuadrática |
-| Parametros totales | 329 coeficientes no nulos (sobre 17.992 loci de entrada) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica; modelo tabular) |
-| Tipos de cuantizacion | no disponible (modelo no neuronal) |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (los pesos se gestionan internamente en `pyaging`) |
+| Arquitectura | Regresion elastic net con calibracion cuadratica (no es una red neuronal) |
+| Parametros totales | no disponible (329 coeficientes no nulos sobre 17.992 loci de entrada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de metilacion, 17.992 loci) |
+| Tipos de cuantizacion | no aplica (coeficientes en coma flotante) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | MIT para el empaquetado; los pesos conservan los terminos de los autores originales |
+| Formato de pesos | no disponible (integrado en la libreria pyaging) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una regresión elastic net, una técnica de regularización lineal que combina penalizaciones L1 y L2. A partir de los valores de metilación en 17.992 loci CpG comunes entre tejidos, el modelo selecciona automáticamente un subconjunto de 329 sitios con coeficientes distintos de cero. Posteriormente, se aplica una calibración cuadrática para ajustar la relación entre la puntuación lineal y la edad cronológica, lo que mejora la precisión en edades extremas.
+El modelo es un reloj epigenetico clasico: una regresion elastic net entrenada sobre valores de metilacion de ADN (beta values) procedentes de RRBS en multiples tejidos de raton. La entrada se normaliza a partir de 17.992 loci comunes y se filtra a 329 sitios con coeficiente distinto de cero, lo que reduce drasticamente la dimensionalidad y facilita la transferibilidad entre tejidos. Sobre la prediccion lineal se aplica una calibracion cuadratica para corregir la relacion entre la edad predicha y la edad cronologica.
 
-No se dispone de información detallada sobre el conjunto de entrenamiento (número de muestras, composición por tejido, procedencia de los datos de metilación) más allá de lo indicado en la publicación original. El modelo fue entrenado con datos de metilación de ADN de ratón obtenidos mediante secuenciación reducida por representación (RRBS, Reduced Representation Bisulfite Sequencing). No se menciona el uso de técnicas como RLHF o DPO, ya que no es un modelo generativo.
+Los datos de entrenamiento proceden de tejidos multiples (higado, pulmon, corazon, corteza cerebral, musculo esqueletico, cerebelo y bazo) de raton, segun la model card. No se especifican en la informacion disponible el numero exacto de muestras, la composicion detallada del dataset ni si hubo etapas de regularizacion adicionales mas alla de la busqueda de hiperparametros propia de la elastic net. No se emplean tecnicas de RLHF, DPO ni decodificacion especulativa, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Predicción de edad cronológica en ratones a partir de perfiles de metilación de ADN.
-- Soporte multi-tejido: hígado, pulmón, corazón, corteza cerebral, músculo esquelético, cerebelo y bazo.
-- Entrada normalizada de 17.992 loci CpG comunes, lo que facilita su aplicación a datos de RRBS de distintos experimentos.
-- Calibración cuadrática que corrige el sesgo de regresión hacia la media en edades extremas.
-- Integración con `pyaging` para su uso directo sobre objetos `AnnData` (estructura de datos de Scanpy).
-- No soporta generación de texto, tool calling, agentes, visión ni capacidades multilingües.
+- Prediccion de edad cronologica a partir de perfiles de metilacion de ADN de raton.
+- Funcionamiento multi-tejido: valido para higado, pulmon, corazon, corteza cerebral, musculo esqueletico, cerebelo y bazo.
+- Entrada restringida a datos RRBS normalizados sobre 17.992 loci comunes.
+- Reduccion a 329 sitios informativos, lo que permite aplicar el reloj con paneles reducidos.
+- Calibracion cuadratica de la prediccion para mejorar el ajuste a lo largo del rango de edad.
+- Integracion directa con pyaging mediante `pya.pred.predict_age(adata, ["stubbs"])`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigación en biología del envejecimiento: permite estimar la edad biológica de ratones en estudios longitudinales o transversales, correlacionando la edad epigenética con fenotipos de envejecimiento.
-- Evaluación de intervenciones anti-envejecimiento: se puede aplicar antes y después de tratamientos (fármacos, restricción calórica, modificaciones genéticas) para cuantificar cambios en la velocidad de envejecimiento.
-- Estudios de heterogeneidad tisular: al ser multi-tejido, permite comparar la edad epigenética entre diferentes órganos y detectar tejidos que envejecen más rápido o más lento.
-- Validación de biomarcadores: sirve como referencia para comparar nuevos relojes epigenéticos o para validar la calidad de datos de metilación en ratón.
-- Control de calidad en experimentos con ratones: la edad epigenética puede desviarse de la edad cronológica en condiciones patológicas, lo que ayuda a identificar animales con envejecimiento acelerado.
-- Docencia y divulgación: como ejemplo práctico de modelo de regresión aplicado a datos ómicos en cursos de bioinformática o biología computacional.
+- Estudios de envejecimiento en modelos murinos: estimar la edad epigenetica de muestras de raton y compararla con la edad cronologica para detectar aceleracion o desaceleracion del envejecimiento.
+- Evaluacion de intervenciones antienvejecimiento: aplicar el reloj antes y despues de dietas, farmacos o manipulaciones geneticas para cuantificar su efecto sobre el ritmo de envejecimiento epigenetico.
+- Analisis multi-tejido en un mismo experimento: al estar entrenado con varios tejidos, permite comparar higado, corazon, cerebro o musculo sin reentrenar el modelo.
+- Control de calidad en biobancos de raton: detectar discrepancias entre la edad registrada y la edad epigenetica que sugieran errores de anotacion o intercambio de muestras.
+- Reproducibilidad de estudios publicados: al integrarse en pyaging, facilita replicar el reloj original de Stubbs et al. (2017) con una interfaz estandarizada.
+- Comparacion de relojes epigeneticos: ejecutar stubbs junto a otros relojes del catalogo de pyaging sobre el mismo AnnData para analizar consistencia entre predictores.
+- Docencia y formacion en bioinformatica del envejecimiento: ejemplo compacto de reloj epigenetico con solo 329 sitios, util para ilustrar el flujo completo desde datos RRBS hasta la prediccion de edad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo original (Stubbs et al., 2017) reporta métricas de precisión (error absoluto medio, correlación) en su publicación, pero estos datos no se han incluido en la model card ni en el repositorio de Hugging Face. No se dispone de comparaciones cuantitativas con otros relojes epigenéticos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de regresión lineal (no neuronal), no requiere GPU. La inferencia se ejecuta en CPU con recursos mínimos.
-- Memoria RAM necesaria: inferior a 1 GB, ya que solo se manejan 17.992 características y 329 coeficientes.
-- No aplica cuantización ni despliegue en motores como vLLM, llama.cpp u Ollama.
-- La predicción se realiza a través de la librería `pyaging`, que depende de Python y de paquetes científicos estándar (numpy, pandas, scikit-learn).
-- Latencia: milisegundos por muestra, incluso en hardware modesto.
+- VRAM: no aplica; el modelo no requiere GPU y se ejecuta en CPU.
+- GPU recomendadas: ninguna; el calculo es una regresion lineal sobre 329 coeficientes.
+- Cabe en cualquier equipo consumer: el coste computacional es despreciable frente al preprocesado de metilacion.
+- Despliegue: mediante la libreria pyaging sobre objetos AnnData; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dominados por la normalizacion y el filtrado de los 17.992 loci de entrada, no por el modelo en si.
+- Almacenamiento: el repositorio ocupa 0.0 GB segun Hugging Face, coherente con un conjunto de coeficientes de pequeno tamano.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos específicos en la información proporcionada. Existen otros relojes epigenéticos para ratón (por ejemplo, el reloj de Horvath para ratón, o el de Petkovich et al.), pero no se han incluido métricas de rendimiento en la model card. Se recomienda consultar el catálogo de `pyaging` para una comparación exhaustiva entre relojes.
+| Modelo | Especie | Tejidos | Entrada | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| stubbs (pyaging) | Mus musculus | Multi-tejido (7 tejidos) | RRBS, 17.992 loci, 329 sitios | Elastic net calibrada | MIT (empaquetado) | Hugging Face / pyaging |
+| Otros relojes de pyaging | no disponible | no disponible | no disponible | no disponible | no disponible | Catalogo pyaging |
+| Relojes epigeneticos humanos (p. ej. Horvath, Hannum) | Homo sapiens | Multi-tejido / sangre | Arrays de metilacion | Elastic net | segun autor | no disponible en esta ficha |
+
+No se dispone en la informacion proporcionada de resultados comparativos de rendimiento frente a otros relojes murinos, por lo que la comparacion se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- Modelo desarrollado exclusivamente para ratón (*Mus musculus*); no es aplicable a otras especies sin recalibración.
-- Requiere datos de metilación de ADN obtenidos con tecnología RRBS o compatibles con los 17.992 loci de entrada; otros métodos (arrays, WGBS) pueden necesitar preprocesamiento adicional.
-- La precisión puede verse afectada por la calidad de los datos de metilación, la cobertura de secuenciación y la normalización aplicada.
-- El modelo fue publicado en 2017; puede no incorporar avances posteriores en relojes epigenéticos.
-- No se ha verificado su rendimiento en poblaciones de ratones con fondo genético distinto al utilizado en el entrenamiento.
-- La licencia BSD-3-Clause permite uso comercial, pero se debe citar la publicación original.
-- No es un modelo de IA generativa; no puede realizar tareas de lenguaje, razonamiento o generación de contenido.
+- Uso restringido a raton (Mus musculus); no es trasladable directamente a humano ni a otras especies.
+- Requiere datos de metilacion obtenidos por RRBS y normalizados sobre los 17.992 loci comunes; otras plataformas o preprocesados pueden invalidar la prediccion.
+- La prediccion es de edad cronologica, no de edad biologica per se; la interpretacion como edad biologica exige analisis adicionales.
+- Riesgo de extrapolacion fuera del rango de edades del entrenamiento; no se documenta en la informacion disponible el rango cubierto.
+- Sensibilidad a la calidad de la metilacion: cobertura desigual, lotes experimentales o normalizacion incorrecta pueden sesgar la prediccion.
+- Sesgos por composicion del dataset de entrenamiento (cepas, condiciones de cria, tejidos) no documentados en la informacion disponible.
+- La licencia MIT cubre el empaquetado en pyaging, pero los pesos conservan los terminos de los autores originales; verificar condiciones antes de uso comercial.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural.
+- No se han publicado en la informacion disponible metricas de error (MAE, correlacion) que permitan acotar la incertidumbre de la prediccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pyaging/stubbs
-- Documentación de pyaging (catálogo de relojes): https://pyaging.readthedocs.io
-- Publicación original: Stubbs, T. M., et al. "Multi-tissue DNA methylation age predictor in mouse." Genome Biology 18: 68 (2017). DOI: https://doi.org/10.1186/s13059-017-1203-5
+- Modelo en Hugging Face: https://huggingface.co/pyaging/stubbs
+- Articulo original: https://doi.org/10.1186/s13059-017-1203-5
+- Catalogo de relojes pyaging: https://pyaging.readthedocs.io

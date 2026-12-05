@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "i-good-ai/I.Good-1.1",
+  "slug": "i-good-ai-i-good-1-1",
+  "author": "i-good-ai",
+  "url": "https://huggingface.co/i-good-ai/I.Good-1.1",
+  "created_at": "2026-11-13T18:52:43.000Z",
+  "updated_at": "2026-11-14T20:54:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "russian",
+    "tiny",
+    "from-scratch",
+    "educational",
+    "llama",
+    "conversational",
+    "cpu-trained",
+    "xeon",
+    "ru",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 157,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20242944,
+  "storage_human": "20 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

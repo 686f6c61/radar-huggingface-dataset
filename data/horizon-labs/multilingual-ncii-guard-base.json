@@ -189,16 +189,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Horizon-Labs Models — Downloads, Rankings & Growth",
-      "url": "https://openmodelstats.com/owners/horizon-labs",
-      "snippet": "AI models published by Horizon-Labs. 40 tracked models, 16.3K combined all-time downloads, 15 likes. Download statistics, growth history and ranking positions, tracked daily by OpenModelStats."
-    },
-    {
-      "title": "Horizon-Labs/hallucination-guard-base · Hugging Face",
-      "url": "https://huggingface.co/Horizon-Labs/hallucination-guard-base",
-      "snippet": "A small, multilingual groundedness checker. Given a source (retrieved documents, a transcript, a tool result) and an AI response or claim, it predicts whether the response is supported by the source. Use it to flag RAG answers, summaries and agent outputs that add, change or contradict facts."
-    }
-  ]
+  "sources": []
 }

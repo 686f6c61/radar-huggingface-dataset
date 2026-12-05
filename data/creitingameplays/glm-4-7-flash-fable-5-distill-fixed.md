@@ -2,79 +2,80 @@
 
 ## Resumen
 
-GLM-4.7-Flash-Fable-5-Distill-Fixed es un ajuste fino (fine-tuning) del modelo base unsloth/GLM-4.7-Flash, publicado por el usuario CreitinGameplays en Hugging Face. Se trata de un modelo de generación de texto de 31.221.488.576 parámetros (aproximadamente 31,2 mil millones) con arquitectura glm4_moe_lite, es decir, un transformer con mezcla de expertos (MoE) en su variante ligera. El modelo se distribuye bajo licencia Apache 2.0 y está orientado principalmente al inglés.
+GLM-4.7-Flash-Fable-5-Distill-Fixed es un ajuste fino (fine-tune) del modelo base unsloth/GLM-4.7-Flash, publicado por el usuario CreitinGameplays en Hugging Face. Se trata de un modelo de generacion de texto de arquitectura MoE (Mixture of Experts) ligera, identificada en la libreria transformers como glm4_moe_lite, con 31.221.488.576 parametros totales segun los pesos en safetensors. El modelo parte de la familia GLM-4.7 de Zhipu AI y ha sido destilado sobre trazas de conversacion y de uso de herramientas (Cursor Traces) para mejorar el comportamiento en llamadas a funciones.
 
-El objetivo declarado del ajuste es mejorar el comportamiento en llamadas a herramientas (tool calls) y destilar trazas de conversación procedentes de los datasets TeichAI/Fable-5-Cursor-Traces y armand0e/Fable-5-Chat. La model card es extremadamente escueta: solo indica los parámetros de muestreo recomendados (top_k 40, temperature 0.6, top_p 0.95) y afirma que este checkpoint "debería hacer tool calls correctamente". No se documentan detalles sobre el proceso de entrenamiento, la composición de los datos ni evaluaciones.
+El objetivo declarado del autor es corregir el soporte de tool calling, indicando en la model card que este nuevo checkpoint "deberia hacer tool calls correctamente". El ajuste se ha realizado sobre los datasets TeichAI/Fable-5-Cursor-Traces y armand0e/Fable-5-Chat, y se distribuye bajo licencia Apache 2.0. El modelo esta etiquetado unicamente para ingles y su pipeline es text-generation, con compatibilidad con text-generation-inference y endpoints.
 
-Es relevante ahora porque parte de un modelo base reciente de la familia GLM en su variante Flash, y porque ejemplifica el ecosistema de destilaciones comunitarias sobre modelos MoE abiertos para especializarlos en agentes y uso de herramientas. No obstante, la falta de documentación y la ausencia de benchmarks publicados limitan seriamente su evaluación rigurosa.
+Su relevancia es limitada pero concreta: se trata de un derivado comunitario de bajo numero de descargas (110 en el momento de la consulta) pensado para experimentacion con agentes y function calling sobre una base MoE de ~31B. No es un modelo oficial ni cuenta con documentacion tecnica extensa, por lo que debe evaluarse con cautela antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | glm4_moe_lite (transformer con mezcla de expertos, variante ligera) |
-| Parametros totales | 31.221.488.576 (~31,2 mil millones) |
+| Arquitectura | MoE ligera (glm4_moe_lite) |
+| Parametros totales | 31.221.488.576 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; se asume compatibilidad con cuantizaciones estándar vía herramientas como bitsandbytes o GGUF, pero no se documenta) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con tecnicas estandar de cuantizacion, sin confirmar) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base unsloth/GLM-4.7-Flash, etiquetada como glm4_moe_lite: un transformer con capas de mezcla de expertos en configuración ligera. El número total de parámetros asciende a 31,2 mil millones, aunque no se especifica cuántos están activos por token ni el número de expertos. Tampoco se documenta la longitud de contexto nativa del base ni si el ajuste la modifica.
+El modelo hereda la arquitectura del base unsloth/GLM-4.7-Flash, clasificada como glm4_moe_lite en transformers, es decir, una variante de mezcla de expertos de la familia GLM-4.7. Los pesos publicados suman 31.221.488.576 parametros totales, aunque no se especifica el numero de parametros activos por token ni la configuracion de expertos, por lo que no es posible detallar el ratio de activacion.
 
-En cuanto al entrenamiento, la model card solo indica que se ha realizado un ajuste fino supervisado (o destilación) sobre dos datasets: TeichAI/Fable-5-Cursor-Traces y armand0e/Fable-5-Chat. No se detalla el número de tokens, la composición exacta del dataset, la existencia de RLHF/DPO, ni hiperparámetros de entrenamiento. La única innovación declarada es la corrección del comportamiento de tool calling respecto a checkpoints anteriores del mismo autor. No hay información sobre técnicas como decodificación especulativa o atención lineal.
+El entrenamiento consiste en un ajuste fino supervisado sobre dos datasets de la comunidad: TeichAI/Fable-5-Cursor-Traces, orientado a trazas de uso de herramientas en el contexto de Cursor, y armand0e/Fable-5-Chat, de conversacion. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card unicamente aporta los hiperparametros de muestreo recomendados (top_k 40, temperature 1.0, top_p 0.95) y la afirmacion de que el checkpoint mejora las llamadas a herramientas respecto a versiones previas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a diálogos multi-turno.
-- Llamadas a herramientas (tool calling / function calling), que el autor presenta como el principal objetivo del ajuste.
-- Uso en pipelines de text-generation-inference y transformers, con compatibilidad declarada con endpoints.
-- Capacidad de razonamiento y código: no documentada explícitamente, aunque presumiblemente heredada del base GLM-4.7-Flash; no hay confirmación en la información disponible.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repo.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Soporte de tool calling / function calling, segun declara el autor como principal mejora de este checkpoint.
+- Uso potencial en flujos de agentes y razonamiento multi-paso, derivado de su entrenamiento sobre trazas de Cursor.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
+- Compatibilidad con text-generation-inference y endpoints compatibles.
 
 ## Casos de uso
 
-- Asistentes de código con herramientas: el modelo puede integrarse en entornos tipo Cursor o IDE para invocar funciones de edición de archivos y ejecución de comandos, dado que el ajuste se entrenó con trazas de Cursor (TeichAI/Fable-5-Cursor-Traces) y declara soporte de tool calls.
-- Agentes conversacionales multi-turno: adecuado para diálogos encadenados en inglés donde el modelo deba decidir cuándo llamar a una API externa, gracias a la destilación sobre conversaciones de Fable-5-Chat.
-- Automatización de tareas con function calling: integración en flujos donde el modelo reciba un esquema de herramientas y genere llamadas estructuradas, por ejemplo en asistentes de soporte que consultan bases de datos.
-- Prototipado de agentes con text-generation-inference: al estar etiquetado con text-generation-inference y endpoints_compatible, puede desplegarse rápidamente en un endpoint TGI para experimentar con agentes.
-- Investigación sobre destilación de trazas: útil como caso de estudio de cómo un ajuste comunitario sobre un MoE abierto especializa el comportamiento de tool calling, aunque sin métricas publicadas.
-- Fine-tuning posterior: al ser Apache 2.0 y estar en safetensors, sirve como punto de partida para ajustes adicionales en inglés con transformers y Unsloth.
+- Asistentes de codigo con llamada a herramientas: el modelo puede integrarse en editores o IDE para invocar funciones (busqueda de ficheros, ejecucion de comandos) gracias al ajuste sobre trazas de Cursor, aunque requiere validacion previa.
+- Automatizacion de agentes conversacionales: su entrenamiento orientado a function calling lo hace candidato para pipelines de agentes que encadenan varias llamadas a API en ingles.
+- Prototipado de asistentes de atencion al cliente en ingles: permite conversaciones multi-turno, si bien la longitud de contexto no esta documentada y debe medirse empiricamente.
+- Experimentacion academica con modelos MoE de ~31B: sirve como base para estudiar destilacion de trazas de herramientas y comparar con el modelo original unsloth/GLM-4.7-Flash.
+- Generacion de texto asistida en entornos de investigacion: util para tareas de redaccion y resumen en ingles con despliegue local en infraestructura propia.
+- Evaluacion de tecnicas de cuantizacion sobre arquitecturas glm4_moe_lite: al publicarse en safetensors, puede convertirse a GGUF u otros formatos para pruebas de rendimiento en hardware consumer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 31,2 mil millones de parámetros en safetensors (62,5 GB de repo), en FP16 requiere aproximadamente 62 GB de VRAM; en cuantización de 8 bits, unos 31 GB; en 4 bits, unos 16-18 GB. Estas cifras son estimaciones basadas en el tamaño, no datos publicados.
-- GPU recomendadas: para FP16, A100 80 GB o H100 80 GB; para 8 bits, A100 40 GB; para 4 bits, RTX 4090 (24 GB) o A6000 (48 GB).
-- Cabe en GPU de consumo: sí, en cuantización de 4 bits en RTX 4090 o GPUs con 24 GB o más; en FP16 no cabe en GPUs de consumo.
-- Opciones de despliegue: transformers, text-generation-inference (TGI) y Unsloth, según las etiquetas del repo; vLLM, llama.cpp u Ollama no están confirmados en la información disponible.
+- VRAM estimada para inferencia: con 31.221 millones de parametros, en precision completa (BF16) se necesitan aproximadamente 62 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits rondaria los 31-35 GB y en 4 bits los 16-20 GB, estimaciones orientativas no confirmadas por el autor.
+- GPU recomendadas: A100 80 GB o H100 para BF16 sin cuantizar; A100 40 GB o L40S para 8 bits; GPUs consumer de 24 GB (RTX 3090, RTX 4090) solo viables con cuantizacion agresiva de 4 bits y contexto reducido.
+- Cabe en GPU consumer unicamente con cuantizacion (por ejemplo, 4 bits en RTX 4090 o 3090), con posibles limitaciones de contexto.
+- Opciones de despliegue: transformers, text-generation-inference (segun tags), y previsiblemente llama.cpp/Ollama y vLLM tras conversion a los formatos correspondientes, aunque no se confirma soporte oficial.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros totales | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| GLM-4.7-Flash-Fable-5-Distill-Fixed | ~31,2 B (MoE lite) | no disponible | Apache 2.0 | Ajuste comunitario para tool calling; sin benchmarks |
-| unsloth/GLM-4.7-Flash (base) | no disponible | no disponible | no disponible | Modelo base del que deriva; sin datos en la información |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | No se dispone de información sobre modelos comparables en la búsqueda |
+| GLM-4.7-Flash-Fable-5-Distill-Fixed | 31.221.488.576 | no disponible | apache-2.0 | Ajuste comunitario de tool calling sobre GLM-4.7-Flash |
+| unsloth/GLM-4.7-Flash (base) | no disponible en la informacion | no disponible | no disponible en la informacion | Modelo original sin el ajuste de trazas de herramientas |
+| Alternativas de ~30B (Qwen, Llama, Mistral) | ~30B en sus variantes | variable | variable | No se dispone de datos comparativos verificados en la informacion proporcionada |
+
+No se dispone de datos de rendimiento comparado que permitan una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card no detalla entrenamiento, datos ni evaluación, lo que impide validar las afirmaciones sobre tool calling.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente al base ni frente a alternativas.
-- Idioma: solo inglés etiquetado; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación: inherente a los modelos generativos y no mitigado de forma documentada.
-- Sesgos: no documentados; al derivar de un ajuste sobre trazas de conversación, puede heredar sesgos de esos datasets.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Repo con 0 descargas y 0 likes: sin validación por parte de la comunidad.
-- Fecha de creación futura (2026-11-23) en los metadatos: conviene verificar la integridad y procedencia del checkpoint antes de usarlo en producción.
+- Modelo comunitario con muy baja adopcion (110 descargas, 0 likes) y sin documentacion tecnica detallada; no debe asumirse calidad equivalente al modelo base oficial.
+- Entrenado y etiquetado unicamente para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la falta de benchmarks publicados.
+- La mejora en tool calling es una afirmacion del autor sin validacion externa; conviene probarla con conjuntos de evaluacion propios.
+- Longitud de contexto y parametros activos no documentados, lo que dificulta el dimensionamiento en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero el cumplimiento de las condiciones del modelo base y de los datasets de entrenamiento debe verificarse de forma independiente.
+- No se especifican sesgos conocidos ni filtros de seguridad; se recomienda aplicar moderacion externa en despliegues publicos.
 
 ## Enlaces
 

@@ -108,16 +108,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Outlier-Ai/Qwen3-32B-MLX-4bit · Hugging Face",
-      "url": "https://huggingface.co/Outlier-Ai/Qwen3-32B-MLX-4bit",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Outlier-Ai/Outlier-Qwen3-32B-MLX-4bit · Hugging Face",
-      "url": "https://huggingface.co/Outlier-Ai/Outlier-Qwen3-32B-MLX-4bit",
-      "snippet": "Apple Silicon build of Qwen3-32B, quantized to 4-bit via mlx-lm. Part of the Outlier MLX library for Mac. Runs natively on M1, M2, M3, and M4 hardware. No fine-tuning, no merge, no proprietary data. This is a faithful 4-bit Apple Silicon port of the upstream base. Use the upstream card for ..."
-    }
-  ]
+  "sources": []
 }

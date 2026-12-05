@@ -2,111 +2,109 @@
 
 ## Resumen
 
-LFM3-Omni-2B es un modelo "any-to-any" de 2.000 millones de parámetros desarrollado por Liquid AI que entiende texto, imágenes, vídeo y audio, y responde en texto, voz o una mezcla intercalada de ambos. Se trata del primer modelo ómnium de la familia LFM3 de Liquid AI y está construido sobre la librería Transformers, según la documentación oficial del fabricante. La ficha que nos ocupa, sin embargo, no contiene el checkpoint original, sino un paquete de despliegue para el runtime AMD Loom.
+LFM3-Omni-2B-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF sin modificar `LFM3-Omni-2B-Q4_K_M.gguf` del repositorio `ggml-org/LFM3-Omni-2B-GGUF`. Lo publica el usuario `loom-fun` como parte del ecosistema Loom, una pila de inferencia para GPUs AMD que compite con llama.cpp en el mismo hardware. No es un modelo nuevo: es una envoltura de inferencia optimizada para dos aceleradores concretos, la APU AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la GPU AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
 
-El repositorio `loom-fun/ggml-org-LFM3-Omni-2B-loom` empaqueta el GGUF sin modificar `LFM3-Omni-2B-Q4_K_M.gguf` (procedente de `ggml-org/LFM3-Omni-2B-GGUF`) en un formato de programas `.loom` más un `model.json` que actúa como tarjeta de modelo. El paquete se generó con el flujo `loom-skills` sobre un AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y su interés radica en que ofrece un servidor compatible con la API de OpenAI (`/v1/chat/completions`), decodificación especulativa por n-gram activada por defecto y métricas comparativas frente a llama.cpp en el mismo hardware.
+El modelo subyacente es LFM3-Omni-2B, un modelo de 2 mil millones de parametros con capacidad omni (texto y, por el nombre, otras modalidades) desarrollado por Liquid AI, aqui cuantizado a Q4_K_M. El paquete Loom anade presets de ejecucion, comandos de servicio (`loom-serve`) y mediciones de rendimiento frente a llama.cpp ROCm y Vulkan sobre el mismo GGUF.
 
-La relevancia de este artefacto es, por tanto, de infraestructura más que de modelado: demuestra cómo ejecutar un modelo ómnium de 2B en una APU AMD con memoria unificada, con ventajas de throughput de hasta el 49 % en decodificación con contexto de 2k frente a llama.cpp, aunque con retrocesos en algunos regímenes (contexto de 32k y prefill de 8k).
+Su relevancia es practica: demuestra que una pila alternativa puede superar a llama.cpp en decodificacion y prefill sobre hardware AMD consumer y profesional, con incrementos medidos de entre el 7 % y el 49 % segun la metrica. La licencia del paquete es MIT, aunque la del modelo base debe verificarse por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base construido con Transformers; el paquete es un runtime GGUF sobre AMD Loom) |
-| Parametros totales | 2B (según denominación del modelo base LFM3-Omni-2B) |
+| Arquitectura | no disponible (modelo base LFM3-Omni-2B de Liquid AI; detalles no incluidos en la informacion) |
+| Parametros totales | 2B (segun el nombre del modelo) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 128.000 tokens por petición (según la tarjeta del paquete Loom) |
-| Tipos de cuantizacion | Q4_K_M (checkpoint empaquetado: `LFM3-Omni-2B-Q4_K_M.gguf`) |
+| Longitud de contexto | hasta 32k medido en las pruebas; limite maximo no disponible |
+| Tipos de cuantizacion | Q4_K_M (unico checkpoint referenciado) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (empaquetado como programas `.loom` + `model.json`) |
+| Licencia | MIT (paquete Loom); licencia del modelo base no disponible en la informacion |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base LFM3-Omni-2B: la documentación de Liquid AI lo describe como un modelo ómnium "end-to-end" de 2B parámetros construido con Transformers, capaz de procesar texto, imagen, vídeo y audio y de generar texto y voz, pero no se especifican el tipo de transformer, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se indica el número de tokens de entrenamiento.
+La informacion disponible no describe la arquitectura interna del modelo base LFM3-Omni-2B (transformer, MoE, hibrido u otra). Solo se sabe que es un modelo de 2B parametros publicado por Liquid AI bajo el identificador `LiquidAI/LFM3-Omni-2B` y que el checkpoint usado aqui es la cuantizacion Q4_K_M generada por `ggml-org`. El sufijo "Omni" sugiere capacidades multimodales, pero no se detalla que modalidades cubre.
 
-Lo que sí está documentado es la capa de despliegue. El paquete Loom incluye kernels generados (39/39 tests unitarios superados frente a implementaciones de referencia) y un `model.json` con los ficheros fuente fijados por hash SHA-256, verificado por `loom-fetch`. El runtime incorpora decodificación especulativa mediante *n-gram prompt lookup* con profundidad 2, activada por defecto, y una pasarela de corrección (`spec`) que garantiza que la salida con decodificación especulativa activada es idéntica a la obtenida con ella desactivada. La verificación `golden` compara tokens greedy y log-probabilidades top-5 contra llama.cpp sobre el mismo GGUF, con prompts cortos y documentos de 1k a 32k tokens.
+Respecto al entrenamiento, no hay datos en la informacion proporcionada sobre numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que el GGUF no incluye cabeza MTP (multi-token prediction) y que no existe un drafter publicado para este modelo exacto, lo que descarta la decodificacion especulativa en las pruebas realizadas. El paquete Loom en si no modifica los pesos: solo aporta presets de ejecucion, gestion de memoria (`--pool_backing=fixed`) y espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento: modo *thinking* disponible pero desactivado por defecto; se activa con `chat_template_kwargs: {"enable_thinking": true}`. No soporta ajuste de esfuerzo de razonamiento (*reasoning effort*).
-- Entrada multimodal según el modelo base: la documentación de Liquid AI describe comprensión de texto, imágenes, vídeo y audio, con salida en texto, voz o texto y voz intercalados.
-- Tool calling: soporte de `tools` y `tool_calls` en estilo OpenAI, con bucle multi-turno verificado por la puerta `agent`.
-- Capacidades de agente: bucle de tool calling multi-turno con renderizado exacto de prompt y reutilización de historial, validado contra llama.cpp.
-- Decodificación especulativa: *n-gram prompt lookup* con profundidad 2, activada por defecto.
-- Muestreo configurable: `temperature`, `top_p`, `top_k` y `seed`.
-- Concurrencia: hasta 4 peticiones simultáneas con consistencia verificada (misma salida que en ejecución aislada).
-- Límite de salida: 4.096 tokens máximos por petición (preset `max_tokens`).
-- En el paquete Loom, la entrada de imagen y la de audio están marcadas como no soportadas (`❌`), pese a que el modelo base las anuncia; la puerta `vision` figura como "no aplicable".
+- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Modo de razonamiento opcional, controlable con `chat_template_kwargs.enable_thinking` (desactivado por defecto en el ejemplo de la model card).
+- Procesamiento de prompts largos: se han medido prefills de hasta 32k tokens.
+- Servicio concurrente: soporta al menos 4 peticiones en paralelo con decodificacion agregada.
+- Capacidades omni del modelo base: no detalladas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Servicio de chat autohospedado en APU AMD: desplegar `loom-serve --device=amdgpu` sobre un Ryzen AI Max+ 395 para servir un endpoint compatible con OpenAI en `127.0.0.1:8080`, aprovechando la memoria unificada de la APU para evitar copias de pesos entre CPU y GPU.
-- Asistentes con ventana de contexto amplia: la tarjeta declara 128.000 tokens por petición, lo que permite resumir o consultar documentos largos; conviene tener en cuenta que la prueba *needle* solo está verificada hasta la mitad del contexto (`needle_full` sin evidencia).
-- Agentes con herramientas en local: el soporte de `tools`/`tool_calls` y el bucle multi-turno verificado permiten construir agentes que consulten APIs internas o bases de datos sin depender de un proveedor cloud.
-- Razonamiento opcional bajo demanda: activar el modo *thinking* solo en consultas que lo requieran (matemáticas, lógica) y dejarlo apagado en el resto para no penalizar latencia, dado que está desactivado por defecto.
-- Evaluación de runtimes alternativos: usar el paquete como banco de pruebas para comparar Loom frente a llama.cpp en el mismo GGUF y hardware, con métricas de decodificación, prefill y concurrencia ya publicadas.
-- Prototipado de aplicaciones de voz: si se usa el checkpoint original de Liquid AI (no el paquete Loom, que marca audio como no soportado), el modelo base permite construir interfaces conversacionales con salida de voz; en el paquete Loom esta vía no está disponible.
-- Servicio multiusuario ligero: con 4 peticiones concurrentes y un agregado de 329,2 tok/s en decodificación (4 streams), es adecuado para equipos pequeños o entornos de desarrollo, no para producción de alta concurrencia.
+- Asistente conversacional local en estaciones de trabajo AMD: el paquete se instala con `pipx install "hrx-loom[hf]==0.3.0"` y se sirve con `loom-serve`, ofreciendo una API compatible con OpenAI en `127.0.0.1:8080` sin dependencias de la nube.
+- Prototipado rapido en Strix Halo: con 168,8 tok/s de decodificacion en contexto corto, es adecuado para iterar sobre prompts y plantillas de chat en una APU sin GPU dedicada.
+- Procesamiento de documentos de hasta 32k tokens: el prefill medido de 5.855 tok/s a 32k permite indexar o resumir documentos largos en una sola pasada.
+- Servicio multiusuario ligero: con 609,6 tok/s agregados en 4 streams, puede atender a un equipo pequeno en una unica Radeon AI PRO R9700 de 32 GB.
+- Evaluacion comparativa de pilas de inferencia: sirve como banco de pruebas reproducible para medir Loom frente a llama.cpp ROCm y Vulkan con el mismo GGUF y los mismos prompts.
+- Despliegue en entornos con requisito de licencia permisiva: el paquete es MIT, lo que facilita su integracion en herramientas internas, siempre que se verifique la licencia del modelo base.
+- Chat con razonamiento conmutable: activando o desactivando `enable_thinking` se puede alternar entre respuestas rapidas y respuestas con cadena de razonamiento segun la tarea.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido el 2026-11-07 en un AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), Ubuntu 24.04, hrx-loom 0.1.0, sobre el mismo GGUF Q4_K_M en ambos motores:
+Rendimiento de Loom frente a la mejor configuracion de llama.cpp (ROCm b1374 o Vulkan b12211) sobre el mismo GGUF, en AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151, 216 GB/s, 59 TFLOP/s):
 
-| Metrica | llama.cpp | Loom | Margen | Roofline | Loom % del roofline |
-|---|---|---|---|---|---|
-| Decode tok/s, prompt corto | 136,5 | 157,4 | +15 % | 233,1 | 68 % |
-| Decode tok/s, contexto 2k | 129,0 | 192,6 | +49 % | 302,0 | 64 % |
-| Decode tok/s, contexto 32k | 106,8 | 99,1 | -7 % | 156,3 | 63 % |
-| Prefill tok/s, documento 1k | 4.883,8 | 5.445,6 | +12 % | 19.878,9 | 27 % |
-| Prefill tok/s, documento 2k | 4.750,6 | 5.362,5 | +13 % | 19.715,6 | 27 % |
-| Prefill tok/s, documento 8k | 4.991,2 | 4.209,1 | -16 % | 18.789,8 | 22 % |
-| Prefill tok/s, documento 16k | 4.125,6 | 3.923,3 | -5 % | 17.682,6 | 22 % |
-| Prefill tok/s, documento 32k | 3.331,8 | 3.792,8 | +14 % | 15.818,4 | 24 % |
-| 4 streams, decode agregado tok/s | 313,5 | 329,2 | +5 % | 885,9 | 37 % |
-| Decodificación especulativa, tokens aceptados | — | 8 % | — | n/a | n/a |
+| Metrica | Loom (tok/s) | Margen vs mejor llama.cpp | % de roofline |
+|---|---|---|---|
+| Decode, prompt corto | 168,8 | +7 % | 85 % |
+| Decode, contexto 2k | 161,4 | +8 % | 84 % |
+| Decode, contexto 32k | 124,1 | +7 % | 85 % |
+| Prefill, documento 1k | 7759,0 | +49 % | 39 % |
+| Prefill, documento 2k | 7512,6 | +38 % | 38 % |
+| Prefill, documento 8k | 7647,2 | +37 % | 41 % |
+| Prefill, documento 16k | 6788,8 | +33 % | 38 % |
+| Prefill, documento 32k | 5855,0 | +35 % | 37 % |
+| 4 streams, decode agregado | 609,6 | +36 % | 80 % |
+| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a |
 
-Notas de medición: llama.cpp con build `llamacpp-rocm/b1370` y argumentos `-ngl 99 -cram 0 --spec-type ngram-simple -c 35024 -kvu -np 4`; Loom con decodificación especulativa n-gram activada (profundidad 2). Los tiempos de Loom son del lado del cliente y los de llama.cpp del servidor, por lo que la comparación no es estrictamente homogénea. El roofline se calcula con `loom-roofline` a 216 GB/s y 59 TFLOP/s. La tasa de aceptación del *drafter* varía según la sesión (9 % en decode corto, 28 % en 2k, 4 % en 32k).
-
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Los resultados de la Radeon AI PRO R9700 (gfx1201, 32 GB) aparecen truncados en la informacion disponible; solo consta el inicio de la tabla ("decode to...") sin cifras. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. La metodologia indica medianas de 6 sesiones (4 para los 4 streams), mediciones del 13 de noviembre de 2026 para llama.cpp y del 30 de noviembre de 2026 para Loom, sin barrido de ajustes en ninguno de los dos motores.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el checkpoint es Q4_K_M de un modelo de 2B; en una APU con memoria unificada como el Ryzen AI Max+ 395 los pesos residen en memoria compartida. No se especifica el consumo exacto de memoria en la información disponible.
-- GPU recomendadas: el paquete está generado y validado exclusivamente sobre AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) mediante `--device=amdgpu`. No hay datos de funcionamiento en A100, H100 o RTX 4090.
-- GPU de consumo: cabe en una APU AMD "Strix Halo"; no se documenta compatibilidad con GPUs de consumo NVIDIA.
-- Despliegue: `pip install "hrx-loom[hf]"`, `loom-fetch` para materializar el paquete y `loom-serve --model=... --device=amdgpu` para servir la API OpenAI en `127.0.0.1:8080`. Como alternativa, el mismo GGUF puede ejecutarse con llama.cpp (`llamacpp-rocm/b1370`).
-- Latencia y throughput: 157,4 tok/s de decodificación con prompt corto, 192,6 tok/s con contexto de 2k y 99,1 tok/s con 32k; prefill entre 3.792,8 y 5.445,6 tok/s según longitud del documento; 329,2 tok/s agregados con 4 streams.
+- VRAM estimada: no disponible de forma explicita; el checkpoint Q4_K_M de 2B parametros ocupa aproximadamente 1,5-2 GB de pesos, pero la informacion no confirma la cifra ni el consumo del pool de memoria.
+- GPU soportadas oficialmente: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
+- GPU consumer: no se documenta soporte para RTX 4090, A100, H100 ni otras GPU NVIDIA; el paquete esta orientado a AMD via ROCm.
+- Opciones de despliegue: `loom-serve` (via `pipx install "hrx-loom[hf]==0.3.0"`) y Lemonade (`lemonade pull loom-fun/ggml-org-LFM3-Omni-2B-loom`). No se menciona compatibilidad con vLLM, Ollama o TGI.
+- Ajustes de servicio: `--pool_backing=fixed` reserva el pool de memoria por adelantado y `completion_spin_ns=4294967295` activa la espera activa de finalizaciones de GPU (consume CPU mientras hay trabajo en vuelo).
+- Latencia y throughput: ver tabla de benchmarks; en Strix Halo, 168,8 tok/s de decodificacion en contexto corto y 7.759 tok/s de prefill en documentos de 1k tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM3-Omni-2B (paquete Loom) | 2B | 128.000 tokens por petición (según tarjeta Loom) | Modelo base: texto, imagen, vídeo y audio; el paquete Loom solo expone texto | no disponible | GGUF empaquetado como `.loom` + `model.json` |
-| LFM3-Omni-2B (original, Liquid AI) | 2B | no disponible | Texto, imagen, vídeo y audio; salida de texto y voz | no disponible | Transformers, Hugging Face |
-| LFM3-Omni-2B-GGUF (ggml-org) | 2B | no disponible | Según modelo base | no disponible | GGUF |
+| LFM3-Omni-2B-loom (este paquete) | 2B | hasta 32k medido | GGUF Q4_K_M + Loom | MIT (paquete) | Optimizado para Strix Halo y R9700 |
+| ggml-org/LFM3-Omni-2B-GGUF | 2B | no disponible | GGUF | no disponible | Mismo checkpoint sin envoltura Loom; ejecutable con llama.cpp |
+| llama.cpp ROCm b1374 / Vulkan b12211 | n/a | 64k / 36k configurados | n/a | MIT | Motor de referencia; Loom lo supera entre un 7 % y un 49 % en las metricas medidas |
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparación se limita a parámetros, contexto declarado y formato de distribución.
+No se dispone de datos sobre otros modelos de 2B comparables (Qwen, Gemma, Llama) en la informacion proporcionada, por lo que la comparativa se limita al mismo checkpoint y al motor de referencia.
 
 ## Limitaciones y advertencias
 
-- El paquete Loom no expone las capacidades multimodales del modelo base: imagen y audio figuran como no soportados y la puerta `vision` es "no aplicable".
-- `needle_full` (needle-in-the-haystack con el contexto completo) no tiene evidencia registrada; solo se ha verificado hasta la mitad del contexto declarado.
-- La comparación de rendimiento con llama.cpp mezcla medición cliente-servidor y no es estrictamente equivalente; además, hay retrocesos claros en contexto de 32k (-7 % en decode) y prefill de 8k (-16 %).
-- La tasa de aceptación del *drafter* especulativo es baja (8 % en la puerta `spec`, 4 % a 32k), lo que limita la ganancia real de la decodificación especulativa.
-- El artefacto está validado únicamente en un dispositivo concreto (Ryzen AI Max+ 395, gfx1151, Ubuntu 24.04, hrx-loom 0.1.0); no hay garantías en otro hardware o versiones.
-- Licencia no disponible: no puede confirmarse si el uso comercial está permitido; debe consultarse la licencia del modelo base `LiquidAI/LFM3-Omni-2B` antes de desplegarlo.
-- Idiomas soportados no disponibles; no se puede evaluar la cobertura multilingüe.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplicables como en cualquier modelo generativo de 2B.
-- Concurrencia limitada a 4 peticiones y salida máxima de 4.096 tokens por petición, insuficiente para cargas de producción de alta demanda.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- El paquete esta especializado en dos GPUs AMD concretas; no hay garantia de funcionamiento en otro hardware, y no se documenta soporte para NVIDIA.
+- Solo se ofrece la cuantizacion Q4_K_M; no hay variantes Q8, F16 ni otras en la informacion disponible.
+- La decodificacion especulativa no esta disponible: el GGUF no incluye cabeza MTP y no hay drafter publicado para este modelo exacto.
+- Los resultados de la Radeon AI PRO R9700 estan incompletos en la model card, por lo que no se puede verificar su rendimiento.
+- Las mediciones se hicieron en runners de AMD DevLab con sesiones distintas para Loom y llama.cpp, y los propios autores senalan que los runners difieren entre sesiones; los margenes dentro de +-3 % se consideran empate.
+- No hay datos sobre sesgos, tasa de alucinacion ni calidad multilingue del modelo base.
+- La licencia MIT cubre el paquete Loom, pero la licencia del modelo base LFM3-Omni-2B no se especifica en la informacion; conviene verificarla antes de un uso comercial.
+- El modo de razonamiento esta desactivado por defecto en el ejemplo de la model card; hay que activarlo explicitamente con `enable_thinking`.
+- No se han publicado resultados de benchmarks academicos, por lo que no se puede evaluar la calidad del modelo frente a alternativas.
 
 ## Enlaces
 
-- Repositorio Hugging Face del paquete: https://huggingface.co/loom-fun/ggml-org-LFM3-Omni-2B-loom
-- Modelo base GGUF: https://huggingface.co/ggml-org/LFM3-Omni-2B-GGUF
-- Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Documentación de Liquid AI sobre LFM3-Omni-2B: https://docs.liquid.ai/lfm/models/lfm3-omni-2b
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo loom-skills: https://github.com/loom-fun/loom-skills
-- Ejecución de referencia (DevLab Dispatch): https://github.com/loom-fun/loom-skills/actions/runs/42379010382
+- Repositorio Hugging Face: https://huggingface.co/loom-fun/ggml-org-LFM3-Omni-2B-loom
+- Modelo base en GGUF: https://huggingface.co/ggml-org/LFM3-Omni-2B-GGUF
+- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Repositorio de Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de referencia (llama.cpp, run 43390795404): https://github.com/loom-fun/loom-skills/actions/runs/43390795404/job/131769975639
+- Ejecucion de Loom (run 46492816740): https://github.com/loom-fun/loom-skills/actions/runs/46492816740

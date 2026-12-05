@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AutomatosX/AX-Hy-MT2-30B-A3B-MLX-AXQ-MXFP4 · Hugging Face",
-      "url": "https://huggingface.co/AutomatosX/AX-Hy-MT2-30B-A3B-MLX-AXQ-MXFP4",
-      "snippet": "Instructions to use AutomatosX/AX-Hy-MT2-30B-A3B-MLX-AXQ-MXFP4 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "MLX - a AutomatosX Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/AutomatosX/mlx",
-      "snippet": "Complete index of every public AutomatosX model. Prefer the family collections above."
-    },
-    {
-      "title": "GitHub - defai-digital/AutomatosX: AutomatosX — sovereign AI ...",
-      "url": "https://github.com/defai-digital/automatosx",
-      "snippet": "Sovereign AI orchestration & governance platform AutomatosX sits above inference engines: application entry points, governance, and private AI infrastructure — for enterprise, government, and defence-grade operations. This repository introduces the AutomatosX system. Product source and releases live in dedicated repositories."
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "This AI model release calendar tracks major model launches across OpenAI, Anthropic, Google DeepMind, SpaceXAI, DeepSeek, Qwen, Moonshot AI, Meta, Mistral AI, MiniMax, and other important AI labs. You can use the newest-first tables to find the release date, provider, release stage, and model type."
-    },
-    {
-      "title": "Releases · defai-digital/AutomatosX - GitHub",
-      "url": "https://github.com/defai-digital/AutomatosX/releases",
-      "snippet": "AutomatosX is an orchestrates AI agents, workflows, and memory - defai-digital/AutomatosX"
-    }
-  ]
+  "sources": []
 }

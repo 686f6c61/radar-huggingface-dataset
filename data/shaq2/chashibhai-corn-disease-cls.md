@@ -2,91 +2,105 @@
 
 ## Resumen
 
-ChashiBhAI Corn Disease Classifier es un clasificador de imágenes de hojas de maíz desarrollado por Shakil Ahmed (Shaq2) para la plataforma ChashiBhAI, una aplicación móvil de diagnóstico agrícola dirigida a agricultores de Bangladesh. El modelo identifica cuatro estados de la hoja de maíz: roya común, mancha gris de la hoja, tizón del norte y hoja sana, y está diseñado para ejecutarse íntegramente en el dispositivo (on-device), sin necesidad de conexión a internet.
+ChashiBhAI Corn Disease Classifier es un modelo de clasificación de imágenes especializado en la detección de enfermedades foliares del maíz (ভুট্টা). Lo desarrolla Shakil Ahmed (usuario Shaq2 en Hugging Face) como parte de la plataforma de asesoramiento agrícola ChashiBhAI, orientada a agricultores de Bangladés. El modelo resuelve un problema acotado pero crítico: identificar cuatro estados de la hoja de maíz directamente en el dispositivo móvil, sin conexión a red, para que el diagnóstico no dependa de la conectividad rural.
 
-El modelo se basa en la arquitectura YOLO26-cls de Ultralytics y se distribuye en formato TFLite con cuantización FP16, con un peso de aproximadamente 10,93 MB. El preprocesamiento requerido es específico (variante C): redimensionar el lado más corto a 640 píxeles, recorte central a 640×640 y normalización RGB dividiendo entre 255. El autor verificó la concordancia entre las salidas FP16 y FP32 con una diferencia máxima de softmax de 1,19e-07 y una concordancia top-1 perfecta.
+Técnicamente es un clasificador YOLO26-cls exportado a TFLite en precisión FP16, con entrada fija de 640×640×3 en formato NHWC RGB normalizada a /255.0 y salida de 4 logits softmax. El artefacto desplegable ocupa aproximadamente 10,93 MB, lo que lo hace viable en Android de gama media. El repositorio incluye además los pesos fuente `best.pt` de Ultralytics como padre de exportación.
 
-La relevancia de este modelo radica en su enfoque de diagnóstico en el dispositivo: la identificación de enfermedades ocurre localmente en el teléfono, mientras que la generación de recomendaciones textuales se delega a un LLM separado (KrishokChat) que nunca recibe la imagen. Esto reduce costes, mejora la privacidad y permite su uso en zonas rurales con conectividad limitada. La licencia MIT facilita su reutilización en investigación y desarrollo.
+Su relevancia actual reside en el patrón de diseño: inferencia 100 % on-device para la parte sensible (la foto de la planta), con el texto de asesoramiento delegado a un LLM separado que nunca recibe la imagen. Es un ejemplo de arquitectura híbrida edge-cloud para aplicaciones de campo con requisitos de privacidad y latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26-cls (Ultralytics) exportada a TFLite FP16 |
+| Arquitectura | YOLO26-cls (clasificación), exportada a TFLite FP16 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagenes) |
-| Tipos de cuantizacion | FP16 (TFLite) |
-| Idiomas soportados | bengali (bn), ingles (en) |
-| Licencia | MIT |
-| Formato de pesos | TFLite (`model.tflite`), pesos fuente Ultralytics (`best.pt`) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | FP16 (export TFLite); pesos fuente en `best.pt` |
+| Idiomas soportados | bn (bengalí), en (inglés) — etiquetas y UI |
+| Licencia | MIT (Ultralytics mantiene su propia licencia) |
+| Formato de pesos | TFLite (`model.tflite`), PyTorch (`best.pt`), JSON (`labels.json`) |
+| Entrada | `[1, 640, 640, 3]` NHWC RGB, float32 / 255.0 |
+| Salida | `[1, 4]` probabilidades softmax (`nms: false`) |
+| Clases | 4: Common_Rust, Gray_Leaf_Spot, Healthy, Northern_Leaf_Blight |
+| Tamaño del repo | 0,1 GB |
+| Descargas | 113 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO26-cls, la variante de clasificacion de la familia YOLO26 de Ultralytics. Esta arquitectura esta disenada para tareas de clasificacion de imagenes con un balance entre precision y eficiencia computacional, lo que la hace adecuada para su despliegue en dispositivos moviles. El modelo original se entrena en PyTorch/Ultralytics y posteriormente se exporta a TFLite con cuantizacion FP16 para reducir el tamano del archivo (~10,93 MB) y acelerar la inferencia en hardware movil.
+El modelo es un clasificador de imágenes basado en la familia YOLO26 en su variante `-cls`, es decir, una cabeza de clasificación sobre el backbone de detección de Ultralytics, sin rama de regresión de cajas. La exportación a TFLite en FP16 conserva la precisión del modelo original: la model card reporta una concordancia top-1 de 1,0 entre FP16 y FP32 y una diferencia máxima de softmax de 1,19209e-07, lo que indica que la cuantización no degrada la decisión de clase.
 
-No se proporcionan datos sobre el conjunto de entrenamiento, el numero de epocas, el tamano del dataset ni las tecnicas de aumento de datos utilizadas. El autor indica que el modelo esta en estado `production-demo` y que ha pasado una prueba independiente en una maquina separada (agosto de 2026), verificando que el export TFLite carga y clasifica correctamente con el contrato de preprocesamiento definido en `labels.json`. No se menciona el uso de RLHF, DPO u otras tecnicas de alineacion, ya que se trata de un clasificador supervisado clasico.
+El preprocesado es un contrato explícito y obligatorio (variante C): redimensionar el lado más corto a 640 manteniendo la relación de aspecto, recorte central a 640×640, conversión a RGB y normalización a /255.0. La model card advierte explícitamente de no usar letterbox, porque divergía del comportamiento de `best.pt` en fotos no cuadradas. El fichero `labels.json` es la fuente de verdad del contrato y contiene tanto los nombres de clase como los parámetros de preprocesado.
+
+No se especifican en la información disponible el número de imágenes de entrenamiento, la composición del dataset, ni si hubo aumento de datos o ajuste fino adicional. Tampoco se detalla el número de parámetros del backbone. La validación reportada se limita a una prueba independiente en una máquina separada (agosto de 2026) que confirmó que el export TFLite carga y clasifica correctamente con el contrato de la variante C.
 
 ## Capacidades
 
-- Clasificacion de imagenes de hojas de maiz en 4 clases: `Common_Rust`, `Gray_Leaf_Spot`, `Healthy` y `Northern_Leaf_Blight`.
-- Inferencia en el dispositivo (on-device) sin conexion a internet, gracias al formato TFLite optimizado para moviles.
-- Preprocesamiento definido de forma estricta (variante C): redimensionado del lado corto a 640, recorte central a 640×640, normalizacion RGB /255.0.
-- Salida softmax de 4 probabilidades (una por clase), con `nms: false` (no aplica deteccion de objetos).
-- Soporte de etiquetas bilingues (bengali e ingles) en el archivo `labels.json`.
-- Integracion con la plataforma ChashiBhAI: el modelo se descarga bajo demanda mediante un gestor de modelos (Model Manager) y no va empaquetado en el APK.
-- Compatible con TensorFlow Lite para despliegue en Android y con el ecosistema Ultralytics para reproduccion de la exportacion.
+- Clasificación de imágenes de hojas de maíz en cuatro categorías: roya común, mancha gris de la hoja, tizón norteño de la hoja y hoja sana.
+- Inferencia on-device en Android mediante TFLite, sin necesidad de conexión de red para el diagnóstico.
+- Entrada de imagen a resolución fija 640×640 con contrato de preprocesado determinista.
+- Salida de probabilidades softmax que permiten aplicar umbrales de confianza y solicitar recaptura si la confianza es baja.
+- Soporte de etiquetas bilingües (bengalí e inglés) en el fichero de clases.
+- Integración en aplicación móvil Expo / React Native con descarga bajo demanda del modelo (Model Manager), no empaquetado en el APK.
+- No soporta tool calling, agentes, generación de texto, razonamiento multi-paso ni visión general: es exclusivamente un clasificador cerrado de 4 clases.
 
 ## Casos de uso
 
-- Diagnostico en campo para agricultores de Bangladesh: el agricultor fotografia una hoja de maiz con su telefono y la aplicacion ChashiBhAI ejecuta el modelo localmente para identificar la enfermedad al instante, incluso sin conexion.
-- Asistencia agricola offline: al no requerir servidor, el modelo funciona en zonas rurales con cobertura limitada, donde el acceso a internet es intermitente o inexistente.
-- Triaje previo a la recomendacion de tratamiento: el clasificador determina si la planta esta sana o enferma; si hay enfermedad, el sistema puede derivar la imagen a un modulo de asesoramiento (KrishokChat) que genera recomendaciones textuales, manteniendo la imagen en el dispositivo.
-- Investigacion academica en fitopatologia: investigadores pueden reproducir el flujo de exportacion Ultralytics a TFLite y comparar el rendimiento del modelo en sus propios conjuntos de datos de hojas de maiz.
-- Desarrollo de aplicaciones moviles de agricultura de precision: el modelo puede integrarse en otras apps Android o iOS (via TensorFlow Lite) para detectar enfermedades foliares del maiz en tiempo real.
-- Educacion y extension agraria: organizaciones no gubernamentales o servicios de extension pueden distribuir la aplicacion con el modelo integrado para formar a agricultores en la identificacion de enfermedades comunes del maiz.
+- Diagnóstico de campo para agricultores de Bangladés: la app captura una foto de la hoja, el modelo clasifica la enfermedad en el propio dispositivo y muestra el resultado en bengalí. Es adecuado porque el modelo pesa 10,93 MB y no requiere conectividad, algo crítico en zonas rurales.
+- Triaje previo a asesoramiento agronómico: el clasificador determina la enfermedad y un stack separado (KrishokChat) genera el texto de recomendación sin recibir nunca la imagen, lo que preserva la privacidad del agricultor.
+- Aplicaciones de extensión agrícola con inventario de modelos: el Model Manager descarga bajo demanda clasificadores de maíz, arroz y brassica según el cultivo del usuario, reduciendo el tamaño base de la app.
+- Investigación y reproducción del export móvil: el repositorio incluye `best.pt` y `model.tflite`, lo que permite reproducir la exportación, comparar FP16 frente a FP32 y validar contratos de preprocesado en pipelines propios.
+- Filtrado en sistemas de captura masiva de imágenes: con una ventana de inferencia pequeña y salida de 4 clases, puede procesar lotes de fotos de campo para etiquetar automáticamente un corpus antes de revisión por un fitopatólogo.
+- Módulo de formación para técnicos agrícolas: la app puede mostrar la predicción con su probabilidad y la etiqueta bilingüe, sirviendo como herramienta de apoyo en talleres de identificación de enfermedades.
+- Integración en sistemas de alerta temprana: si se despliega en una flota de dispositivos de campo, los conteos agregados por clase permiten detectar brotes de roya o tizón antes de que se generalicen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica verificaciones de exportacion: concordancia top-1 perfecta entre FP16 y FP32, y una diferencia maxima de softmax de 1,19209e-07. No hay datos de exactitud sobre conjuntos de validacion estandar (p. ej. MMLU, ImageNet) ni comparaciones con otros clasificadores de enfermedades de maiz.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta comprobaciones de exportación: concordancia top-1 FP16 frente a FP32 de 1,0, diferencia máxima de softmax de 1,19209e-07 y prueba independiente superada en agosto de 2026. No hay métricas de precisión, recall, F1 ni matrices de confusión por clase.
 
 ## Requisitos de hardware
 
-- El modelo TFLite pesa aproximadamente 10,93 MB, por lo que es adecuado para cualquier smartphone Android moderno con TensorFlow Lite.
-- No se especifican requisitos de VRAM ni GPU; al ser un clasificador de imagenes pequeno, puede ejecutarse en CPU movil sin problemas.
-- Opciones de despliegue: TensorFlow Lite en Android/iOS, o mediante el ecosistema Ultralytics (carga de `best.pt`) en entornos de escritorio.
-- No se proporcionan datos de latencia ni throughput. Dado el tamano del modelo y la entrada de 640×640, se espera una inferencia de pocos milisegundos en dispositivos moviles de gama media, aunque no hay mediciones publicadas.
+- VRAM estimada para inferencia: no aplica en el caso principal (inferencia en CPU móvil vía TFLite). El artefacto pesa 10,93 MB en FP16.
+- GPU recomendadas: no se especifican; para reentrenamiento con Ultralytics se asume una GPU con al menos 8-12 GB de VRAM, pero este dato no está en la información disponible.
+- Cabe en GPU de consumo: sí, cualquier GPU moderna puede ejecutar la exportación TFLite o el `best.pt` para inferencia; el modelo es de tamaño reducido.
+- Despliegue: TFLite Runtime (Android, Python, C++), Ultralytics para el `.pt`, y TensorFlow Lite Interpreter en servidor si se quiere replicar la inferencia móvil.
+- Latencia y throughput: no disponibles en la información proporcionada. El diseño apunta a inferencia en tiempo real en móvil, pero no se publican cifras de milisegundos por imagen.
+- Almacenamiento: 0,1 GB de repositorio completo; el modelo desplegable son unos 11 MB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos con otros clasificadores de enfermedades de maiz. El propio autor publica modelos equivalentes para arroz y brassica en la misma coleccion (misma arquitectura y flujo de exportacion), pero no se ofrecen metricas comparadas. Se puede indicar lo siguiente:
+| Modelo | Tarea | Clases | Formato | Licencia | Contexto / entrada |
+|---|---|---|---|---|---|
+| ChashiBhAI Corn Disease Classifier | Clasificación de enfermedades del maíz | 4 | TFLite FP16 + `.pt` | MIT | 640×640×3 |
+| ChashiBhAI Rice Disease Classifier (mismo autor) | Clasificación de enfermedades del arroz | no disponible | TFLite | MIT | no disponible |
+| ChashiBhAI Brassica Disease Classifier (mismo autor) | Clasificación de enfermedades de brassica | no disponible | TFLite | MIT | no disponible |
+| KrishokChat Advisory System (Reza & Shahid) | Asesoramiento agrícola en bengalí (LLM/RAG) | no aplica | no disponible | no disponible | no disponible |
 
-| Modelo | Cultivo | Arquitectura | Formato | Licencia |
-|---|---|---|---|---|
-| Shaq2/chashibhai-corn-disease-cls | Maiz | YOLO26-cls | TFLite FP16 | MIT |
-| Shaq2/chashibhai-rice-disease-cls | Arroz | YOLO26-cls | TFLite FP16 | MIT |
-| Shaq2/chashibhai-brassica-disease-cls | Brassica | YOLO26-cls | TFLite FP16 | MIT |
-
-No hay comparaciones con modelos externos como PlantVillage o modelos de deteccion de enfermedades de maiz basados en YOLO o EfficientNet en la informacion disponible.
+La comparación con modelos genéricos de visión (CLIP, ViT) no es directa: este modelo es un clasificador cerrado de 4 clases, no un extractor de características ni un modelo zero-shot. No se dispone de datos de rendimiento comparativo con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo solo cubre 4 clases de un cultivo (maiz); no detecta otras enfermedades ni plagas fuera de ese conjunto.
-- No realiza deteccion de objetos ni bounding boxes; solo clasifica la imagen completa. Si la hoja no esta centrada o la imagen es de mala calidad, la precision puede verse afectada.
-- El preprocesamiento es estricto (variante C): no se debe usar letterbox. Usar otro preprocesamiento puede degradar el rendimiento o producir errores.
-- El modelo no sustituye a un fitopatólogo profesional; el autor recomienda repetir la foto si la confianza es baja o la hoja no esta centrada.
-- No se proporcionan datos de sesgos ni de comportamiento en condiciones de iluminacion variable, fondo complejo o variedades de maiz no representadas en el entrenamiento.
-- La licencia MIT cubre los pesos, pero Ultralytics mantiene su propia licencia para el software; el autor redistribuye los pesos, no las imagenes de entrenamiento.
-- El modelo se distribuye como `production-demo`, lo que indica que no ha pasado por una validacion clinica o de campo exhaustiva.
-- No hay informacion sobre el conjunto de entrenamiento, por lo que se desconoce su representatividad geografica o varietal.
+- Cabeza de solo 4 clases: cualquier enfermedad del maíz fuera de roya común, mancha gris, tizón norteño o hoja sana se clasificará erróneamente en una de esas cuatro categorías.
+- No es un sustituto de un fitopatólogo; la model card lo indica explícitamente.
+- El contrato de preprocesado es estricto: usar letterbox en lugar de recorte central degrada la concordancia con el modelo fuente.
+- Requiere que la hoja esté centrada en la imagen; si no lo está o la confianza es baja, debe repetirse la captura.
+- No realiza detección ni bounding boxes; no sirve para localizar lesiones ni para enrutado automático de cultivos.
+- No debe usarse para dosificación de productos químicos: esa función queda fuera de alcance y se delega en un stack separado con puerta de rechazo.
+- El modelo se descarga bajo demanda en la app, no va empaquetado en el APK, lo que introduce una dependencia de red en la primera ejecución.
+- Sesgos conocidos: no se documentan en la información disponible; el entrenamiento parece orientado a condiciones de Bangladés, por lo que la generalización a otras regiones o variedades no está validada.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos con confianza alta en imágenes fuera de distribución.
+- Licencia MIT para los pesos, pero Ultralytics mantiene su propia licencia sobre el framework; conviene revisar los términos si se redistribuye o se usa comercialmente el pipeline de entrenamiento.
+- El repositorio redistribuye pesos, no imágenes de entrenamiento, lo que limita la auditoría del dataset.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Shaq2/chashibhai-corn-disease-cls
-- Coleccion de clasificadores on-device: https://huggingface.co/collections/Shaq2/chashibhai-on-device-disease-classifiers
-- Codigo fuente (GitHub): https://github.com/MRSHAKILS/AI-Powered-Smart-Agriculture-Advisory-Platform-for-Bangladesh
-- Modelo de arroz: https://huggingface.co/Shaq2/chashibhai-rice-disease-cls
-- Modelo de brassica: https://huggingface.co/Shaq2/chashibhai-brassica-disease-cls
-- Indice de la suite: https://huggingface.co/Shaq2/chashibhai-disease-classifiers
-- LLM de asesoramiento KrishokChat (no es este modelo): https://huggingface.co/RaiyanKhaan/KrishokChat-Advisory-System
-- Articulo arXiv citado (no verificado): arXiv:2606.29243 (Reza & Shahid)
+- Colección de clasificadores on-device: https://huggingface.co/collections/Shaq2/chashibhai-on-device-disease-classifiers
+- Clasificador de arroz: https://huggingface.co/Shaq2/chashibhai-rice-disease-cls
+- Clasificador de brassica: https://huggingface.co/Shaq2/chashibhai-brassica-disease-cls
+- Índice de la suite: https://huggingface.co/Shaq2/chashibhai-disease-classifiers
+- Código de la plataforma: https://github.com/MRSHAKILS/AI-Powered-Smart-Agriculture-Advisory-Platform-for-Bangladesh
+- KrishokChat Advisory System: https://huggingface.co/RaiyanKhaan/KrishokChat-Advisory-System
+- Paper de referencia: arXiv:2606.29243 (Reza & Shahid)
+- Perfil del autor: https://huggingface.co/Shaq2

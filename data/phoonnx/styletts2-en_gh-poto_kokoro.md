@@ -2,11 +2,11 @@
 
 ## Resumen
 
-styletts2-en_gh-poto_kokoro es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura StyleTTS2, desarrollado originalmente por GhanaNLP y empaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo deriva del checkpoint upstream `ghananlpcommunity/poto-tts-kokoro-gh` y esta especializado en ingles de Ghana (`en-GH`), una variedad regional del ingles hablado en Ghana. Su publicacion responde a la necesidad de voces TTS ligeras, ejecutables en local y con licencia permisiva para aplicaciones de sintesis de voz en entornos con recursos limitados.
+styletts2-en_gh-poto_kokoro es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura StyleTTS2, desarrollado originalmente por GhanaNLP y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo se distribuye como un checkpoint listo para ejecutarse en producción dentro del ecosistema phoonnx y del asistente de voz OVOS, sin necesidad de reconstruir el pipeline de entrenamiento.
 
-El repositorio ocupa 0,4 GB y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. La entrada de texto se realiza mediante fonemas espeak en alfabeto IPA, generados a traves de espeak-ng o del port espyak, y el modelo se integra en el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`. Es relevante para desarrolladores que necesitan una voz TTS inglesa de variante ghanesa, ejecutable sin GPU dedicada y con un pipeline de fonemizacion bien definido.
+El modelo está especializado en inglés de Ghana (en-GH) y toma como entrada fonemas en alfabeto IPA generados mediante espeak-ng, lo que lo hace adecuado para voces con acento ghanés y para aplicaciones de TTS en ese contexto lingüístico. Su tamaño de repositorio es de 0,4 GB, lo que indica un modelo compacto y desplegable en entornos con recursos limitados.
 
-La ficha se basa exclusivamente en la informacion disponible en el repositorio de Hugging Face y la model card; los datos no publicados se indican como no disponibles.
+Es relevante ahora porque demuestra el patrón de empaquetado y distribución de modelos TTS en formato ONNX dentro de phoonnx, una librería que busca estandarizar la inferencia de voces StyleTTS2 y facilitar su integración en asistentes de voz de código abierto como OVOS. La licencia Apache 2.0 del modelo upstream permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
@@ -15,39 +15,35 @@ La ficha se basa exclusivamente en la informacion disponible en el repositorio d
 | Arquitectura | StyleTTS2 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no generativo de texto) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX) |
-| Idiomas soportados | ingles de Ghana (`en-GH`) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX; el empaquetado no detalla variantes) |
+| Idiomas soportados | inglés de Ghana (en-GH) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
-| Tamano del repositorio | 0,4 GB |
-| Entrada de texto | fonemas espeak, alfabeto IPA |
-| Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
+| Formato de pesos | ONNX (librería phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-StyleTTS2 es una arquitectura de sintesis de voz que combina un encoder de estilo y un decoder basado en difusion para generar habla natural. El modelo empaquetado conserva la arquitectura del checkpoint upstream de GhanaNLP, exportado a ONNX para inferencia con phoonnx. No se dispone de informacion sobre el numero de parametros, el volumen de datos de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de RLHF o ajuste fino especifico en la model card proporcionada.
+StyleTTS2 es una arquitectura de síntesis de voz que combina un codificador de estilo y un decodificador basado en difusión para generar audio de alta calidad, con un discriminador de múltiples periodos durante el entrenamiento. El modelo aquí empaquetado proviene del checkpoint upstream `ghananlpcommunity/poto-tts-kokoro-gh`, desarrollado por GhanaNLP, y se distribuye como grafo ONNX para inferencia.
 
-La innovacion principal del empaquetado es la integracion de un front-end de texto basado en `scriptconv`, que normaliza el texto y lo convierte a fonemas espeak en IPA antes de la sintesis. La model card advierte que el uso del port espyak en lugar de espeak-ng puede producir diferencias foneticas y errores de pronunciacion en algunas palabras, por lo que se recomienda instalar espeak-ng nativo.
+No se dispone de información sobre el número de horas de audio de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste fino específico. El front-end de texto utiliza espeak-ng para la fonemización a IPA; la model card advierte que el uso del port espyak puede producir diferencias fonéticas y errores de pronunciación en algunas palabras.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en ingles de Ghana (`en-GH`).
-- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Fonemizacion de entrada mediante espeak-ng o espyak, con normalizacion de texto a cargo de scriptconv.
-- Integracion con el ecosistema OVOS a traves de `ovos-tts-plugin-phoonnx`.
-- Ejecucion en local sin dependencia de servicios en la nube.
-- No se documentan capacidades de clonacion de voz, control de estilo, multilinguismo ni tool calling.
+- Síntesis de voz a partir de texto en inglés de Ghana (en-GH).
+- Conversión de texto a fonemas IPA mediante espeak-ng antes de la inferencia.
+- Generación de audio WAV a través de la API `synthesize_wav` de phoonnx.
+- Integración como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`).
+- Ejecución en formato ONNX, apta para despliegue en CPU sin GPU dedicada.
+- No soporta tool calling, agentes, visión ni audio de entrada; es un modelo exclusivamente TTS.
 
 ## Casos de uso
 
-- Asistentes de voz en OVOS: el modelo se integra como plugin TTS en `mycroft.conf`, permitiendo sintetizar respuestas habladas en ingles de Ghana dentro de asistentes domesticos o embebidos.
-- Aplicaciones de accesibilidad: lectura en voz alta de contenido textual para usuarios con discapacidad visual, ejecutable en local y sin coste por peticion gracias a la licencia Apache 2.0.
-- Sistemas de informacion publica en Ghana: generacion de anuncios y avisos hablados en la variante local del ingles, con pronunciacion adaptada a la region.
-- Prototipado rapido de interfaces conversacionales: el pipeline `TTSModelManager` de phoonnx permite cargar la voz y generar WAV en pocas lineas de Python, adecuado para pruebas de concepto.
-- Educacion y aprendizaje de idiomas: sintesis de frases en ingles ghanes para materiales didacticos o ejercicios de escucha.
-- Despliegue en dispositivos con recursos limitados: el tamano de 0,4 GB y el formato ONNX facilitan la inferencia en CPU o en hardware modesto, sin necesidad de GPU dedicada.
+- Asistentes de voz en OVOS: el modelo se selecciona en `mycroft.conf` como módulo TTS y proporciona voz en inglés de Ghana para interacciones conversacionales del asistente.
+- Síntesis de voz para contenido localizado en Ghana: útil para locuciones, audiolibros o avisos dirigidos a hablantes de inglés ghanés con acento nativo.
+- Integración en aplicaciones Python: mediante `TTSModelManager` de phoonnx se puede generar audio WAV en un script sin infraestructura adicional.
+- Sistemas de accesibilidad: lectura en voz alta de textos para usuarios con discapacidad visual en contextos donde el acento ghanés sea preferible.
+- Despliegue en dispositivos de borde: al ser un modelo ONNX de 0,4 GB, puede ejecutarse en hardware modesto sin GPU.
+- Prototipado de pipelines TTS: sirve como voz de referencia dentro de la colección StyleTTS2 de phoonnx para comparar calidad y latencia entre voces.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el formato ONNX y el tamano de 0,4 GB sugieren ejecucion viable en CPU.
-- GPU recomendadas: no disponible; no se documentan requisitos de GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; requiere espeak-ng o el extra `phoonnx[espeak]` con espyak.
+- VRAM estimada: no disponible; al ser ONNX y de 0,4 GB, es probable la inferencia en CPU, pero no se confirma en la documentación.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño reducido sugiere que cabría en GPUs de consumo, pero no hay datos oficiales.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y espeak-ng como dependencia del front-end fonético.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto / notas |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| styletts2-en_gh-poto_kokoro | StyleTTS2 | en-GH | ONNX | Apache 2.0 | Empaquetado para phoonnx; 0,4 GB |
-| Otros modelos de la coleccion StyleTTS2 de Phoonnx | StyleTTS2 | variable | ONNX | variable | Misma libreria de inferencia; voces adicionales en la coleccion |
-| Checkpoint upstream `ghananlpcommunity/poto-tts-kokoro-gh` | StyleTTS2 | en-GH | no disponible | Apache 2.0 | Origen del modelo empaquetado |
+| styletts2-en_gh-poto_kokoro (este) | StyleTTS2 | en-GH | Apache 2.0 | ONNX (phoonnx) | Hugging Face |
+| Otras voces de la colección StyleTTS2 de Phoonnx | StyleTTS2 | variable | según upstream | ONNX (phoonnx) | Hugging Face |
+| poto-tts-kokoro-gh (upstream) | StyleTTS2 | en-GH | Apache 2.0 | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles de Ghana (`en-GH`); no se documenta soporte para otras variedades del ingles ni otros idiomas.
-- La fonemizacion con espyak puede producir pronunciaciones incorrectas en algunas palabras; se recomienda espeak-ng nativo.
-- No se dispone de informacion sobre sesgos, calidad de sintesis ni tasas de error en la model card.
-- Riesgo de alucinacion no aplica en el sentido generativo de texto, pero no se documenta la fidelidad de la sintesis en textos fuera del dominio de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda de la declaracion del checkpoint upstream; conviene verificar la model card original.
-- No se documentan limitaciones de longitud de entrada ni de contexto.
+- El modelo solo soporta inglés de Ghana (en-GH); no es multilingüe.
+- La fonemización depende de espeak-ng; el uso del port espyak puede provocar pronunciaciones incorrectas en algunas palabras, según advierte la model card.
+- No se han publicado métricas de calidad (MOS, WER) ni benchmarks objetivos.
+- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí puede haber artefactos acústicos o pronunciaciones erróneas en textos fuera de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del upstream y conviene verificar la procedencia de los datos de entrenamiento originales.
+- No hay información sobre sesgos de acento, género o variedad dialectal dentro del inglés ghanés.
+- El modelo tiene pocas descargas (111) y ningún like, lo que indica validación comunitaria limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/styletts2-en_gh-poto_kokoro
-- Checkpoint upstream: https://huggingface.co/ghananlpcommunity/poto-tts-kokoro-gh
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7
+- [Hugging Face: Phoonnx/styletts2-en_gh-poto_kokoro](https://huggingface.co/Phoonnx/styletts2-en_gh-poto_kokoro)
+- [Upstream: ghananlpcommunity/poto-tts-kokoro-gh](https://huggingface.co/ghananlpcommunity/poto-tts-kokoro-gh)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Colección StyleTTS2 de Phoonnx](https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7)

@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Canada — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Canada",
-      "snippet": "Le Canada s'étend dans les océans Atlantique à l' est, Arctique au nord et Pacifique à l' ouest. Cette façade maritime lui offre la …"
-    },
-    {
-      "title": "Canada - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Canada",
-      "snippet": "It is one of the world's most ethnically diverse and multicultural nations, the product of large-scale immigration. Canada's long and …"
-    },
-    {
-      "title": "Accueil - Canada.ca",
-      "url": "https://www.canada.ca/fr.html",
-      "snippet": "Accédez rapidement et facilement à tous les services et renseignements du gouvernement du Canada."
-    },
-    {
-      "title": "Home - Canada.ca",
-      "url": "https://www.canada.ca/en.html",
-      "snippet": "Travel and tourism In Canada or abroad, advice, advisories, passports, visit Canada, events, attractions"
-    },
-    {
-      "title": "Les 25 plus beaux endroits à visiter au Canada - Generation Voyage",
-      "url": "https://generationvoyage.fr/endroits-visiter-canada/",
-      "snippet": "Mar 26, 2019 · Un séjour de rêve dans un pays à la nature sauvage et préservée, ça vous conviendrait ? Partez à la découverte du …"
-    }
-  ]
+  "sources": []
 }

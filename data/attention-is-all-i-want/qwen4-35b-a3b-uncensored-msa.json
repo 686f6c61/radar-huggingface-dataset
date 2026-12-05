@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "attention-is-all-i-want/Qwen4-35B-A3B-Uncensored-MSA",
+  "slug": "attention-is-all-i-want-qwen4-35b-a3b-uncensored-msa",
+  "author": "attention-is-all-i-want",
+  "url": "https://huggingface.co/attention-is-all-i-want/Qwen4-35B-A3B-Uncensored-MSA",
+  "created_at": "2026-12-04T14:55:32.000Z",
+  "updated_at": "2026-12-04T17:43:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "qwen4",
+    "moe",
+    "abliterated",
+    "uncensored",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 446,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 172790703360,
+  "storage_human": "172.8 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

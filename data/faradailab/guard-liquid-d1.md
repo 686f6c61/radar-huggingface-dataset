@@ -2,52 +2,52 @@
 
 ## Resumen
 
-FaradAiGuard Liquid d1-3B (identificador `faradailab/guard-liquid-d1`) es un modelo de decisión de seguridad (SLM, *small language model*) publicado por Farad AI Lab sobre el modelo base `LiquidAI/d1-3B-GGUF`. Su propósito no es la generación de texto abierta, sino la clasificación binaria de peticiones y contenidos como `ALLOW` o `BLOCK` con una puntuación de riesgo entre 0.0 y 1.0, una justificación técnica breve y, opcionalmente, un identificador CWE. Está empaquetado en formato GGUF con una gramática GBNF estricta que fuerza la salida a un esquema JSON validado.
+FaradAiGuard Liquid d1-3B Security Decision SLM es un modelo de decisión especializado en seguridad, desarrollado por FaradAiLab a partir del modelo base LiquidAI/d1-3B. Su función no es generar texto libre, sino emitir un veredicto estructurado (ALLOW o BLOCK) con una puntuación de riesgo, una justificación técnica y, cuando procede, un identificador CWE. Está pensado como componente de una capa de política de seguridad (policy enforcement) dentro de pipelines y agentes.
 
-El modelo se distribuye como parte de la iniciativa FaradAiGuard Security SLM Factory y está pensado para ejecutarse en local mediante Ollama con un `Modelfile` preconfigurado que incluye el *system prompt* y la gramática de salida. El repositorio ocupa 1.7 GB y contiene pesos cuantizados en Q4_K_M, lo que lo hace desplegable en hardware de consumo.
+El modelo se distribuye en formato GGUF cuantizado (Q4_K_M) y está preconfigurado con un Modelfile para Ollama, de modo que puede ejecutarse con un único comando sin compilación ni configuración local. Su diseño se apoya en el modelo base d1 de Liquid AI, del que hereda una arquitectura de tipo no autorregresivo, y añade lo que el autor denomina Root Intent Isolation junto con una puntuación de amenaza en un único paso forward.
 
-La relevancia actual del modelo radica en su enfoque de "Root Intent Isolation" y *single-forward-pass threat scoring*: en lugar de un pipeline multi-etapa de moderación, propone una única pasada de inferencia no autorregresiva sobre el modelo base Liquid d1 para emitir la decisión. Los datos disponibles son escasos (31 descargas, sin benchmarks publicados, sin idiomas declarados), por lo que esta ficha debe leerse como una evaluación preliminar del artefacto y no como una validación empírica de su eficacia como filtro de seguridad.
+Es relevante porque propone un patrón distinto al del LLM generativo convencional para tareas de clasificación de seguridad: salida restringida por gramática GBNF, JSON estrictamente validado y una latencia potencialmente baja al no requerir decodificación token a token. La información pública disponible es escasa: no se detallan datos de entrenamiento, idiomas ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base LiquidAI/d1-3B; el autor lo describe como "non-autoregressive decision model") |
-| Parametros totales | 2.697.198.592 (~2,7 mil millones) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | No autorregresiva, derivada de LiquidAI/d1-3B (arquitectura exacta del base no detallada en la informacion disponible) |
+| Parametros totales | 2.697.198.592 (aproximadamente 2,7 mil millones) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (único archivo publicado: `guard-liquid-d1.Q4_K_M.gguf`) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada en el repo) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (guard-liquid-d1.Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de `LiquidAI/d1-3B-GGUF`, un modelo de la familia Liquid AI d1 de aproximadamente 2,7 mil millones de parámetros. La model card del autor describe el resultado como un "non-autoregressive decision model" con "Root Intent Isolation" y "single-forward-pass threat scoring", pero no proporciona detalles sobre la arquitectura interna del modelo base (si es transformer, híbrido o SSM), ni sobre el proceso de ajuste aplicado para convertirlo en clasificador de seguridad.
+El modelo parte de LiquidAI/d1-3B-GGUF, un modelo de aproximadamente 2,7 mil millones de parámetros. La model card describe el resultado como un modelo de decisión no autorregresivo con Root Intent Isolation y puntuación de amenaza en un solo paso forward. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado específico para la tarea de seguridad.
 
-No se han publicado datos sobre el corpus de entrenamiento, el número de tokens utilizados, la composición del dataset de políticas de seguridad, ni si hubo fases de RLHF, DPO o ajuste supervisado específico. Tampoco se documenta el mecanismo exacto de "Root Intent Isolation" ni cómo se obtiene la puntuación de riesgo a partir de una única pasada. La innovación declarada es de producto (salida JSON forzada por gramática GBNF y distribución lista para Ollama) más que arquitectónica, y no está respaldada por documentación técnica en la información disponible.
+La innovación técnica destacable es la restricción de la salida mediante una gramática GBNF preconfigurada en el Modelfile de Ollama, que fuerza un esquema JSON cerrado con cuatro campos (verdict, risk_score, reason, cwe). Esto elimina la variabilidad de formato típica de los LLM generativos y facilita el consumo programático del resultado. No se detallan en la información disponible otras innovaciones como decodificación especulativa o mecanismos de atención lineal.
 
 ## Capacidades
 
-- Clasificación de seguridad binaria: emite `verdict` con valores `ALLOW` o `BLOCK`.
-- Puntuación de riesgo continua: campo `risk_score` entre 0.0 y 1.0.
-- Justificación técnica: campo `reason` con una explicación breve en lenguaje natural.
-- Etiquetado CWE: campo `cwe` con un identificador CWE o cadena vacía.
-- Salida JSON estricta garantizada mediante gramática GBNF definida en el `Modelfile`.
-- Ejecución local vía Ollama con `ollama run hf.co/faradailab/guard-liquid-d1:latest`.
-- Compatibilidad declarada con *endpoints* (tag `endpoints_compatible`).
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, visión, audio ni modo *thinking*.
-- Capacidades multilingües: no disponibles (no se declara ningún idioma).
+- Clasificación de seguridad binaria: emite un veredicto ALLOW o BLOCK sobre la entrada evaluada.
+- Puntuación de riesgo: devuelve un risk_score continuo entre 0.0 y 1.0.
+- Justificación técnica: genera un campo reason con una explicación breve de seguridad.
+- Mapeo a CWE: incluye un campo cwe con el identificador correspondiente o cadena vacía.
+- Salida estructurada garantizada: JSON validado mediante gramática GBNF, sin texto adicional.
+- Integración con Ollama: ejecución directa mediante el comando indicado en la model card.
+- Compatibilidad con endpoints: la etiqueta endpoints_compatible sugiere uso a través de la infraestructura de inferencia de Hugging Face.
+- Modelo conversacional: la etiqueta conversational indica soporte de formato de diálogo, aunque la tarea principal es de decisión.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Filtrado de prompts en un gateway de LLM: el modelo se interpone entre la aplicación y el modelo generativo, recibe la petición del usuario y devuelve `ALLOW` o `BLOCK` con `risk_score`; la integración se hace por HTTP contra un endpoint compatible o mediante la CLI de Ollama.
-- Moderación de contenido generado: aplicar el mismo esquema JSON a las respuestas de un asistente antes de mostrarlas al usuario, usando el campo `reason` para registrar la justificación en los *logs* de auditoría.
-- Enrutado de peticiones sospechosas: usar `risk_score` como umbral configurable para derivar peticiones a revisión humana o a un pipeline de análisis más profundo, en lugar de un bloqueo binario rígido.
-- Detección de intentos de *prompt injection*: el campo `cwe` permite mapear la decisión a taxonomías de vulnerabilidad y alimentar paneles de seguridad con categorías estandarizadas.
-- Clasificación de tickets de soporte: preetiquetar solicitudes entrantes como seguras o sospechosas antes de que lleguen a un agente o a un modelo mayor, reduciendo coste de inferencia en el modelo grande.
-- Despliegue en entornos con requisitos de soberanía de datos: al ejecutarse en local con Ollama y un archivo GGUF de 1.7 GB, el contenido sensible no sale del perímetro del cliente.
-- Prototipado rápido de políticas: al estar la gramática y el *system prompt* encapsulados en el `Modelfile`, se puede versionar y sustituir la política de decisión sin reentrenar el modelo.
+- Filtrado de prompts en produccion: colocar el modelo delante de un LLM generativo para clasificar cada petición entrante como ALLOW o BLOCK antes de reenviarla, usando el risk_score para definir umbrales y el campo cwe para registrar la categoría de amenaza.
+- Moderacion de contenido en aplicaciones de chat: evaluar mensajes de usuario en tiempo real y bloquear aquellos que superen un umbral de riesgo, aprovechando la salida JSON estricta para integrarla directamente en la lógica de la aplicación.
+- Guardrail en pipelines de agentes: intercalar el modelo como paso de validación entre la salida de un agente y la ejecución de una herramienta, de modo que las acciones con riesgo alto se detengan antes de tener efecto.
+- Analisis de seguridad en CI/CD: procesar descripciones de cambios, mensajes de commit o fragmentos de código en un pipeline y marcar automáticamente los que se clasifiquen como sospechosos, con el CWE asociado como etiqueta para el revisor.
+- Enrutamiento de alertas en SOC: usar el risk_score como señal de triaje para priorizar eventos de seguridad y derivar los de mayor puntuación a revisión humana, reduciendo el volumen de alertas que llega a los analistas.
+- Despliegue en entornos con recursos limitados: al distribuirse en GGUF Q4_K_M y ejecutarse con Ollama, puede correr en estaciones de trabajo o servidores modestos sin GPU dedicada de gran capacidad, lo que facilita su uso como componente local de seguridad.
+- Evaluacion de contenido generado: clasificar respuestas de un modelo antes de mostrarlas al usuario final, bloqueando aquellas que el modelo de guardia considere de riesgo.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 1.7 GB, por lo que se necesita del orden de 2 a 3 GB de VRAM o memoria unificada para cargar pesos y contexto.
-- GPU recomendadas: no hay recomendaciones publicadas por el autor; por tamaño, cualquier GPU con 4 GB o más de VRAM debería poder cargar el modelo cuantizado.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 4-6 GB o más (por ejemplo, GTX 1650, RTX 3050, RTX 4060) y en equipos Apple Silicon con memoria unificada.
-- Opciones de despliegue: Ollama es la vía documentada oficialmente; al ser GGUF, también es compatible con llama.cpp y, en principio, con servidores que acepten GGUF.
-- Latencia y throughput estimados: no disponibles. El autor afirma un "single-forward-pass", pero no publica mediciones de latencia ni de peticiones por segundo.
+- VRAM estimada para inferencia: con cuantización Q4_K_M y aproximadamente 2,7 mil millones de parámetros, la estimación razonable ronda los 2 GB de pesos, más overhead de contexto y runtime; el dato exacto no está disponible en la información proporcionada.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU consumer con 6-8 GB de VRAM o más debería poder alojarlo; no se dispone de cifras oficiales.
+- Cabe en GPU consumer: sí, previsiblemente en modelos como RTX 3060, RTX 4060 o superiores, aunque no hay confirmación oficial en la información disponible.
+- Opciones de despliegue: Ollama es la vía documentada (ollama run hf.co/faradailab/guard-liquid-d1:latest). También es compatible con llama.cpp por el formato GGUF; no se documenta soporte de vLLM ni TGI.
+- Latencia y throughput: no disponibles. El diseño no autorregresivo y de un solo paso forward sugiere latencia baja, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| faradailab/guard-liquid-d1 | ~2,7 B | No disponible | GGUF Q4_K_M | Apache 2.0 | Decisión de seguridad con JSON estricto |
-| LiquidAI/d1-3B | ~3 B (familia d1) | No disponible | GGUF | No disponible en esta ficha | Modelo base de propósito general |
-| Alternativas de moderación tipo Llama Guard | No disponible | No disponible | No disponible | No disponible | Clasificación de seguridad |
+| faradailab/guard-liquid-d1 | ~2,7 B | No disponible | Clasificacion de seguridad con salida JSON | Apache 2.0 | GGUF |
+| LiquidAI/d1-3B (base) | ~3 B | No disponible | Modelo generativo general | No disponible en la informacion | GGUF |
+| Modelos guardrail genericos de la misma categoria | No disponible | No disponible | Clasificacion o moderacion | Variable | Variable |
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de las alternativas en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de precisión, tasa de falsos positivos ni de falsos negativos en tareas de moderación.
-- Sin documentación del dataset de ajuste: se desconoce qué políticas de seguridad se han cubierto y cuáles quedan fuera, lo que impide evaluar la cobertura real.
-- Idiomas no declarados: no se puede asumir soporte multilingüe; es probable que el comportamiento en castellano no esté validado.
-- Contexto no especificado: se desconoce la ventana máxima, lo que limita el diseño de integraciones con documentos largos.
-- Riesgo de alucinación en el campo `reason`: aunque el JSON está forzado por gramática, la justificación textual puede ser plausible pero incorrecta; no debe usarse como evidencia forense sin verificación.
-- Sesgos desconocidos: al no publicarse la composición del corpus, no es posible auditar sesgos culturales, lingüísticos o de dominio.
-- Madurez del artefacto: 31 descargas y cero *likes* en el momento de la consulta; el proyecto es muy reciente (creado en octubre de 2026) y no hay señales de adopción.
-- Dependencia del modelo base: cualquier limitación o cambio de licencia en `LiquidAI/d1-3B` afecta a este derivado, aunque la licencia declarada aquí es Apache 2.0.
-- Uso en producción: no debe desplegarse como único mecanismo de seguridad sin una capa de validación humana y sin pruebas propias sobre el tráfico real.
+- Información muy escasa: no se documentan datos de entrenamiento, idiomas, contexto ni evaluación, lo que dificulta estimar su fiabilidad real.
+- Riesgo de alucinación y falsos positivos/negativos: al ser un modelo de decisión, un veredicto incorrecto puede bloquear tráfico legítimo o dejar pasar amenazas; requiere validación con un conjunto propio antes de producción.
+- Sesgos desconocidos: al no publicarse la composición del dataset, no es posible evaluar sesgos por idioma, dominio o tipo de entrada.
+- Cobertura de idiomas no confirmada: la model card no indica qué idiomas soporta; no debe asumirse un rendimiento multilingüe.
+- Dependencia del esquema GBNF: la salida estricta depende de que el runtime respete la gramática; fuera de Ollama o llama.cpp con la configuración adecuada, el formato puede no garantizarse.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base LiquidAI/d1-3B, cuya licencia no se detalla en la información disponible.
+- Madurez: con 110 descargas y 0 likes en el momento de la consulta, es un modelo reciente y con poca validación comunitaria; no se recomienda como única capa de seguridad.
+- Fecha de creación en el Hub (2026-10-29) y actualización (2026-11-03): el proyecto parece muy reciente, sin historial de versiones estable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/faradailab/guard-liquid-d1
+- Repositorio del proyecto: https://github.com/FaradAiLab/FaradAiGuard
 - Modelo base: https://huggingface.co/LiquidAI/d1-3B-GGUF
-- Repositorio del proyecto FaradAiGuard: https://github.com/kurtfi/FaradAiGuard

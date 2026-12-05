@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YFH Sendungsverfolgung und Paket verfolgen - Parcels",
-      "url": "https://parcelsapp.com/de/carriers/yfh-cn",
-      "snippet": "My package was sent with YFH, how do I track it? The easiest way is to enter tracking number you received from the seller or online …"
-    },
-    {
-      "title": "YFH Sendungsverfolgung - Kostenlose Paketverfolgung mit Echtzeit ...",
-      "url": "https://www.17track.net/de/carriers/yfh",
-      "snippet": "Verfolgen Sie Ihr YFH-Paket sofort mit 17TRACK. Erhalten Sie Versandstatus und Lieferfortschritt in Echtzeit. Kostenlos und ohne …"
-    },
-    {
-      "title": "YFH tracking packages and deliveries - Parcels",
-      "url": "https://parcelsapp.com/en/carriers/yfh-cn",
-      "snippet": "Track YFH packages, as well as any parcel from AliExpress, Joom, GearBest, BangGood, Taobao, eBay, JD.com and other popular …"
-    },
-    {
-      "title": "Thema Klassifizierung – YFH",
-      "url": "https://ns.editeur.org/thema/de/YFH",
-      "snippet": "Sie können in den Kategorien der Thema-Hierarchie stöbern oder nach einem bestimmten Begriff innerhalb der Hierarchie suchen. …"
-    },
-    {
-      "title": "YFH Special Standard AliExpress: A Comprehensive Review and Guide …",
-      "url": "https://www.aliexpress.com/s/wiki-ssr/article/yfh-special-standard-aliexpress",
-      "snippet": "YFH Special Standard AliExpress is a shipping option that offers faster delivery and real-time tracking for international orders. It …"
-    }
-  ]
+  "sources": []
 }

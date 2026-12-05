@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "schaeferpaul/undergrad-neural-architecture-search",
+  "slug": "schaeferpaul-undergrad-neural-architecture-search",
+  "author": "schaeferpaul",
+  "url": "https://huggingface.co/schaeferpaul/undergrad-neural-architecture-search",
+  "created_at": "2026-12-05T15:56:45.000Z",
+  "updated_at": "2026-12-05T15:57:03.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "transformer",
+    "research-notes",
+    "neural-architecture-search",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 49600,
+  "parameters_human": "49600",
+  "storage_bytes": 198880,
+  "storage_human": "198880 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Nike Membership Savings Review | CouponFollow",
+      "url": "https://couponfollow.com/research/nike-membership",
+      "snippet": "Discover all the benefits of Nike Membership, including exclusive discounts, early access to product drops, free fitness apps, birthday …Read more"
+    }
+  ]
+}

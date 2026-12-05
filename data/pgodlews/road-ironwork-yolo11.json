@@ -1,0 +1,156 @@
+{
+  "schema": 2,
+  "id": "pgodlews/road-ironwork-yolo11",
+  "slug": "pgodlews-road-ironwork-yolo11",
+  "author": "pgodlews",
+  "url": "https://huggingface.co/pgodlews/road-ironwork-yolo11",
+  "created_at": "2026-12-02T10:34:59.000Z",
+  "updated_at": "2026-12-05T13:04:57.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "object-detection",
+    "yolo",
+    "yolo11",
+    "road",
+    "infrastructure",
+    "dashcam",
+    "night",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 44749719,
+  "storage_human": "45 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "mAP50",
+      "value": 0.868
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "mAP50-95",
+      "value": 0.689
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "grate AP50",
+      "value": 0.98
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "cover AP50",
+      "value": 0.915
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "small AP50",
+      "value": 0.881
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "road_stud AP50",
+      "value": 0.697
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "mAP50",
+      "value": 0.853
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "mAP50-95",
+      "value": 0.681
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "grate AP50",
+      "value": 0.982
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "cover AP50",
+      "value": 0.908
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "small AP50",
+      "value": 0.825
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "road_stud AP50",
+      "value": 0.696
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "mAP50",
+      "value": 0.873
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "mAP50-95",
+      "value": 0.702
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "grate AP50",
+      "value": 0.983
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "cover AP50",
+      "value": 0.92
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "small AP50",
+      "value": 0.895
+    },
+    {
+      "task": null,
+      "dataset": "road-ironwork human test split (327 frames, not published)",
+      "metric": "road_stud AP50",
+      "value": 0.694
+    }
+  ],
+  "sources": []
+}

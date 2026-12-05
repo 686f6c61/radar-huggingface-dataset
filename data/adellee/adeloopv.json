@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "adellee (leeadel) - Hugging Face",
-      "url": "https://huggingface.co/adellee/datasets",
-      "snippet": "AI Agent Recent Activity liked a model24 minutes ago openbmb/MiniCPM-V-4.7-1B-gguf updated a Spaceabout 12 hours ago adellee/adeloop-vision published a Spaceabout 16 hours ago adellee/adeloop-vision View all activity"
-    },
-    {
-      "title": "adellee (leeadel) - Hugging Face",
-      "url": "https://huggingface.co/adellee/models",
-      "snippet": "AI Agent Recent Activity updated a Spaceabout 8 hours ago adellee/adeloop-vision published a Spaceabout 12 hours ago adellee/adeloop-vision upvoted an article 15 days ago SmolVLM2: Bringing Video Understanding to Every Device View all activity"
-    }
-  ]
+  "sources": []
 }

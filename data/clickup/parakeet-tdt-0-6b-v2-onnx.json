@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "clickup/parakeet-tdt-0.6b-v2-onnx",
+  "slug": "clickup-parakeet-tdt-0-6b-v2-onnx",
+  "author": "clickup",
+  "url": "https://huggingface.co/clickup/parakeet-tdt-0.6b-v2-onnx",
+  "created_at": "2026-12-05T20:26:23.000Z",
+  "updated_at": "2026-12-05T20:26:26.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "nemo-conformer-tdt",
+    "parakeet",
+    "speech-recognition",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:nvidia/parakeet-tdt-0.6b-v2",
+    "base_model:quantized:nvidia/parakeet-tdt-0.6b-v2",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 661182300,
+  "storage_human": "661 MB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt-0.6b-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ClickUp™ | Maximize productivity • Software, AI, and humans converge",
+      "url": "https://clickup.com/",
+      "snippet": "One Workspace built to think and work ClickUp connects your work, knowledge, and conversations to AI that can find answers, take …"
+    },
+    {
+      "title": "ClickUp™ | L’appli de tout votre travail",
+      "url": "https://clickup.com/fr-FR",
+      "snippet": "Les organisations ont économisé 92 400 heures avec ClickUp, réduisant le travail manuel et regagnant en productivité à grande …"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://clickup.app.link/v4vtkbtqHib",
+      "snippet": "Built for teams of all sizes and industries, ClickUp is a powerful productivity platform that helps teams manage tasks, workflows, …"
+    },
+    {
+      "title": "Login to clickUP",
+      "url": "https://clickup.up.ac.za/",
+      "snippet": "Blackboard (clickUP) will collect, use, and store your personal information that is necessary to use clickUP and the related …"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://msteams.clickup.com/production/",
+      "snippet": "For more info or for help integrating Microsoft Teams with your ClickUp Account click here . If you don't already have an account, …"
+    }
+  ]
+}

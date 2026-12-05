@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Rami/battle-factory-net84-variable-meta-pool",
+  "slug": "rami-battle-factory-net84-variable-meta-pool",
+  "author": "Rami",
+  "url": "https://huggingface.co/Rami/battle-factory-net84-variable-meta-pool",
+  "created_at": "2026-12-05T18:26:21.000Z",
+  "updated_at": "2026-12-05T18:26:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "discrete-diffusion",
+    "absorbing-mask-diffusion",
+    "combinatorial-optimization",
+    "game-ai",
+    "pokemon-vgc",
+    "battle-factory",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 72591420,
+  "storage_human": "73 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Rami Classique - Jeu de cartes gratuit",
+      "url": "https://www.ramiclassique.com/",
+      "snippet": "Jouez gratuitement au Rami classique contre des adversaires controles par ordinateur."
+    },
+    {
+      "title": "Rami en ligne – jeu de cartes gratuit, sans téléchargement",
+      "url": "https://jeuxdesolitaire.fr/rami/",
+      "snippet": "Vous jouez ici au rami en ligne, un jeu de rami gratuit, sans téléchargement ni inscription. Le mot rami vient de l'anglais rummy, que …Read more"
+    },
+    {
+      "title": "Jeu de cartes Rami | Jouez en ligne - CardGames.io",
+      "url": "https://cardgames.io/fr/rummy/",
+      "snippet": "Cette version en ligne du jeu de cartes classique Rami est le 17ème jeu ajouté au site. C'était le jeu le plus demandé pour le site …Read more"
+    },
+    {
+      "title": "Rami Classique Multijoueur – Applications sur Google Play",
+      "url": "https://play.google.com/store/apps/details?id=com.gameduell.romme.treff.kartenspiel&hl=fr",
+      "snippet": "Que diriez-vous d'une partie de Rami, le célèbre jeu de cartes classique bien connu ? Notre application en ligne développée par des …Read more"
+    },
+    {
+      "title": "Règle du Rami : cartes, combinaisons, jokers et points",
+      "url": "https://www.regles-du-jeu.fr/regle-rami.html",
+      "snippet": "Pour jouer au Rami, chaque joueur pioche une carte, pose éventuellement des combinaisons, puis se défausse d'une carte. Le but …Read more"
+    }
+  ]
+}

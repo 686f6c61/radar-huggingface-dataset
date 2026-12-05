@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "medbridge-ai/mms-300m-ewe-waxal",
+  "slug": "medbridge-ai-mms-300m-ewe-waxal",
+  "author": "medbridge-ai",
+  "url": "https://huggingface.co/medbridge-ai/mms-300m-ewe-waxal",
+  "created_at": "2026-12-05T18:53:14.000Z",
+  "updated_at": "2026-12-05T18:53:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ee"
+  ],
+  "tags": [
+    "safetensors",
+    "wav2vec2",
+    "automatic-speech-recognition",
+    "speech",
+    "ewe",
+    "nufo",
+    "ee",
+    "dataset:medbridge-ai/Nufo",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 315534045,
+  "parameters_human": "315.5M",
+  "storage_bytes": 1262194621,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,99 +2,105 @@
 
 ## Resumen
 
-ner-german-historic-large es un modelo de reconocimiento de entidades nombradas (NER) especializado en alemán histórico, desarrollado por el usuario 13fragments. Se construye mediante fine-tuning de FacebookAI/xlm-roberta-large (558,8 millones de parámetros) sobre corpus históricos que abarcan aproximadamente desde 1700 hasta 1950, e incorpora también datos de alemán moderno para evitar regresiones en ese dominio. El modelo mantiene las mismas etiquetas e interfaz que flair/ner-german-large (PER, LOC, ORG, MISC), por lo que puede sustituirlo directamente en pipelines existentes.
+ner-german-historic-large es un modelo de reconocimiento de entidades nombradas (NER) especializado en alemán histórico, desarrollado por el usuario 13fragments. Se trata de un ajuste fino del modelo base FacebookAI/xlm-roberta-large (558,8 millones de parámetros) para la tarea de token-classification, orientado a textos con tipografía Fraktur y grafías arcaicas, como la s larga (ſ). Resuelve un problema concreto: los modelos NER para alemán moderno pierden precisión cuando se aplican a periódicos, cartas y registros de los siglos XVII a XIX.
 
-La relevancia del modelo radica en su rendimiento sobre texto histórico alemán: alcanza un F1 de entidad de 0,788 en un pool histórico combinado, frente a 0,680 del modelo de referencia flair/ner-german-large en las mismas frases, una mejora de 10,6 puntos. En alemán moderno (GermEval 2014) mantiene un F1 de 0,907, ligeramente por encima del 0,882 de la referencia, lo que demuestra que la especialización histórica no degrada el rendimiento contemporáneo.
+El modelo se presenta como un reemplazo directo de flair/ner-german-large, manteniendo las mismas etiquetas (PER, LOC, ORG, MISC), y ofrece múltiples vías de despliegue: transformers, Flair, ONNX Runtime en CPU y transformers.js en navegador. Su relevancia actual radica en la digitalización masiva de fondos históricos por parte de bibliotecas y archivos, donde la extracción automática de entidades es un paso previo a la vinculación con autoridades como GND o Wikidata.
 
-El modelo se distribuye en formatos safetensors, PyTorch y ONNX (fp32 e int8), con soporte para transformers, Flair, transformers.js y ONNX Runtime. El repositorio ocupa 18,4 GB e incluye variantes cuantizadas que reducen el peso a entre 0,9 y 1,4 GB, lo que facilita su despliegue tanto en servidor como en navegador.
+La ficha se basa exclusivamente en la información publicada en la model card y en el model-index del autor; los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa large) con cabeza de token classification |
-| Parámetros totales | 558.850.057 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (XLM-RoBERTa large admite hasta 512 tokens, dato no confirmado en la información proporcionada) |
-| Tipos de cuantización | fp32, int8 (q8 con embeddings fp32 e int8 con embeddings fp16) |
-| Idiomas soportados | Alemán (de) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa large) con cabeza de token-classification |
+| Parametros totales | 558.850.057 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (XLM-RoBERTa large admite hasta 512 tokens; no confirmado en la model card) |
+| Tipos de cuantizacion | int8 ONNX (model_quantized.onnx, 1,4 GB; model_int8.onnx para navegador, 0,86 GB) |
+| Idiomas soportados | de (alemán, incluyendo alemán histórico con Fraktur y s larga) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors, PyTorch, ONNX (model.onnx, model_quantized.onnx, model_int8.onnx) |
+| Formato de pesos | safetensors, pytorch, onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM-RoBERTa large, un transformer encoder multilingüe de 24 capas y 558,8 millones de parámetros, al que se añade una cabeza de clasificación de tokens para NER con las etiquetas PER, LOC, ORG y MISC. El fine-tuning se realiza sobre un pool de datos históricos compuesto por SoNAR (periódicos de Berlín), HisGermaNER (periódicos austríacos, 1720-1840) y Europeana Newspapers (Biblioteca Nacional de Austria y Tessmann Library), complementado con GermEval 2014 para preservar el rendimiento en alemán moderno. No se especifica en la información disponible el número total de tokens de entrenamiento ni la composición exacta del dataset más allá de las fuentes citadas.
+El modelo parte de FacebookAI/xlm-roberta-large, un encoder transformer multilingüe, y se ajusta para etiquetado de secuencias con cuatro tipos de entidad (PER, LOC, ORG, MISC). La innovación principal no está en la arquitectura sino en el pipeline de normalización: el tokenizador aplica normalización Unicode NFKC, de modo que la s larga (ſ) se lee como s, mientras que la herramienta tag_ner.py preserva el texto original y los offsets de caracteres. Según el autor, las 931 frases históricas de test reescritas con ſ dieron predicciones idénticas.
 
-El autor aplica un protocolo de evaluación riguroso: elimina del entrenamiento las frases solapadas con los conjuntos de test y publica el split de test de Europeana en `eval/europeana_test_split.jsonl`. Los pesos liberados corresponden a la semilla 3 de 4 semillas de entrenamiento, seleccionada sobre validación antes de leer el test. Se define una puerta de release previa al entrenamiento que exige una mejora mínima de 0,029 en F1 histórico agrupado y que ningún test histórico quede más de 0,010 por debajo de la referencia; ambas condiciones se cumplen. No se menciona el uso de RLHF, DPO ni decodificación especulativa, lo cual es coherente con una tarea discriminativa de etiquetado.
+El entrenamiento utiliza exclusivamente datos anotados por humanos: NewsEye German (CC BY 4.0), HisGermaNER (CC BY 4.0), Europeana Newspapers NER (CC0) y GermEval 2014 (CC BY-SA 4.0). El autor indica que se entrenaron cuatro semillas y que la puerta de release se definió antes del entrenamiento y se comprobó una sola vez sobre los conjuntos de test. No se detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO, algo esperable en un modelo encoder para NER.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en alemán histórico (aproximadamente 1700-1950) con etiquetas PER, LOC, ORG y MISC.
-- Etiquetado a nivel de token con spans exactos y tipo de entidad, evaluado con F1 de entidad micro.
-- Compatibilidad drop-in con flair/ner-german-large: misma interfaz y mismas etiquetas, lo que permite sustituir el modelo sin cambios en el código.
-- Ejecución en múltiples runtimes: Flair (SequenceTagger), transformers (pipeline de token-classification), transformers.js (navegador y Node) y ONNX Runtime.
-- Soporte de cuantización int8 para despliegue en navegador mediante ONNX Runtime Web (WASM) y aceleración con WebGPU cuando está disponible.
-- Manejo de texto histórico con grafías antiguas, como la s larga (ſ) presente en el ejemplo de la model card ("reiſte", "geſtern").
-- Capacidad multilingüe limitada: el modelo está entrenado y evaluado únicamente para alemán; no se declaran capacidades en otras lenguas.
-- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes, al tratarse de un modelo discriminativo de token classification.
+- Reconocimiento de entidades nombradas en alemán histórico con las etiquetas PER, LOC, ORG y MISC.
+- Manejo nativo de tipografía Fraktur y de la s larga (ſ) sin preprocesado manual.
+- Conservación de offsets de caracteres sobre el texto original en la CLI tag_ner.py.
+- Inferencia en CPU mediante ONNX Runtime con cuantización int8.
+- Inferencia en navegador con transformers.js (WebGPU y WASM), sin enviar texto a un servidor.
+- Compatibilidad con Flair mediante SequenceTagger.load y con el pipeline de transformers (aggregation_strategy="first").
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un modelo discriminativo de etiquetado, no generativo.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos: procesamiento de periódicos, cartas y registros alemanes de los siglos XVIII a XX para extraer automáticamente nombres de personas, lugares y organizaciones, aprovechando su entrenamiento específico en grafías y ortografía históricas.
-- Enriquecimiento de colecciones de bibliotecas digitales: indexación de corpus como Europeana Newspapers con metadatos de entidades, facilitando búsquedas por persona, lugar u organización sobre materiales ya digitalizados.
-- Investigación en humanidades digitales: extracción de redes de actores históricos (por ejemplo, corresponsales en epistolarios o menciones en prensa) para análisis prosopográficos y estudios de redes sociales históricas.
-- Migración desde flair/ner-german-large: sustitución directa en pipelines existentes de Flair o transformers sin reescribir código, obteniendo una mejora de 10,6 puntos de F1 en texto histórico y de 2,6 puntos en alemán moderno.
-- Procesamiento en navegador sin backend: uso de la variante int8 (0,9 GB) con transformers.js y ONNX Runtime Web para anotar documentos históricos directamente en el cliente, útil en aplicaciones de consulta de archivos que no pueden enviar texto a un servidor.
-- Normalización de metadatos en catálogos bibliográficos: detección de entidades en registros catalográficos históricos para poblar campos estructurados de autor, lugar de publicación o entidad corporativa.
-- Preservación del rendimiento en alemán moderno: uso del mismo modelo para corpus mixtos (históricos y contemporáneos) sin necesidad de mantener dos sistemas, gracias a su F1 de 0,907 en GermEval 2014.
+- Digitalización de prensa histórica en bibliotecas: procesar lotes de periódicos alemanes de los siglos XVIII y XIX en Fraktur para extraer personas, lugares y organizaciones y alimentar catálogos o índices de búsqueda. El modelo supera a flair/ner-german-large en los cuatro conjuntos históricos evaluados.
+- Enriquecimiento de colecciones Europeana: aplicar el modelo a los fondos de la Österreichische Nationalbibliothek (ONB) y otras instituciones para generar metadatos de entidades y facilitar la búsqueda facetada.
+- Vinculación con autoridades GND o Wikidata: usar las entidades extraídas como entrada para el entity linker de la misma colección del autor, construyendo un pipeline completo de extracción y desambiguación.
+- Investigación histórica y humanidades digitales: analizar redes de actores en cartas, diarios y registros administrativos, aunque el autor advierte que estos géneros no están medidos en la evaluación.
+- Despliegue en el navegador para investigadores: la demo con transformers.js permite probar el modelo sobre un fragmento pegado sin instalar nada, útil para validar la calidad antes de integrarlo en un pipeline.
+- Procesamiento en servidores sin GPU: la CLI tag_ner.py con ONNX int8 funciona con solo dos núcleos de CPU a unas 2 frases históricas por segundo, adecuada para lotes moderados o entornos con recursos limitados.
+- Integración en pipelines de OCR posteriores: etiquetar el texto resultante de motores OCR sobre Fraktur para detectar y corregir errores de segmentación en nombres propios.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden de la model-index oficial y de la model card del autor. La métrica es F1 de entidad micro con span y tipo exactos, etiquetas PER, LOC y ORG; las predicciones MISC se ignoran porque el gold histórico no las anota. La media ± desviación estándar se calcula sobre 4 semillas de entrenamiento; los pesos liberados son la semilla 3.
+Resultados declarados por el autor (entity F1 exact span y tipo, PER/LOC/ORG; media ± desviación estándar de 4 semillas de entrenamiento). La comparación con flair/ner-german-large fue ejecutada por el propio autor sobre las mismas frases. Datos no verificados de forma independiente.
 
-| Conjunto de test | Modelo liberado | Media ± sd (4 semillas) | flair/ner-german-large | Diferencia (media) | Entidades |
-|---|---|---|---|---|---|
-| Pool histórico (SoNAR + HisGermaNER + Europeana) | 0,788 | 0,786 ± 0,003 | 0,680 | +0,106 | 2851 |
-| SoNAR (periódicos de Berlín) | 0,659 | 0,664 ± 0,007 | 0,583 | +0,081 | 471 |
-| HisGermaNER (periódicos austríacos, 1720-1840) | 0,795 | 0,785 ± 0,008 | 0,663 | +0,122 | 465 |
-| Europeana Newspapers (ONB y LFT, último 20 % reservado) | 0,818 | 0,816 ± 0,003 | 0,710 | +0,106 | 1915 |
-| GermEval 2014 (alemán moderno) | 0,907 | 0,907 ± 0,003 | 0,882 | +0,026 | 4495 |
+| Conjunto de test | Este modelo | flair/ner-german-large |
+|---|---|---|
+| Historical pool (SoNAR + HisGermaNER + Europeana) | 0,786 ± 0,003 | 0,680 |
+| SoNAR (periódicos de Berlín) | 0,664 ± 0,007 | 0,583 |
+| HisGermaNER (periódicos austriacos, 1720-1840) | 0,785 ± 0,008 | 0,663 |
+| Europeana Newspapers (ONB y LFT, último 20 % reservado) | 0,816 ± 0,003 | 0,710 |
+| GermEval 2014 (alemán moderno) | 0,907 ± 0,003 | 0,882 |
+
+El model-index del autor registra valores ligeramente distintos para algunas filas (por ejemplo, 0,7883 en el pool histórico y 0,6595 en SoNAR), correspondientes a la semilla publicada. El autor reporta además una prueba específica: en 484 frases de validación de periódicos berlineses con Fraktur y s larga, el F1 de entidades es 0,776 frente a 0,754 de flair/ner-german-large.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB de pesos, más overhead de activaciones; en la práctica, entre 3 y 4 GB para lotes pequeños.
-- VRAM estimada en int8: aproximadamente 1,4 GB (q8) o 0,9 GB (int8), con overhead mínimo.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp32; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradamente suficientes. Para int8 basta con 2 GB.
-- Cabe en GPU de consumo: sí, en todas las GPU consumer modernas con 4 GB o más; también en CPU para inferencia por lotes pequeños.
-- Despliegue: Flair (SequenceTagger), transformers (pipeline), ONNX Runtime (CPU y GPU), transformers.js en navegador con ONNX Runtime Web (WASM por defecto, WebGPU opcional).
-- Latencia y throughput: no disponibles en la información proporcionada. Al ser un encoder de 558 M de parámetros y contexto de hasta 512 tokens, se espera un throughput alto en GPU, pero no se aportan cifras medidas.
+- Inferencia completa en CPU: el archivo int8 ONNX (1,4 GB) etiqueta aproximadamente 2 frases históricas por segundo en 2 núcleos de CPU (0,50 s por frase de 32,4 palabras, onnxruntime, batch 16).
+- Navegador: model_int8.onnx (0,86 GB) con transformers.js rinde 0,15-0,2 s por ejemplo en WebGPU y alrededor de 1,2 s en WASM.
+- VRAM estimada para GPU: no disponible en la model card; con 558,8 millones de parámetros, una inferencia en fp16 requeriría del orden de 1,2 GB de pesos más activaciones, aunque el autor no publica cifras.
+- GPU recomendadas: no disponible; el modelo está optimizado para CPU y navegador, no se documentan requisitos de GPU dedicada.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño, pero no hay datos publicados de rendimiento en consumer GPU.
+- Opciones de despliegue: transformers (pipeline token-classification), Flair (SequenceTagger), ONNX Runtime (tag_ner.py, Apache-2.0), transformers.js en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de clasificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 pool histórico | F1 GermEval 2014 | Licencia | Formatos |
-|---|---|---|---|---|---|---|
-| 13fragments/ner-german-historic-large | 558,8 M | No disponible | 0,788 | 0,907 | CC BY-SA 4.0 | safetensors, PyTorch, ONNX |
-| flair/ner-german-large | No disponible (XLM-R large, ~560 M según la model card) | No disponible | 0,680 | 0,882 | No disponible en la información | No disponible en la información |
-| Otros modelos NER alemán (p. ej. variantes de GermEval) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 13fragments/ner-german-historic-large | 558,8 M | no disponible | NER alemán histórico (Fraktur, s larga) | CC BY-SA 4.0 | Hugging Face, ONNX, navegador |
+| flair/ner-german-large | no disponible | no disponible | NER alemán moderno | no disponible | Hugging Face, Flair |
+| XLM-RoBERTa large (base) | 558,8 M | hasta 512 tokens (estándar del modelo base) | Encoder multilingüe sin ajuste NER | MIT (modelo base) | Hugging Face |
 
-La comparación directa disponible se limita a flair/ner-german-large, que el autor usa como referencia y ejecuta en las mismas frases y máquina. No se dispone de datos de otros modelos NER históricos alemanes en la información proporcionada.
+La comparación directa con flair/ner-german-large en los cinco conjuntos de test muestra ventajas de entre 2,5 y 10,6 puntos de F1 para el modelo histórico, con la mayor diferencia en el pool histórico (0,786 frente a 0,680). No se dispone de datos comparativos con otros modelos NER históricos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El pool de test histórico contiene únicamente texto de periódicos; cartas, diarios y registros no están representados, por lo que no hay puntuación medida para esos géneros y el rendimiento podría ser inferior.
-- El F1 en SoNAR (periódicos de Berlín) es el más bajo del conjunto histórico (0,659), lo que sugiere variabilidad según la fuente y la época.
-- El modelo solo cubre alemán; no se ha evaluado en otras lenguas ni en texto multilingüe.
-- Las etiquetas se limitan a PER, LOC, ORG y MISC; no se anotan otras categorías (fechas, cantidades, eventos) y las predicciones MISC se ignoran en la evaluación histórica por falta de gold.
-- Riesgo de alucinación de entidades: como todo modelo discriminativo, puede etiquetar falsos positivos en texto ruidoso o con OCR deficiente, especialmente en grafías históricas no vistas.
-- Sesgos: no se documentan análisis de sesgo demográfico, geográfico o de género en la información disponible; el corpus histórico puede reflejar sesgos de las fuentes originales (prensa de los siglos XVIII-XX).
+- Las organizaciones son el tipo de entidad más débil: F1 por tipo en validación histórica de LOC 0,84, PER 0,75 y ORG 0,57.
+- La mayoría de errores en validación histórica son de límites de span, según el autor.
+- La evaluación se limita a texto de periódicos; cartas, diarios y registros no están medidos y su rendimiento es incierto.
+- El rendimiento en CPU es modesto (unas 2 frases por segundo en 2 núcleos), lo que limita el procesamiento masivo sin GPU.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
 - Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede condicionar su integración en productos propietarios.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente de los resultados declarados; las métricas son del autor y no están verificadas (`verified: false`).
-- No se especifica la longitud máxima de contexto efectiva en la información proporcionada; para documentos largos será necesario segmentar.
+- Solo soporta alemán; no está entrenado para otros idiomas aunque el modelo base sea multilingüe.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y de spans mal delimitados en texto OCR ruidoso.
+- No se documentan sesgos específicos más allá de las limitaciones de dominio y tipo de entidad indicadas por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/13fragments/ner-german-historic-large
+- Demo en Spaces: https://huggingface.co/spaces/13fragments/historical-german-ner-demo
+- Colección de modelos de texto alemán histórico: https://huggingface.co/collections/13fragments/historical-german-text-models-6afdf413cd8ff0d78f677296
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
-- Modelo de referencia: https://huggingface.co/flair/ner-german-large
+- Modelo de referencia para comparación: https://huggingface.co/flair/ner-german-large
 - Dataset GermEval 2014: https://huggingface.co/datasets/GermanEval/germeval_14
 - Dataset HisGermaNER: https://huggingface.co/datasets/stefan-it/HisGermaNER
+- Resultados de evaluación del autor: eval/RESULTS.md dentro del repositorio del modelo
+- Prueba de s larga: eval/longs_probe.json dentro del repositorio del modelo
+- Split de test de Europeana: eval/europeana_test_split.jsonl dentro del repositorio del modelo

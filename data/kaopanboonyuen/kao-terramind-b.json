@@ -55,32 +55,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "kaopanboonyuen (Kao Panboonyuen) · GitHub",
-      "url": "https://github.com/kaopanboonyuen",
-      "snippet": "I am a researcher working on next-generation AI systems with a focus on learning representations, interpretability, and compositional reasoning, aiming to build models that are auditable, controllable, and aligned with human values."
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "mIoU (%)",
+      "value": 40.97
     },
     {
-      "title": "kaopanboonyuen (Teerapong Panboonyuen) - Hugging Face",
-      "url": "https://huggingface.co/kaopanboonyuen",
-      "snippet": "AI for Earth Observation Paper • 2511.02462 • Published Nov 4, 2025 • 4"
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Overall Accuracy (%)",
+      "value": 78.31
     },
     {
-      "title": "GitHub - kaopanboonyuen/kaopanboonyuen.github.io: All about Kao ...",
-      "url": "https://github.com/kaopanboonyuen/kaopanboonyuen.github.io",
-      "snippet": "🤝 Let&#x27;s Connect I&#x27;m always open to discussions around: Diffusion models & generative learning Optimization and representation learning Research collaboration & applied AI systems 📩 Email: panboonyuen.kao [at] gmaildotcom Teerapong Panboonyuen (Kao) ธีรพงศ์ ปานบุญยืน (เก้า)"
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Macro F1 (%)",
+      "value": 52.74
     },
     {
-      "title": "Teerapong Panboonyuen",
-      "url": "https://kaopanboonyuen.github.io/",
-      "snippet": "Selected Press The Leader Asia: Dr. Teerapong and his team introduced their advanced AI for car damage detection at ICIAP 2023 in Udine, setting new accuracy standards with their innovative MARS model. Techsauce: Highlighted their AI technology for automatic car damage assessment, earning recognition for excellence at ICIAP 2023 in Italy."
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Macro Precision (%)",
+      "value": 50.61
     },
     {
-      "title": "ai - Teerapong Panboonyuen",
-      "url": "https://kaopanboonyuen.github.io/category/ai/",
-      "snippet": "A deep-dive into AYSC 2026 at Dusit Thani Bangkok — covering funding panels, research career sessions, and the 3-minute group pitching round where Group 4 (AI & Digital Transformation) proposed Trans-GMS LLM: a lightweight, fine-tuned medical language model built for cross-border healthcare access across the Greater Mekong Subregion."
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Macro Recall (%)",
+      "value": 56.27
     }
-  ]
+  ],
+  "sources": []
 }

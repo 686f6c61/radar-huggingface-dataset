@@ -44,17 +44,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Jibay-Ai (JibayAi) · GitHub",
-      "url": "https://github.com/Jibay-Ai",
-      "snippet": "We are a fast and powerful AI development organization focused on advancing independent AI and simplifying technology to help people worldwide. - Jibay-Ai"
+      "task": "Persian STS",
+      "dataset": "Farsick (Persian STS, test, 199 pairs)",
+      "metric": "Spearman Correlation",
+      "value": 24.5
     },
     {
-      "title": "GitHub - Jibay-Ai/JibayAi: Jibay Ai , the king of Iranian ai",
-      "url": "https://github.com/Jibay-Ai/JibayAi",
-      "snippet": "Jibay Ai , the king of Iranian ai . Contribute to Jibay-Ai/JibayAi development by creating an account on GitHub."
+      "task": "Persian Triplet Accuracy",
+      "dataset": "Persian manual triplets (15)",
+      "metric": "Accuracy",
+      "value": 80
+    },
+    {
+      "task": "Persian Retrieval",
+      "dataset": "Persian manual retrieval (10 queries, 10 docs)",
+      "metric": "Top-1 Accuracy",
+      "value": 10
+    },
+    {
+      "task": "Persian Retrieval",
+      "dataset": "Persian manual retrieval (10 queries, 10 docs)",
+      "metric": "MRR",
+      "value": 29.3
+    },
+    {
+      "task": "English Triplet Accuracy",
+      "dataset": "English manual triplets (15)",
+      "metric": "Accuracy",
+      "value": 40
+    },
+    {
+      "task": "English Retrieval",
+      "dataset": "English manual retrieval (10 queries, 10 docs)",
+      "metric": "Top-1 Accuracy",
+      "value": 10
+    },
+    {
+      "task": "English Retrieval",
+      "dataset": "English manual retrieval (10 queries, 10 docs)",
+      "metric": "MRR",
+      "value": 29.6
     }
-  ]
+  ],
+  "sources": []
 }

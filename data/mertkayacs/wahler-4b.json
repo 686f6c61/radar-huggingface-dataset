@@ -65,31 +65,5 @@
   "renamed_to": "eschatialabs/Wahler-4B",
   "renamed_at": "2026-12-04T09:20:02.674Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Turkish and German AI models - a mertkayacs Collection",
-      "url": "https://huggingface.co/collections/mertkayacs/turkish-and-german-ai-models",
-      "snippet": "Karar-4B and Wähler-4B: small Turkish and German LLMs for text classification and decisions with probabilities. Full weights and GGUF builds."
-    },
-    {
-      "title": "mertkayacs/Wahler-4B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/mertkayacs/Wahler-4B-GGUF",
-      "snippet": "Quantized GGUF files for Wähler-4B, the German decision model. The Q4_K_M file is the default; Q5_K_M and Q8_0 are higher fidelity at the cost of speed and memory."
-    },
-    {
-      "title": "mertkayacs/wahler-4b/model - ollama.com",
-      "url": "https://ollama.com/mertkayacs/wahler-4b:latest/blobs/8346e4d94aa7",
-      "snippet": "Get up and running with large language models."
-    },
-    {
-      "title": "mertkayacs/wahler-4b - ollama.com",
-      "url": "https://ollama.com/mertkayacs/wahler-4b",
-      "snippet": "Get up and running with large language models."
-    },
-    {
-      "title": "Wahler-4B — Pricing, Accuracy & Calibration",
-      "url": "https://metatext.io/decision-models/wahler-4b",
-      "snippet": "Wahler-4B by mertkayacs is a decision model. Wahler-4B by mertkayacs is a decision model: it answers typed questions with a probability for each allowed answer instead of generating text."
-    }
-  ]
+  "sources": []
 }

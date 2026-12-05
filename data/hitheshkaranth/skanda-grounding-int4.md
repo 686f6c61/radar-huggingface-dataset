@@ -2,56 +2,67 @@
 
 ## Resumen
 
-Skanda-grounding-int4 es una versión cuantizada a 4 bits del modelo Skanda, un sistema multimodal de imagen médica a texto desarrollado por hitheshkaranth. El modelo combina un backbone de lenguaje y visión Qwen3-VL-30B-A3B (con adaptadores LoRA fusionados) con un decodificador SAM 2.1, de modo que recibe radiografías de tórax, cortes de CT y volúmenes de MRI y genera un informe estructurado junto con máscaras de segmentación de los hallazgos. El problema que aborda es la lectura automática de estudios radiológicos con localización explícita de lesiones, una tarea en la que la mayoría de los modelos imagen-texto médicos no ofrecen salida espacial.
+Skanda-0 int4 es una compilación cuantizada a 4 bits del modelo multimodal Skanda-0, desarrollado por el usuario hitheshkaranth. Se trata de un sistema de visión-lenguaje especializado en radiología que combina un modelo Qwen3-VL-30B-A3B (arquitectura MoE con 30 mil millones de parámetros totales y 3 mil millones activos) con el decodificador de segmentación SAM 2.1. El modelo lee radiografías de tórax, tomografías computarizadas (CT) y resonancias magnéticas (MRI), redacta un informe estructurado y delinea las hallazgos que reporta mediante un token `[SEG]` por cada hallazgo.
 
-La relevancia de esta ficha concreta es la reducción de tamaño: el checkpoint pasa de 62,6 GB en bf16 a 18,2 GB en int4 (grupo 128, solo pesos, aplicado a los expertos MoE y a la atención), lo que permite desplegarlo en hardware con memoria limitada. Solo se cuantizan los pesos del modelo de lenguaje; el decodificador SAM 2.1, el proyector del token `[SEG]` y la cabeza de puntuación permanecen en bf16. El modelo base está pensado para uso exclusivo en investigación y no es un dispositivo médico.
+Este repositorio concreto contiene la build int4 group-128 con cuantización solo de pesos, aplicada exclusivamente a los pesos del modelo de lenguaje (expertos MoE y atención). El decodificador SAM 2.1, el proyector `[SEG]` y la cabeza de puntuación permanecen en bf16. El resultado es un checkpoint de 18,2 GB frente a los 62,6 GB de la versión bf16, lo que reduce drásticamente los requisitos de memoria a costa de una pérdida medible de precisión diagnóstica.
 
-La contrapartida es una pérdida de precisión documentada por el autor: la exhaustividad de cajas en MRI cae del 65 % al 49 %, el tipo de hallazgo en MRI del 89 % al 80 %, la precisión de cajas en radiografía de tórax del 24,5 % al 17,5 % y la tasa de CT sin lesión correctamente descartada del 91 % al 78 %. La compilación int8 del mismo modelo se describe como prácticamente sin pérdida.
+La relevancia de esta build radica en que permite ejecutar un sistema de radiología asistida en hardware con recursos limitados, aunque el propio autor advierte que la cuantización a 4 bits degrada métricas clave (la recall de cajas en MRI cae del 65 % al 49 %, la precisión de cajas en radiografía de tórax del 24,5 % al 17,5 % y la tasa de CT sin lesiones correctamente identificados del 91 % al 78 %). El modelo está licenciado bajo CC BY-NC 4.0 y restringido a uso de investigación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLM Qwen3-VL-30B-A3B (MoE) con LoRA fusionado + decodificador SAM 2.1 y proyector `[SEG]` |
-| Parametros totales | 30B (heredados del backbone Qwen3-VL-30B-A3B) |
-| Parametros activos | 3B (heredados del backbone MoE A3B) |
+| Arquitectura | Qwen3-VL-30B-A3B (transformer multimodal MoE) + SAM 2.1 (decodificador de segmentación) |
+| Parámetros totales | 30 mil millones (modelo de lenguaje); SAM 2.1 no disponible |
+| Parámetros activos | 3 mil millones (MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 grupo 128 solo pesos (expertos MoE + atención); int8 disponible en otra compilación; cabezas en bf16 |
-| Idiomas soportados | en |
-| Licencia | other (skanda-private) |
-| Formato de pesos | safetensors y `skanda_heads.pt`; requiere `skanda/quant.py` y `skanda/serve.py` |
+| Tipos de cuantización | int4 group-128 weight-only (expertos MoE + atención); SAM 2.1, proyector `[SEG]` y cabeza de puntuación en bf16 |
+| Idiomas soportados | inglés (en) |
+| Licencia | CC BY-NC 4.0 (uso no comercial) |
+| Formato de pesos | safetensors (vlm/), PyTorch (skanda_heads.pt), JSON de configuración |
+| Tamaño del checkpoint | 18,2 GB (int4); 32,8 GB (int8); 62,6 GB (bf16) |
+| Modelo base | hitheshkaranth/Skanda-0 |
+| Pipeline | image-text-to-text |
+| Librería | sam2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema híbrido de dos etapas. La primera es un Qwen3-VL-30B-A3B (transformer MoE con 30B parámetros totales y 3B activos) sobre el que se ha fusionado un LoRA de la "run-3"; este modelo de lenguaje y visión recibe la imagen y el texto y emite un informe estructurado, insertando un token especial `[SEG]` por cada hallazgo. La segunda etapa es un decodificador SAM 2.1 (codificador de imagen más decodificador de máscaras entrenado) junto con un proyector `[SEG]` y una cabeza de puntuación que convierten esos tokens en máscaras de segmentación y en puntuaciones de presencia de hallazgo. En esta compilación int4 solo se cuantizan los pesos del modelo de lenguaje; el resto de componentes se mantienen en bf16.
+Skanda-0 se construye sobre Qwen3-VL-30B-A3B, un transformer multimodal con arquitectura Mixture-of-Experts que activa 3 mil millones de parámetros por token sobre un total de 30 mil millones. Sobre esta base se ha aplicado un ajuste fino con LoRA (run 3) que se fusiona en los pesos antes de la cuantización. El sistema incorpora un token especial `[SEG]` por cada hallazgo reportado, cuyo embedding se proyecta y se decodifica mediante SAM 2.1 para producir la máscara de segmentación correspondiente. Además, incluye una cabeza de puntuación (score head) que genera umbrales de confianza para las sugerencias (hints) y una compuerta de abnormalidad (abnormal gate) re-calibrada específicamente sobre esta build int4 usando datos de validación, nunca de test.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. El autor indica que el umbral de la compuerta de "abnormal" se recalibró sobre las propias lecturas de este build en el conjunto de calibración (datos de validación, nunca de test), y que los umbrales de las pistas (`hint thresholds`) se eligieron a partir de las salidas de la cabeza de puntuación en validación y dev.
+La cuantización aplicada es int4 group-128 weight-only, es decir, solo se cuantizan los pesos (no las activaciones) en grupos de 128 elementos, y únicamente en las capas del modelo de lenguaje (expertos MoE y atención). El decodificador SAM 2.1, el proyector `[SEG]` y la cabeza de puntuación se mantienen en bf16 para preservar la calidad de la segmentación. El autor no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en la model card disponible.
 
 ## Capacidades
 
-- Generación de informes radiológicos estructurados a partir de radiografía de tórax, CT y MRI.
-- Localización de hallazgos mediante cajas y máscaras de segmentación (token `[SEG]` decodificado por SAM 2.1).
-- Clasificación de presencia de hallazgo ("abnormal flagged") y de estudios sin lesión ("normals called normal").
-- Tipificación del hallazgo (tipo correcto según el benchmark del autor).
-- Entrada imagen-texto con pipeline `image-text-to-text`.
-- Capacidades multilingües limitadas al inglés (`en`).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- Generación de informes radiológicos estructurados a partir de imágenes médicas (radiografía de tórax, CT, MRI).
+- Segmentación y delineación de hallazgos mediante el token `[SEG]` decodificado por SAM 2.1, produciendo cajas y máscaras por cada hallazgo reportado.
+- Detección de abnormalidad: clasifica estudios como normales o anormales mediante una compuerta calibrada.
+- Identificación del tipo de hallazgo (finding type) en las modalidades soportadas.
+- Procesamiento multimodal imagen-texto: entrada de imagen médica y salida de texto estructurado con anotaciones de segmentación.
+- Capacidad de grounding: asocia cada hallazgo textual con una región espacial concreta de la imagen.
+- Soporte multilingüe limitado al inglés.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Triaje de radiografías de tórax: el modelo marca estudios como anormales o normales y redacta un informe preliminar, lo que permite priorizar la revisión por parte del radiólogo en entornos con alta carga de trabajo.
-- Segunda lectura en CT: genera descripciones de hallazgos con cajas localizadoras (precisión de caja del 19 % y exhaustividad del 15 % en int4) que sirven como apoyo, no como sustituto, de la lectura humana.
-- Segmentación asistida en MRI: produce máscaras con IoU ≥ 0,3 frente al contorno del radiólogo en el 75 % de los casos (precisión) y en el 49 % (exhaustividad) en int4, útil para precargar contornos en herramientas de anotación.
-- Investigación en radiómica y datasets: el modelo puede generar borradores de anotaciones sobre grandes volúmenes de estudios para su revisión posterior, siempre con validación humana.
-- Despliegue en hardware limitado: al ocupar 18,2 GB, permite ejecutar el sistema en una única GPU de gama alta de consumo, algo inviable con el checkpoint bf16 de 62,6 GB.
-- Evaluación comparativa de cuantización: sirve como referencia para medir el impacto de int4 frente a int8 y bf16 en tareas médicas con salida espacial, usando los mismos conjuntos de test del autor.
-- Formación y demostraciones: al ser un sistema de dos etapas con salida estructurada, es adecuado para mostrar en entornos académicos cómo se combinan un VLM y un modelo de segmentación promptable.
+- **Triaje radiológico asistido**: el modelo puede procesar radiografías de tórax y clasificar estudios como normales o anormales (85,5 % de abnormal flagged en la build int4), permitiendo priorizar casos sospechosos en flujos de trabajo con volumen elevado. Adecuado por su capacidad de generar un informe preliminar que el radiólogo revisa.
+
+- **Generación de informes preliminares con anotación espacial**: para cada hallazgo detectado, el modelo emite un token `[SEG]` que SAM 2.1 decodifica en una máscara, permitiendo al radiólogo ver la región exacta que respalda cada afirmación del informe. Útil en entornos de investigación sobre interpretabilidad de modelos médicos.
+
+- **Investigación en segmentación de lesiones en CT**: con una precisión de cajas del 19 % y recall del 15 % en la build int4, el modelo puede emplearse en estudios comparativos de segmentación automática, siempre como punto de partida para revisión humana, no como salida final.
+
+- **Análisis de MRI con identificación de tipo de hallazgo**: la build int4 mantiene un 74 % de acierto en tipo de hallazgo en CT y un 80 % en MRI, lo que permite usarla en pipelines de investigación donde la clasificación textual del hallazgo es más relevante que la localización espacial precisa.
+
+- **Prototipado en hardware con memoria limitada**: con 18,2 GB de checkpoint frente a 62,6 GB en bf16, esta build permite desplegar el sistema en GPUs de 24 GB (como la RTX 4090) para experimentación académica, algo inviable con la versión completa.
+
+- **Evaluación comparativa de cuantización en modelos médicos multimodales**: el repositorio incluye métricas detalladas de degradación por cuantización (loss por token, precisión/recall de cajas, tasas de acierto), lo que lo convierte en un recurso útil para investigadores que estudien el impacto de la cuantización en tareas médicas de grounding.
 
 ## Benchmarks y rendimiento
 
-Resultados en casos de test no vistos en entrenamiento, en porcentaje. Radiografía de tórax: 111 películas de ChestX-Det, media de dos pasadas (±10 puntos por azar). CT y MRI: conjunto fijo de cortes y volúmenes, con y sin lesión. No se reproducen aquí los resultados de las líneas base completas; se incluyen las columnas de Skanda para contextualizar la pérdida por cuantización.
+Resultados en casos de test reservados (ningún paciente de test visto en entrenamiento). Porcentajes sobre 111 radiografías de tórax (ChestX-Det) y conjuntos fijos de CT/MRI.
 
-| Radiografía de tórax (111) | Skanda bf16 | Skanda 8-bit | Skanda 4-bit |
+**Radiografía de tórax (111 films):**
+
+| Métrica | Skanda bf16 | Skanda 8-bit | Skanda 4-bit |
 |---|---:|---:|---:|
 | Abnormal flagged | 84,5 | 86 | 85,5 |
 | Normals called normal | 69 | 69 | 72 |
@@ -59,7 +70,9 @@ Resultados en casos de test no vistos en entrenamiento, en porcentaje. Radiograf
 | Box precision | 24,5 | 24 | 17,5 |
 | Box recall | 9,5 | 8,5 | 8,5 |
 
-| CT | Skanda bf16 | Skanda 8-bit | Skanda 4-bit |
+**CT:**
+
+| Métrica | Skanda bf16 | Skanda 8-bit | Skanda 4-bit |
 |---|---:|---:|---:|
 | Abnormal flagged | 82 | 82 | 82 |
 | Normals called normal | 91 | 85 | 78 |
@@ -67,7 +80,9 @@ Resultados en casos de test no vistos en entrenamiento, en porcentaje. Radiograf
 | Box precision | 22 | 21 | 19 |
 | Box recall | 16 | 16 | 15 |
 
-| MRI | Skanda bf16 | Skanda 8-bit | Skanda 4-bit |
+**MRI:**
+
+| Métrica | Skanda bf16 | Skanda 8-bit | Skanda 4-bit |
 |---|---:|---:|---:|
 | Abnormal flagged | 89 | 89 | 88 |
 | Normals called normal | 94 | 92 | 93 |
@@ -75,51 +90,50 @@ Resultados en casos de test no vistos en entrenamiento, en porcentaje. Radiograf
 | Box precision | 70 | 70 | 75 |
 | Box recall | 65 | 67 | 49 |
 
-| Pérdida NLL por token sobre las propias respuestas bf16 | bf16 | 8-bit | 4-bit |
-|---|---:|---:|---:|
-| Skanda | 0,0823 | 0,0824 | 0,1181 |
-| Skanda, validación (objetivos de radiólogo) | 0,1600 | 0,1607 | 0,1865 |
+**Loss (NLL por token de las propias respuestas bf16):**
 
-Tamaño del checkpoint: bf16 62,6 GB, 8-bit 32,8 GB, 4-bit 18,2 GB. El autor compara con MedGemma 27B, MAIRA-2 y la combinación MedGemma + MAIRA-2 en bf16, 8 bits y 4 bits; los métodos de cuantización difieren (FP8/MXFP4 en vLLM para MedGemma, int8/NF4 con bitsandbytes para MAIRA-2, int8 por fila e int4 grupo 128 propios para Skanda).
+| Modelo | bf16 | 8-bit | 4-bit |
+|---|---:|---:|---:|
+| MedGemma 27B | 0,1169 | 0,1224 | 0,1629 |
+| MAIRA-2 | 0,2971 | 0,3026 | 0,3456 |
+| Skanda | 0,0823 | 0,0824 | 0,1181 |
+| Skanda validation NLL (objetivos de radiólogo) | 0,1600 | 0,1607 | 0,1865 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18,2 GB de pesos más memoria para activaciones y el decodificador SAM 2.1 en bf16; en la práctica se recomienda al menos 24 GB.
-- GPU recomendadas: A100 (40/80 GB) y H100 para producción e inferencia por lotes; RTX 4090 (24 GB) como mínimo viable en consumer.
-- Cabe en GPU de consumo: sí, en RTX 4090 y en tarjetas con 24 GB o más; no cabe en GPUs de 16 GB sin estrategias adicionales no documentadas.
-- Opciones de despliegue: el autor indica que la carga requiere su propio código de inferencia (`skanda/serve.py`, `skanda/quant.py`), alojado en un repositorio privado; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: el checkpoint int4 ocupa 18,2 GB en disco; se requiere al menos ~20 GB de VRAM para cargar los pesos en memoria, más overhead de activaciones y del decodificador SAM 2.1 en bf16.
+- **GPU recomendadas**: A100 (40/80 GB), H100 (80 GB) para despliegue en producción o investigación a escala. La RTX 4090 (24 GB) es el mínimo viable en consumer para la build int4.
+- **Consumer GPU**: sí, cabe en RTX 4090 (24 GB) y potencialmente en GPUs de 24 GB como la RTX 3090. No cabe en GPUs de 16 GB o menos.
+- **Opciones de despliegue**: la librería indicada es `sam2`; el autor menciona `skanda/quant.py` como implementación de cuantización. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Salida espacial | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Modalidades | Uso clínico |
 |---|---|---|---|---|---|
-| Skanda-grounding-int4 | 30B totales / 3B activos | no disponible | Cajas y máscaras (SAM 2.1) | other (skanda-private) | Pesos en HF; código de inferencia privado |
-| MedGemma 27B | 27B | no disponible | No documentada | propia del autor (no detallada) | Evaluado como línea base |
-| MAIRA-2 | no disponible | no disponible | Cajas en radiografía de tórax | research use only | Evaluado como línea base |
-| MedGemma + MAIRA-2 (modo fusionado) | combinación | no disponible | Cajas en radiografía de tórax | propia de cada componente | Modo de la app Skanda Radiology |
+| Skanda-0 int4 | 30B totales / 3B activos (MoE) + SAM 2.1 | no disponible | CC BY-NC 4.0 | Rayos X, CT, MRI | Solo investigación |
+| MedGemma 27B | 27B | no disponible | no disponible en la información | Rayos X, CT, MRI | Solo investigación |
+| MAIRA-2 | no disponible | no disponible | Solo investigación | Rayos X únicamente | Solo investigación |
+| MedGemma + MAIRA-2 (fusión) | 27B + MAIRA-2 | no disponible | Combinada | Rayos X | Solo investigación |
 
-En el benchmark del autor, Skanda supera a MedGemma 27B en tipificación de hallazgo en CT (72 frente a 49) y en MRI (89 frente a 42), y en precisión de cajas en CT (22 frente a 1) y MRI (70 frente a 6). En radiografía de tórax, MAIRA-2 obtiene mejor precisión de cajas (30 frente a 24,5 en bf16) y Skanda mejor tipificación de hallazgo (39 frente a 34).
+En las métricas de la model card, Skanda bf16 supera a MedGemma 27B y MAIRA-2 en precisión de cajas en CT (22 % frente a 1 % y no aplica) y MRI (70 % frente a 6 %), así como en recall de cajas en MRI (65 % frente a 8 %). Sin embargo, MedGemma 27B obtiene mejores tasas de abnormal flagged en CT (97 % frente a 82 %) y MRI (99 % frente a 89 %), y una tasa muy superior de normales correctamente identificados en CT (91 % de Skanda frente a 6 % de MedGemma, donde Skanda es claramente mejor). La build int4 de Skanda degrada estas métricas respecto a bf16, especialmente en recall de cajas MRI (49 % frente a 65 %) y precisión de cajas en rayos X (17,5 % frente a 24,5 %).
 
 ## Limitaciones y advertencias
 
-- Solo para investigación: el autor declara explícitamente que no es un dispositivo médico y que no ha sido autorizado por ningún regulador para uso clínico.
-- La cuantización int4 degrada la precisión de forma medible: exhaustividad de cajas en MRI de 65 % a 49 %, tipo de hallazgo en MRI de 89 % a 80 %, precisión de cajas en radiografía de 24,5 % a 17,5 % y CT sin lesión correctamente descartada de 91 % a 78 %.
-- La pérdida NLL por token sube de 0,0823 a 0,1181 sobre las respuestas del propio modelo en bf16, y de 0,1600 a 0,1865 en validación con objetivos de radiólogo.
-- Licencia `skanda-private`: no se detallan condiciones de uso comercial; debe tratarse como restringida hasta consultar al autor.
-- El código de inferencia necesario para cargar el modelo está en un repositorio privado, lo que limita la reproducibilidad y el despliegue por terceros.
-- Idiomas: solo inglés; no se documenta soporte multilingüe.
-- Longitud de contexto no documentada, lo que impide planificar cargas de trabajo con historiales largos.
-- Riesgo de alucinación inherente a un VLM generativo: los informes deben ser revisados por un radiólogo; el propio benchmark muestra discrepancias entre "abnormal flagged" y "normals called normal".
-- En radiografía de tórax, cada métrica varía unos ±10 puntos por azar sobre 111 películas, por lo que las diferencias pequeñas entre compilaciones no son concluyentes.
-- Los umbrales de la compuerta de abnormal y de las pistas se recalibraron sobre datos de validación de este build; no se garantiza su transferencia a otras poblaciones o equipos.
+- **Uso exclusivamente de investigación**: el modelo no es un dispositivo médico y no ha sido aprobado por ningún regulador para uso clínico. El autor lo indica explícitamente.
+- **Degradación por cuantización int4**: la precisión de cajas en radiografía de tórax cae del 24,5 % al 17,5 %, el recall de cajas en MRI del 65 % al 49 %, el tipo de hallazgo en MRI del 89 % al 80 % y la tasa de CT sin lesiones correctamente identificados del 91 % al 78 %. El loss por token sube de 0,0823 a 0,1181.
+- **Sesgos conocidos**: no documentados en la información disponible.
+- **Riesgo de alucinación**: el modelo puede omitir hallazgos (missed findings) y tiene dificultades con hallazgos raros en radiografía de tórax, según la model card del modelo base.
+- **Limitaciones de segmentación en CT**: el modelo produce contornos en vasos sanguíneos (CT outlines on vessels), lo que puede generar falsos positivos en la delineación.
+- **Conjuntos de test internos pequeños**: el autor advierte que los conjuntos de evaluación internos son reducidos, y cada métrica de rayos X varía aproximadamente ±10 puntos por azar sobre 111 films.
+- **Idioma**: solo inglés.
+- **Licencia no comercial**: CC BY-NC 4.0 impide el uso comercial del modelo o de sus derivados.
+- **Formato de cuantización propietario**: la cuantización usa `skanda/quant.py` y un archivo `skanda_quant.json` que describe el formato, lo que puede limitar la portabilidad a frameworks estándar.
+- **Compuerta de abnormalidad re-calibrada**: los umbrales de la compuerta y de las sugerencias se recalibraron sobre datos de validación para esta build concreta, por lo que no son transferibles a otras cuantizaciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hitheshkaranth/skanda-grounding-int4
-- Modelo base bf16: https://huggingface.co/hitheshkaranth/skanda-grounding
-- Compilación int8: https://huggingface.co/hitheshkaranth/skanda-grounding-int8
-- Perfil del autor en GitHub: https://github.com/Hitheshkaranth/Hitheshkaranth
-- Scripts del autor: https://github.com/Hitheshkaranth/Hitheshkaranth/tree/main/scripts
-- Sitio personal del autor: https://hitheshkaranth.dev
-- Papers, blogs y demos adicionales: no disponibles en la información proporcionada.
+- [Modelo en Hugging Face: hitheshkaranth/skanda-grounding-int4](https://huggingface.co/hitheshkaranth/skanda-grounding-int4)
+- [Modelo base: hitheshkaranth/Skanda-0](https://huggingface.co/hitheshkaranth/Skanda-0)
+- [Build int8: hitheshkaranth/Skanda-0-int8](https://huggingface.co/hitheshkaranth/Skanda-0-int8)
+- [Sección de limitaciones del modelo base](https://huggingface.co/hitheshkaranth/Skanda-0#%EF%B8%8F-limitations)

@@ -2,92 +2,87 @@
 
 ## Resumen
 
-Qwen3-8B-SFT-Math-90k-ep3 es un checkpoint de ajuste supervisado (SFT) de Qwen3-8B-Base, el modelo denso de 8.190 millones de parametros de la familia Qwen3. Lo publica el usuario 96kevinli29 junto con la Sea-Fill Community, y corresponde a la tercera epoca de un entrenamiento de parametros completos sobre un subconjunto de 90.000 filas del dataset OpenR1-Math-220k. El objetivo es especializar el modelo base en razonamiento matematico de cadena de pensamiento larga: cada respuesta genera un bloque `<think> ... </think>` antes de emitir la respuesta final en formato boxed.
+Qwen3-8B-SFT-Math-90k-ep3 es un checkpoint de investigación creado por 96kevinli29 junto con la comunidad Sea-Fill. Se trata de Qwen3-8B-Base, el modelo base de 8 mil millones de parámetros de Qwen, tras tres épocas de fine-tuning supervisado (SFT) a nivel de parámetros completos sobre un subconjunto matemático de 90.000 filas del dataset OpenR1-Math-220k. El formato de entrenamiento sigue el patrón de razonamiento largo: cadenas de pensamiento delimitadas por etiquetas think seguidas de una respuesta final en formato "boxed".
 
-El modelo resuelve el problema de obtener un checkpoint reproducible de la receta de SFT matematico de 8B y 90K filas. La release documentada con numeros de benchmark es Qwen3-8B-SFT (SeaFill2025); este repositorio conserva los pesos de la epoca 3 de esa misma receta, sin evaluacion propia reportada en la model card. No incluye etapa de RL, por lo que debe tratarse como un checkpoint de investigacion y no como un asistente general.
-
-Es relevante ahora porque permite reproducir y auditar el efecto del SFT matematico sobre Qwen3-8B-Base sin depender de un unico artefacto final, y porque su licencia Apache 2.0 facilita su uso en experimentos academicos y en pipelines internos de evaluacion de razonamiento.
+El propósito del modelo es de reproducibilidad: el checkpoint documentado de esta receta, con los números de benchmarks publicados, es Qwen3-8B-SFT (SeaFill2025/Qwen3-8B-SFT), mientras que esta versión conserva los pesos de la época 3. No es un asistente generalista, sino un modelo especializado en razonamiento matemático con chain-of-thought, útil para investigadores que estudian recetas de SFT sobre modelos base. El entrenamiento se realizó con verl y FSDP en el superordenador MeluXina (LuxProvide).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal (familia Qwen3), segun el modelo base Qwen3-8B-Base |
+| Arquitectura | Transformer causal (causal-lm), familia Qwen3 |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-8B-Base) |
-| Tipos de cuantizacion | no disponible (el repo solo distribuye pesos safetensors; no se publican GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | en |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo pesos en bf16/fp16; repo de 16,4 GB) |
+| Idiomas soportados | Ingles (entrenamiento y model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen3-8B-Base: un transformer causal denso de 8.190 millones de parametros. Sobre esa base se aplica un SFT de parametros completos (full-parameter fine-tuning) durante tres epocas sobre un subconjunto de 90.000 filas de OpenR1-Math-220k. El entrenamiento se realizo con verl y FSDP sobre el supercomputador MeluXina (LuxProvide), con el codigo de entrenamiento publicado en el repositorio base-model-sft-verl del autor.
+El modelo parte de Qwen3-8B-Base, un transformer decoder-only de la familia Qwen3. Sobre él se aplicó un fine-tuning supervisado de parámetros completos (full-parameter SFT, sin LoRA ni otras técnicas parametrizadas) durante tres épocas sobre 90.000 filas matemáticas del dataset OpenR1-Math-220k, el corpus de razonamiento matemático destilado de DeepSeek-R1 del proyecto OpenR1 de Hugging Face. Cada ejemplo de entrenamiento consiste en un razonamiento largo delimitado por etiquetas think seguido de una respuesta final en formato `\boxed{}`.
 
-El formato de entrenamiento impone una cadena de razonamiento explicita: el modelo produce un bloque `<think> ... </think>` con el razonamiento intermedio y a continuacion la respuesta final en formato boxed. Se usa la plantilla de chat de Qwen y las respuestas terminan con el token `<|im_end|>` (id 151645). No hay etapa de RL ni de preferencias (RLHF/DPO) despues del SFT, ni se documentan innovaciones de decodificacion (decodificacion especulativa, atencion lineal u otras) en la informacion disponible.
+El entrenamiento se llevó a cabo con el framework verl (volcengine) sobre FSDP (Fully Sharded Data Parallel) en MeluXina, el superordenador de LuxProvide en Luxemburgo. El código de entrenamiento está disponible en el repositorio base-model-sft-verl. No se aplicó ninguna etapa posterior de RL (RLHF, DPO, GRPO), por lo que el comportamiento del modelo procede exclusivamente del SFT. La receta equivalente de 4B parámetros se publicó como Qwen3-4B-SFT-Math por el mismo autor.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico con cadena de pensamiento larga en bloques `<think>`.
-- Resolucion de problemas matematicos con respuesta final en formato boxed, apta para extraccion automatica.
-- Generacion de texto conversacional siguiendo la plantilla de chat de Qwen.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado especificamente; el razonamiento multi-paso se limita al formato de pensamiento largo del SFT matematico.
-- Capacidades multilingues: solo ingles (`en`) declarado.
-- Capacidades especiales: modo de pensamiento largo (long-think) entrenado por SFT; sin vision ni audio.
+- Razonamiento matemático con chain-of-thought largo: genera primero una cadena de razonamiento extensa (entre etiquetas think) y después una respuesta final en formato boxed.
+- Resolución de problemas matemáticos de estilo competición (el dataset OpenR1-Math-220k procede de problemas con soluciones destiladas de DeepSeek-R1).
+- Generación de texto conversacional en inglés mediante la plantilla de chat de Qwen (tokens `<|im_end|>`, id 151645, para terminar las respuestas).
+- No se anuncia soporte de tool calling, function calling, visión, audio ni modo de agentes.
+- Al ser un SFT puramente matemático, no está pensado como asistente generalista: capacidades fuera del dominio matemático pueden haberse degradado respecto al modelo base.
 
 ## Casos de uso
 
-- Evaluacion de recetas de SFT matematico: sirve como checkpoint intermedio (epoca 3) para medir como evoluciona el rendimiento en matematicas respecto a la release documentada Qwen3-8B-SFT y al modelo base, en un entorno controlado y reproducible.
-- Generacion de soluciones paso a paso para datasets de matematicas: el formato `<think> ... </think>` mas respuesta boxed permite generar trazas de razonamiento y extraer la respuesta final de forma programatica para construir corpus de entrenamiento o de evaluacion.
-- Investigacion en razonamiento con cadena de pensamiento: util para estudiar la longitud y estructura de las trazas generadas por SFT puro, sin RL, y compararlas con variantes entrenadas con RL.
-- Verificacion automatica de problemas matematicos: integrado en un pipeline que compare la respuesta boxed del modelo con la solucion de referencia, como generador de candidatos en tareas tipo MATH o GSM8K.
-- Reproducibilidad de experimentos academicos: al estar publicados los pesos de la epoca 3, permite replicar resultados y auditar diferencias entre epocas y entre checkpoints de la misma receta.
-- Prototipado de tutoria matematica en ingles: para entornos de investigacion donde se requiera una explicacion paso a paso en ingles, con la advertencia de que no es un asistente general.
+- Investigación en recetas de SFT matemático: sirve como checkpoint de la época 3 para estudiar la evolución del rendimiento a lo largo de las épocas, comparar con otros checkpoints y reproducir los experimentos de la comunidad Sea-Fill.
+- Punto de partida para RL posterior: al tratarse de un modelo base + SFT sin etapa de RL, es un candidato natural para inicializar entrenamientos de RL tipo GRPO/PPO sobre razonamiento matemático con verl.
+- Resolución de problemas de matemáticas de competición: dado un problema difícil en inglés, el modelo produce un razonamiento largo paso a paso; la propia model card recomienda asignar un valor grande de `max_new_tokens` para los problemas más duros.
+- Evaluación de destilación de razonamiento: permite analizar cómo el SFT sobre datos destilados de DeepSeek-R1 transfiere patrones de razonamiento largo a un modelo base de 8B.
+- Generación de soluciones matemáticas sintéticas: puede usarse para generar cadenas de razonamiento y respuestas boxed que alimenten nuevos datasets de entrenamiento.
+- Pipeline de investigación académica: la licencia Apache 2.0 y el código de entrenamiento público (base-model-sft-verl) permiten integrarlo en flujos de trabajo de laboratorio sin restricciones comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se reporta una evaluacion separada para este checkpoint y remite a la release documentada Qwen3-8B-SFT (SeaFill2025) para los numeros de benchmark de la receta.
+No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint. La model card remite explícitamente a Qwen3-8B-SFT (SeaFill2025/Qwen3-8B-SFT), el checkpoint documentado de esta misma receta, como la versión que contiene los números de evaluación. No se han incluido esos datos al no formar parte de la información proporcionada y no poder verificarse su correspondencia exacta con esta época 3.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 16,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB para contextos moderados.
-- VRAM estimada con cuantizacion de 8 bits: en torno a 8-9 GB para pesos; con 4 bits, en torno a 4-5 GB. Estas cifras son estimaciones por tamano de parametros, ya que el repo no publica cuantizaciones oficiales.
-- GPU recomendadas: A100 (40/80 GB) o H100 para inferencia en BF16 con contextos largos; RTX 4090 (24 GB) es suficiente para BF16 con contextos moderados y para cuantizaciones de 8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en BF16 con margen limitado, y en GPUs de 16 GB o menos solo mediante cuantizacion (no distribuida en el repo).
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`) y endpoints compatibles (tag `endpoints_compatible`). No se documentan integraciones con vLLM, llama.cpp u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card recomienda usar un `max_new_tokens` grande para problemas dificiles, lo que implica respuestas largas y mayor coste de decodificacion.
+- El repo ocupa 16,4 GB en safetensors, lo que sugiere pesos en bf16/fp16: se estiman unos 16-17 GB de VRAM para inferencia en precisión completa, más margen para el KV cache (relevante si se usan valores altos de `max_new_tokens`, recomendados para problemas difíciles).
+- Con cuantización a 4 bits, el modelo cabría en GPUs de consumo de 12-16 GB (RTX 4090, RTX 3090), aunque no hay pesos cuantizados oficiales publicados; habría que cuantizarlos por cuenta propia.
+- Para inferencia en precisión completa: una RTX 4090 (24 GB) o una A100/H100 de 40-80 GB son opciones adecuadas.
+- Para servir el modelo: al estar en formato transformers/safetensors es compatible con vLLM, TGI y las pipelines de transformers; la conversión a GGUF para llama.cpp u Ollama sería necesaria de forma manual (no disponible en el repo).
+- Latencia y throughput: no disponible. Ten en cuenta que el estilo de razonamiento largo implica respuestas con muchos tokens, lo que aumenta el tiempo por consulta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Etapa | Datos/Dominio | RL posterior | Licencia |
 |---|---|---|---|---|---|
-| Qwen3-8B-SFT-Math-90k-ep3 (este) | 8,19B | no disponible | SFT 3 epocas sobre 90K filas de OpenR1-Math-220k | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3-8B-SFT (SeaFill2025) | 8,19B (misma base) | no disponible | Misma receta, release documentada con benchmarks | Apache 2.0 (segun la model card de este repo) | Hugging Face |
-| Qwen3-4B-SFT-Math (96kevinli29) | ~4B (contrapartida de 4B) | no disponible | Misma receta de SFT matematico en 4B | no disponible en la informacion | Hugging Face |
-| Qwen3-8B-Base | 8,19B | no disponible | Modelo base sin SFT matematico | Apache 2.0 | Hugging Face |
+| Qwen3-8B-SFT-Math-90k-ep3 (este) | 8,19B | SFT, epoca 3 | 90k filas OpenR1-Math-220k | No | Apache 2.0 |
+| Qwen3-8B-SFT (SeaFill2025) | 8,19B | SFT (release documentado) | Misma receta 90k | No | Apache 2.0 |
+| Qwen3-4B-SFT-Math (96kevinli29) | ~4B | SFT | Receta equivalente en 4B | No | no disponible |
+| Qwen/Qwen3-8B-Base | 8,19B | Modelo base preentrenado | Preentrenamiento general | No | Apache 2.0 |
 
-La comparativa se limita a los modelos referenciados en la model card; no se dispone de datos de rendimiento para establecer diferencias cuantitativas entre ellos.
+Este checkpoint se distingue del release documentado (Qwen3-8B-SFT) únicamente por corresponder a la época 3 del entrenamiento, conservado con fines de reproducibilidad; los benchmarks oficiales de la receta están en aquel. Frente al modelo base, añade la capacidad de razonamiento matemático con cadenas de pensamiento largas.
 
 ## Limitaciones y advertencias
 
-- SFT exclusivamente matematico y sin etapa de RL: esta pensado como checkpoint de investigacion, no como asistente general; su comportamiento fuera de matematicas puede degradarse respecto al modelo base.
-- Solo ingles declarado: no hay soporte multilingue documentado, incluido el castellano.
-- Riesgo de alucinacion en razonamientos largos: el formato `<think>` puede producir cadenas plausibles con errores intermedios; la respuesta boxed debe verificarse de forma externa.
-- Sin evaluacion publicada en esta model card: no hay numeros de MMLU, GSM8K, MATH u otros benchmarks para este checkpoint concreto.
-- Sin cuantizaciones oficiales ni integraciones documentadas con vLLM, llama.cpp u Ollama: el despliegue eficiente requiere trabajo adicional.
-- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero la ausencia de evaluacion y su naturaleza de checkpoint de investigacion desaconsejan su uso en produccion sin validacion propia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema minimo, sin garantias de mantenimiento mas alla de la Sea-Fill Community.
-- La fecha de creacion y actualizacion del repositorio (2026-11-13) debe tenerse en cuenta al evaluar su vigencia frente a versiones posteriores del modelo base.
+- SFT puramente matemático sin etapa de RL: la model card lo declara explícitamente como checkpoint de investigación, no como asistente generalista. El comportamiento en conversación general, código o tareas no matemáticas puede ser pobre o errático.
+- Riesgo de alucinación elevado fuera del dominio matemático: al no haber alineación con preferencias humanas (RLHF/DPO), el modelo puede generar respuestas incorrectas con apariencia de razonamiento riguroso.
+- Las cadenas de razonamiento largas consumen muchos tokens: sin un `max_new_tokens` generoso, las respuestas a problemas difíciles pueden cortarse antes de llegar a la solución final.
+- Idioma: entrenado y documentado en inglés; el rendimiento en castellano no está garantizado ni evaluado.
+- Sesgos conocidos: no disponibles; al heredar de OpenR1-Math-220k (datos destilados de DeepSeek-R1), el estilo y posibles errores del modelo profesor pueden transferirse a las salidas.
+- Contexto: la longitud de contexto no está documentada en la model card; consulta la ficha de Qwen3-8B-Base para el valor original de la familia Qwen3.
+- Licencia: Apache 2.0 permite uso comercial, pero al ser un checkpoint de investigación sin evaluación publicada propia, se desaconseja su uso en producción sin validación previa.
+- Descargas muy bajas (117) y sin likes: comunidad de usuarios reducida, lo que implica menos feedback y menos residuos de problemas detectados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/96kevinli29/Qwen3-8B-SFT-Math-90k-ep3
+- Model card: https://huggingface.co/96kevinli29/Qwen3-8B-SFT-Math-90k-ep3
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base
-- Release documentada de la receta (con benchmarks): https://huggingface.co/SeaFill2025/Qwen3-8B-SFT
-- Contrapartida de 4B: https://huggingface.co/96kevinli29/Qwen3-4B-SFT-Math
 - Dataset de entrenamiento: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
-- Codigo de entrenamiento del autor: https://github.com/96kevinli29/base-model-sft-verl
+- Checkpoint documentado de la receta (con benchmarks): https://huggingface.co/SeaFill2025/Qwen3-8B-SFT
+- Contraparte 4B: https://huggingface.co/96kevinli29/Qwen3-4B-SFT-Math
+- Código de entrenamiento: https://github.com/96kevinli29/base-model-sft-verl
 - Framework verl: https://github.com/volcengine/verl
 - Comunidad Sea-Fill: https://huggingface.co/SeaFill2025

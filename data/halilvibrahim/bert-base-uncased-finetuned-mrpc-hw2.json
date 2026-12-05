@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "halilvibrahim/bert-base-uncased-finetuned-mrpc-hw2",
+  "slug": "halilvibrahim-bert-base-uncased-finetuned-mrpc-hw2",
+  "author": "halilvibrahim",
+  "url": "https://huggingface.co/halilvibrahim/bert-base-uncased-finetuned-mrpc-hw2",
+  "created_at": "2026-12-04T16:07:14.000Z",
+  "updated_at": "2026-12-04T16:49:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "en",
+    "dataset:nyu-mll/glue",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:finetune:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 109483778,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437958624,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

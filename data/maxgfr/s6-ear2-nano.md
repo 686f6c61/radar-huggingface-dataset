@@ -2,127 +2,103 @@
 
 ## Resumen
 
-s6-ear2-nano es un detector de fin de turno (end-of-turn) para agentes de voz, desarrollado por maxgfr dentro del proyecto SkyCmd. Se trata de un modelo de decisión ternario extremadamente compacto: 1.306.178 parámetros ternarios en el grafo `turn` (390.338 parámetros totales reportados en safetensors) y un fichero GGUF de 631.936 bytes. Dada una ventana de los últimos 4 segundos de audio, el modelo responde si el hablante ha terminado su turno, lo que permite a un agente de voz decidir cuándo tomar la palabra sin depender de temporizadores de silencio.
+s6-ear2-nano es un detector de fin de turno (end-of-turn) para agentes de voz, desarrollado por maxgfr y publicado bajo licencia Apache 2.0. No es un modelo generativo: es un clasificador de audio binario que, dada la última ventana de 4 segundos de audio a 16 kHz, decide si el hablante ha terminado su turno. Su relevancia radica en el tamano: 631.936 bytes en formato GGUF con pesos ternarios, lo que permite ejecutarlo en el navegador vía WASM con una latencia de 2,39 ms por ventana.
 
-La relevancia del modelo está en su relación tamaño/rendimiento: es un estudiante destilado de Smart Turn v3.2 (Pipecat) que alcanza una precisión de 0.8993 en las 31.527 clips de test de Smart Turn v3.2, frente a 0.9260 del profesor medido con el mismo harness, pero ocupando 0,63 MB en lugar de 8,7 MB y decidiendo en 2,39 ms por ventana en WASM frente a 31,7 ms nativos del profesor. Está implementado en Rust (100 %) y compilable a WASM, lo que lo hace apto para despliegue en navegador y en el borde.
+El modelo es un estudiante destilado de Smart Turn v3.2 (Pipecat), entrenado durante 240 minutos en una Apple M5 con semilla 1. Sustituye a s6-ear-nano, que compartia un unico modelo ternario entre deteccion de fin de turno y palabras clave y fallo tres de sus cuatro puertas de validacion (0,5681 en end-of-turn). Esta version elimina el preentrenamiento con codec y se centra en una unica tarea con un grafo dedicado.
 
-El modelo se publicó el 17 de noviembre de 2026 con licencia Apache 2.0 y soporte declarado para inglés y francés, aunque los benchmarks por idioma cubren un conjunto más amplio. Es una segunda versión: la primera (s6-ear-nano) compartía un modelo ternario entre detección de fin de turno y palabras clave y falló tres de sus cuatro puertas de validación.
+La arquitectura es deliberadamente pequena: proyeccion de parches, 4 bloques de encoder s2, attention pooling heredado de Smart Turn y una cabeza de 2 capas, sumando 1.306.178 parametros ternarios. El front end extrae 40 bandas log-mel mas 3 canales de prosodia (log f0, voicing, energia) cada 10 ms. Supero su puerta pre-registrada con 0,8993 de exactitud sobre 31.527 clips de test de Smart Turn v3.2, frente al umbral de 0,85.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal ternaria dedicada a la tarea `turn`: proyección de parches, 4 bloques encoder s2, attention pooling (estilo Smart Turn) y cabeza de 2 capas; 1.306.178 parámetros ternarios en el grafo |
-| Parametros totales | 390.338 (dato reportado en safetensors); 1.306.178 parámetros ternarios en el grafo `turn` |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana de audio de 4 s por decisión; sin contexto textual |
-| Tipos de cuantizacion | ternario (pesos ternarios); exportación GGUF |
-| Idiomas soportados | inglés y francés declarados en la model card; evaluación por idioma en el test incluye alemán, coreano, neerlandés, portugués, vietnamita, marathi y bengalí |
+| Arquitectura | Red neuronal ternaria dedicada a clasificacion de audio: proyeccion de parches, 4 bloques de encoder s2, attention pooling, cabeza de 2 capas |
+| Parametros totales | 390.338 (dato de safetensors); 1.306.178 parametros ternarios segun model card |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de 4 segundos a 16 kHz (equivalente a 64.000 muestras) |
+| Tipos de cuantizacion | Ternaria (pesos de -1, 0, +1); formato GGUF |
+| Idiomas soportados | Ingles (en), frances (fr); evaluado tambien en vietnamita, marathi y bengali con rendimiento inferior |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (631.936 bytes); el modelo se ejecuta como `sky_infer::turn` en Rust |
+| Formato de pesos | GGUF (631.936 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red ternaria de una sola tarea, sin preentrenamiento sobre códecs. El grafo `turn` consta de una proyección de parches, cuatro bloques encoder con stride 2, un pooling de atención tomado de Smart Turn y una cabeza de dos capas, con 1.306.178 parámetros ternarios. La entrada es un front end específico: 40 bandas log-mel más 3 canales de prosodia (log f0, voicing y energía) por cada salto de 10 ms. La decisión se emite sobre los últimos 4 segundos de audio.
+El modelo es un clasificador binario de audio disenado especificamente para deteccion de fin de turno en agentes de voz. La arquitectura consta de una proyeccion de parches sobre las caracteristicas de entrada, cuatro bloques de encoder s2, un mecanismo de attention pooling tomado de Smart Turn y una cabeza de clasificacion de dos capas. Los pesos son ternarios (-1, 0, +1), lo que reduce drasticamente el tamano del archivo a 631.936 bytes. El front end procesa audio mono a 16 kHz extrayendo 40 bandas log-mel mas tres canales de prosodia (log f0, voicing y energia) con un salto de 10 ms.
 
-El entrenamiento consistió en destilación de Smart Turn v3.2 como profesor, durante 240 minutos de trabajo en un único Apple M5, con una sola ejecución y semilla 1. No hay datos publicados sobre el número de tokens ni la composición exacta del dataset de entrenamiento más allá de la procedencia del profesor. El diseño y la puerta de validación se congelaron por escrito antes de escribir el código de la versión 2 (documento `docs/s6-ear2-prereg.md`), y el harness se comprobó contra la cifra publicada por Pipecat antes de leer el resultado del test.
+El entrenamiento se realizo como destilacion de Smart Turn v3.2, usando el dataset pipecat-ai/smart-turn-data-v3.2-train, durante 240 minutos en una unica Apple M5 con semilla 1. No hubo preentrenamiento con codec ni RLHF/DPO; es un entrenamiento supervisado de destilacion puro. La puerta de validacion se congelo antes de escribir codigo de la version 2 y el arnes se verifico contra el numero publicado por Pipecat antes de leer el resultado del test.
 
 ## Capacidades
 
-- Clasificación binaria de fin de turno: dado el audio de los últimos 4 s, indica si el hablante ha terminado o no.
-- Detección de fin de turno en tiempo real con latencia de 2,39 ms por decisión en WASM y 1,40 ms en nativo.
-- Front end de audio integrado: log-mel de 40 bandas y tres canales de prosodia (log f0, voicing, energía) por salto de 10 ms.
-- Ejecución en navegador: compilación a WASM con paridad numérica frente a nativo (diferencia máxima de probabilidad de 1,2e-7 y misma decisión en 20 de 20 clips).
-- Integración en agentes de voz para gestión de turnos (turn-taking), sustituyendo temporizadores de silencio.
-- Soporte multilingüe evaluado: alemán 0,9493, coreano 0,9449, neerlandés 0,9471, portugués 0,9421, inglés 0,9056 (subconjuntos humanos en inglés 0,9187).
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente multi-paso.
+- Clasificacion binaria de fin de turno: dada una ventana de 4 segundos de audio, devuelve si el hablante ha terminado su turno.
+- Deteccion basada en prosodia: incorpora log f0, voicing y energia ademas de las bandas log-mel, lo que le permite captar senales de entonacion y pausa.
+- Ejecucion en navegador via WASM: la build de navegador coincide con la nativa con un error de 1,2e-7 y la misma decision en 20 de 20 clips.
+- Inferencia de baja latencia: 2,39 ms por ventana en WASM.
+- Soporte multilingue limitado: entrenado y evaluado principalmente en ingles y frances; rendimiento degradado en vietnamita (0,7749), marathi (0,7907) y bengali (0,7950).
+- Integracion con VAD externos: disenado para consultarse cuando un VAD (Silero, WebRTC VAD) detecta 200 ms de silencio tras al menos 150 ms de habla.
+- No soporta generacion de texto, tool calling, agentes multi-paso ni vision. Es exclusivamente un clasificador de audio.
 
 ## Casos de uso
 
-- Gestión de turnos en agentes de voz conversacionales: el modelo decide en 2,39 ms si el usuario ha terminado de hablar, lo que permite al agente responder sin esperar un temporizador de silencio fijo y reducir la latencia percibida en conversaciones multi-turno.
-- Despliegue en navegador de asistentes de voz: al compilar a WASM con un fichero de 0,63 MB, puede ejecutarse en el cliente sin enviar audio a un servidor, lo que reduce coste de infraestructura y mejora la privacidad.
-- Sustitución de temporizadores de silencio en centralitas y sistemas IVR: el temporizador simple acierta 0,4979 en el mismo test, mientras que este modelo alcanza 0,8993, lo que reduce cortes prematuros y esperas innecesarias.
-- Integración en pipelines de telefonía en tiempo real: con 1,40 ms por decisión en nativo y 0,0186 ms por salto de 10 ms en el front end, cabe en presupuestos de latencia ajustados de centralitas software.
-- Detección de fin de turno en dispositivos de borde con recursos limitados: el tamaño de 631.936 bytes y la ejecución en Rust permiten desplegarlo en hardware embebido sin acelerador dedicado.
-- Filtrado y segmentación de audio conversacional en pipelines de transcripción: permite cortar flujos de audio en fronteras de turno antes de enviarlos a un sistema de reconocimiento de voz, reduciendo el contexto innecesario.
-- Evaluación y prototipado de sistemas de diálogo: al ser un modelo pequeño y de licencia Apache 2.0, sirve como componente de referencia para comparar estrategias de turn-taking en investigación.
+- Agentes de voz en tiempo real: el modelo se integra en el pipeline de un agente conversacional para decidir cuando el usuario ha terminado de hablar. Con 2,39 ms por decision en WASM, es adecuado para entornos de navegador donde la latencia es critica y el presupuesto de computo es limitado.
+- Deteccion de fin de turno en navegador: gracias a su tamano de 631.936 bytes y su build WASM, puede ejecutarse integramente en el cliente sin enviar audio a un servidor, reduciendo latencia y preservando privacidad. La demo oficial lo ejecuta en el navegador con microfono.
+- Sustitucion de modelos mas pesados en produccion: frente a Smart Turn v3.2 (8,7 MB, ~32 ms nativo), este modelo ofrece 0,63 MB y ~2,4 ms en WASM a cambio de 2,7 puntos de exactitud. Es adecuado cuando el tamano y la velocidad priman sobre la precision absoluta.
+- Sistemas embebidos y edge computing: el formato GGUF ternario y el bajo numero de parametros permiten desplegarlo en dispositivos con recursos muy limitados, como Raspberry Pi o microcontroladores con capacidad de inferencia.
+- Telefonia y call centers automatizados: integrado con un VAD, puede gestionar la deteccion de fin de turno en conversaciones telefonicas, con un temporizador de respaldo de 2.500 ms de silencio para compensar los falsos negativos en habla real.
+- Investigacion en destilacion de modelos de audio: sirve como caso de estudio de destilacion de un modelo grande (Smart Turn v3.2) a un modelo ternario extremadamente pequeno, con puerta pre-registrada y resultados publicados incluyendo fallos.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre las 31.527 clips de `pipecat-ai/smart-turn-data-v3.2-test`, con intervalos bootstrap del 95 % (1.000 remuestreos por clip):
-
-| Metrica | Valor |
-|---|---|
-| Precisión en τ₀.₅ | 0,8993 [0,8962; 0,9027] |
-| Profesor Smart Turn v3.2 CPU (mismo harness) | 0,9260 |
-| Smart Turn v3.2 GPU (cifra publicada por Pipecat) | 0,9371 |
-| Falsos cortes en τ₈₅ | 0,0847 [0,0800; 0,0888] |
-| Recall de fin de turno en τ₈₅ | 0,8627 [0,8577; 0,8680] |
-| Precisión en τ₀.₅ | 0,8776 |
-| Recall en τ₀.₅ | 0,9271 |
-| F1 en τ₀.₅ | 0,9017 |
-| AUC | 0,9600 [0,9581; 0,9621] |
-| ECE | 0,0160 [0,0138; 0,0191] |
-| Temporizador de silencio (siempre "terminado") | 0,4979 |
-| Latencia mediana en WASM | 2,39 ms (p95 2,41 ms) |
-| Latencia nativa | 1,40 ms |
-| Front end en WASM | 0,0186 ms por salto de 10 ms |
-| Tamaño del GGUF | 631.936 bytes |
-| Paridad WASM/nativo | 1,2e-7 de diferencia máxima; 20 de 20 clips con la misma decisión |
-
-Comparativa en los mismos clips de test:
-
-| Modelo | Precisión | Tamaño | Por decisión |
-|---|---:|---:|---:|
-| s6-ear2-nano | 0,8993 | 631.936 bytes | 2,39 ms WASM / 1,40 ms nativo |
-| Smart Turn v3.2 CPU (int8) | 0,9260 | 8,7 MB | 31,7 ms nativo |
-| Smart Turn v3.2 GPU | 0,9371 | no disponible | no disponible |
-| Control de v1 sin preentrenamiento Mimi | 0,7647 | no disponible | no disponible |
-| s6-ear-nano (v1) | 0,5681 | 899 KB | no disponible |
-| Temporizador de silencio | 0,4979 | sin parámetros | no aplica |
-
-Resultados por idioma (precisión en τ₀.₅): alemán 0,9493; neerlandés 0,9471; coreano 0,9449; portugués 0,9421; inglés 0,9056 (subconjuntos humanos en inglés 0,9187); vietnamita 0,7749; marathi 0,7907; bengalí 0,7950.
-
-En el conjunto de conversación real de LiveKit (`livekit/eot-bench-data`, 17.934 cortes, no usado en el diseño), el modelo obtiene AUC 0,7299 frente a 0,7838 del profesor, y en τ₈₅ responde "terminado" en el 0,5253 de los finales de turno reales.
+| Benchmark | Metrica | Resultado | Umbral requerido |
+|---|---|---|---|
+| Smart Turn v3.2 test (31.527 clips) | Exactitud | 0,8993 | >= 0,85 y >= profesor - 0,08 |
+| Smart Turn v3.2 test (umbral tau85) | Tasa de corte indebido (not-finished) | 0,0847 | <= 0,20 |
+| Smart Turn v3.2 test (umbral tau85) | Tasa de deteccion (finished) | 0,8627 | >= 0,80 |
+| WASM | Latencia por ventana | 2,39 ms | <= 5 ms |
+| Tamano de archivo | Bytes | 631.936 | <= 3 MB |
+| LiveKit eot-bench (17.934 cortes) | AUC | 0,7299 | (profesor: 0,7838) |
+| LiveKit eot-bench (umbral tau85) | Tasa de acierto en finales reales | 0,5253 | - |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el modelo pesa 631.936 bytes en GGUF y puede ejecutarse en CPU.
-- GPU recomendadas: no se requieren GPU; el modelo está diseñado para CPU y WASM. No hay datos publicados de ejecución en GPU.
-- Cabe en cualquier GPU de consumo, e incluso en hardware embebido sin acelerador, dado su tamaño inferior a 1 MB.
-- Opciones de despliegue: motor propio en Rust (`sky_infer::turn` dentro de `github.com/maxgfr/skycmd`), compilación a WASM para navegador, y formato GGUF. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no están pensados para clasificación de audio.
-- Latencia: 2,39 ms por decisión en WASM (p95 2,41 ms) y 1,40 ms en nativo; front end de 0,0186 ms por salto de 10 ms en WASM.
-- Throughput: no disponible.
+- VRAM estimada: inferior a 1 MB para los pesos (631.936 bytes); el modelo cabe en cualquier GPU, CPU o incluso en memoria de un navegador.
+- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Para despliegues de alto throughput, cualquier GPU moderna (RTX 4090, A100, H100) es sobredimensionada.
+- Cabe en GPU consumer: si, en cualquier GPU consumer e integrada; tambien en CPU y en WASM en navegador.
+- Opciones de despliegue: llama.cpp (formato GGUF), WASM en navegador, Rust nativo (crate sky_infer::turn), integracion via Pipecat u otros frameworks de agentes de voz.
+- Latencia y throughput: 2,39 ms por ventana de 4 segundos en WASM; ~32 ms nativo para Smart Turn v3.2 como referencia comparativa. El throughput depende del pipeline de audio y del VAD asociado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión (test v3.2) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Exactitud (test) | Licencia | Tamano |
 |---|---|---|---|---|---|
-| s6-ear2-nano | 1.306.178 ternarios (390.338 reportados) | ventana de audio de 4 s | 0,8993 | Apache 2.0 | Hugging Face, GGUF y Rust/WASM |
-| Smart Turn v3.2 (Pipecat) | no disponible | ventana de audio | 0,9260 CPU / 0,9371 GPU | no disponible en la información | Hugging Face (`pipecat-ai/smart-turn-v3`) |
-| s6-ear-nano (v1) | no disponible | ventana de audio | 0,5681 | Apache 2.0 | Hugging Face |
-| Temporizador de silencio | sin parámetros | no aplica | 0,4979 | no aplica | implementación trivial |
+| s6-ear2-nano | 390.338 (1.306.178 ternarios) | 4 s audio | 0,8993 | Apache 2.0 | 0,63 MB |
+| Smart Turn v3.2 (profesor) | No disponible | No disponible | 0,9260 | No disponible | 8,7 MB |
+| s6-ear3-nano (sucesor) | No disponible | No disponible | 0,7197 en eot-bench a 0,2 s | Apache 2.0 | No disponible |
+| s6-ear-nano (predecesor) | No disponible | No disponible | 0,5681 | Apache 2.0 | No disponible |
 
 ## Limitaciones y advertencias
 
-- En conversación real (LiveKit eot-bench), el rendimiento cae notablemente: AUC 0,7299 frente a 0,7838 del profesor, y en τ₈₅ solo detecta como "terminado" el 0,5253 de los finales de turno reales, es decir, aproximadamente la mitad pasan.
-- El modelo es un estudiante de Smart Turn v3.2 y no puede superar la calidad de las etiquetas de su profesor.
-- La mayor parte del conjunto de test es habla sintética, y el conjunto de test oficial es parcialmente in-sample para las decisiones de diseño (aunque no para los pesos).
-- Idiomas débiles: vietnamita (0,7749), marathi (0,7907) y bengalí (0,7950); la model card solo declara inglés y francés como idiomas soportados.
-- Riesgo de corte prematuro del hablante: en τ₈₅ el modelo da por terminado el turno en el 0,0847 de los clips no finalizados.
-- No hay demo en navegador disponible en el momento de la publicación; la API del motor existe, pero la demo espera una comprobación de micrófono por parte del autor.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo es de clasificación binaria y no debe presentarse como un sistema de diálogo completo.
-- Solo se entrenó una vez con semilla 1, por lo que no hay estimación de varianza entre ejecuciones.
-- No dispone de capacidades de generación, razonamiento, tool calling ni agentes; cualquier uso en esos ámbitos requeriría combinarlo con otro modelo.
+- Rendimiento degradado en habla real: en LiveKit eot-bench, el AUC cae a 0,7299 (frente a 0,7838 del profesor) y en el umbral tau85 solo acierta el 0,5253 de los finales de turno reales. Se recomienda un temporizador de respaldo de 2.500 ms de silencio.
+- Es un estudiante de Smart Turn v3.2: no puede superar la calidad de las etiquetas de su profesor.
+- La mayor parte de su conjunto de test es habla sintetica; el conjunto de test oficial es parcialmente in-sample para las decisiones de diseno (aunque nunca para los pesos).
+- Idiomas debiles: vietnamita (0,7749), marathi (0,7907) y bengali (0,7950). Solo entrenado en ingles y frances.
+- Su sucesor s6-ear3-nano fallo su puerta pre-registrada, por lo que este modelo sigue siendo la opcion recomendada por el autor.
+- La demo en navegador solo fue verificada en Chrome el 17/11/2026; Safari y el microfono dentro del frame de Hugging Face no fueron comprobados.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de los datos de entrenamiento de Smart Turn v3.2 cuyas licencias deben verificarse por separado.
+- No es un modelo generativo: no puede usarse para texto, codigo, razonamiento ni ninguna tarea fuera de la clasificacion de audio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxgfr/s6-ear2-nano
-- Versión anterior (v1): https://huggingface.co/maxgfr/s6-ear-nano
-- Profesor Smart Turn v3.2: https://huggingface.co/pipecat-ai/smart-turn-v3
-- Código fuente (Rust): https://github.com/maxgfr/skycmd
-- Pre-registro del diseño y la puerta: https://github.com/maxgfr/skycmd/blob/main/docs/s6-ear2-prereg.md
-- Resultados de la puerta: https://github.com/maxgfr/skycmd/blob/main/runs/s6-ear2-nano/GATE.md
-- Benchmarks completos: https://github.com/maxgfr/skycmd/blob/main/BENCH.md#s6-ear2-nano-s6-ear-v2-an-end-of-turn-student-of-smart-turn-pre-registered-gate-passed
-- Página de resultados (incluye fallos): https://maxgfr.github.io/skycmd/results/
-- Conjunto de datos de conversación real de LiveKit: https://huggingface.co/datasets/livekit/eot-bench-data
+- Space de demo: https://huggingface.co/spaces/maxgfr/s6-ear2-nano
+- Pagina Listen (demo con microfono): https://maxgfr.github.io/skycmd/ear/
+- Repositorio de codigo: https://github.com/maxgfr/skycmd
+- Informe tecnico: https://maxgfr.github.io/skycmd/paper/
+- Pre-registro: https://github.com/maxgfr/skycmd/blob/main/docs/s6-ear2-prereg.md
+- Resultados de benchmarks: https://github.com/maxgfr/skycmd/blob/main/BENCH.md#s6-ear2-nano-s6-ear-v2-an-end-of-turn-student-of-smart-turn-pre-registered-gate-passed
+- Informe de puerta: https://github.com/maxgfr/skycmd/blob/main/runs/s6-ear2-nano/GATE.md
+- Pagina de resultados: https://maxgfr.github.io/skycmd/results/#s6-ear2-nano-passed
+- Space con todos los demos: https://huggingface.co/spaces/maxgfr/skycmd
+- Modelo profesor Smart Turn v3.2: https://huggingface.co/pipecat-ai/smart-turn-v3
+- Dataset de evaluacion LiveKit eot-bench: https://huggingface.co/datasets/livekit/eot-bench-data
+- Modelo sucesor s6-ear3-nano: https://huggingface.co/maxgfr/s6-ear3-nano
+- Modelo predecesor s6-ear-nano: https://huggingface.co/maxgfr/s6-ear-nano

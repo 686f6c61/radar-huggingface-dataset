@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "sbintuitions/ja-typo-detector-modernbert-ja-base-130m",
+  "slug": "sbintuitions-ja-typo-detector-modernbert-ja-base-130m",
+  "author": "sbintuitions",
+  "url": "https://huggingface.co/sbintuitions/ja-typo-detector-modernbert-ja-base-130m",
+  "created_at": "2026-11-12T03:44:16.000Z",
+  "updated_at": "2026-11-12T06:26:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "token-classification",
+    "ja",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 49,
+  "trending_score": 0,
+  "parameters": 132407817,
+  "parameters_human": "132.4M",
+  "storage_bytes": 529643580,
+  "storage_human": "530 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

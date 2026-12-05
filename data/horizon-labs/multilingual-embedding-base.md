@@ -2,122 +2,114 @@
 
 ## Resumen
 
-Horizon-Labs/multilingual-embedding-base es un modelo de embeddings de frases y pasajes, multilingüe, desarrollado por Horizon-Labs. Se trata de un modelo destilado: parte de mmBERT-base (jhu-clsp), una arquitectura ModernBERT de tipo encoder, y se entrena para reproducir el espacio vectorial denso de BAAI/bge-m3. El resultado son vectores de 1024 dimensiones, normalizados en L2, que se pueden usar tanto de forma autónoma como para consultar un índice ya construido con bge-m3, lo que abarata la codificación de consultas en CPU o en el navegador.
+Horizon-Labs/multilingual-embedding-base es un modelo de embeddings de frases y pasajes multilingüe desarrollado por Horizon Labs. Se trata de un modelo destilado a partir de BAAI/bge-m3 (568M parámetros) sobre la arquitectura mmBERT-base de la Universidad Johns Hopkins, con 306,9 millones de parámetros totales. Genera vectores densos de 1024 dimensiones en el mismo espacio vectorial que bge-m3, lo que permite tanto su uso autónomo como la reutilización de índices ya construidos con el modelo profesor.
 
-El modelo tiene 306.939.648 parámetros (unos 308M), aproximadamente la mitad que bge-m3 (568M), y una longitud máxima de secuencia de 512 tokens (se entrenó con 256). Su interés práctico está en el equilibrio entre tamano y calidad multilingüe: cubre del orden de 90 idiomas, se distribuye con licencia Apache-2.0 e incluye artefactos ONNX (incluida una versión int8) para inferencia en CPU y en el navegador mediante transformers.js.
+El modelo resuelve el problema del coste computacional en la fase de codificación de consultas dentro de pipelines de recuperación aumentada (RAG) y búsqueda semántica. Al ser aproximadamente la mitad de grande que bge-m3, permite codificar consultas en CPU o incluso en el navegador mediante transformers.js, manteniendo una calidad de recuperación cercana a la del profesor (nDCG@10 medio de 0,821 frente a 0,837 en el conjunto de evaluación del autor).
 
-La relevancia actual viene de dos factores. Por un lado, la compatibilidad de espacio vectorial con bge-m3 permite desplegarlo como codificador de consultas sin reindexar corpus existentes. Por otro, su tamano reducido permite ejecutar recuperación semántica en entornos sin GPU, algo poco habitual en modelos multilingües de calidad comparable.
+Es relevante ahora porque combina tres factores poco habituales: licencia Apache-2.0 sin restricciones comerciales, compatibilidad directa con índices bge-m3 existentes y artefactos ONNX cuantizados a int8 (642 MB) con una fidelidad de coseno superior a 0,99997 respecto al modelo fp32. Soporta alrededor de 90 idiomas, incluyendo español, catalán y euskera.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (ModernBERT), base jhu-clsp/mmBERT-base; mean pooling mas capa lineal a 1024 dimensiones |
-| Parametros totales | 306.939.648 (unos 308M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens maximos (entrenado con 256) |
-| Tipos de cuantizacion | int8 ONNX publicado (onnx/model_quantized.onnx, 642 MB); pesos fp32 en safetensors; no se documentan otras cuantizaciones |
-| Idiomas soportados | aproximadamente 90 idiomas de uso y 92 idiomas en el corpus de entrenamiento: en, de, fr, es, pt, it, nl, pl, ru, uk, cs, ro, bg, sv, da, no, fi, hu, el, tr, ar, he, fa, ur, hi, bn, ta, te, mr, zh, ja, ko, vi, th, id, ms, sw, af, am, hy, az, eu, ka, kk, km |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors y ONNX (fp32 y cuantizado int8) |
-| Dimension de embedding | 1024, normalizado en L2; similitud coseno equivalente a producto escalar |
-| Prefijos de consulta/pasaje | no requiere prefijos |
+| Arquitectura | Transformer encoder (mmBERT-base, base de jhu-clsp/mmBERT-base) |
+| Parametros totales | 306.939.648 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | int8 (ONNX cuantizado, 642 MB); fp32 en safetensors |
+| Idiomas soportados | ~90 idiomas, entre ellos en, de, fr, es, pt, it, nl, pl, ru, uk, cs, ro, bg, sv, da, no, fi, hu, el, tr, ar, he, fa, ur, hi, bn, ta, te, mr, zh, ja, ko, vi, th, id, ms, sw, af, am, hy, az, eu, ka, kk, km |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, ONNX (incluye model_quantized.onnx int8) |
+| Dimension de embedding | 1024 (vectores L2-normalizados) |
+| Tipo de pipeline | sentence-similarity / feature-extraction |
 | Tamano del repositorio | 3,1 GB |
-| Modelo base | jhu-clsp/mmBERT-base |
-| Modelo profesor | BAAI/bge-m3 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer ModernBERT (mmBERT-base) sobre el que se anaden un pooling de media y una capa lineal que proyecta a 1024 dimensiones, el mismo espacio que produce bge-m3. El entrenamiento es una destilación: el estudiante aprende a reproducir los embeddings densos normalizados del profesor mediante una pérdida de coseno mas error cuadrático, complementada con una pérdida sobre la matriz de similitud dentro del lote que preserva la geometría relativa entre pares. No se documenta RLHF ni DPO, ya que no es un modelo generativo. El código de entrenamiento está en el directorio `code/` del repositorio.
+El modelo emplea una arquitectura transformer encoder basada en mmBERT-base, un modelo multilingüe desarrollado por el grupo JHU-CLSP. La innovación principal del entrenamiento es la destilación desde BAAI/bge-m3: el estudiante (308M) aprende a proyectar frases y pasajes en el mismo espacio vectorial denso de 1024 dimensiones que el profesor (568M), de modo que los vectores generados son intercambiables con los de bge-m3 en tareas de similitud por coseno.
 
-El corpus consta de aproximadamente 4,65 millones de textos: fragmentos de 1 a 8 frases y spans cortos procedentes de FineWeb-2 y FineWeb (licencia ODC-BY) en 92 idiomas, mas unas 850.000 consultas de búsqueda generadas por Qwen3.8-27B para pasajes web en 47 idiomas. Solo se reproduce la salida densa del profesor: no se destilan las representaciones dispersas ni las multi-vector (ColBERT) de bge-m3. La innovación principal es la compatibilidad de índice: al compartir espacio vectorial con bge-m3, las consultas codificadas por este modelo puntúan correctamente contra pasajes embebidos previamente con el profesor.
+Los datos de entrenamiento provienen de los corpus HuggingFaceFW/fineweb-2 y HuggingFaceFW/fineweb. La model card menciona que los datos se deduplicaron contra los conjuntos de evaluación solo por coincidencia exacta, y que una auditoría posterior (noviembre de 2026) detectó únicamente 2 elementos de 3.301 (0,1%) con solapamiento por Jaccard ≥ 0,5, sin casos casi literales. No se especifica en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables típicamente a modelos de embeddings). Los vectores se L2-normalizan y no requieren prefijos de consulta o pasaje, a diferencia de multilingual-e5.
 
 ## Capacidades
 
-- Generación de embeddings de frases y pasajes de 1024 dimensiones, normalizados en L2, listos para similitud coseno o producto escalar.
-- Recuperación densa (retrieval) multilingüe y cross-lingual: consultas en un idioma contra un corpus en otro.
-- Similitud semántica de frases (sentence similarity), clustering y clasificación por similitud sin entrenamiento adicional.
-- Deduplicación y agrupamiento de corpus grandes mediante vecinos más cercanos sobre los vectores.
-- Compatibilidad directa con índices densos ya creados con BAAI/bge-m3, sin reindexado de pasajes.
-- Soporte de entrada corta y media: hasta 512 tokens, con fragmentación recomendada de documentos largos.
-- Inferencia en navegador mediante transformers.js con `dtype: "q8"`, devolviendo el embedding final normalizado como `sentence_embedding`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo generativo. La visión, el audio y el modo thinking no están disponibles.
+- Generación de embeddings de frases y pasajes de 1024 dimensiones para similitud semántica y recuperación de información.
+- Búsqueda cross-lingual: empareja consultas en un idioma con pasajes en otro (el widget de la model card muestra consultas en inglés contra pasajes en francés y alemán).
+- Compatibilidad con índices bge-m3 existentes: las consultas codificadas con este modelo pueden compararse contra pasajes previamente embebidos con BAAI/bge-m3.
+- Recuperación densa para RAG, clustering, deduplicación y clasificación por similitud.
+- Ejecución en navegador mediante transformers.js con cuantización q8.
+- Inferencia en CPU gracias al modelo ONNX int8 de 642 MB.
+- Soporte multilingüe en aproximadamente 90 idiomas, incluidos español, catalán (eu aparece en la lista de idiomas) y euskera (eu).
+- No soporta tool calling, agentes, visión ni audio: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica multilingüe en producción: indexar pasajes con este modelo y servir consultas en cualquiera de los ~90 idiomas soportados, sin necesidad de GPU, gracias a los 308M de parámetros y a la versión int8 de 642 MB.
-- Sustitución del codificador de consultas en un RAG existente sobre bge-m3: se mantienen los vectores de pasajes ya calculados con bge-m3 y se codifican las consultas con este modelo (nDCG@10 de 0,742 en MIRACL y 0,934 en Wikipedia en la prueba del autor), reduciendo coste de inferencia.
-- Búsqueda cross-lingual en documentación técnica: consulta en español contra corpus en inglés o alemán, apoyándose en el entrenamiento multilingüe sobre FineWeb-2 en 92 idiomas.
-- Deduplicación y curación de datasets: calcular embeddings de millones de documentos y aplicar vecinos más cercanos para detectar duplicados casi exactos, con un coste de índice de 4 KB por vector en fp32 (1 KB en int8).
-- Clustering temático de tickets o reseñas: agrupar retroalimentación de clientes en varios idiomas con KMeans sobre los embeddings, sin etiquetas previas.
-- Clasificación zero-shot por similitud: definir prototipos textuales por categoría y asignar la clase más cercana, útil para enrutado de correo o triaje de incidencias.
-- Búsqueda semántica en el navegador o en el cliente: usar la build ONNX int8 con transformers.js para recuperación local sin enviar texto a un servidor, en aplicaciones de notas, correo o documentación offline.
-- Reranking de candidatos: reordenar las listas devueltas por un buscador léxico o por un recuperador aproximado, aprovechando que el autor evalúa precisamente en formato de reranking sobre listas de candidatos.
-- Recomendación de contenido por similitud de embeddings, por ejemplo artículos relacionados o productos similares descritos en distintos idiomas.
+- Búsqueda semántica multilingüe en producción: indexar un corpus en varios idiomas y atender consultas en cualquiera de ellos con un único modelo de 308M, reduciendo coste de almacenamiento vectorial frente a bge-m3 (1024 dimensiones en ambos, pero menor coste de codificación).
+- RAG con reutilización de infraestructura existente: si ya se dispone de un índice de pasajes construido con bge-m3, este modelo permite codificar solo las consultas en CPU o en el cliente, evitando reindexar el corpus completo.
+- Búsqueda en el navegador: con transformers.js y el ONNX q8, se puede ejecutar la codificación de consultas del lado del cliente sin enviar texto a un servidor, útil en aplicaciones con requisitos de privacidad.
+- Deduplicación y clustering de documentos multilingües: agrupar noticias, tickets o registros de soporte en 90 idiomas por similitud de coseno.
+- Filtrado y reranking de candidatos: la model card reporta nDCG@10 de 0,934 en Wikipedia (16 idiomas) sobre listas de candidatos, adecuado para una segunda fase de ranking tras una recuperación léxica.
+- Moderación y clasificación de contenido por similitud: comparar textos entrantes contra embeddings de referencia de políticas o ejemplos etiquetados.
+- Sistemas de recomendación basados en contenido: embeber descripciones de productos o artículos y recuperar ítems similares por coseno.
 
 ## Benchmarks y rendimiento
 
-Métricas del autor: nDCG@10 ordenando los candidatos de cada consulta por similitud coseno, sobre benchmarks públicos de reranking (MTEB; usados solo para evaluación). MIRACL: 60 consultas por idioma con 100 candidatos cada una. Wikipedia: 60 consultas por idioma con 9 candidatos cada una. "Otros" agrupa ESCI (es, jp, us), RuBQ, T2Reranking, mMARCO-ja y AskUbuntu. Todos los modelos se ejecutan con el mismo script; multilingual-e5 se ejecuta con sus prefijos "query: "/"passage: ".
+Datos de la model card (nDCG@10 sobre listas de candidatos; MIRACL con 60 consultas por idioma y 100 candidatos; Wikipedia con 60 consultas y 9 candidatos por idioma):
 
-| Modelo | MIRACL (18 idiomas) | Wikipedia (16 idiomas) | Otros (6 conjuntos) | Media | Nota |
+| Modelo | Parametros | MIRACL (18 idiomas) | Wikipedia (16 idiomas) | Otros (6 conjuntos) | Media |
 |---|---|---|---|---|---|
-| Este modelo (308M) | 0,753 | 0,934 | 0,777 | 0,821 | consultas y pasajes con este modelo |
-| Este modelo contra índice bge-m3 (308M) | 0,742 | 0,934 | 0,774 | 0,817 | consultas con este modelo, pasajes con bge-m3 |
-| Horizon-Labs/multilingual-embedding-small (141M) | 0,750 | 0,935 | 0,768 | 0,818 | no disponible |
-| BAAI/bge-m3 (568M) | 0,797 | 0,927 | 0,788 | 0,837 | el profesor |
-| intfloat/multilingual-e5-small (118M) | 0,721 | 0,915 | 0,776 | 0,804 | no disponible |
-| intfloat/multilingual-e5-base (278M) | 0,736 | 0,918 | 0,775 | 0,810 | no disponible |
-| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (118M) | 0,387 | 0,837 | 0,687 | 0,637 | no disponible |
-| sentence-transformers/all-MiniLM-L6-v2 (23M) | 0,172 | 0,720 | 0,621 | 0,504 | solo inglés |
+| Este modelo (propio) | 308M | 0,753 | 0,934 | 0,777 | 0,821 |
+| Este modelo → indice bge-m3 | 308M | 0,742 | 0,934 | 0,774 | 0,817 |
+| Horizon-Labs/multilingual-embedding-small | 141M | 0,750 | 0,935 | 0,768 | 0,818 |
+| BAAI/bge-m3 (profesor) | 568M | 0,797 | 0,927 | 0,788 | 0,837 |
+| intfloat/multilingual-e5-small | 118M | 0,721 | 0,915 | 0,776 | 0,804 |
+| intfloat/multilingual-e5-base | 278M | 0,736 | 0,918 | 0,775 | 0,810 |
+| paraphrase-multilingual-MiniLM-L12-v2 | 118M | 0,387 | 0,837 | 0,687 | 0,637 |
+| all-MiniLM-L6-v2 (solo ingles) | 23M | 0,172 | 0,720 | 0,621 | 0,504 |
 
-Notas del autor: la tabla muestra el checkpoint publicado; las medias sobre dos semillas de entrenamiento son, para el modelo base, 0,822 con embeddings propios y 0,816 contra un índice bge-m3, y para el modelo small, 0,817 y 0,818. Los únicos modelos por delante en MIRACL y en "otros" (con embeddings propios) son bge-m3; en Wikipedia ninguno. Se trata de una prueba de reordenación sobre listas de candidatos dadas, no de un benchmark de recuperación sobre corpus completo. No se han publicado otros resultados de benchmarks en la información disponible.
+Nota del autor: la prueba es de tipo reranking sobre listas de candidatos dadas, no un benchmark de recuperación sobre corpus completo. Las medias sobre dos semillas de entrenamiento son: small propio 0,817 / contra índice bge-m3 0,818; base propio 0,822 / contra índice bge-m3 0,816.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, solo pesos: unos 1,23 GB en fp32 (306,9M × 4 bytes), unos 614 MB en fp16 y unos 307 MB para pesos int8. El archivo publicado `onnx/model_quantized.onnx` ocupa 642 MB según el autor.
-- Memoria adicional para activaciones, tokenizador y lote: reducida por la ventana de 512 tokens; con lotes pequenos, 1-2 GB de VRAM son suficientes.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (por ejemplo GTX 1650, RTX 3050, RTX 4090, A100, H100). No requiere aceleradores de gama alta; el uso en A100/H100 solo tiene sentido para lotes muy grandes o para indexación masiva.
-- Cabe en GPU de consumo: sí, en prácticamente todas las GPU dedicadas modernas, e incluso en CPU. La versión int8 está pensada explícitamente para CPU y navegador.
-- Opciones de despliegue: sentence-transformers, ONNX Runtime, text-embeddings-inference (TEI, etiquetado por el autor), transformers.js (`dtype: "q8"`) y endpoints compatibles con la API de Hugging Face (`endpoints_compatible`). No hay pesos GGUF, por lo que llama.cpp y Ollama no están soportados con los artefactos publicados.
-- Índice vectorial: 4 KB por vector en fp32, 2 KB en fp16 y 1 KB en int8; un millón de pasajes ocupa aproximadamente 4 GB, 2 GB o 1 GB respectivamente.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en fp32: aproximadamente 1,2 GB para los pesos (306,9M parámetros × 4 bytes), más activaciones según longitud de secuencia y tamaño de lote.
+- VRAM estimada en int8: aproximadamente 642 MB para el modelo ONNX cuantizado.
+- Cabe en cualquier GPU de consumo: RTX 3060 (12 GB), RTX 4060, RTX 4090, así como en CPU y en navegador.
+- GPU recomendadas para alto throughput: A100, H100 o L4 para servir lotes grandes; en consumer, RTX 4090 permite lotes amplios con baja latencia.
+- Opciones de despliegue: sentence-transformers, Hugging Face Text Embeddings Inference (TEI), ONNX Runtime, transformers.js en navegador y endpoints compatibles de Hugging Face.
+- Latencia y throughput: no se publican cifras concretas en la información disponible; el autor destaca codificación "barata en CPU o en el navegador" gracias al modelo int8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MIRACL | Wikipedia | Media | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Horizon-Labs/multilingual-embedding-base | 308M | 512 tokens | 0,753 | 0,934 | 0,821 | apache-2.0 | safetensors + ONNX (fp32 e int8) |
-| BAAI/bge-m3 | 568M | no disponible | 0,797 | 0,927 | 0,837 | no disponible | no disponible |
-| intfloat/multilingual-e5-base | 278M | no disponible | 0,736 | 0,918 | 0,810 | no disponible | no disponible |
-| Horizon-Labs/multilingual-embedding-small | 141M | 512 tokens (no confirmado en la información disponible) | 0,750 | 0,935 | 0,818 | apache-2.0 | safetensors + ONNX (según el autor) |
-| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | 118M | no disponible | 0,387 | 0,837 | 0,637 | no disponible | no disponible |
+| Modelo | Parametros | Dimension | Idiomas | Licencia | Contexto | Calidad (media del autor) |
+|---|---|---|---|---|---|---|
+| Horizon-Labs/multilingual-embedding-base | 308M | 1024 | ~90 | Apache-2.0 | No disponible | 0,821 |
+| BAAI/bge-m3 | 568M | 1024 | Multilingue | MIT | No disponible | 0,837 |
+| intfloat/multilingual-e5-base | 278M | 768 | Multilingue | MIT | No disponible | 0,810 |
+| Horizon-Labs/multilingual-embedding-small | 141M | No disponible | ~90 | Apache-2.0 | No disponible | 0,818 |
 
-Frente a bge-m3, este modelo pierde 0,044 puntos de media y 0,044 en MIRACL, pero es un 46% mas pequeno (308M frente a 568M) y mantiene la compatibilidad de índice. Frente a multilingual-e5-base, gana 0,011 de media con 30M más de parámetros. Frente al modelo small de la misma familia, la diferencia es mínima (0,821 frente a 0,818), por lo que la elección entre ambos depende del presupuesto de cómputo mas que de la calidad.
+La ventaja diferencial frente a bge-m3 es el menor tamaño (308M frente a 568M) con una pérdida de calidad de 0,016 puntos en la media del autor, además de la compatibilidad directa con índices bge-m3. Frente a multilingual-e5-base, ofrece mayor dimensión de embedding y mejor media en la misma prueba.
 
 ## Limitaciones y advertencias
 
-- El estudiante aproxima a bge-m3 y es peor que él; la brecha se amplía en pasajes largos, idiomas poco representados y dominios especializados.
-- Solo se reproducen los vectores densos de bge-m3, no sus salidas dispersas ni multi-vector (ColBERT), por lo que no sirve como sustituto en configuraciones híbridas que dependan de esas representaciones.
-- Longitud máxima de 512 tokens y entrenamiento con 256: los documentos largos deben fragmentarse en pasajes, lo que puede degradar la recuperación de contexto extenso.
-- La evaluación publicada es de reordenación sobre listas de candidatos, no de recuperación sobre corpus completo; los valores de nDCG@10 no son directamente extrapolables a un sistema real con millones de documentos.
-- Riesgo de sesgo heredado de los corpus de entrenamiento (FineWeb-2 y FineWeb) y del profesor bge-m3 en cuanto a cobertura temática, registro y representación de variedades dialectales.
-- Riesgo de alucinación: no aplica en el sentido generativo, ya que el modelo no produce texto; el riesgo equivalente es la recuperación de pasajes semánticamente próximos pero incorrectos para la consulta, que debe mitigarse con reranking o verificación.
-- Cobertura desigual entre los ~90 idiomas declarados: el propio autor indica que la brecha con el profesor es mayor en idiomas raros.
-- Licencia Apache-2.0, que permite uso comercial, modificación y redistribución con atribución y conservación del aviso de licencia. Los corpus de entrenamiento tienen sus propias condiciones (FineWeb-2 y FineWeb bajo ODC-BY) y las consultas sintéticas fueron generadas con Qwen3.8-27B.
-- El modelo se publicó con 0 descargas y 0 likes en el momento de la consulta y con fecha de creación de 2026-10-01, por lo que conviene validar su comportamiento en el dominio propio antes de llevarlo a producción.
-- Los resultados de búsqueda web asociados a "Horizon" no contienen información relevante sobre este modelo; no se han podido contrastar datos con fuentes externas al repositorio.
+- La evaluación es de tipo reranking sobre listas de candidatos, no recuperación sobre corpus completo; los resultados pueden no trasladarse directamente a un sistema de búsqueda real.
+- Sesgos: no se documentan análisis de sesgo en la información disponible; al entrenarse sobre fineweb y fineweb-2, puede heredar sesgos de esos corpus web.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings, pero la similitud semántica puede producir falsos positivos en recuperación.
+- Longitud de contexto: no especificada en la información proporcionada; conviene verificar la configuración de truncamiento de mmBERT-base antes de embeber pasajes largos.
+- La compatibilidad con índices bge-m3 requiere que los pasajes se hayan embebido con la salida densa normalizada de bge-m3, no con sus salidas dispersas o multi-vector.
+- Auditoría de contaminación: aunque el solapamiento reportado es del 0,1%, la deduplicación original fue solo por coincidencia exacta, lo que deja margen a solapamientos parciales no detectados en otros conjuntos.
+- Licencia Apache-2.0 permite uso comercial sin restricciones adicionales conocidas.
+- El modelo tiene 104 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario todavía limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/multilingual-embedding-base
-- Versión reducida de la misma familia: https://huggingface.co/Horizon-Labs/multilingual-embedding-small
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Modelo pequeño: https://huggingface.co/Horizon-Labs/multilingual-embedding-small
 - Modelo profesor: https://huggingface.co/BAAI/bge-m3
-- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Modelo comparado intfloat/multilingual-e5-small: https://huggingface.co/intfloat/multilingual-e5-small
-- Modelo comparado intfloat/multilingual-e5-base: https://huggingface.co/intfloat/multilingual-e5-base
-- Modelo comparado sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-- Modelo comparado sentence-transformers/all-MiniLM-L6-v2: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Código de entrenamiento y evaluación: directorio `code/` dentro del repositorio del modelo
-- Resultados de la búsqueda web: no se han encontrado enlaces relevantes sobre este modelo; los resultados devueltos corresponden a entidades no relacionadas (partido político francés, óptica y emisora de radio)
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Leaderboard de recuperación multilingüe: https://huggingface.co/spaces/Horizon-Labs/multilingual-retrieval-leaderboard
+- Código de auditoría de contaminación: https://github.com/horizon-ai-labs/agent-io-guards
+- Dataset fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset fineweb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Alternativa e5-base: https://huggingface.co/intfloat/multilingual-e5-base
+- Alternativa e5-small: https://huggingface.co/intfloat/multilingual-e5-small
+- Alternativa paraphrase-multilingual-MiniLM-L12-v2: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+- Alternativa all-MiniLM-L6-v2: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

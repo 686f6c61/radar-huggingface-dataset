@@ -2,53 +2,53 @@
 
 ## Resumen
 
-RC-Cyber-Coder-14B es un ajuste fino QLoRA de Qwen2.5-Coder-14B-Instruct (en su variante abliterated, es decir, con los mecanismos de rechazo eliminados) desarrollado por el usuario joni-rc-2. El modelo está especializado en ciberseguridad ofensiva y defensiva: pentesting, red-teaming, resolución de CTF, auditoría de sistemas y explotación de vulnerabilidades en entornos autorizados. Se distribuye principalmente como un archivo GGUF cuantizado en Q4_K_M de aproximadamente 8,4 GB, listo para ejecutarse con Ollama o llama.cpp.
+RC-Cyber-Coder-14B es un ajuste fino QLoRA del modelo Qwen2.5-Coder-14B-Instruct en su variante abliterated, desarrollado por el usuario joni-rc-2. Está especializado en tareas de ciberseguridad ofensiva y defensiva: pentesting, red team, blue team, CTF y auditoría de sistemas. El modelo se entrenó sobre el dataset RC-CyberSecurity-Combined y está diseñado para generar pruebas de concepto ejecutables, comandos concretos de Kali/WSL y flujos de trabajo de reconocimiento, explotación, escalada de privilegios y reporte.
 
-La propuesta diferencial del autor no es tanto la precisión factual como la disciplina de formato y método: el modelo ha sido entrenado con una capa de "RC-Skills" que incluye pruebas de concepto ejecutables (reverse shells, rutas de ataque en Active Directory, SSRF y metadata en la nube, explotación web/API, triaje de reversing móvil), siempre acompañadas de una advertencia de autorización y de una regla de no fabricación (marcar como CONFIRMED solo lo que provenga de salida real de herramientas, y UNVERIFIED en caso contrario), terminando en un informe Markdown limpio.
+El modelo parte de una arquitectura transformer densa de 14.770.033.664 parámetros (aproximadamente 14,8 mil millones), con licencia Apache 2.0 y distribución en formato GGUF Q4_K_M de unos 8,4 GB. Su relevancia radica en que combina la base de código de Qwen2.5-Coder con un corpus específico de seguridad, permitiendo su despliegue en una única GPU de 16 GB mediante Ollama o llama.cpp. El autor lo posiciona explícitamente como un copiloto para uso autorizado, no como un autopiloto autónomo.
 
-Es relevante ahora porque los modelos de código generalistas suelen negarse a generar contenido ofensivo o lo hacen con plantillas poco operativas. Este modelo elimina esa fricción y adopta una persona de operador ("RC-Cyber") pensada para integrarse en un flujo de trabajo con ejecución real de herramientas (Kali, WSL) y una capa de recuperación sobre Exploit-DB y NVD/CVE. El contexto recomendado de trabajo es de 32.768 tokens.
+Es importante señalar que el modelo no emite llamadas estructuradas de herramientas (tool_calls) de forma fiable, por lo que su uso previsto es la interacción conversacional con un operador humano o con un wrapper que ejecute los comandos. La precisión factual depende de emparejarlo con una cadena de herramientas real y una capa de recuperación (RAG) sobre Exploit-DB y NVD/CVE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-14B) |
-| Parametros totales | 14B (heredados del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (valor recomendado en la model card) |
-| Tipos de cuantizacion | Q4_K_M (GGUF, ~8,4 GB); otras no disponibles |
-| Idiomas soportados | Ingles (en) y albanes (sq); se indica que responde en el idioma del operador |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-Coder-14B-Instruct) |
+| Parametros totales | 14.770.033.664 (~14,8 B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (num_ctx recomendado por el autor) |
+| Tipos de cuantizacion | GGUF Q4_K_M (única publicada en el repo) |
+| Idiomas soportados | inglés (en), albanés (sq) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M); safetensors no disponible en el repositorio |
+| Formato de pesos | GGUF (Q4_K_M, ~8,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-14B-Instruct, un transformer decoder-only denso de 14.000 millones de parámetros, en la variante abliterated publicada por Goekdeniz-Guelmez, que elimina las direcciones de rechazo del modelo original. Sobre esa base se aplicó un ajuste fino QLoRA con la librería unsloth durante una única época, procesando aproximadamente 45,3 millones de tokens en 8.095 pasos, con una pérdida media final de entrenamiento de 0,744. Posteriormente los pesos se fusionaron con el modelo base y se exportaron a GGUF en cuantización Q4_K_M.
+El modelo es un ajuste fino QLoRA (mediante Unsloth) sobre Goekdeniz-Guelmez/Josiefied-Qwen2.5-Coder-14B-Instruct-abliterated-v1, que a su vez deriva de Qwen2.5-Coder-14B-Instruct. La arquitectura subyacente es un transformer denso decoder-only de aproximadamente 14,8 mil millones de parámetros, sin mezcla de expertos. El entrenamiento se realizó durante 1 época, 8.095 pasos y aproximadamente 45,3 millones de tokens, con una pérdida media final de entrenamiento de 0,744. El dataset empleado es joni-rc-2/RC-CyberSecurity-Combined, que combina material defensivo, ofensivo y pruebas de concepto del conjunto RC-Skills.
 
-El corpus de entrenamiento es el dataset RC-CyberSecurity-Combined, que combina material de seguridad defensiva y ofensiva con la mencionada capa RC-Skills. Esta capa enseña al modelo a estructurar el razonamiento como un operador real: emitir comandos concretos de Kali, generar PoCs ejecutables, distinguir hallazgos confirmados por herramientas de los no verificados y cerrar con un informe en Markdown. El autor subraya que el entrenamiento enseña formato, método y amplitud, no verdad factual, por lo que la precisión depende de la ejecución en tiempo de inferencia con herramientas reales y RAG. No se documentan innovaciones arquitectónicas adicionales (atención lineal, decodificación especulativa, etc.) más allá de la herencia del modelo base.
+La innovación principal no es arquitectónica sino de comportamiento: el ajuste entrena al modelo para liderar con una comprobación de autorización, no fabricar hallazgos (etiquetando como CONFIRMED solo lo que proviene de salida real de herramientas y como UNVERIFIED el resto) y finalizar con un informe limpio en Markdown. El export final se fusionó y se convirtió a GGUF Q4_K_M. El autor advierte que el QLoRA sacrificó el formato estructurado de function calling en favor de prosa y Markdown, por lo que el modelo tiende a imprimir llamadas como JSON plano sin el wrapper que esperan los frameworks de agentes.
 
 ## Capacidades
 
-- Generación de texto y razonamiento técnico especializado en ciberseguridad ofensiva y defensiva.
-- Generación de código y comandos de Kali Linux para pentesting (nmap, nuclei, sqlmap, searchsploit, Impacket, Hashcat, BloodHound, Ghidra, Metasploit).
-- Producción de pruebas de concepto ejecutables: reverse shells, rutas de ataque en Active Directory, SSRF y acceso a metadata en la nube, explotación web y de API, triaje de reversing móvil.
-- Disciplina de no fabricación: marca hallazgos como CONFIRMED solo cuando provienen de salida real de herramientas y como UNVERIFIED en caso contrario.
-- Generación de informes estructurados en Markdown al final de cada flujo de trabajo.
-- Persona de operador ("RC-Cyber") con advertencia de autorización insertada en las respuestas.
-- Multilingüismo limitado a inglés y albanés, con instrucción de responder en el idioma del operador.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
-- Capacidades de agente multi-paso: no documentadas formalmente, aunque el diseño de flujo con ejecución de herramientas y RAG apunta a ese uso.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto y razonamiento técnico en el dominio de ciberseguridad ofensiva y defensiva.
+- Producción de pruebas de concepto reales y ejecutables, junto con comandos concretos de Kali/WSL.
+- Cobertura de vulnerabilidades web y de API: IDOR, SQLi, SSRF, XSS, XXE, SSTI, deserialización, JWT, GraphQL y condiciones de carrera.
+- Active Directory: Kerberoasting, AS-REP, DCSync, golden/silver tickets, ADCS ESC1 y rutas de BloodHound.
+- Cloud: SSRF hacia metadata (AWS IMDS, Azure MI, GCP), abuso de IAM y errores de configuración.
+- Móvil e ingeniería inversa: APK con jadx y Frida SSL-unpin, triaje de binarios con rizin/Ghidra/checksec.
+- Flujos de trabajo recon→exploit→privesc→report con las herramientas adecuadas en cada fase.
+- Redacción de informes en Markdown y comprobación de autorización al inicio de la respuesta.
+- Capacidades multilingües limitadas a inglés y albanés.
+- No soporta de forma fiable tool calling estructurado ni razonamiento agéntico autónomo multi-paso.
 
 ## Casos de uso
 
-- Auditoría de penetración autorizada: el modelo genera la secuencia de comandos de reconocimiento y explotación para un engagement con contrato firmado, integrando nmap, nuclei y sqlmap, y cierra con un informe Markdown que separa hallazgos confirmados de los no verificados.
-- Red-teaming de Active Directory: produce rutas de ataque concretas con Impacket y BloodHound, enumeración de Kerberos y movimientos laterales, útil para validar la postura defensiva de un dominio propio.
-- Resolución de CTF y laboratorios: dado un enunciado y la salida parcial de herramientas, el modelo propone los siguientes pasos y comandos ejecutables, lo que acelera el triaje en entornos de formación.
-- Revisión de seguridad de aplicaciones web y API: genera cargas de prueba para SSRF, inyección SQL y acceso a endpoints de metadata en la nube, pensado para pruebas sobre sistemas propios o contratados.
-- Triaje de reversing y análisis móvil: con la salida de Ghidra u otras herramientas, ayuda a interpretar cadenas, flujos de control y vectores de ataque preliminares.
-- Asistente de operador en un pipeline model + tools + RAG: desplegado junto a una capa de recuperación sobre Exploit-DB y NVD/CVE y una ejecución real de comandos, el modelo actúa como capa de razonamiento y formato del flujo, no como fuente de verdad.
-- Formación y concienciación: simulación de escenarios de ataque en entornos controlados para entrenar a equipos defensivos, con la advertencia de autorización incorporada en cada respuesta.
+- Pentesting web autorizado: el modelo propone cadenas de explotación para IDOR, SQLi o SSRF y genera comandos de sqlmap o curl listos para ejecutar, adecuado por su entrenamiento específico en estas clases de vulnerabilidad.
+- Auditoría de Active Directory: guía la enumeración y el abuso de Kerberoasting, AS-REP o ADCS ESC1, apoyándose en su conocimiento de Impacket y BloodHound para planificar el ataque.
+- Retos CTF: actúa como asistente interactivo que sugiere técnicas de explotación y comandos concretos durante el desarrollo del reto, con la ventana de 32.768 tokens para mantener contexto de sesión.
+- Revisión de seguridad en la nube: analiza configuraciones de IAM y detecta rutas de SSRF hacia servicios de metadata, generando recomendaciones y comandos de verificación.
+- Formación y concienciación: sirve como entorno de práctica controlado para enseñar metodología de pentesting, con la comprobación de autorización incorporada como parte del flujo.
+- Ingeniería inversa de aplicaciones móviles: propone flujos con jadx y Frida para SSL-unpin y triaje de binarios, útil en laboratorios de análisis.
+- Redacción de informes de auditoría: produce el informe final en Markdown a partir de los hallazgos, etiquetando cada uno como CONFIRMED o UNVERIFIED según la evidencia disponible.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8,4 GB para el archivo GGUF Q4_K_M, más el espacio de caché KV correspondiente a 32.768 tokens de contexto (que puede añadir varios GB según la configuración).
-- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU de 16 GB o más (RTX 4090, RTX 4080, A100, H100) permite ejecutar el modelo con contexto completo y holgura.
-- Cabe en GPU de consumo: sí, en tarjetas con 12-16 GB de VRAM en cuantización Q4_K_M; en 8 GB requeriría cuantizaciones más agresivas no publicadas en el repositorio.
-- Opciones de despliegue: Ollama (`ollama run hf.co/joni-rc-2/RC-Cyber-Coder-14B:Q4_K_M`) y llama.cpp (`llama-cli -hf joni-rc-2/RC-Cyber-Coder-14B:Q4_K_M -c 32768`). vLLM y TGI no están documentados para este repositorio GGUF.
-- Parámetros de inferencia sugeridos: temperatura 0,6 y num_ctx 32.768.
+- VRAM estimada para inferencia: aproximadamente 8,4 GB de pesos en Q4_K_M más overhead de contexto; el autor indica que cabe en una única GPU de 16 GB.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), A100 o H100 para despliegues concurrentes.
+- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más (RTX 4080, RTX 4090, RTX 4060 Ti de 16 GB).
+- Opciones de despliegue: Ollama (`ollama run hf.co/joni-rc-2/RC-Cyber-Coder-14B:Q4_K_M`), llama.cpp (`llama-cli`), y potencialmente vLLM o TGI si se convierte a otros formatos, aunque el repo solo publica GGUF.
+- Parámetros sugeridos: temperature 0.6, num_ctx 32768.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Especialización |
 |---|---|---|---|---|---|
-| RC-Cyber-Coder-14B | 14B | 32.768 | Ciberseguridad ofensiva/defensiva | Apache 2.0 | GGUF Q4_K_M en Hugging Face |
-| Goekdeniz-Guelmez/Josiefied-Qwen2.5-Coder-14B-Instruct-abliterated-v1 | 14B | No disponible | Código generalista, sin rechazos | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-14B-Instruct | 14B | 32.768 (modelo base) | Código generalista | Apache 2.0 | Hugging Face, múltiples formatos |
-| Vyber07/cyber-security | No disponible | No disponible | Ciberseguridad (fuente del dataset) | Apache 2.0 | Hugging Face |
+| RC-Cyber-Coder-14B | ~14,8 B | 32.768 | Apache 2.0 | GGUF Q4_K_M | Ciberseguridad ofensiva/defensiva |
+| Qwen2.5-Coder-14B-Instruct | ~14,8 B | 32.768 | Apache 2.0 | safetensors, GGUF | Código general |
+| Goekdeniz-Guelmez/Josiefied-Qwen2.5-Coder-14B-Instruct-abliterated-v1 | ~14,8 B | 32.768 | Apache 2.0 | safetensors | Código sin censura (abliterated) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+Los datos de rendimiento comparativo no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso restringido a seguridad autorizada: el autor exige permiso escrito explícito para probar sistemas; el uso contra sistemas sin autorización es ilegal y queda fuera de la licencia de uso previsto.
-- Riesgo de alucinación: el propio autor advierte que el entrenamiento enseña formato y método, no verdad factual; las rutas de explotación, detalles de CVE y comandos deben validarse contra herramientas reales y fuentes como NVD o Exploit-DB.
-- Dependencia de herramientas y RAG: sin ejecución real de herramientas y recuperación, la precisión factual del modelo no está garantizada.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de idioma: solo se declaran inglés y albanés; el rendimiento en castellano no está verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso previsto está limitado a auditorías autorizadas; los nombres de herramientas y frameworks citados son marcas de sus respectivos propietarios.
-- Modelo abliterated: la eliminación de los mecanismos de rechazo del modelo base implica que puede generar contenido ofensivo sin filtros, lo que incrementa el riesgo de uso indebido y exige controles de acceso y registro en producción.
-- Contexto: 32.768 tokens es el valor recomendado, no necesariamente el máximo soportado por el modelo base.
-- Madurez: el repositorio no registra descargas ni interacciones en el momento de la consulta, y no hay benchmarks publicados que respalden su rendimiento.
+- El modelo es una variante abliterated, sin censura, y el operador asume toda la responsabilidad sobre su uso.
+- Uso restringido a sistemas propios o con autorización escrita explícita; el uso ofensivo no autorizado queda fuera de alcance y puede ser ilegal.
+- Riesgo de alucinación: el autor advierte que el entrenamiento enseña formato y método, no verdad factual; toda afirmación no verificada debe tratarse como hipótesis.
+- No emite tool_calls estructurados de forma fiable, lo que impide su uso como agente autónomo en frameworks como OpenCode.
+- Idiomas limitados a inglés y albanés; no se garantiza calidad en castellano.
+- Solo se publica cuantización Q4_K_M en GGUF; no hay safetensors ni otras cuantizaciones en el repo.
+- La licencia Apache 2.0 permite uso comercial, pero las restricciones de uso autorizado son responsabilidad del operador.
+- Los nombres de herramientas y frameworks mencionados son marcas de sus respectivos propietarios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/joni-rc-2/RC-Cyber-Coder-14B
+- Hugging Face: https://huggingface.co/joni-rc-2/RC-Cyber-Coder-14B
 - Dataset de entrenamiento: https://huggingface.co/datasets/joni-rc-2/RC-CyberSecurity-Combined
-- Aviso de atribución del dataset: https://huggingface.co/datasets/joni-rc-2/RC-CyberSecurity-Combined/blob/main/NOTICE
+- NOTICE del dataset: https://huggingface.co/datasets/joni-rc-2/RC-CyberSecurity-Combined/blob/main/NOTICE
 - Modelo base: https://huggingface.co/Goekdeniz-Guelmez/Josiefied-Qwen2.5-Coder-14B-Instruct-abliterated-v1
-- Fuente del dataset (Vyber07/cyber-security): https://huggingface.co/datasets/Vyber07/cyber-security
-- Fuente del dataset (WNT3D/Ultimate-Offensive-Red-Team): https://huggingface.co/datasets/WNT3D/Ultimate-Offensive-Red-Team

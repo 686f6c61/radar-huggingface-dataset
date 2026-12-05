@@ -2,49 +2,50 @@
 
 ## Resumen
 
-El modelo `asdfasdf3435/zqnerx` es un checkpoint de tipo BERT publicado en Hugging Face por el usuario `asdfasdf3435` bajo licencia MIT. Segun los metadatos del repositorio, esta configurado para la tarea de `token-classification`, lo que lo situa en el ambito del reconocimiento de entidades nombradas (NER) y tareas relacionadas de etiquetado a nivel de token. La model card es practicamente inexistente: se reduce a un titulo ("zq ner label probe") y a la declaracion de licencia y pipeline, sin documentacion sobre datos de entrenamiento, idiomas o metricas.
+El modelo `asdfasdf3435/zqnerx` es un modelo de clasificación de tokens (token-classification) publicado en Hugging Face por el usuario asdfasdf3435 bajo licencia MIT. Está construido sobre una arquitectura BERT, lo que lo sitúa en la familia de transformers encoder-only diseñados para tareas de etiquetado a nivel de token, como el reconocimiento de entidades nombradas (NER), el etiquetado de dependencias o el chunking sintáctico. Cuenta con 108.317.193 parámetros totales, un tamaño que encaja con una variante BERT-base extendida o con un vocabulario ampliado.
 
-El dato mas solido disponible es el recuento de parametros extraido de los pesos en formato safetensors: 108.317.193 parametros, un tamano coherente con la familia BERT-base (aproximadamente 110 millones). El repositorio ocupa 0,4 GB, lo que encaja con pesos en precision completa o media para esa escala. No se dispone de informacion sobre la longitud de contexto, los idiomas soportados ni el rendimiento.
+El modelo se distribuye en formato safetensors con un tamaño de repositorio de 0,4 GB, lo que indica pesos en precisión de 32 bits o una mezcla de 16 y 32 bits. La ficha no proporciona información sobre el conjunto de datos de entrenamiento, los idiomas soportados ni los resultados de evaluación, por lo que su utilidad práctica debe validarse empíricamente antes de llevarlo a producción.
 
-La relevancia de esta ficha es limitada: el modelo tiene cero descargas y cero likes en el momento de la consulta, carece de documentacion tecnica y su nombre sugiere un experimento o prueba interna ("label probe"). Debe tratarse, por tanto, como un artefacto no validado para produccion, y cualquier uso deberia ir precedido de una evaluacion propia sobre datos representativos.
+A pesar de la escasez de documentación, el modelo es relevante como ejemplo de modelo encoder-only ligero y de licencia permisiva (MIT) para tareas de etiquetado secuencial. Su tamaño moderado permite desplegarlo en hardware consumer y fine-tunearlo con recursos limitados, aunque la falta de transparencia sobre su procedencia limita su adopción en entornos críticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder), segun el tag `bert` del repositorio |
+| Arquitectura | BERT (transformer encoder-only) |
 | Parametros totales | 108.317.193 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion a 8/4 bits posible con herramientas externas) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Los metadatos identifican el modelo como BERT, es decir, un transformer encoder bidireccional orientado a representaciones contextuales de tokens y no a generacion autoregresiva. Con 108,3 millones de parametros, el tamano corresponde a la configuracion BERT-base estandar (12 capas, 768 dimensiones ocultas y 12 cabezas de atencion en la variante clasica), aunque la model card no confirma la configuracion exacta de capas y dimensiones.
+La arquitectura es BERT, un transformer encoder-only con atención bidireccional. El número de parámetros (108,3 millones) es ligeramente superior al de un BERT-base estándar (110 millones con embeddings de 30.522 tokens), lo que sugiere una posible variación en el tamaño del vocabulario o en las dimensiones de las capas. No se dispone de información sobre el número de capas, la dimensión oculta, el número de cabezas de atención ni la longitud máxima de secuencia.
 
-No hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, el uso de objetivos de entrenamiento adicionales (MLM, NSP) ni posibles fases de ajuste fino supervisado o con preferencias (RLHF/DPO). Tampoco se documenta ninguna innovacion tecnica como decodificacion especulativa o atencion lineal, lo cual es esperable en una arquitectura BERT convencional. El nombre "label probe" sugiere un ajuste fino orientado a etiquetado, pero no se especifica el esquema de etiquetas ni el dominio.
+No hay datos publicados sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos híbridos. La información disponible se limita a los metadatos del repositorio: pipeline de token-classification, librería transformers y licencia MIT.
 
 ## Capacidades
 
-- Etiquetado a nivel de token (`token-classification`): la capacidad declarada por el pipeline del repositorio, aplicable a NER y tareas afines como chunking sintactico o etiquetado morfosintactico.
-- Clasificacion de secuencias mediante la cabeza de token classification, si la configuracion final lo permite.
-- Extraccion de representaciones contextuales de tokens, util para embeddings o como encoder en pipelines descendentes.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; la arquitectura encoder no esta disenada para generacion.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Clasificación de tokens: etiquetado secuencial a nivel de token, adecuado para NER, chunking y tareas similares.
+- Generación de texto: no soportada de forma nativa (arquitectura encoder-only sin cabecera de generación).
+- Razonamiento y matemáticas: no disponibles como capacidades documentadas.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no documentadas.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Extraccion de entidades en textos estructurados de dominio acotado: el modelo puede emplearse como etiquetador de tokens en un pipeline de NER (personas, organizaciones, lugares) siempre que se valide previamente sobre un conjunto anotado del dominio objetivo, dado que no se documenta el esquema de etiquetas.
-- Preprocesado para sistemas de recuperacion de informacion: las representaciones de tokens permiten enmascarar o resaltar entidades antes de indexar documentos en un motor de busqueda.
-- Anonimizacion de datos personales: un etiquetador de tokens puede detectar menciones de nombres y localizaciones para su redaccion en textos antes de almacenarlos, sujeto a evaluacion de recall en el dominio concreto.
-- Etiquetado asistido en anotacion humana: el modelo puede pre-etiquetar corpus para que anotadores revisen y corrijan, reduciendo el coste de construccion de datasets, aunque su fiabilidad no esta documentada.
-- Clasificacion de fragmentos en pipelines de procesamiento de lenguaje natural: como encoder, puede alimentar clasificadores de intencion o de sentimiento a nivel de token o de secuencia.
-- Prototipado e investigacion: su tamano moderado (108 M de parametros) permite iterar rapidamente en experimentos de etiquetado sobre GPU de gama media y comparar contra lineas base.
+- Reconocimiento de entidades nombradas (NER): el modelo puede etiquetar personas, organizaciones y lugares en texto si se ha entrenado para ello; su cabecera de token-classification es directamente compatible con pipelines de `transformers`.
+- Extracción de información estructurada: útil para convertir texto libre en campos etiquetados (fechas, importes, nombres) en flujos de procesamiento documental.
+- Etiquetado de partes de la oración (POS tagging): adecuado para preprocesamiento lingüístico en pipelines de NLP.
+- Chunking sintáctico: segmentación de sintagmas para tareas de análisis gramatical o indexación semántica.
+- Fine-tuning específico de dominio: al ser un encoder de 108M parámetros con licencia MIT, puede reentrenarse con datasets propios en una sola GPU consumer para tareas de etiquetado vertical.
+- Prototipado rápido en investigación: su tamaño reducido y formato safetensors permiten cargarlo en entornos con poca VRAM para experimentos de etiquetado secuencial.
+- Clasificación de tokens en documentos legales o médicos: con el fine-tuning adecuado, puede adaptarse a la detección de entidades en dominios especializados.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en fp32 para los 108,3 M de parametros; en torno a 0,2 GB en fp16 y 0,1 GB en int8.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta sobredimensionado para estas ultimas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna e incluso en CPU para lotes pequenos.
-- Opciones de despliegue: `transformers` con pipeline de `token-classification`, TorchScript/ONNX para inferencia optimizada y servidores de inferencia compatibles con modelos de `transformers` (por ejemplo, TGI o FastAPI con `transformers`). No se documentan variantes GGUF para llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en fp32; unos 0,2-0,3 GB en fp16; menos de 0,15 GB en int8.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: `transformers` (pipeline de token-classification), ONNX Runtime, TorchScript, y cuantización con herramientas externas; no se documenta soporte nativo para vLLM, llama.cpp u Ollama (orientados a modelos generativos).
+- Latencia y throughput estimados: no disponibles; para un encoder de 108M parámetros se espera latencia de milisegundos por secuencia en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| asdfasdf3435/zqnerx | 108,3 M | no disponible | token-classification | MIT | Hugging Face, sin descargas |
-| BERT-base (google-bert/bert-base-uncased) | ~110 M | 512 tokens (configuracion estandar) | encoder generalista | Apache 2.0 | Hugging Face, ampliamente usado |
-| DistilBERT (distilbert-base-uncased) | ~66 M | 512 tokens (configuracion estandar) | encoder generalista | Apache 2.0 | Hugging Face, ampliamente usado |
-| RoBERTa-base | ~125 M | 512 tokens (configuracion estandar) | encoder generalista | MIT | Hugging Face, ampliamente usado |
+| asdfasdf3435/zqnerx | 108,3 M | no disponible | token-classification | MIT | Hugging Face |
+| bert-base-uncased | 110 M | 512 tokens | token-classification (fine-tune) | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased | 66 M | 512 tokens | token-classification (fine-tune) | Apache 2.0 | Hugging Face |
+| roberta-base | 125 M | 512 tokens | token-classification (fine-tune) | MIT | Hugging Face |
 
-La comparativa se limita a la arquitectura y el tamano, ya que no hay datos de rendimiento del modelo evaluado. Frente a BERT-base y RoBERTa-base, `zqnerx` no aporta documentacion que justifique su eleccion; frente a DistilBERT, ofrece mas parametros pero sin evidencia de mejor calidad.
+La comparativa se basa en características arquitectónicas generales; no hay datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan datos de entrenamiento, esquema de etiquetas, idiomas ni metricas, lo que impide evaluar su idoneidad sin pruebas propias.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion externa.
-- Riesgo de alucinacion y de etiquetado erroneo: como todo clasificador de tokens, puede producir etiquetas incorrectas o inconsistentes, especialmente fuera del dominio de entrenamiento, que se desconoce.
-- Sesgos desconocidos: al no documentarse el corpus, no es posible identificar sesgos de genero, origen o dominio.
-- Limitaciones de contexto e idioma: no disponibles; la longitud maxima de secuencia debe inferirse de la configuracion del modelo y validarse experimentalmente.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni soporte.
-- Para produccion: se recomienda congelar una version concreta del repositorio, evaluar sobre un conjunto de validacion propio y monitorizar la deriva, dado que el modelo puede actualizarse sin aviso.
+- Ausencia total de documentación sobre datos de entrenamiento, idiomas y evaluación: no es posible verificar su calidad ni su comportamiento esperado.
+- Riesgo elevado de alucinación en tareas generativas: al ser un encoder-only, no genera texto libre, pero puede producir etiquetas incorrectas con alta confianza si no se ha validado.
+- Sesgos desconocidos: al no documentarse el corpus, no se pueden identificar sesgos de género, raza o dominio.
+- Limitaciones de contexto e idioma: se desconocen la longitud máxima de secuencia y los idiomas soportados.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
+- Caveat para producción: la falta de benchmarks y de ficha técnica detallada desaconseja su uso en sistemas críticos sin una evaluación previa exhaustiva con datos propios.
+- Nombre y autor poco informativos: el identificador `zqnerx` y el usuario `asdfasdf3435` no aportan trazabilidad sobre el origen del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/asdfasdf3435/zqnerx
+- Hugging Face: https://huggingface.co/asdfasdf3435/zqnerx
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

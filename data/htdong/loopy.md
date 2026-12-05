@@ -2,76 +2,93 @@
 
 ## Resumen
 
-Loopy es un modelo de generación de vídeo a partir de audio, originalmente propuesto en el paper "Loopy: Taming Audio-Driven Portrait Avatar with Long-Term Motion Dependency" (arXiv:2409.02634). El modelo original es un modelo de difusión de vídeo condicionado únicamente por audio, diseñado para generar retratos parlantes realistas con movimientos naturales de labios, cabeza y expresiones faciales sincronizados con el audio de entrada. Su innovación principal reside en un módulo temporal inter e intra-clip que captura dependencias de movimiento a largo plazo, y un módulo audio-to-latents que mejora la correlación entre el audio y el movimiento del retrato.
+Loopy es un conjunto de pesos LoRA para generación de vídeo texto-a-vídeo especializado en producir bucles perfectos (seamless loops), es decir, vídeos cuyo primer y último fotograma coinciden sin costuras visibles. Lo desarrolla el autor htdong y se publica bajo licencia Apache 2.0, con pesos distribuidos en formato safetensors y librería diffusers. Se apoya en el modelo base Wan-AI/Wan2.2-T2V-A14B, un modelo MoE de dos expertos de 14.000 millones de parámetros activos por rama, y añade un mecanismo denominado "anchored looping shift of positional embedding" descrito en el informe técnico arXiv:2608.23090.
 
-El checkpoint publicado en Hugging Face bajo el identificador `htdong/Loopy` es una adaptación sobre el modelo base Wan-AI/Wan2.2-T2V-A14B, un modelo de text-to-video de 14 mil millones de parámetros. El repositorio tiene un tamaño de solo 0.1 GB, lo que sugiere que se trata de un adaptador o un conjunto de pesos parciales (posiblemente un LoRA o un módulo específico) en lugar del modelo completo. Las etiquetas indican soporte para generación de vídeo en bucle (looping) y formatos RGB/RGBA. La licencia es Apache 2.0, lo que permite uso comercial y modificación. Sin embargo, la información disponible es muy limitada: no hay descargas, ni likes, ni documentación detallada en la model card, por lo que esta ficha se basa principalmente en el paper original y en los metadatos del repositorio.
+La relevancia de Loopy está en que resuelve un problema clásico de los modelos de vídeo generativo: la discontinuidad en el punto de unión al reproducir un clip en bucle. En lugar de recurrir a post-procesado o a interpolación de fotogramas, el modelo modifica el desplazamiento de los embeddings posicionales para que la generación converja de forma natural al estado inicial. Además, soporta salida RGBA con transparencia semi-transparente, lo que lo hace útil para assets de videojuegos, stickers animados y elementos superpuestos en composición.
+
+El repositorio ocupa 0,1 GB (solo los LoRA, no el modelo base), acumula 112 descargas y 7 likes desde su creación en agosto de 2026, y la inferencia requiere descargar por separado Wan2.2-T2V-A14B y los LoRA de destilación LightX2V de 4 pasos para ambas ramas de ruido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion de video (adaptacion sobre Wan-AI/Wan2.2-T2V-A14B) |
-| Parametros totales | no disponible (el repo pesa 0.1 GB, probablemente un adaptador) |
+| Arquitectura | LoRA sobre Wan2.2-T2V-A14B (DiT/MoE de dos expertos, rama de alto ruido y rama de bajo ruido) |
+| Parametros totales | no disponible (los LoRA publicados ocupan 0,1 GB; el modelo base Wan2.2-T2V-A14B tiene 14B activos por experto) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (generación de 53 fotogramas por defecto en la configuración de ejemplo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (los prompts admiten chino e inglés según la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (probablemente safetensors, no confirmado) |
+| Formato de pesos | safetensors (high_noise.safetensors y low_noise.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original Loopy, descrito en el paper, es un modelo de difusion de video condicionado por audio de extremo a extremo. Su arquitectura incluye dos componentes clave: un modulo temporal inter e intra-clip que procesa secuencias de video divididas en clips, capturando dependencias de movimiento tanto dentro de cada clip como entre clips consecutivos; y un modulo audio-to-latents que transforma las caracteristicas de audio en representaciones latentes que se inyectan en el proceso de difusion. Esto permite al modelo aprender patrones de movimiento natural a partir de datos de video con audio, sin necesidad de anotaciones manuales de sincronizacion labial o expresiones.
+Loopy no es un modelo completo, sino un par de adaptadores LoRA (uno para la rama de alto ruido y otro para la de bajo ruido) que se aplican sobre Wan2.2-T2V-A14B, un transformer de difusión con arquitectura MoE de dos expertos. La innovación central es el "anchored looping shift of positional embedding": se desplazan los embeddings posicionales de forma anclada para que la trayectoria de generación cierre el bucle sobre el fotograma inicial, en lugar de depender de técnicas de post-procesado o de condicionamiento explícito del último fotograma. El resultado son transiciones sin costura en el límite del bucle y movimiento diverso dentro del clip.
 
-El checkpoint publicado en Hugging Face esta basado en Wan-AI/Wan2.2-T2V-A14B, un modelo de text-to-video de 14B parametros desarrollado por Wan-AI. Dado el tamano reducido del repositorio (0.1 GB), es probable que se trate de un adaptador (por ejemplo, un LoRA) que ajusta el modelo base para la tarea especifica de generacion de video en bucle con audio. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o el proceso de alineacion (RLHF/DPO) utilizado para esta adaptacion.
+El pipeline de inferencia combina tres piezas: el modelo base Wan2.2-T2V-A14B, los LoRA de destilación LightX2V de 4 pasos (rank 64, uno por rama de ruido) y los LoRA de Loopy. La generación se ejecuta con 4 pasos de muestreo, tamaño 832x480 y 53 fotogramas por defecto, mediante `torchrun` con FSDP sobre el DiT y el codificador T5, y paralelismo Ulysses de 8. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO; el informe técnico está referenciado en arXiv pero su contenido no se ha proporcionado.
 
 ## Capacidades
 
-- Generacion de video a partir de audio: el modelo puede generar secuencias de video sincronizadas con una pista de audio de entrada, especialmente para retratos parlantes.
-- Generacion de video en bucle (looping): las etiquetas del repositorio indican soporte para crear videos que se repiten ciclicamente, util para fondos animados o avatares.
-- Soporte de formatos RGB y RGBA: permite generar video con canal alfa (transparencia), lo que facilita la composicion sobre otros fondos.
-- Condicionamiento por audio: el modelo utiliza el audio como unica entrada de control, sin necesidad de texto o imagenes de referencia (segun el paper original).
-- Adaptacion sobre Wan2.2-T2V-A14B: hereda las capacidades de generacion de video del modelo base, aunque no se especifican detalles adicionales.
+- Generación de vídeo texto-a-vídeo con bucles perfectos: el primer y el último fotograma coinciden sin discontinuidad visible.
+- Salida RGB y RGBA con efectos semi-transparentes, útil para assets con canal alfa.
+- Movimiento diverso dentro del clip, no limitado a movimientos triviales o estáticos.
+- Prompts en chino e inglés.
+- Control de estilo y tipo de plano mediante prompt (primer plano, plano medio, plano general).
+- Inferencia por lotes a partir de un fichero de prompts en UTF-8, con un subdirectorio de salida por prompt.
+- Compatible con el ecosistema diffusers y con el pipeline de Wan2.2.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, audio ni visión.
 
 ## Casos de uso
 
-- Creacion de avatares parlantes para videojuegos o aplicaciones de realidad virtual: el modelo puede generar un personaje que habla y gesticula de forma natural a partir de un clip de audio, mejorando la inmersividad sin necesidad de animacion manual.
-- Generacion de videos en bucle para redes sociales o publicidad: gracias a su soporte de looping y RGBA, se pueden crear fondos animados o clips cortos con transparencia para superponer sobre otros contenidos.
-- Doblaje automatico de video: dado un audio en otro idioma, el modelo puede generar el movimiento labial y facial correspondiente, facilitando la localizacion de contenidos audiovisuales.
-- Prototipado rapido de personajes animados: los desarrolladores pueden usar el modelo para generar animaciones preliminares de personajes a partir de dialogos, acelerando el proceso de diseno.
-- Contenido educativo interactivo: generar explicaciones animadas con un presentador virtual que sigue el guion de audio, util para cursos en linea o tutoriales.
-- Arte generativo y experimentacion: artistas pueden combinar audio y video en bucle para crear piezas visuales sincronizadas con musica o narracion.
+- Assets para videojuegos: generar fondos animados en bucle (nieve cayendo, nubes desplazándose, agua fluyendo) que se reproduzcan indefinidamente sin salto visible en el punto de unión, con la ventaja de que el bucle es nativo y no requiere recorte ni mezcla posterior.
+- Stickers animados y emoticonos: la salida RGBA con transparencia semi-transparente permite generar personajes animados en bucle listos para superponer en aplicaciones de mensajería o redes sociales, como los stickers de Loopy que aparecen en la propia model card.
+- Elementos de interfaz y decoración web: vídeos de fondo en bucle para páginas de producto, cabeceras o pantallas de carga, donde la continuidad perfecta evita el parpadeo al reiniciar el clip.
+- Contenido para pantallas de señalización digital (digital signage): clips cortos en bucle para pantallas en tiendas, aeropuertos o museos, donde el vídeo se reproduce de forma continua durante horas y cualquier costura resulta perceptible.
+- Prototipado rápido de animaciones para previsualización: generar variaciones en bucle de una escena a partir de un prompt y evaluar el movimiento antes de invertir en animación tradicional o 3D.
+- Efectos ambientales para producción audiovisual: capas de nieve, lluvia, humo o partículas en bucle que se componen sobre metraje real, aprovechando el canal alfa para la mezcla.
+- Demos y material promocional: clips cortos en bucle para presentaciones de producto o redes sociales, generados por lotes desde un fichero de prompts con la configuración de 4 pasos, que reduce el coste de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paper original de Loopy reporta metricas cualitativas y comparativas con otros metodos de generacion de retratos parlantes, pero no se dispone de esos datos en la documentacion del repositorio de Hugging Face. No se pueden proporcionar numeros concretos sin riesgo de inventar informacion.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Al estar basado en Wan2.2-T2V-A14B (14B parametros), la inferencia requiere una GPU con al menos 24 GB de VRAM para cuantizacion de 8 bits, y 40 GB o mas para precision completa.
-- El adaptador de 0.1 GB anade una carga minima adicional, pero el modelo base domina los requisitos.
-- GPUs recomendadas: NVIDIA A100 (40 GB o 80 GB), H100, o RTX 4090 (24 GB) con cuantizacion.
-- No se espera que funcione en GPUs de consumo con menos de 16 GB de VRAM sin cuantizacion agresiva.
-- Opciones de despliegue: al ser un adaptador sobre Wan2.2, se puede integrar con frameworks como Diffusers, vLLM (si soporta video) o pipelines personalizados. No se mencionan herramientas especificas en la documentacion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita. El modelo base Wan2.2-T2V-A14B es un MoE de 14B activos por experto, por lo que la inferencia completa requiere GPUs de datacenter; la configuración de ejemplo usa `torchrun --nproc_per_node=8` con FSDP y Ulysses de 8, lo que implica un nodo de 8 GPU.
+- GPU recomendadas: no se especifican en la información disponible; por el tamaño del modelo base y el uso de FSDP con 8 procesos, se orienta a A100, H100 o GPUs de 80 GB en clúster.
+- ¿Cabe en GPU de consumo? No hay datos que lo confirmen; con el modelo base de 14B activos y la necesidad de cargar dos ramas de ruido más tres pares de LoRA, es poco probable que quepa en una RTX 4090 de 24 GB sin cuantización agresiva, y no se documenta ninguna.
+- Opciones de despliegue: el repositorio oficial de GitHub (WeChatCV/Loopy) con el script `generate_2.2_new.py` y el script `test.sh`; compatible con diffusers. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a modelos de difusión de vídeo.
+- Latencia y throughput: no disponibles. La configuración de ejemplo usa 4 pasos de muestreo gracias a los LoRA de destilación LightX2V, lo que reduce el coste frente a los 50 pasos habituales, pero no se publican tiempos medidos.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable. El modelo original Loopy se compara en el paper con otros metodos de retratos parlantes como SadTalker, Wav2Lip o DreamPose, pero el checkpoint de Hugging Face es una adaptacion especifica sobre Wan2.2, y no hay datos de rendimiento publicados para esta variante. Por tanto, la comparativa se limita a indicar que el modelo base Wan2.2-T2V-A14B es un modelo de text-to-video de 14B parametros, mientras que el adaptador Loopy anade capacidades de condicionamiento por audio y generacion en bucle.
+| Modelo | Parámetros | Contexto / duración | Bucle nativo | RGBA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Loopy (htdong) | LoRA sobre Wan2.2-T2V-A14B (14B activos) | 53 fotogramas por defecto | Sí | Sí | Apache 2.0 | Hugging Face + GitHub |
+| Wan2.2-T2V-A14B (Wan-AI) | 14B activos (MoE de dos expertos) | no disponible | No documentado | No documentado | no disponible en la información | Hugging Face |
+| Alternativas de texto-a-vídeo con bucle | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación se limita a la relación con el modelo base.
 
 ## Limitaciones y advertencias
 
-- Informacion muy limitada: la model card no proporciona detalles sobre el entrenamiento, los datos utilizados ni las capacidades exactas del adaptador. Se recomienda contactar al autor o probar el modelo antes de usarlo en produccion.
-- Posible confusion con el paper original: el checkpoint en Hugging Face puede no replicar completamente el comportamiento del Loopy original, ya que es una adaptacion sobre Wan2.2 y no el modelo completo descrito en el articulo.
-- Riesgo de alucinaciones visuales: como cualquier modelo de generacion de video, puede producir artefactos o movimientos poco naturales, especialmente con audios complejos o de baja calidad.
-- Sesgos: no se han documentado sesgos especificos, pero el modelo base Wan2.2 puede heredar sesgos de sus datos de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe verificar que el modelo base Wan2.2 tambien tenga una licencia compatible (Wan-AI publica bajo Apache 2.0, segun su repositorio).
-- Requisitos de hardware elevados: la inferencia con el modelo base de 14B parametros no es viable en hardware de consumo sin cuantizacion, lo que limita su uso en entornos con recursos limitados.
+- Los pesos publicados son únicamente LoRA: para usarlos hay que descargar por separado Wan2.2-T2V-A14B y los LoRA de destilación LightX2V, lo que añade dependencias y complejidad de despliegue.
+- El modelo base es un MoE de dos expertos, por lo que se necesitan dos pares de LoRA (alto y bajo ruido) y una configuración de inferencia con FSDP y paralelismo Ulysses; no es un modelo de ejecución trivial en una sola GPU.
+- Los prompts funcionan mejor con movimientos naturalmente periódicos o continuos (nieve, nubes, agua, animales caminando, objetos girando); escenas con movimiento no periódico pueden no cerrar bien el bucle.
+- No se documentan sesgos conocidos, pero al ser un modelo de difusión de vídeo entrenado sobre datos no especificados, es probable que herede sesgos de representación del dataset del modelo base; no hay información para cuantificarlos.
+- Riesgo de alucinación visual: como todo modelo generativo, puede producir artefactos, anatomías incorrectas o incoherencias temporales, especialmente en escenas complejas o con múltiples sujetos.
+- No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación, lo que dificulta evaluar su robustez en dominios específicos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Wan2.2-T2V-A14B y de los LoRA de destilación LightX2V, que se distribuyen por separado y pueden tener términos propios.
+- El repositorio tiene un volumen de descargas bajo (112) y pocos likes (7), por lo que la comunidad y el soporte son limitados.
+- La model card referencia el informe técnico en arXiv, pero el enlace del badge apunta a un identificador genérico; conviene verificar la versión publicada antes de citarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/htdong/Loopy
-- Paper original (arXiv): https://arxiv.org/abs/2409.02634
-- Pagina del proyecto Loopy: https://loopyavatar.github.io/
-- Perfil del autor en Hugging Face: https://huggingface.co/htdong
+- Modelo en Hugging Face: https://huggingface.co/htdong/Loopy
 - Modelo base Wan2.2-T2V-A14B: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
+- Repositorio GitHub: https://github.com/WeChatCV/Loopy
+- Página del proyecto: https://donghaotian123.github.io/Loopy/
+- Informe técnico en arXiv: http://arxiv.org/abs/2608.23090
+- LoRA de destilación LightX2V (alto ruido): https://huggingface.co/lightx2v/Wan2.2-Distill-Loras/blob/main/wan2.2_t2v_A14b_high_noise_lora_rank64_lightx2v_4step_1217.safetensors
+- LoRA de destilación LightX2V (bajo ruido): https://huggingface.co/lightx2v/Wan2.2-Distill-Loras/blob/main/wan2.2_t2v_A14b_low_noise_lora_rank64_lightx2v_4step_1217.safetensors
+- Repositorio Wan2.2: https://github.com/Wan-Video

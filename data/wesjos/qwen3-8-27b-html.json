@@ -56,14 +56,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Qwen3.8 27b Mario Html Lora - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/wesjos/qwen3.8-27b-mario-html-lora",
-      "snippet": "Registry entry for model Qwen3.8 27b Mario Html Lora; source metadata pending."
-    },
-    {
-      "title": "GitHub - AlibabaCloud-Official/Qwen3.8-27B: Native multimodal dense LLM ...",
-      "url": "https://github.com/AlibabaCloud-Official/Qwen3.8-27B",
-      "snippet": "Welcome to the repository for Qwen3.8-27B —the latest native multimodal dense open-weight model released by Alibaba's Qwen team. Delivering top-tier performance for local hardware, Qwen3.8-27B excels at coding, agentic workflows, and office automation tasks."
+      "title": "Google Maps",
+      "url": "https://maps.google.fr/mapfiles/home3.html",
+      "snippet": "Explore and navigate the world with Google Maps, offering directions, local business information, and street views."
     }
   ]
 }

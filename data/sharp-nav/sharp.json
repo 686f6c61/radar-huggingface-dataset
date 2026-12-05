@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "sharp-nav/sharp",
+  "slug": "sharp-nav-sharp",
+  "author": "sharp-nav",
+  "url": "https://huggingface.co/sharp-nav/sharp",
+  "created_at": "2026-12-05T17:55:20.000Z",
+  "updated_at": "2026-12-05T18:07:17.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "stable-baselines3",
+  "languages": [],
+  "tags": [
+    "stable-baselines3",
+    "reinforcement-learning",
+    "robotics",
+    "robot-navigation",
+    "embodied-ai",
+    "3d-mapping",
+    "volumetric-reconstruction",
+    "habitat",
+    "ppo",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 975851,
+  "storage_human": "975851 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sharp Professionnel | France",
+      "url": "https://www.sharp.fr/",
+      "snippet": "Créez des environnements plus intelligents et plus productifs grâce aux solutions de travail personnalisées de Sharp. Conçues pour …"
+    },
+    {
+      "title": "Service support Sharp | Sharp",
+      "url": "https://www.sharp.fr/service-support-sharp",
+      "snippet": "Contactez nos équipes support Prenez contact avec notre équipe support si vous êtes un client Sharp et que vous avez besoin …"
+    },
+    {
+      "title": "Sharp Electroménager",
+      "url": "https://www.sharphome.fr/",
+      "snippet": "Réfrigérateur, Lave-vaisselle, Machine à laver, Sèche-linge : équipez votre logement d'appareils économes et durables : Sharp est à …"
+    },
+    {
+      "title": "Sharp Consumer FR",
+      "url": "https://www.sharpconsumer.fr/",
+      "snippet": "Profitez de la meilleure expérience de jeu avec la nouvelle TV Sharp série FQ. Grâce à des mouvements ultra-fluides et des temps …"
+    },
+    {
+      "title": "Téléchargements de pilotes| Sharp Digital MFPs / Printers | Sharp Global",
+      "url": "https://global.sharp/restricted/print/select.html?view=4",
+      "snippet": "Il s'agit d'une page de téléchargement de pilotes/logiciels pour les appareils multifonctions Sharp, les imprimantes, les scanners, les …"
+    }
+  ]
+}

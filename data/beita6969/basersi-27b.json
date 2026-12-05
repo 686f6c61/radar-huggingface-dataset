@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "beita6969/BaseRSI-27B",
+  "slug": "beita6969-basersi-27b",
+  "author": "beita6969",
+  "url": "https://huggingface.co/beita6969/BaseRSI-27B",
+  "created_at": "2026-11-18T10:04:41.000Z",
+  "updated_at": "2026-11-29T20:48:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "conversational",
+    "en",
+    "dataset:beita6969/BaseRSI-Dataset",
+    "arxiv:2611.24578",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:finetune:Qwen/Qwen3.8-27B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 6,
+  "downloads_30d": 468,
+  "trending_score": 0,
+  "parameters": 27780100848,
+  "parameters_human": "27.78B",
+  "storage_bytes": 55573161880,
+  "storage_human": "55.6 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-27B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

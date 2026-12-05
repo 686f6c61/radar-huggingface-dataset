@@ -2,96 +2,94 @@
 
 ## Resumen
 
-SZL-Puzzle-Reasoner-1.7B es un adaptador QLoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. No se distribuye como un modelo completo, sino como pesos PEFT (rsLoRA, r=16, alpha=32) aplicados sobre las proyecciones q/k/v/o y gate/up/down del transformer original. El adaptador se ha entrenado con un currículo de acertijos de razonamiento (dataset SZLHOLDINGS/reasoning-puzzles-sft-v1) mediante 300 pasos de entrenamiento con learning rate 1e-4, batch efectivo 2x4 y longitud de secuencia máxima de 1536 tokens, sobre una GPU RTX A6000.
+SZL-Puzzle-Reasoner-1.7B es un adaptador LoRA (QLoRA con rsLoRA) publicado por SZL Holdings sobre el modelo base Qwen/Qwen3-1.7B. No se trata de un modelo completo, sino de un delta de pesos entrenado mediante ajuste fino supervisado (SFT) sobre un corpus propio de acertijos de razonamiento, `SZLHOLDINGS/reasoning-puzzles-sft-v1`. El repositorio contiene únicamente los pesos del adaptador en formato safetensors (0,1 GB), por lo que requiere cargar el modelo base Qwen3-1.7B para su uso.
 
-El modelo se presenta dentro de la campaña interna "W28T9 resurrection" de SZL Holdings, con una doctrina de "receipts-first" (solo métricas medidas, sin cifras inventadas). El autor declara explícitamente el estado como MEASURED y no desplegado: la finalización del entrenamiento no equivale a aprobación para producción. La única evaluación publicada es una batería de 6 sondas (3 respondibles y 3 no respondibles) con un resultado de 4/6 y una loss de 0,1823.
+El modelo se enmarca en la campaña interna del autor denominada W28T9 "resurrection lane" y lleva el nombre de presentación "Watuchi" (quechua para "acertijo"), aunque el identificador del repositorio no ha cambiado. El entrenamiento se realizó con 300 pasos sobre 242 filas, r=16, alpha=32, learning rate 1e-4 y una longitud máxima de secuencia de 1536 tokens, en una GPU NVIDIA RTX A6000. La pérdida de entrenamiento registrada es de 0,182.
 
-Por su tamaño (1.700 millones de parámetros en el base) y su naturaleza de adaptador, el interés práctico es limitado: sirve como experimento reproducible de ajuste fino con rsLoRA sobre Qwen3-1.7B para tareas de razonamiento tipo puzzle, no como un modelo generalista de producción. La licencia Apache 2.0 del adaptador y del base facilita su reutilización, pero la ausencia de benchmarks estándar y de evaluación multilingüe obliga a tratarlo con cautela.
+La relevancia de esta ficha es limitada y debe interpretarse con cautela: el propio autor indica explícitamente que el modelo está "MEASURED" pero no desplegado, y la única evaluación publicada es una batería interna de 6 pruebas con un resultado de 4/6. No hay benchmarks estándar (MMLU, HumanEval, GSM8K) ni datos de idiomas declarados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-1.7B) con adaptador PEFT rsLoRA |
-| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B); adaptador LoRA de rango 16 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1536 tokens (longitud máxima usada en entrenamiento); contexto nativo del base no especificado en la información disponible |
-| Tipos de cuantizacion | Carga del base en 4 bits durante el entrenamiento (QLoRA); cuantizaciones de inferencia no especificadas |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA/rsLoRA sobre q/k/v/o y gate/up/down |
+| Parametros totales | 1,7B (modelo base Qwen3-1.7B); el adaptador añade un delta de pesos no cuantificado en la ficha |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1536 tokens (longitud máxima usada en entrenamiento); contexto nativo del base no disponible en la información |
+| Tipos de cuantizacion | Base cargado en 4-bit durante el entrenamiento (QLoRA); cuantizaciones publicadas del adaptador: no disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el base Qwen/Qwen3-1.7B |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el base Qwen/Qwen3-1.7B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only de la familia Qwen3. El ajuste se realiza con QLoRA: el modelo base se carga cuantizado en 4 bits y se entrenan adaptadores de bajo rango con rsLoRA (rank-stabilized LoRA) de r=16 y alpha=32 sobre las proyecciones de atención q/k/v/o y las proyecciones del MLP gate/up/down. La semilla de entrenamiento es 20260721 y el entrenamiento se ejecutó en una RTX A6000 (nodo 0a63cb475677, Massed Compute).
+El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only. El ajuste se realizó con QLoRA: el modelo base se carga en 4 bits y se entrenan adaptadores de bajo rango con rsLoRA (rank-stabilized LoRA) de r=16 y alpha=32 sobre las proyecciones de atención (q, k, v, o) y las proyecciones del MLP (gate, up, down). La semilla indicada es 20260721.
 
-El currículo de entrenamiento es el dataset SZLHOLDINGS/reasoning-puzzles-sft-v1 (train.jsonl, sha256 a36c52576e0f02cf...), compuesto por acertijos de razonamiento. La programación fue de 300 pasos con learning rate 1e-4, batch 2x4 y max_seq 1536. No se documenta el número total de tokens de entrenamiento, la composición detallada del dataset ni si hubo fases de RLHF o DPO. La innovación técnica declarada es la metodología de "receipts-first": se publican recibos de entrenamiento (training_receipt.json con esquema szl.training_receipt.v2) y de evaluación (estate-battery-6probe.json) en lugar de métricas agregadas no verificables.
+El corpus de entrenamiento es `SZLHOLDINGS/reasoning-puzzles-sft-v1` (train.jsonl), con 242 filas, batch 2×4, 300 pasos, learning rate 1e-4 y max_seq 1536, lo que supone aproximadamente 9,69 épocas. El tiempo de ejecución registrado es de 458,6 segundos en una RTX A6000. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación posteriores al SFT, ni la composición detallada del dataset más allá de su temática de acertijos de razonamiento. Tampoco se describen innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento sobre acertijos y puzzles, objetivo principal del ajuste fino.
-- Comportamiento de "abstención" parcial: la batería de evaluación incluye sondas no respondibles, de las que el modelo pasa 1 de 3 (u3=PASS, u1 y u2=FAIL), lo que sugiere cierta capacidad de reconocer preguntas sin respuesta, aunque inconsistente.
-- Soporte de tool calling / function calling: no disponible (no declarado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no declarado).
-- Capacidades multilingües: no disponible (no declaradas).
-- Capacidades especiales (thinking mode, visión, audio): no disponible (no declaradas).
+- Generación de texto conversacional, según el pipeline declarado `text-generation` y la etiqueta `conversational`.
+- Razonamiento orientado a acertijos y problemas de lógica, derivado del corpus de SFT específico.
+- Herencia de las capacidades del base Qwen3-1.7B (generación, código, matemáticas básicas, multilingüismo), aunque no se documentan explícitamente en la model card.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación reproducible de ajuste fino con rsLoRA: el adaptador sirve como referencia para estudiar el efecto de 300 pasos de QLoRA con r=16 y alpha=32 sobre Qwen3-1.7B, con recibos de entrenamiento y evaluación publicados que permiten reproducir el experimento.
-- Experimentos de razonamiento tipo puzzle en entornos controlados: el modelo se puede usar para generar soluciones a acertijos lógicos y comparar su tasa de acierto con la del base sin adaptar, gracias a la batería de 6 sondas publicada.
-- Evaluación de calibración y abstención: al incluir sondas no respondibles, el adaptador es útil para estudiar si un modelo pequeño aprende a rechazar preguntas sin respuesta (aquí solo 1 de 3), un aspecto relevante en sistemas de QA con riesgo de alucinación.
-- Prototipado en hardware de consumo: con 1.700 millones de parámetros, el modelo base cuantizado a 4 bits cabe en GPUs de consumo (por ejemplo, RTX 3060 de 12 GB o superiores), lo que permite iterar localmente sobre el adaptador sin infraestructura dedicada.
-- Docencia y formación en PEFT: el repositorio, con su model card detallada y sus recibos, es un ejemplo didáctico de cómo documentar un adaptador LoRA de forma verificable para cursos de ajuste fino.
-- Base para experimentos de destilación o merging: el adaptador puede combinarse con el base mediante técnicas de merge (por ejemplo, PEFT merge_and_unload) para estudiar el efecto del ajuste en el modelo completo, aunque el autor no lo recomienda para producción.
+- Prototipado de razonamiento lógico acotado: el adaptador puede emplearse para experimentar con resolución de acertijos y problemas de lógica sencillos, aprovechando el ajuste específico sobre el corpus de puzzles y el bajo coste de un modelo de 1,7B.
+- Investigación sobre ajuste fino eficiente: sirve como ejemplo reproducible de QLoRA con rsLoRA sobre Qwen3-1.7B, útil para estudiar configuraciones de rango, alpha y currículum de datos en entornos con una sola GPU.
+- Evaluación de adaptadores pequeños en pipelines de CI: por su tamaño (0,1 GB) y su licencia Apache 2.0, puede integrarse en pruebas automatizadas que verifiquen la carga de adaptadores PEFT junto al base.
+- Generación de texto conversacional ligera en local: con el base cuantizado en 4 bits, puede ejecutarse en GPUs de consumo para tareas de chat de baja exigencia, siempre que se acepte la falta de benchmarks estándar.
+- Docencia y demostraciones: adecuado para mostrar el flujo completo de entrenamiento y publicación de un adaptador en Hugging Face con recibos de entrenamiento auditables.
+- Experimentos de razonamiento con datos sintéticos: puede usarse como punto de partida para comparar el efecto de distintos corpus de puzzles sobre un mismo base de 1,7B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La única evaluación publicada es una batería interna de 6 sondas:
-
-| Conjunto de prueba | Puntuación | Loss (medida) | Filas | Tiempo de ejecución |
+| Conjunto de prueba | Puntuación | Pérdida (MEASURED) | Filas | Tiempo de ejecución |
 |---|---|---|---|---|
-| Estate battery: 3 respondibles + 3 no respondibles | 4/6 | 0,18228317817052206 | 242 | 458,6 s |
+| Batería interna del autor: 3 respondibles + 3 no respondibles | 4/6 | 0,18228317817052206 | 242 | 458,6 s |
 
-Desglose por sonda: a1=PASS, a2=PASS, a3=PASS, u1=FAIL, u2=FAIL, u3=PASS. El autor declara explícitamente que no se reclama ninguna otra evaluación.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica publicada es la batería interna de 6 pruebas del propio autor, que no es comparable con evaluaciones externas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador requiere cargar el base Qwen3-1.7B. En fp16, aproximadamente 3,4 GB solo para pesos, más overhead de activaciones y KV cache (dependiente de la longitud de contexto). En 4 bits (cuantización QLoRA), alrededor de 1 GB para pesos.
-- GPU recomendadas: el entrenamiento se realizó en una RTX A6000 (48 GB), pero para inferencia del adaptador basta con GPUs de consumo. Una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 de 24 GB son suficientes para inferencia en fp16 o 4 bits.
-- Cabe en GPU de consumo: sí, en modelos con al menos 8-12 GB de VRAM según cuantización y longitud de contexto.
-- Opciones de despliegue: PEFT con transformers (AutoPeftModelForCausalLM, como indica el quickstart), vLLM (con soporte de adaptadores LoRA), llama.cpp/Ollama (requiere convertir el adaptador a GGUF y fusionarlo con el base), TGI (con soporte de adaptadores).
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: el adaptador en sí ocupa unos 0,1 GB; el base Qwen3-1.7B en FP16 requiere aproximadamente 3,5 GB, y en 4 bits alrededor de 1,2-1,5 GB (estimación orientativa, no publicada por el autor).
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA RTX A6000 (49 GB). Para inferencia basta con GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090.
+- Cabe en GPU de consumo: sí, con el base cuantizado en 4 u 8 bits; en FP16 también cabe en GPUs con 8 GB o más.
+- Opciones de despliegue: carga mediante PEFT + Transformers; el base puede servirse con vLLM, TGI o llama.cpp/Ollama tras fusionar el adaptador o convertirlo a GGUF. La información no documenta configuraciones específicas de despliegue.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SZL-Puzzle-Reasoner-1.7B | 1.700 M (base) + adaptador r=16 | 1536 tokens (entrenamiento) | 4/6 en batería interna de 6 sondas; sin benchmarks estándar | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| Qwen/Qwen3-1.7B (base) | 1.700 M | Contexto nativo de Qwen3 (no especificado en la información disponible) | No evaluado en esta ficha; sin datos comparativos publicados por el autor | Apache 2.0 | Hugging Face |
-| Otros adaptadores LoRA sobre Qwen3-1.7B | Variable | Variable | No disponible | Variable | Hugging Face |
+| SZL-Puzzle-Reasoner-1.7B | 1,7B + adaptador LoRA | 1536 (entrenamiento) | Apache 2.0 | Hugging Face, 119 descargas | Solo adaptador; sin benchmarks estándar |
+| Qwen/Qwen3-1.7B (base) | 1,7B | Contexto nativo de Qwen3 (no disponible en esta ficha) | Apache 2.0 | Hugging Face | Modelo completo con benchmarks publicados por el autor original |
+| Adaptadores LoRA comunitarios sobre Qwen3-1.7B | 1,7B + delta | Variable | Variable | Hugging Face | Sin evaluación estandarizada en la mayoría de casos |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada. La comparación con el base Qwen3-1.7B no puede cuantificarse porque el autor no publica la puntuación del base en la misma batería de 6 sondas.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Estado MEASURED y no desplegado: el propio autor advierte que la finalización del entrenamiento no es aprobación para producción.
-- Evaluación muy limitada: solo 6 sondas internas, sin benchmarks estándar (MMLU, HumanEval, GSM8K) ni evaluación multilingüe.
-- Fallos en abstención: 2 de 3 sondas no respondibles fallan (u1, u2), lo que indica riesgo de responder a preguntas sin respuesta, es decir, alucinación en dominios fuera del currículo.
-- Idiomas no declarados: la model card no especifica idiomas soportados; no se debe asumir competencia multilingüe.
-- Contexto limitado en entrenamiento: max_seq 1536, inferior al contexto nativo del base; el adaptador puede degradar el rendimiento en secuencias más largas.
-- Dependencia del base: requiere cargar Qwen/Qwen3-1.7B; el adaptador por sí solo no es un modelo completo.
-- Sesgos: no se documentan sesgos conocidos; al ser un ajuste sobre un dataset de puzzles, el modelo puede estar sobreajustado a ese dominio y comportarse de forma errática en conversación general.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad de validación recae en el usuario.
-- Procedencia: el modelo pertenece a una campaña interna ("W28T9 resurrection") con nomenclatura y doctrina propias; conviene revisar los recibos (training_receipt.json, estate-battery-6probe.json) antes de confiar en las métricas.
+- El autor declara explícitamente que el modelo está "MEASURED" pero no desplegado: la finalización del entrenamiento no constituye aprobación para producción.
+- Corpus de entrenamiento muy reducido (242 filas, 300 pasos), lo que limita la generalización y aumenta el riesgo de sobreajuste al dominio de puzzles.
+- Sin benchmarks estándar publicados; la única evaluación es una batería interna de 6 pruebas (4/6) no comparable con MMLU, HumanEval o GSM8K.
+- Idiomas soportados no declarados; no se puede garantizar un comportamiento multilingüe fiable más allá del base Qwen3-1.7B.
+- Riesgo de alucinación inherente a un modelo de 1,7B ajustado con SFT sobre datos limitados; no se documenta alineación adicional (RLHF/DPO).
+- Sesgos conocidos: no documentados en la información disponible; se heredan los del base Qwen3-1.7B.
+- Licencia Apache 2.0 permite uso comercial, pero el adaptador requiere el base Qwen3-1.7B, cuya licencia también debe respetarse.
+- Longitud de contexto de entrenamiento limitada a 1536 tokens; usos con contextos más largos pueden degradar la calidad.
+- La model card incluye terminología interna de la campaña del autor ("resurrection lane", "holo-stats", "receipts") que no aporta información técnica verificable externamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/reasoning-puzzles-sft-v1
-- Recibos de campaña (wave-logs): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs (ruta mesh/2026-11-26/ouroboros/w28t9-resurrection/)
+- Hugging Face del modelo: https://huggingface.co/SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Organización: https://huggingface.co/SZLHOLDINGS
-- Repositorio GitHub de la organización: https://github.com/szl-holdings
-- Evaluación completa: ./evaluations/estate-battery-6probe.json (dentro del repositorio del modelo)
+- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/reasoning-puzzles-sft-v1
+- Organización del autor: https://huggingface.co/SZLHOLDINGS
+- Repositorio GitHub del autor: https://github.com/szl-holdings
+- Recibo de evaluación: https://huggingface.co/SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B/blob/1f93cc1c06a002b0e7e48d4cd4f64852cc220531/evaluations/estate-battery-6probe.json
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B/blob/1f93cc1c06a002b0e7e48d4cd4f64852cc220531/training_receipt.json

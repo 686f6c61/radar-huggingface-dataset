@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "RafaelBueno00/raio-x-fiscal-ncm-baseline",
+  "slug": "rafaelbueno00-raio-x-fiscal-ncm-baseline",
+  "author": "RafaelBueno00",
+  "url": "https://huggingface.co/RafaelBueno00/raio-x-fiscal-ncm-baseline",
+  "created_at": "2026-11-07T05:25:21.000Z",
+  "updated_at": "2026-11-15T15:18:41.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "sklearn",
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "sklearn",
+    "joblib",
+    "text-classification",
+    "ncm",
+    "nf-e",
+    "fiscal",
+    "tf-idf",
+    "linear-svm",
+    "hierarchical-classification",
+    "portuguese",
+    "brazil",
+    "pt",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 231552827,
+  "storage_human": "232 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Product description -> NCM (8 digits)",
+      "dataset": "NF-e publicas BR (Portal da Transparencia / CGU), test month 2025-09",
+      "metric": "NCM top-1, all test items (547,718)",
+      "value": 0.787
+    },
+    {
+      "task": "Product description -> NCM (8 digits)",
+      "dataset": "NF-e publicas BR (Portal da Transparencia / CGU), test month 2025-09",
+      "metric": "NCM top-1, unseen unique descriptions (126,723)",
+      "value": 0.6
+    },
+    {
+      "task": "Product description -> NCM (8 digits)",
+      "dataset": "NF-e publicas BR (Portal da Transparencia / CGU), test month 2025-09",
+      "metric": "NCM top-5, unseen unique descriptions",
+      "value": 0.761
+    },
+    {
+      "task": "Product description -> NCM (8 digits)",
+      "dataset": "NF-e publicas BR (Portal da Transparencia / CGU), test month 2025-09",
+      "metric": "NCM macro F1, unseen unique descriptions",
+      "value": 0.265
+    },
+    {
+      "task": "Product description -> NCM (8 digits)",
+      "dataset": "NF-e publicas BR (Portal da Transparencia / CGU), test month 2025-09",
+      "metric": "Chapter (2 digits) top-1, unseen unique descriptions",
+      "value": 0.797
+    }
+  ],
+  "sources": []
+}

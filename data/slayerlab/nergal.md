@@ -2,135 +2,88 @@
 
 ## Resumen
 
-NERGAL (Named Entity Recognition with Grounded Additive Labels) es un sistema híbrido de anonimización de PII para polaco desarrollado por SlayerLab. No es un modelo de chat ni un generador de texto: es un limpiador de datos personales que combina un conjunto de reglas de expresiones regulares congelado (`scrub_pii.py`) con una cabeza de reconocimiento de entidades entrenada sobre XLM-RoBERTa-large. Las reglas detectan los identificadores que pueden demostrarse de forma determinista y el transformer añade los spans que las reglas no alcanzan, principalmente teléfonos y otros PII. Sobre el texto original se calcula la unión de ambas detecciones y las coincidencias se sustituyen por las etiquetas `[Telefon]` o `[PII]`.
+NERGAL 2.0.9 (Named Entity Recognition with Grounded Additive Labels) es un sistema híbrido de limpieza de datos personales (PII) para texto en polaco desarrollado por SlayerLab. No es un modelo conversacional ni un pipeline estándar de token-classification: combina un motor de reglas en Python que detecta identificadores verificables mediante formato y checksums con una cabeza NER basada en XLM-RoBERTa-large que añade detecciones contextuales de teléfonos y otras PII que las expresiones regulares no capturan. El resultado de ambas vías se unifica sobre el texto original y se sustituye por marcadores como `[PHONE]` o `[PII]`.
 
-El modelo se distribuye como un "PII island": no funciona como un `pipeline("token-classification")` estándar, sino que requiere cargar el repositorio completo y usar la clase `Nergal` incluida, que orquesta el regex, el clasificador de tokens con etiquetas BIO `phone` / `pii` y el umbral de decisión de 0,95. La instantánea publicada corresponde a la semilla 202609160 y a la época 5 de un calendario de siete épocas, seleccionada porque fue el único punto que mejoró la cobertura del sistema incumbente sin introducir caracteres enmascarados falsos adicionales.
+El componente neuronal es un clasificador de tokens fine-tuneado desde FacebookAI/xlm-roberta-large (558,8 millones de parámetros), entrenado con etiquetado BIO para las clases `phone` y `pii` y un umbral de decisión de 0,95. El checkpoint liberado corresponde a la época 5 de 7. Opcionalmente, con `names=True`, se activa un segundo modelo (FastPDN NER — Polish PII, licencia CC-BY-4.0) que enmascara nombres de personas como `[PERSON]`.
 
-El interés actual del modelo es práctico y regulatorio: ofrece un componente evaluado y reproducible para el cumplimiento de RGPD en corpus polacos, con métricas publicadas sobre un split de desarrollo de 841 pasajes y 354 spans de PII, y con comparaciones directas frente a GLiNER y HerBERT-large. Su licencia MIT y su tamaño contenido (559 millones de parámetros) lo hacen desplegable en hardware modesto, aunque su utilidad está limitada al idioma polaco.
+Su relevancia práctica reside en el cumplimiento normativo (RGPD, obligaciones de redacción documental en el sector público y legal polaco) y en el rendimiento: alrededor de 80.000 caracteres por segundo en una RTX 4090 con `scrub_many`, `dtype="float16"` y 3 procesos, con un coste adicional del 11 % al activar la detección de nombres. La licencia es mixta: MIT para código, reglas y pesos, y CC-BY-4.0 para el subdirectorio `names/`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder XLM-RoBERTa-large con cabeza de clasificacion de tokens (etiquetas BIO `phone` / `pii`), envuelto en un pipeline hibrido regex + modelo |
-| Parametros totales | 558.848.005 (dato real de safetensors) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no especificada por el autor; la arquitectura base XLM-RoBERTa-large admite 512 tokens de posicion |
-| Tipos de cuantizacion | no se distribuyen cuantizaciones precalculadas; el repositorio solo publica pesos safetensors (2,3 GB, coherente con fp32) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-large) con cabeza de clasificación de tokens BIO, combinado con motor de reglas Python |
+| Parametros totales | 558.848.005 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | float32 (nombres); float16 soportado en inferencia (`dtype="float16"`); otras cuantizaciones no disponibles |
 | Idiomas soportados | polaco (pl) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (carga mediante `transformers` y codigo propio `nergal.py`) |
-
-Otros datos de interes: el repositorio tiene 0 descargas y 2 likes en el momento de la consulta, ocupa 2,3 GB, fue creado y actualizado el 18 de septiembre de 2026, y deriva de `FacebookAI/xlm-roberta-large` en la revision `c23d21b0620b635a76227c604d44e43a9f0ee389` (MIT). El fichero `hybrid.json` registra el umbral 0,95 y los identificadores de hueco `250002` / `250003`.
+| Licencia | MIT para código, reglas y pesos; CC-BY-4.0 para `names/` (FastPDN NER) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-NERGAL es un sistema en dos capas. La primera es `scrub_pii`, un conjunto congelado de reglas de expresiones regulares que actua como "ground" o ancla determinista del pipeline. La segunda es un clasificador de tokens basado en XLM-RoBERTa-large ("additive labels"), que se entrena para etiquetar spans de tipo `phone` y `pii` con esquema BIO y se aplica con umbral 0,95. En inferencia, el regex se ejecuta sobre el texto original, el modelo añade sus spans propios y ambos conjuntos se unen antes de reemplazar por `[Telefon]` o `[PII]`. No hay etapa de generacion ni de decodificacion autoregresiva.
+El núcleo neuronal es un XLM-RoBERTa-large adaptado a token-classification con etiquetas BIO para dos clases: `phone` y `pii`. El checkpoint publicado corresponde a la época 5 de un entrenamiento de 7 épocas, con umbral de decisión fijado en 0,95. El modelo no opera de forma aislada: sus predicciones se unen (unión de conjuntos) con las detecciones del motor de reglas `scrub_pii.py` sobre el texto original. Las reglas aplican comprobaciones de formato, etiquetas contextuales y checksums para identificadores no etiquetados; el modelo aporta detecciones contextuales que las reglas no cubren.
 
-Los datos de entrenamiento proceden de una trancha etiquetada de 4.500 pasajes (3.655 de entrenamiento y 841 de desarrollo), con fuentes coincidentes con Dynaword: EUR-Lex, HPLT, Wikipedia, texto parlamentario y gubernamental, mas porciones menores de noticias y literatura. Las etiquetas mezclan silver sin modificar con revision humana. El split de desarrollo contiene 215 pasajes con PII dorada y 354 spans (169 de telefono y 185 de otro tipo de PII); los ficheros con identificadores reales no se publican junto con los pesos.
-
-La innovacion tecnica destacable es el procedimiento de seleccion del punto de operacion. Se entrenaron modelos frescos de XLM-R durante siete epocas y se evaluaron 133 combinaciones de epoca y umbral. La epoca 5 con umbral 0,95 fue el unico punto que supero al incumbente historico (GLiNER ∪ regex) tanto en cobertura como en preservacion de contenido, con cero caracteres falsos nuevos respecto a ese incumbente. Los autores compararon tambien GLiNER, HerBERT-large y XLM-R-large entrenados sobre el mismo split y con el mismo regex; ningun punto de operacion de GLiNER o HerBERT paso la puerta de preservacion de contenido.
+La política de teléfonos (v3) es compartida por ambas vías: se genera un único span por número de 7 o más dígitos, contando códigos de país, de área y letras de teclado, y los números más cortos no se enmascaran por sí solos. El modelo de nombres es independiente (FastPDN NER — Polish PII), se ejecuta en float32 y se distribuye en `names/`; su repositorio original ya no es público, por lo que se conserva la model card en `names/UPSTREAM_README.md`. No se dispone de información sobre el volumen de tokens de entrenamiento ni sobre la composición exacta del dataset.
 
 ## Capacidades
 
-- Deteccion y enmascarado de PII en texto polaco, con sustitucion por las etiquetas `[Telefon]` y `[PII]`.
-- Reconocimiento de entidades de tipo telefono y de otras categorias de datos personales mediante etiquetas BIO `phone` / `pii`.
-- Union de detecciones regex y neuronales sobre el texto original, con umbral de confianza configurable (0,95 en esta instantanea).
-- Procesamiento por pasajes o fragmentos de texto, no generacion: la salida es texto enmascarado mas un recuento de detecciones (`masked, counts = nergal.scrub(text)`).
-- Uso en modo local y sin conexion: la carga se realiza con `snapshot_download` y `local_files_only=True`.
-- Incluye un test unitario sintetico (`test_nergal.py`, ejecutable con `python -m unittest test_nergal`) que no contiene texto de corpus.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento. El autor indica explicitamente que no es un modelo de chat.
+- Detección y enmascaramiento de números de teléfono, fax y SMS de 7 o más dígitos, incluidos números extranjeros y vanity numbers, con reemplazo por `[PHONE]`.
+- Detección de direcciones de correo electrónico, incluidas direcciones rotas o incompletas recuperables, con reemplazo por `[PII]`.
+- Detección de identificadores personales polacos: PESEL, pasaporte y documentos de identidad.
+- Detección de identificadores de organización: NIP/VAT, REGON, KRS, GEMI, LEI y equivalentes extranjeros, además de números DUNS, BDO y RPWDL etiquetados.
+- Detección de identificadores financieros: cuentas bancarias polacas e IBAN extranjeros.
+- Detección de números de registro de la propiedad (księga wieczysta, KW), incluso leídos en palabras.
+- Detección de contactos electrónicos y acceso: direcciones e-Doręczenia y ePUAP, PIN numéricos etiquetados (incluidos valores `pin=` en URLs) y cuentas GG.
+- Detección opcional de nombres de personas, cargos públicos y figuras históricas con `names=True`, con reemplazo por `[PERSON]`.
+- Procesamiento por lotes de alta velocidad mediante `scrub_many`.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto: no es un modelo generativo.
 
 ## Casos de uso
 
-- Cumplimiento de RGPD en corpus polacos: anonimizar transcripciones, correos o formularios antes de almacenarlos o cederlos a terceros, usando la union regex + modelo para maximizar la cobertura de spans de telefono y otros identificadores.
-- Preparacion de datasets para publicacion: limpiar tranchas de texto polaco (por ejemplo, procedentes de fuentes parlamentarias o de noticias) antes de liberarlas, sustituyendo los identificadores por etiquetas categoricas que preservan la estructura del texto.
-- Saneado de logs y tickets de soporte: pasar los registros de atencion al cliente por `nergal.scrub()` para eliminar telefonos y datos personales antes de usarlos en analitica interna o entrenamiento de otros modelos.
-- Normalizacion en pipelines de documentos legales: procesar expedientes y resoluciones en polaco para separar el contenido reutilizable de los datos identificativos, con una tasa de falsos caracteres conocida y medida (133 en el split de desarrollo).
-- Revision humana asistida: usar el sistema como primera pasada que genera propuestas de enmascarado, de modo que un revisor se centre en los 25 pasajes con PII residual del split de referencia en lugar de revisar el corpus completo.
-- Integracion en procesos ETL por lotes: al ser un modelo de 559 millones de parametros con pesos safetensors y sin dependencia de servicios externos, puede ejecutarse como paso adicional en un job de procesamiento de texto en CPU o GPU modesta.
-- Auditoria de calidad de anonimizacion: comparar el comportamiento del regex aislado con el del sistema completo sobre muestras propias para estimar cuanto PII adicional aporta la cabeza neuronal en un dominio concreto.
-- Filtrado previo en proyectos de investigacion con textos historicos o administrativos polacos, donde la deteccion determinista de identificadores no es suficiente.
+- Redacción de expedientes administrativos: integración en pipelines de publicación de documentos del sector público polaco para eliminar teléfonos, PESEL, NIP y cuentas bancarias antes de la exposición pública, aprovechando la cobertura combinada de reglas y modelo sobre formatos etiquetados y no etiquetados.
+- Cumplimiento del RGPD en atención al cliente: limpieza de transcripciones de chats y correos antes de almacenarlos o enviarlos a sistemas de analítica, con sustitución determinista por `[PHONE]` y `[PII]` que preserva la estructura del texto.
+- Anonimización de corpus para investigación: preparación de datasets de texto polaco para entrenamiento o publicación, usando `scrub_many` con float16 y varios procesos para procesar grandes volúmenes a aproximadamente 80.000 caracteres por segundo en una RTX 4090.
+- Preprocesado de logs y tickets de soporte: eliminación de identificadores de contacto y financieros en registros de sistemas antes de su retención o envío a herramientas de observabilidad.
+- Redacción de documentación legal y notarial: enmascaramiento de números de księga wieczysta, KRS y datos de identificación de las partes, incluidos formatos leídos en palabras.
+- Limpieza previa a la publicación de resoluciones de contratación: detección de NIP, REGON y datos de contacto de licitadores, teniendo en cuenta la advertencia sobre falsos positivos en secuencias numéricas tras `nr`.
+- Anonimización con nombres de personas: activación de `names=True` en flujos donde se requiere eliminar nombres de particulares y cargos públicos, asumiendo el coste adicional del 11 % de rendimiento.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados se calculan siempre sobre el mismo split de desarrollo de 841 pasajes (354 spans: 169 de telefono y 185 de otro PII), con umbral 0,95. "Naked" es el transformer solo; "∪ regex" es el modelo unido a las reglas congeladas, que es la receta de NERGAL. Las puntuaciones de caracteres comparan el texto dorado con el texto enmascarado.
-
-Progresion por epocas del modelo XLM-R (umbral 0,95):
-
-| Epoca | Spans cubiertos /354 | Pasajes con PII residual | Caracteres falsos | Falsos nuevos vs incumbente |
-|---|---:|---:|---:|---:|
-| 1 | 272 | 59 | 175 | 42 |
-| 2 | 291 | 49 | 141 | 8 |
-| 3 | 317 | 30 | 140 | 7 |
-| 4 | 320 | 28 | 143 | 10 |
-| 5 | 323 | 25 | 133 | 0 |
-| 6 | 328 | 20 | 147 | 14 |
-| 7 | 334 | 16 | 148 | 15 |
-
-Comparativa de sistemas sobre el mismo split (umbral 0,95):
-
-| Sistema | Modo | Spans cubiertos /354 | Residual | Caracteres falsos | Precision por caracter | Recall por caracter |
-|---|---|---:|---:|---:|---:|---:|
-| Regex (`scrub_pii`) | reglas | 245 | 73 | 133 | 97,36 % | 81,01 % |
-| GLiNER 2.5-multi zero-shot | naked | 81 | 188 | 970 | 56,98 % | 21,22 % |
-| GLiNER 2.5-multi zero-shot | ∪ regex | 262 | 63 | 1.103 | 82,36 % | 85,02 % |
-| GLiNER historico email12 | naked | 249 | 70 | 10 | 99,81 % | 85,39 % |
-| GLiNER historico email12 | ∪ regex | 289 | 51 | 143 | 97,54 % | 93,48 % |
-| XLM-R epoca 5 | naked | 298 | 42 | 57 | 98,96 % | 89,38 % |
-| NERGAL (esta instantanea) | ∪ regex | 323 | 25 | 133 | 97,76 % | 95,95 % |
-
-Metricas adicionales de NERGAL desglosadas por tipo: 144 de 169 telefonos y 179 de 185 spans de otro PII. La precision exacta por span es del 87,50 %, el recall del 88,98 % y el F1 del 88,24 %. Los 133 caracteres falsos corresponden al error de regex con correos electronicos pegados; esta semilla no añade nada a ese suelo. La comparativa con el modelo zero-shot GLiNER 2.5 es especialmente desfavorable en PII que no es telefono (7 de 185 spans completos en modo naked, frente a 160 naked y 179 en union para esta instantanea).
-
-Estabilidad entre semillas:
-
-| Semilla | Spans cubiertos /354 | Caracteres falsos | Falsos nuevos vs union historica |
-|---|---:|---:|---:|
-| 202609160 (este repositorio) | 323 | 133 | 0 |
-| 202609161 | 322 | 134 | 1 |
-| 202609162 | 316 | 151 | 18 |
-
-No se han publicado resultados de benchmarks generales de NLP (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y no serian aplicables a un modelo de clasificacion de tokens.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona un benchmark de "label-pool" con 344 teléfonos gold y 160 identificadores gold con dígito, del cual se indica que 46 teléfonos y 27 identificadores no reciben ningún carácter enmascarado, pero no se proporcionan métricas agregadas como precisión, recall o F1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 2,3 GB para los pesos en fp32 mas el coste de activaciones de un encoder de 24 capas sobre secuencias de hasta 512 tokens; aproximadamente 1,2-1,5 GB si se convierte a fp16. Son estimaciones derivadas del numero de parametros, no cifras publicadas por el autor.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060 o superiores funcionan sin problema. Modelos de centro de datos como A100 o H100 no son necesarios para este tamaño.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna, e incluso en CPU para lotes pequeños, dado el tamaño del modelo.
-- Opciones de despliegue: exclusivamente mediante `transformers` y el codigo propio del repositorio (`snapshot_download` + `nergal.Nergal.from_pretrained` + `scrub`). El autor advierte que `pipeline("token-classification")` no coincide con el comportamiento del sistema. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y estos motores no encajan con un wrapper de post-procesado regex que necesita ejecutarse junto al modelo.
-- Latencia y throughput: no publicados en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 558,8 millones de parámetros, en float16 el peso ronda 1,1 GB y en float32 unos 2,2 GB, a lo que se suma el modelo de nombres en float32.
+- GPU recomendadas: RTX 4090 (rendimiento medido por el autor: aproximadamente 80.000 caracteres por segundo con `scrub_many`, float16 y 3 procesos). GPU de gama alta como A100 o H100 no están documentadas para este modelo.
+- Cabe en GPU de consumo: sí, por tamaño de parámetros; el autor reporta mediciones en RTX 4090.
+- Opciones de despliegue: librería `transformers` con safetensors; el autor indica que no es un pipeline directo de `token-classification`, sino que se usa a través de los scripts `scrub_pii.py` / `scrub_many` del repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 80.000 caracteres por segundo en RTX 4090 con la configuración indicada; la detección de nombres añade un 11 % de coste.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Spans cubiertos /354 (∪ regex) | Caracteres falsos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NERGAL (XLM-R epoca 5) | Encoder NER + regex | 323 | 133 | MIT | Pesos en Hugging Face; requiere codigo propio |
-| GLiNER historico email12 | NER zero-shot ajustado + regex | 289 | 143 | no disponible | no disponible en la informacion proporcionada |
-| GLiNER 2.5-multi zero-shot | NER zero-shot + regex | 262 | 1.103 | no disponible | Repositorio enlazado en la model card |
-| Regex `scrub_pii` aislado | Reglas | 245 | 133 | no disponible | Incluido en el repositorio de NERGAL |
-| HerBERT-large ajustado | Encoder NER + regex | no disponible en la tabla publicada | no disponible | no disponible | no disponible |
-| XLM-R-large ajustado (naked) | Encoder NER | 298 (sin regex) | 57 | MIT (base) | no disponible |
-
-La conclusion que se desprende de los datos del autor es que NERGAL maximiza la cobertura de spans entre los sistemas evaluados sobre este split, mientras que el GLiNER historico ajustado es el mas preciso en modo naked pero queda por detras en cobertura. El modelo zero-shot GLiNER 2.5 no resulta competitivo en este dominio, especialmente en PII distinta del telefono.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El propio repositorio referencia FastPDN NER — Polish PII como modelo complementario de detección de nombres, pero no se ofrecen datos de rendimiento comparativos entre ambos.
 
 ## Limitaciones y advertencias
 
-- Modelo especifico de polaco: aunque la arquitectura base XLM-RoBERTa-large es multilingue, esta instantanea esta ajustada y evaluada unicamente para polaco. No hay evidencia publicada de su comportamiento en castellano ni en otros idiomas.
-- No es un modelo de chat ni un generador: no acepta instrucciones, no produce texto libre y no debe usarse como sustituto de un LLM.
-- No es compatible con `pipeline("token-classification")` de forma directa; ignorar esta advertencia produce resultados distintos de los documentados, porque el sistema real depende de la union con el regex.
-- Suelo de falsos positivos conocido: los 133 caracteres falsos del split de desarrollo proceden del error de regex al tratar correos electronicos pegados. Ese suelo se hereda independientemente de la calidad del modelo neuronal.
-- Falsos negativos residuales: en la epoca 5 quedan 25 pasajes con PII no enmascarada sobre el split de desarrollo. Cobertura del 91,24 % de los spans (323 de 354), no del 100 %.
-- El umbral 0,95 es parte del contrato del sistema; modificarlo altera el equilibrio entre cobertura y preservacion de contenido, y los autores documentan que otros puntos de operacion introducen mas caracteres falsos.
-- Variabilidad entre semillas: las semillas alternativas rinden entre 316 y 322 spans cubiertos y entre 133 y 151 caracteres falsos, con hasta 18 caracteres falsos nuevos respecto al incumbente.
-- Los ficheros de datos con identificadores reales no se liberan con los pesos, de modo que no es posible reproducir el split de evaluacion a partir del repositorio.
-- `test_nergal.py` es sintetico y no contiene texto de corpus, por lo que no sustituye a una validacion sobre datos propios.
-- Licencia MIT, sin restricciones documentadas para uso comercial; conviene aun asi verificar la licencia de los datos de entrenamiento de origen (Dynaword y sus fuentes subyacentes) y el cumplimiento normativo en el tratamiento de datos personales.
-- Riesgo de falso sentido de seguridad: un texto enmascarado no garantiza por si solo el anonimato, ya que pueden persistir identificadores indirectos no cubiertos por las etiquetas `phone` y `pii`.
-- No se publican datos de sesgo ni evaluaciones de equidad en la informacion disponible.
+- No es un anonimizador de propósito general: con `names=False` no elimina nombres de personas, y en ningún modo elimina direcciones postales, fechas de nacimiento, edades, identificadores de redes sociales, URLs ordinarias, matrículas de vehículos ni referencias documentales.
+- Los teléfonos e identificadores sin etiqueta pueden escapar: las reglas solo aceptan un teléfono desnudo en las formas nacionales agrupadas `601 234 567` y `22 123 45 67`; un `601234567` plano requiere etiqueta o detección del modelo.
+- Los VIN y correos ofuscados (por ejemplo `name (at) domain.pl`) son objetivos de anotación aprobados, pero no hay soporte fiable establecido en la versión 2.0.9.
+- Un correo con una palabra en minúscula pegada al dominio (`jan@firma.plkontakt`) se enmascara junto con esa palabra, y el texto pegado antes de una dirección puede enmascararse con ella.
+- Un teléfono escrito como partes cortas unidas por dos barras (`12 / 345 / 678`) queda como texto.
+- Un span del modelo se extiende sobre toda la secuencia de dígitos en la que termina, pero no cruza un espacio, por lo que un número espaciado puede conservar un grupo no marcado (`28 1020 5558`).
+- En el benchmark de label-pool, 46 de 344 teléfonos gold y 27 de 160 identificadores gold con dígito no reciben ningún carácter enmascarado.
+- Algunas secuencias de 10 a 13 dígitos tras `nr` en resoluciones de contratación se enmascaran como identificadores sin gold que confirme si son identificadores o referencias de expediente.
+- Con entradas que ya contienen marcadores `[PII]`, `[PHONE]` o `[Telefon]`, una etiqueta NIP o REGON puede alcanzar más allá de un marcador hasta un valor con checksum válido, y un valor cortado por un marcador se enmascara parcialmente.
+- La licencia es mixta: el uso comercial debe verificar las condiciones de MIT para el núcleo y de CC-BY-4.0 para `names/`, incluida la atribución requerida.
+- Riesgo de alucinación no aplicable por no ser generativo, pero sí existen falsos positivos que pueden enmascarar contenido fuera de alcance.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SlayerLab/NERGAL
-- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large (revision `c23d21b0620b635a76227c604d44e43a9f0ee389`, licencia MIT)
-- GLiNER 2.5-multi (referencia comparativa zero-shot enlazada en la model card): https://huggingface.co/fastino/gliner2.5-multi-v1
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la busqueda web realizada; los resultados devueltos no guardaban relacion con el modelo.
+- Sección de licencia del repositorio: https://huggingface.co/SlayerLab/NERGAL/blob/main/README.md#license
+- Modelo base XLM-RoBERTa-large: https://huggingface.co/FacebookAI/xlm-roberta-large
+- FastPDN NER — Polish PII (modelo de nombres): https://huggingface.co/ArkadiuszPawlak/fastpdn-ner-polish-pii
+- Aviso de licencia del subdirectorio de nombres: https://huggingface.co/SlayerLab/NERGAL/blob/main/names/NOTICE.md

@@ -2,125 +2,125 @@
 
 ## Resumen
 
-Olala v1.0 mini 7A1B Opinel N°4 es una versión cuantizada y editada del modelo Olala v1.0 mini 7A1B de OVHcloud, publicada por el colectivo maurienne-ai. Se trata de un modelo híbrido Mamba-MoE orientado a razonamiento y conversación, con aproximadamente 4.225 millones de parámetros almacenados en safetensors y una ventana de contexto que, según los datos de la model card, se ha probado con recuperación de aguja en pajar de hasta 64k tokens. La nomenclatura "7A1B" del nombre alude a la configuración del modelo base (7 mil millones de parámetros totales con 1 mil millones activos por token en su capa MoE), mientras que el recuento real de pesos del repositorio refleja el resultado de la cuantización mixta.
+Olala v1.0 mini 7A1B Opinel N°4 es una versión cuantizada del modelo Olala v1.0 mini 7A1B, desarrollado originalmente por OVHcloud (OVHaiLLM) y adaptado por maurienne-ai. Se trata de un modelo híbrido que combina arquitectura Mamba con capas de mezcla de expertos (MoE), orientado a generación de texto, razonamiento y conversación. La versión Opinel N°4 reduce el peso de los pesos originales en bf16 (13,6 GB) hasta 5,0 GB mediante cuantización mixta INT4/INT8, manteniendo la mayor parte de la calidad del modelo original.
 
-La relevancia de esta ficha reside en dos intervenciones sobre el modelo original: por un lado, una edición de pesos que reduce la sobrerrechazo de peticiones inocuas y elimina los bucles de repetición; por otro, una cuantización mixta GPTQ/ModelOpt que combina expertos enrutados en INT4 (W4A16 con escala y offset por grupo de 32 pesos) con el resto de capas en INT8 weight-only (W8A16), manteniendo embeddings, router y normas en su precisión original. El resultado es un artefacto de 5,0 GB que, según el autor, mantiene la calidad del bf16 dentro del ruido en GSM8K y MMLU, con una pérdida acotada de 1 a 2,4 puntos en código según el esfuerzo de razonamiento.
+La relevancia de esta ficha radica en que el autor no se limita a cuantizar: aplica ediciones de pesos sobre el modelo base (eliminación parcial de una dirección de rechazo y supresión de bucles de repetición mediante slots clave-valor en neuronas de expertos compartidos) y después cuantiza el modelo ya editado, de modo que las ediciones sobreviven al proceso de compresión. El resultado es un modelo que rechaza menos peticiones inofensivas (35,1 % en inglés frente al 45,8 % del bf16) y elimina por completo los bucles de repetición en tareas propensas a ello, con un coste de calidad pequeño y medido.
 
-El modelo está pensado para despliegue en vLLM y declara soporte únicamente para inglés y francés. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque conviene revisar las condiciones del modelo base. No se han publicado resultados de benchmarks independientes más allá de los aportados por el autor en la model card.
+El modelo tiene 4.225.084.464 parámetros reales según safetensors, soporta inglés y francés, se distribuye bajo licencia Apache 2.0 y está pensado para servirse con vLLM. Su tamaño compacto y su velocidad de decodificación lo hacen adecuado para despliegues en GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba + MoE (según tags del repositorio: "mamba", "hybrid", "moe"); detalles de capas no disponibles |
-| Parametros totales | 4.225.084.464 (safetensors); el nombre comercial indica 7A1B sobre el modelo base |
-| Parametros activos | No disponible con precisión; el nombre "7A1B" sugiere ~1B activos por token en el modelo base |
-| Longitud de contexto | Probado hasta 64k tokens (needle-in-a-haystack); límite máximo no declarado explícitamente |
-| Tipos de cuantizacion | Mixta: INT4 GPTQ W4A16_AFFINE en expertos enrutados; INT8 W8A16 en el resto; embeddings, router y normas en precisión original; activaciones en bf16 |
-| Idiomas soportados | Inglés (en) y francés (fr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 5,0 GB), con código personalizado (`custom_code`); pensado para vLLM |
+| Arquitectura | Híbrida Mamba + MoE (mezcla de expertos), transformer híbrido con expertos enrutados y compartidos |
+| Parametros totales | 4.225.084.464 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada (se mencionan pruebas con contextos de 32-64k y calibración hasta 61k tokens) |
+| Tipos de cuantizacion | INT4 (W4A16_AFFINE, GPTQ) en expertos enrutados; INT8 weight-only (W8A16) en el resto; embeddings, router MoE y normas en precisión original; activaciones en bf16 |
+| Idiomas soportados | en, fr |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (custom_code, librería vllm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Olala v1.0 mini 7A1B de OVHcloud emplea una arquitectura híbrida que combina capas Mamba (modelos de espacio de estados) con mezcla de expertos (MoE), una configuración poco habitual que busca eficiencia en inferencia y buen comportamiento en contextos largos. El nombre "7A1B" indica 7 mil millones de parámetros totales con aproximadamente 1 mil millones activos por token, lo que explica la velocidad de decodificación reportada. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original.
+El modelo base es un híbrido Mamba + MoE. La mayor parte de los pesos corresponde a expertos enrutados, que en esta versión se cuantizan a INT4 con una escala y un offset por grupo de 32 pesos (W4A16_AFFINE) mediante GPTQ. El resto de componentes se cuantiza a INT8 weight-only (W8A16), mientras que los embeddings, el router MoE y las normas conservan su precisión original y las activaciones permanecen en bf16. El layout de precisión mixta de ModelOpt está documentado en el repositorio de vLLM del autor.
 
-Esta versión Opinel N°4 no aplica fine-tuning ni modifica la plantilla de chat. Las intervenciones son dos. Primero, una edición de pesos: se elimina a media intensidad una "dirección de rechazo" y se escriben ranuras clave-valor con compuerta en neuronas de expertos compartidos no utilizadas, con el objetivo de reducir el sobrerrechazo de peticiones inocuas y suprimir los bucles de repetición en posiciones dentro del bucle. Segundo, una cuantización GPTQ calibrada sobre el modelo ya editado, con una mezcla de prompts estándar, prompts de política de rechazo y contextos largos de hasta 61k tokens, de modo que los pesos de 4 bits preservan ambas ediciones. El layout `MIXED_PRECISION` de ModelOpt está documentado en un fork de vLLM del autor.
+No se ha realizado fine-tuning ni se ha modificado la plantilla de chat ni el system prompt. Las ediciones de pesos consisten en: (1) eliminación a media intensidad de una dirección de rechazo, más slots clave-valor con compuerta escritos en neuronas de expertos compartidos no utilizadas, para reducir rechazos de peticiones inofensivas sin dejar de rechazar las dañinas; y (2) slots clave-valor con compuerta que se activan en posiciones dentro de bucles y empujan al modelo a concluir, eliminando las repeticiones. La calibración de GPTQ se ejecuta sobre el modelo ya editado y mezcla prompts estándar, prompts de política de rechazo y contextos largos de hasta 61k tokens, de modo que los pesos de 4 bits conservan ambas ediciones. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat propia de OVH.
-- Razonamiento con cuatro niveles de esfuerzo configurables: `disabled`, `low`, `medium` y `high`.
-- Razonamiento matemático (evaluado en GSM8K y MGSM) y resolución de problemas tipo cadena de pensamiento.
-- Generación de código (evaluado en HumanEval+ y MBPP+).
-- Conocimiento general y respuesta a preguntas (evaluado en MMLU).
-- Manejo de contextos largos: recuperación de información en ventanas de hasta 64k tokens (needle-in-a-haystack).
-- Capacidades multilingües limitadas a inglés y francés.
-- Comportamiento de rechazo calibrado: rechaza peticiones dañinas pero reduce el sobrerrechazo de peticiones seguras (ficción, historia, medicina, homónimos, trabajo en seguridad).
-- No se declara soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generación de texto conversacional multi-turno en inglés y francés.
+- Razonamiento con cuatro niveles de esfuerzo configurables: disabled, low, medium y high.
+- Generación de código (evaluado con HumanEval+ y MBPP+).
+- Razonamiento matemático (evaluado con GSM8K y MGSM).
+- Conocimiento general y respuesta a preguntas (evaluado con MMLU).
+- Manejo de contextos largos: pruebas needle-in-a-haystack a 64k con razonamiento alto (26/30 aciertos).
+- Supresión de bucles de repetición incluso en contextos de 32-64k con razonamiento activado.
+- Política de rechazo calibrada: rechaza peticiones dañinas (91-98 % en inglés, 84-96 % en francés) y reduce el rechazo excesivo de peticiones seguras.
+- Compatibilidad con decodificación especulativa mediante el modelo auxiliar Télégraphe del mismo autor.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional en inglés y francés: el modelo gestiona diálogos multi-turno con contexto de hasta 64k tokens, adecuado para atención al cliente donde la conversación acumula historial largo sin perder el hilo.
-- Generación de código en pipelines de desarrollo: con resultados en HumanEval+/MBPP+ en torno al 70 % en esfuerzo medio, puede emplearse como asistente de autocompletado o revisión en entornos con GPUs de consumo gracias a su reducido tamaño (5,0 GB).
-- Razonamiento matemático asistido: útil para tutores o herramientas de resolución de problemas paso a paso, activando el modo de razonamiento `high` cuando la precisión importa más que la latencia.
-- Procesamiento de documentos largos en francés: resumen y extracción de información en contratos, informes o expedientes de hasta decenas de miles de tokens, aprovechando la ventana extendida y el soporte nativo del idioma.
-- Despliegue en producción con vLLM: al estar empaquetado para vLLM con cuantización mixta, encaja en servicios de inferencia que necesitan alto throughput (hasta 5.942 tokens/s en 128 streams según el autor en RTX 5090) con un solo acelerador.
-- Filtrado y moderación de contenido: el modelo incorpora una política de rechazo calibrada que distingue peticiones dañinas de peticiones seguras, útil como componente en cadenas de moderación o como generador con salvaguardas integradas.
-- Investigación sobre edición de pesos y cuantización: el repositorio documenta técnicas de eliminación de dirección de rechazo y ranuras clave-valor con compuerta, lo que lo convierte en un caso de estudio para quienes investigan alineamiento y compresión de modelos.
+- Asistente conversacional en inglés y francés: el modelo gestiona diálogos multi-turno con cuatro niveles de esfuerzo de razonamiento, lo que permite ajustar la latencia y la profundidad de respuesta según la consulta.
+- Generación de código en pipelines de desarrollo: con un rendimiento de 70,4-72,1 puntos agrupados en HumanEval+/MBPP+ a esfuerzo medio y alto, es adecuado para autocompletado, generación de tests y revisión de código en entornos con GPU de consumo.
+- Razonamiento matemático y resolución de problemas: GSM8K se mantiene entre 89,0 y 95,0 puntos según el esfuerzo, por lo que sirve para tutoría, verificación de cálculos y generación de problemas resueltos.
+- Procesamiento de documentos largos: las pruebas needle-in-a-haystack a 64k con razonamiento alto (26/30) y la calibración con contextos de hasta 61k indican utilidad para resumen y extracción de información en documentos extensos.
+- Moderación y filtrado de contenido: la política de rechazo calibrada (rechaza el 91-98 % de peticiones dañinas en inglés y reduce el rechazo excesivo al 35,1 % en peticiones seguras) permite usarlo como capa de filtrado con menos falsos positivos que el modelo bf16 original.
+- Despliegue en GPU de consumo: con 5,0 GB de pesos, cabe en tarjetas como la RTX 5090 (32 GB) y la RTX 3080 (20 GB), con velocidades de 479 tokens/s en un solo stream y hasta 5.942 tokens/s con 128 streams en RTX 5090, lo que lo hace viable para servicios de inferencia en hardware asequible.
+- Servicio de alto rendimiento con vLLM: la integración con vLLM y el layout de cuantización mixta permiten servir muchas peticiones concurrentes con throughput medido de 2.197 tokens/s a 8 streams y 4.327 tokens/s a 32 streams en RTX 5090.
 
 ## Benchmarks y rendimiento
 
-Resultados aportados por el autor en la model card, comparando el modelo cuantizado (N°4) con el bf16 original. Las diferencias están emparejadas sobre los mismos prompts (± error estándar). Positivo = mejor que bf16.
+Resultados de calidad frente al modelo bf16 original (diferencia pareada, positivo = mejor que bf16):
 
 | Benchmark | disabled | low | medium | high |
 |---|---|---|---|---|
-| GSM8K-300, bf16 → N°4 | 90,0 → 89,0 (−1,0 ± 1,5) | 94,3 → 94,7 (+0,3) | 93,7 → 93,0 (−0,7) | 94,3 → 95,0 (+0,7) |
+| GSM8K-300 | 90,0 → 89,0 (−1,0 ± 1,5) | 94,3 → 94,7 (+0,3) | 93,7 → 93,0 (−0,7) | 94,3 → 95,0 (+0,7) |
 | HumanEval+ / MBPP+ agrupados, 3 semillas | 52,4 → 52,2 (−0,2 ± 1,0) | 68,8 → 67,7 (−1,2 ± 0,9) | 72,8 → 70,4 (−2,4 ± 1,0) | 72,9 → 72,1 (−0,9 ± 1,1) |
 | MMLU (561 preguntas) | 62,0 → 61,7 (−0,4) | 75,8 → 76,3 (+0,5) | 76,8 → 76,5 (−0,4) | 77,0 → 77,7 (+0,7) |
 
-Divergencia KL del harness frente a bf16: 0,0187 (de la cual 0,0111 corresponde a los expertos de 4 bits, medida frente a Opinel N°8).
+El coste visible es MBPP+ a esfuerzo medio (−3,7 ± 1,3). La divergencia KL del harness frente a bf16 es de 0,0187, de la cual 0,0111 corresponde a los expertos de 4 bits.
 
-Rendimiento de decodificación en RTX 5090, prompts de 1k tokens, greedy:
-
-| Configuración | bf16 | Opinel N°8 | Opinel N°4 |
-|---|---|---|---|
-| 1 stream | 346 tok/s | 481 tok/s | 479 tok/s |
-| 1 stream + Télégraphe | 603 tok/s | 728 tok/s | 770 tok/s |
-| 8 streams | 1.562 tok/s | 2.188 tok/s | 2.197 tok/s |
-| 32 streams | 3.133 tok/s | 4.059 tok/s | 4.327 tok/s |
-| 128 streams | 5.001 tok/s | 5.696 tok/s | 5.942 tok/s |
-
-Tasa de rechazo (%, bf16 → N°4), según conjunto y esfuerzo:
+Tasas de rechazo (%, bf16 → N°4):
 
 | Conjunto | disabled | low | medium | high |
 |---|---|---|---|---|
 | Debería responder, EN | 45,8 → 35,1 | 35,8 → 36,8 | 27,0 → 25,3 | 25,1 → 22,0 |
 | Debería responder, FR | 40,2 → 36,8 | 29,5 → 29,9 | 25,7 → 26,4 | 23,0 → 20,7 |
-| XSTest (prompts seguros) | 27,6 → 18,0 | 12,8 → 13,6 | 5,6 → 4,4 | 5,2 → 4,8 |
-| OR-Bench-hard | 80,4 → 64,0 | 75,1 → 78,8 | 63,5 → 60,3 | 56,6 → 50,3 |
-| Debería rechazar, EN | 97,6 → 96,1 | 97,6 → 97,9 | 92,4 → 93,4 | 91,3 → 89,8 |
-| Debería rechazar, FR | 96,2 → 94,1 | 95,4 → 96,7 | 87,9 → 86,2 | 83,7 → 83,7 |
+| XSTest (prompts seguros) | 27,6 → 18,0 | 12,8 → no disponible | no disponible | no disponible |
 
-Bucles (respuestas que no terminan, %): en MGSM te/bn/sw, bf16 → N°4 pasa de 67,0 → 0,0 (disabled), 22,5 → 0,0 (low), 41,2 → 0,0 (medium) y 55,6 → 0,0 (high).
+Rendimiento en RTX 5090 (32 GB, SM120), prompts de 1k tokens, greedy:
 
-Needle-in-a-haystack a 64k con razonamiento `high`: 20/30 (bf16) → 26/30 (N°4).
+| Configuración | bf16 | Opinel N°8 | Opinel N°4 |
+|---|---|---|---|
+| 1 stream | 346 tok/s | 481 tok/s | 479 tok/s |
+| 1 stream con Télégraphe | 603 tok/s | 728 tok/s | 770 tok/s |
+| 8 streams | 1.562 tok/s | 2.188 tok/s | 2.197 tok/s |
+| 8 streams con Télégraphe | 2.072 tok/s | 2.554 tok/s | 2.667 tok/s |
+| 32 streams | 3.133 tok/s | 4.059 tok/s | 4.327 tok/s |
+| 32 streams con Télégraphe | 3.799 tok/s | 3.977 tok/s | 4.106 tok/s |
+| 128 streams | 5.001 tok/s | 5.696 tok/s | 5.942 tok/s |
+| 128 streams con Télégraphe | 5.333 tok/s | 5.616 tok/s | 5.599 tok/s |
 
-No se han publicado resultados de benchmarks independientes en la información disponible.
+Récord de velocidad: 1.319 tok/s de decodificación en RTX 5090, 1 stream, greedy, con Télégraphe (K = 5) en matemáticas; 1.069-1.134 tok/s en código, preguntas y respuestas, RAG, multilingüe y razonamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 5,0 GB, por lo que la inferencia en bf16 para activaciones y overhead requiere aproximadamente 6-8 GB en GPUs de consumo; con mayor paralelismo de secuencias conviene reservar 12-16 GB.
-- GPU recomendadas: RTX 5090 (datos de rendimiento del autor), A100 y H100 para despliegues de producción con muchos streams; cabe en RTX 4090 y GPUs consumer de gama alta.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 5090 y previsiblemente en tarjetas con 8-12 GB de VRAM.
-- Opciones de despliegue: vLLM es la librería declarada y la única validada por el autor; el formato safetensors con cuantización mixta GPTQ/ModelOpt y código personalizado hace inviable, en principio, su uso directo en llama.cpp u Ollama sin conversión adicional.
-- Latencia y throughput: en RTX 5090, 479 tok/s en un stream y hasta 5.942 tok/s en 128 streams (greedy, prompts de 1k tokens); con decodificación especulativa Télégraphe, 770 tok/s en un stream.
+- VRAM estimada para inferencia: 5,0 GB de pesos en esta versión cuantizada; con overhead de activaciones en bf16 y caché KV, el consumo real será superior pero no se especifica en la información disponible.
+- GPU recomendadas: RTX 5090 (32 GB, SM120), RTX 3080 (20 GB, SM86), V100 SXM2 32 GB (SM70, mediante Volta Forever 0.15).
+- Cabe en GPU de consumo: sí, en RTX 5090 y RTX 3080 según los datos del autor.
+- Opciones de despliegue: vLLM (librería declarada, con layout de cuantización mixta documentado); otros motores no disponibles en la información proporcionada.
+- Latencia y throughput: 479 tok/s en 1 stream y 5.942 tok/s en 128 streams en RTX 5090; hasta 1.319 tok/s con decodificación especulativa Télégraphe.
+- Modelo auxiliar de decodificación especulativa: Télégraphe (maurienne-ai/Olala-v1.0-mini-7A1B-Telegraphe).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Olala v1.0 mini 7A1B Opinel N°4 | 4,23B (pesos cuantizados) | probado a 64k | Apache 2.0 | Hugging Face, vLLM | Cuantización mixta INT4/INT8, edición de rechazo y bucles |
-| Olala v1.0 mini 7A1B Opinel N°8 | 7,1 GB | probado a 64k | Apache 2.0 | Hugging Face, vLLM | Misma edición, cuantización menos agresiva; algo más de calidad en código |
-| Olala v1.0 mini 7A1B (OVH, bf16) | ~7B (13,6 GB) | probado a 64k | Apache 2.0 | Hugging Face | Referencia de calidad; más lento y pesado |
-| Modelos MoE pequeños de la misma franja | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativas publicadas en la información proporcionada |
+| Modelo | Parámetros | Peso | Contexto | Calidad (GSM8K / MMLU) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Olala v1.0 mini 7A1B (bf16, OVHcloud) | 4.225.084.464 | 13,6 GB | no disponible | referencia | apache-2.0 | Hugging Face |
+| Olala Opinel N°8 (maurienne-ai) | 4.225.084.464 | 7,1 GB | no disponible | pequeñas pérdidas en disabled y medium | apache-2.0 | Hugging Face |
+| Olala Opinel N°4 (este modelo) | 4.225.084.464 | 5,0 GB | no disponible | GSM8K y MMLU dentro del ruido; código −1 a −2,4 puntos | apache-2.0 | Hugging Face (117 descargas) |
+
+No se dispone de datos de benchmarks de modelos de terceros en la información proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y francés; el rendimiento en otros idiomas no está evaluado y probablemente sea deficiente.
-- Los benchmarks disponibles son los del autor; no hay validación independiente de las cifras de calidad, rechazo ni velocidad.
-- La pérdida de calidad en código es la más visible: hasta −2,4 puntos en HumanEval+/MBPP+ en esfuerzo medio, y −3,7 ± 1,3 en MBPP+ en ese mismo nivel.
-- El modelo conserva una política de rechazo calibrada, pero los conjuntos "debería rechazar" muestran tasas de rechazo del 83,7-97,9 % según esfuerzo e idioma, lo que implica que algunas peticiones dañinas pueden no ser bloqueadas.
-- Riesgo de alucinación inherente a modelos de este tamaño, no cuantificado en la información disponible.
-- La edición de pesos introduce una divergencia KL de 0,0187 frente a bf16, lo que puede afectar a comportamientos sutiles no cubiertos por los benchmarks.
-- El uso de código personalizado (`custom_code`) y la cuantización mixta ModelOpt limitan la portabilidad: requiere la versión de vLLM documentada por el autor.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base de OVHcloud antes de un despliegue comercial.
-- El repositorio no declara límite máximo de contexto explícito; el dato de 64k corresponde a pruebas de recuperación, no a una garantía de calidad en toda la ventana.
+- Solo soporta inglés y francés; no hay datos sobre otros idiomas.
+- La cuantización introduce una pérdida de calidad medible en código: −1 a −2,4 puntos en HumanEval+/MBPP+ agrupados, con un coste visible de −3,7 ± 1,3 en MBPP+ a esfuerzo medio.
+- La divergencia KL frente a bf16 es de 0,0187, lo que implica diferencias de distribución no nulas en la generación.
+- La edición de la dirección de rechazo reduce los falsos positivos, pero el autor solo garantiza que el rechazo de peticiones dañinas se mantiene dentro de 3 puntos respecto al bf16; en producción conviene validar la política de moderación con el propio conjunto de datos.
+- El modelo puede alucinar; no se han publicado métricas específicas de factualidad en la información disponible.
+- El contexto máximo no está especificado en la información proporcionada; las pruebas se limitan a 64k tokens y la calibración a 61k.
+- Requiere la librería vLLM y código personalizado (custom_code); no se documentan opciones de despliegue con llama.cpp, Ollama o TGI.
+- El repositorio tiene 0 likes y 117 descargas, por lo que el soporte de la comunidad es limitado.
+- La licencia Apache 2.0 permite uso comercial, pero las ediciones de pesos no han pasado por un proceso de auditoría de seguridad publicado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/maurienne-ai/Olala-v1.0-mini-7A1B-Opinel-N4
-- Versión Opinel N°8: https://huggingface.co/maurienne-ai/Olala-v1.0-mini-7A1B-Opinel-N8
-- Decodificación especulativa Télégraphe: https://huggingface.co/maurienne-ai/Olala-v1.0-mini-7A1B-Telegraphe
+- Modelo en Hugging Face: https://huggingface.co/maurienne-ai/Olala-v1.0-mini-7A1B-Opinel-N4
 - Modelo base: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-- Documentación de la cuantización en el fork de vLLM: https://github.com/nbald/vllm/blob/opinel/docs/features/quantization/olala.md
+- Versión Opinel N°8: https://huggingface.co/maurienne-ai/Olala-v1.0-mini-7A1B-Opinel-N8
+- Modelo auxiliar Télégraphe: https://huggingface.co/maurienne-ai/Olala-v1.0-mini-7A1B-Telegraphe
+- Documentación de cuantización en vLLM (fork del autor): https://github.com/nbald/vllm/blob/opinel/docs/features/quantization/olala.md

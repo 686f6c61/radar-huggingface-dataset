@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Dune-Research/Dune-Router-Qwen3.5-2B-v4",
+  "slug": "dune-research-dune-router-qwen3-5-2b-v4",
+  "author": "Dune-Research",
+  "url": "https://huggingface.co/Dune-Research/Dune-Router-Qwen3.5-2B-v4",
+  "created_at": "2026-12-05T20:28:31.000Z",
+  "updated_at": "2026-12-05T20:29:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "agent-router",
+    "coding",
+    "handoff",
+    "conversational",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:finetune:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2213241664,
+  "parameters_human": "2.21B",
+  "storage_bytes": 4439377776,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Dune (2021 film) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Dune_(2021_film)",
+      "snippet": "Dune (titled onscreen as Dune: Part One) is a 2021 American epic space opera film co-produced and directed by Denis Villeneuve, …Read more"
+    },
+    {
+      "title": "Dune (franchise) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Dune_(franchise)",
+      "snippet": "Lego Dune (stylized as LEGO Dune) is a Lego theme based on the Dune franchise, specifically styled after the 2021 film adaptation …Read more"
+    },
+    {
+      "title": "Dune (2021) - IMDb",
+      "url": "https://www.imdb.com/title/tt1160419/",
+      "snippet": "Oct 22, 2021 · Dune: Directed by Denis Villeneuve. With Timothée Chalamet, Rebecca Ferguson, Zendaya, Oscar Isaac. Paul …Read more"
+    },
+    {
+      "title": "Dune (série de films) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Dune_(s%C3%A9rie_de_films)",
+      "snippet": "Dune est une franchise cinématographique américano - canadienne de science-fiction réalisée par Denis Villeneuve et adaptée du …Read more"
+    },
+    {
+      "title": "Dune (film, 2021) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Dune_(film,_2021)",
+      "snippet": "Dune (intitulé à l’écran Dune : Première Partie) est un film de science-fiction américano - canadien réalisé par Denis Villeneuve et …Read more"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "taro2012/act_pick_place_v1",
+  "slug": "taro2012-act_pick_place_v1",
+  "author": "taro2012",
+  "url": "https://huggingface.co/taro2012/act_pick_place_v1",
+  "created_at": "2026-12-05T15:42:30.000Z",
+  "updated_at": "2026-12-05T15:43:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "act",
+    "dataset:taro2012/so101_pick_place_v1_20261201_164847",
+    "arxiv:2304.13705",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 51668614,
+  "parameters_human": "51.7M",
+  "storage_bytes": 206712864,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "开店 - Cdiscount Marketplace",
+      "url": "https://marketplace.cdiscount.com/zh/%e5%bc%80%e5%ba%97/",
+      "snippet": "Cdiscount平台是欧洲最有实力的电商平台之一，每月独立访客达到2300万，快来加入吧！"
+    }
+  ]
+}

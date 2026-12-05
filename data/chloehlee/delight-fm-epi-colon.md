@@ -2,97 +2,95 @@
 
 ## Resumen
 
-DELIGHT-FM Epi-colon es un modelo fundacional de extracción de características para datos de expresión génica de célula única (scRNA-seq), entrenado específicamente sobre tejido epitelial de colon humano. Lo publica chloehlee como parte de la familia DELIGHT-FM, que incluye variantes por compartimento tisular (íleon, estroma, inmune) y checkpoints complementarios para tareas de edad. El modelo resuelve el problema de obtener representaciones densas y transferibles de perfiles transcriptómicos celulares sin necesidad de reentrenar desde cero para cada tarea downstream (clasificación celular, regresión de edad, análisis de perturbaciones).
+DELIGHT-FM Epi-colon es un modelo fundacional de extraccion de caracteristicas para datos de expresion genica de celula unica, desarrollado por chloehlee como parte de la familia DELIGHT-FM. Se trata de un checkpoint base preentrenado sobre un subconjunto de 85.035 celulas de epitelio de colon, con 25.155 celulas reservadas para validacion y test, y esta disenado para servir como punto de partida en tareas downstream de clasificacion y regresion celular, asi como para generar embeddings de celulas.
 
-La arquitectura se etiqueta como `geneformer_mamba`: una combinación de tokenización estilo Geneformer (genes como tokens discretos con valores de expresión asociados) y capas de espacio de estados tipo Mamba, lo que permite modelar secuencias de hasta 2048 tokens génicos con coste de atención lineal. El checkpoint tiene 33.919.573 parámetros y fue entrenado sobre 85.035 células con validación/test de 25.155 células, usando 18.253 genes de referencia como vocabulario.
+El modelo emplea la arquitectura geneformer_mamba, una variante de tipo Mamba (modelo de espacio de estados) adaptada al dominio genomico, con 33,9 millones de parametros totales y una longitud de contexto de 2.048 tokens geneticos. Maneja 18.253 caracteristicas genicas de referencia y combina preentrenamiento con modelado de genes enmascarados y supervision auxiliar (cluster celular, broad-cell y escala de edad aprendida), ademas de cabezas adversariales para lote y dominio.
 
-Es relevante ahora porque los modelos fundacionales de biología celular se están consolidando como infraestructura para descubrimiento de fármacos y biología computacional, y este checkpoint exporta todas las cabezas auxiliares de preentrenamiento (masked gene modeling, clasificación de clúster y tipo celular amplio, supervisión de escala de edad y cabezas adversarias de lote/dominio), lo que facilita el fine-tuning sobre nuevas cohortes sin perder las representaciones aprendidas.
+Su relevancia actual reside en la creciente demanda de modelos fundacionales especializados en biologia computacional que permitan transfer learning eficiente sobre datos de scRNA-seq, reduciendo la necesidad de entrenar desde cero en cada nuevo cohorte o tejido. La licencia Apache 2.0 facilita su adopcion en entornos academicos e industriales, aunque requiere el uso de `trust_remote_code` y extensiones Mamba compiladas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | geneformer_mamba (tokenizacion estilo Geneformer + capas de espacio de estados Mamba) |
+| Arquitectura | geneformer_mamba (modelo de espacio de estados tipo Mamba adaptado a genes) |
 | Parametros totales | 33.919.573 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens genicos |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (no aplica: entrada es expresion genica, no texto) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (dominio biologico, no linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un paradigma de modelado de secuencias génicas: cada célula se representa como una secuencia de hasta 2048 tokens (genes de referencia) acompañados de valores float32 de expresión log-normalizada y z-scored, recortados a ±5, junto con máscaras alineadas de genes altamente variables (HVG). Sobre esa secuencia se aplica un backbone con capas de espacio de estados tipo Mamba, que ofrece escalado lineal en la longitud de contexto en lugar de la atención cuadrática de un transformer clásico. El vocabulario de referencia consta de 18.253 genes.
+La arquitectura geneformer_mamba es una variante de los modelos de espacio de estados (SSM) del tipo Mamba, adaptada para procesar secuencias de tokens geneticos en lugar de tokens de texto. Cada gen se representa mediante un token ID, acompanado de su valor de expresion log-normalizada y z-scoreada por gen (recortada a ±5) en float32, junto con una mascara alineada de genes altamente variables (HVG). El contexto maximo es de 2.048 tokens, y el vocabulario de referencia cubre 18.253 caracteristicas genicas.
 
-El preentrenamiento combina varias señales: modelado de genes enmascarados (masked gene modeling), supervisión auxiliar de clúster celular y tipo celular amplio, una supervisión aprendida de escala de edad, y cabezas adversarias de lote y dominio para mitigar el efecto de batch en datos multi-cohorte. Se entrenó sobre 85.035 células (subconjunto de entrenamiento) con 25.155 células de validación/test, seleccionando el epoch 7.0 del modelo fundacional. La selección maximizó la media de macro F1 de clúster, macro F1 de localización y correlación de Pearson de edad, excluyendo tareas de clase única. Cabe señalar que el subconjunto de test original participó en la selección del modelo, por lo que no constituye un benchmark externo intacto.
+El preentrenamiento combina modelado de genes enmascarados (masked gene modeling) con supervision auxiliar multiobjetivo: clasificacion de cluster celular, clasificacion broad-cell y una escala de edad aprendida, ademas de cabezas adversariales de lote y dominio para mitigar el sesgo por batch. El checkpoint exportado conserva todas las cabezas preentrenadas. El modelo fue seleccionado en la epoca 7.0 maximizando la media de macro F1 de cluster, macro F1 de localizacion y correlacion de Pearson de edad, excluyendo tareas de clase unica. Los datos de entrenamiento provienen de un cohorte de epitelio de colon con una unica localizacion anatomica.
 
 ## Capacidades
 
-- Extracción de embeddings de células a partir de perfiles scRNA-seq, como tarea principal (`feature-extraction`).
-- Modelado de genes enmascarados y cabezas auxiliares de preentrenamiento preservadas en el export.
-- Clasificación y regresión downstream sobre nuevas tareas celulares mediante fine-tuning (se transfieren todos los tensores del backbone).
-- Supervisión de escala de edad aprendida en el checkpoint fundacional (no calibrada como log2(PCW); para eso existe el companion `delight-fm-epi-colon-age`).
-- Análisis de perturbaciones génicas verificadas mediante ediciones firmadas sobre tokens presentes (tutorial incluido en el repo).
-- Cabezas adversarias de lote y dominio para representaciones más robustas a variación técnica entre cohortes.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (la entrada no es texto natural).
-- Capacidades especiales: modo thinking, visión o audio: no disponibles.
+- Extraccion de embeddings de celulas individuales a partir de perfiles de expresion genica de scRNA-seq.
+- Clasificacion de tipos celulares y clusters mediante cabezas guardadas (broad-cell y cluster) especificas para epitelio de colon.
+- Fine-tuning del backbone para nuevas tareas de clasificacion o regresion celular, transfiriendo todos los tensores preentrenados.
+- Modelado de genes enmascarados para tareas de reconstruccion e imputacion de expresion.
+- Prediccion de edad a traves de la cabeza de escala aprendida (no calibrada como log2 PCW; para prediccion calibrada se requiere el modelo companion `delight-fm-epi-colon-age`).
+- Analisis de perturbaciones genicas y de regulones SCENIC+ (los flujos de perturbacion se alojan en el repositorio age companion).
+- Procesamiento por lotes con cabezas adversariales de lote/dominio para reducir el efecto batch en los embeddings.
 
 ## Casos de uso
 
-- Anotación de tipos celulares en epitelio de colon: usar los embeddings del modelo como entrada a un clasificador ligero entrenado con anotaciones de una cohorte propia, aprovechando que el backbone ya captura estructura transcripcional del tejido.
-- Predicción de edad biológica en muestras de colon: fine-tuning de una cabeza de regresión sobre las representaciones del modelo, o uso directo del companion `delight-fm-epi-colon-age` para log2(PCW) calibrado.
-- Análisis de perturbaciones génicas in silico: emplear los tutoriales de perturbaciones verificadas para medir la respuesta del modelo ante ediciones firmadas de genes diana y comparar predicciones y embeddings contra una línea base inmutable.
-- Integración de cohortes multi-estudio: las cabezas adversarias de lote/dominio permiten obtener representaciones menos sensibles a la variación técnica entre laboratorios, útil en meta-análisis de scRNA-seq.
-- Selección de genes y priorización de dianas: los embeddings celulares y la estructura del modelo pueden alimentar pipelines de descubrimiento que buscan genes cuya edición desplace la representación celular hacia un fenotipo deseado.
-- Detección de estados celulares anómalos o subtipos epiteliales: extracción de features para clustering no supervisado y detección de subpoblaciones en datos de colon, con particiones train/validation/test disjuntas por donante.
-- Reproducibilidad de experimentos: fijar un commit SHA con `revision=...` y reutilizar los recursos de tokenización y estadísticas génicas de `resources/` para garantizar resultados idénticos entre ejecuciones.
+- Anotacion automatica de tipos celulares en estudios de scRNA-seq de epitelio de colon: el modelo carga las cabezas broad-cell y cluster guardadas y clasifica celulas nuevas sin reentrenamiento, aprovechando los 2.048 tokens de contexto para capturar programas de expresion completos.
+- Generacion de embeddings para analisis de clustering y visualizacion (UMAP/t-SNE): los embeddings del backbone sirven como representacion compacta de cada celula para pipelines de analisis exploratorio y deteccion de subpoblaciones.
+- Transfer learning en cohortes de colon independientes: se parte del checkpoint base y se ajusta una nueva cabeza de clasificacion sobre particiones donor-disjoint, reduciendo el coste computacional frente a entrenar desde cero.
+- Estudio de envejecimiento tisular: mediante el modelo companion `delight-fm-epi-colon-age` se predicen edades calibradas en log2(PCW) y se analizan efectos de edad por gen y por regulon reconstruido.
+- Analisis de perturbaciones in silico: el modelo permite medir la respuesta del modelo ante perturbaciones genicas como aproximacion al efecto sobre la expresion, util para priorizar hipotesis experimentales.
+- Integracion en pipelines de biologia computacional: al exponerse como `AutoModel` de transformers con pesos safetensors, puede integrarse en flujos de Python existentes para extraccion por lotes de caracteristicas celulares.
+- Referencia de regulones epiteliales: el paquete incluye `resources/regulons.tsv` con la tabla SCENIC+ reconstruida del compartimento epitelial, utilizable como referencia en analisis de redes regulatorias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo indica que la selección del checkpoint maximizó la media de macro F1 de clúster, macro F1 de localización y correlación de Pearson de edad, con los valores por componente en `metadata/selection.json`, pero no se detallan cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la seleccion del checkpoint maximizo la media de macro F1 de cluster, macro F1 de localizacion y correlacion de Pearson de edad, pero los valores numericos de cada componente se remiten a `metadata/selection.json`, que no se incluye en la informacion proporcionada. Ademas, se advierte que estos resultados fueron seleccionados sobre validacion y que el subconjunto de test original participo en la seleccion del modelo, por lo que no constituyen una evaluacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint tiene 33,9 millones de parámetros; en float32 ocupa aproximadamente 136 MB de pesos, más overhead de activaciones y contexto de 2048 tokens. En la práctica, cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: cualquier GPU con soporte CUDA 11.8 y extensiones Mamba compiladas; RTX 3090, RTX 4090, A100 o H100 son más que suficientes. El cuello de botella es la compilación de las extensiones Mamba, no la VRAM.
-- Cabe en GPU consumer: sí, en todas las GPU modernas con al menos ~4 GB de VRAM.
-- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)`; el repo exige Python 3.10, pila PyTorch/CUDA 11.8 y extensiones Mamba compiladas según `requirements.txt`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible. La model card indica que la ejecución completa en GPU y el entrenamiento no se validaron en el contenedor de preparación (solo CPU).
+- VRAM estimada para inferencia: al tratarse de un modelo de 33,9 millones de parametros, los pesos en precision completa ocupan aproximadamente 136 MB; en float16 unos 68 MB. El consumo real dependera de las activaciones y del tamano de lote.
+- GPU recomendadas: cualquier GPU con soporte CUDA 11.8 y suficiente memoria para las extensiones Mamba compiladas; el modelo es lo bastante pequeno para GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090.
+- Cabe en GPU de consumo: si, con margen amplio dado el reducido numero de parametros, aunque las extensiones Mamba compiladas requieren un stack PyTorch/CUDA compatible.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y extensiones Mamba compiladas (Python 3.10, PyTorch/CUDA 11.8 segun los notebooks). No se documentan opciones como vLLM, llama.cpp u Ollama para este modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DELIGHT-FM Epi-colon | 33,9 M | 2048 tokens genicos | Embeddings scRNA-seq de epitelio de colon | Apache 2.0 | Hugging Face (`chloehlee/delight-fm-epi-colon`) |
-| DELIGHT-FM Epi-ileum | no disponible en la informacion | 2048 tokens genicos | Embeddings scRNA-seq de epitelio de ileon | Apache 2.0 | Hugging Face (`chloehlee/delight-fm-epi-ileum`) |
-| DELIGHT-FM Stromal | no disponible en la informacion | 2048 tokens genicos | Embeddings scRNA-seq de estroma | Apache 2.0 | Hugging Face (`chloehlee/delight-fm-stromal`) |
-| DELIGHT-FM Immune | no disponible en la informacion | 2048 tokens genicos | Embeddings scRNA-seq de compartimento inmune | Apache 2.0 | Hugging Face (`chloehlee/delight-fm-immune`) |
+| DELIGHT-FM Epi-colon | 33,9 M | 2.048 | geneformer_mamba (SSM) | Apache 2.0 | Hugging Face |
+| DELIGHT-FM Epi-ileum | no disponible | no disponible | geneformer_mamba (SSM) | Apache 2.0 | Hugging Face |
+| DELIGHT-FM Stromal | no disponible | no disponible | geneformer_mamba (SSM) | Apache 2.0 | Hugging Face |
+| DELIGHT-FM Immune | no disponible | no disponible | geneformer_mamba (SSM) | Apache 2.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de rendimiento comparativo entre estas variantes ni frente a otros modelos fundacionales de scRNA-seq (por ejemplo, Geneformer o scGPT), por lo que la comparativa se limita a la estructura de la familia DELIGHT-FM.
+Los modelos de la misma familia comparten arquitectura y licencia, pero se especializan en distintos compartimentos tisulares (ileon, estroma, inmune). No se dispone de datos de parametros ni contexto para los companions en la informacion proporcionada. No se dispone de informacion sobre benchmarks comparativos con Geneformer, scGPT u otros modelos fundacionales de celula unica.
 
 ## Limitaciones y advertencias
 
-- El subconjunto de test original participó en la selección del modelo; no es un benchmark externo intacto. Las métricas de selección son resultados validados internamente y deben interpretarse con cautela.
-- El checkpoint fundacional no incluye la cabeza de regresión final de log2(PCW); su puntuación auxiliar de PCW es una escala de meseta aprendida, no calibrada. Para predicción de edad calibrada hay que usar el companion `delight-fm-epi-colon-age`.
-- Las perturbaciones miden la respuesta del modelo, no efectos causales establecidos experimentalmente. Las ediciones firmadas requieren definiciones de diana justificadas de forma independiente; los nombres de regulones por sí solos no especifican la dirección del cambio de expresión.
-- La tokenización genérica de Geneformer no es intercambiable: es obligatorio usar los ficheros de tokenización y estadísticas génicas de referencia en `resources/`. Los rangos empatados en el compartimento inmune pueden depender del despacho AVX512 de NumPy.
-- Se requiere tejido humano emparejado con expresión scRNA-seq; las células originales del estudio no se distribuyen y no se incluyen identificadores de donante ni predicciones de línea base.
-- La model card advierte revisar el código Python personalizado antes de habilitar `trust_remote_code=True` y fijar un commit SHA con `revision=...` para reproducibilidad.
-- La licencia Apache 2.0 cubre código y pesos de la release, pero los activos de referencia y dependencias mantienen sus términos originales (ver `docs/THIRD_PARTY_NOTICES.md`).
-- No se documentan sesgos demográficos ni de otro tipo en la información disponible; el modelo no procesa texto natural, por lo que los riesgos de alucinación lingüística no aplican, pero sí existe riesgo de extrapolación indebida fuera del dominio epitelial de colon.
-- La ejecución completa en GPU y el entrenamiento no se validaron en el contenedor de preparación (solo CPU); la compilación de extensiones Mamba es un requisito operativo sensible.
+- El cohorte de colon epitelial tiene una unica localizacion anatomica, por lo que no se incluye clasificacion de localizacion en este modelo.
+- Los resultados de seleccion son de validacion y el subconjunto de test original participo en la seleccion del modelo; nuevas tareas downstream deben usar particiones donor-disjoint y evaluacion independiente.
+- La cabeza auxiliar de edad del modelo fundacional es una escala de plateau aprendida, no una prediccion calibrada de log2(PCW); para edad calibrada debe usarse el modelo companion `delight-fm-epi-colon-age`.
+- El checkpoint no contiene la cabeza de regresion log2-PCW final ajustada; el fine-tuning crea una nueva cabeza de tarea.
+- Las perturbaciones miden la respuesta del modelo, no efectos causales establecidos experimentalmente.
+- Requiere `trust_remote_code=True` y extensiones Mamba compiladas, lo que anade complejidad de despliegue y riesgo de seguridad si no se revisa el codigo personalizado.
+- Requiere datos de expresion de scRNA-seq humano emparejados por tejido; las celulas del estudio original no se distribuyen.
+- Debe usarse la estadistica de genes de referencia y los ficheros de tokenizacion coincidentes en `resources/`; un desajuste invalida las predicciones.
+- Licencia Apache 2.0 para codigo y pesos, pero los assets de referencia y dependencias conservan sus terminos originales (ver `docs/THIRD_PARTY_NOTICES.md`).
+- No se documentan sesgos demograficos ni de otro tipo, ni evaluacion multilingue (no aplica al dominio).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chloehlee/delight-fm-epi-colon
-- Companion de edad: https://huggingface.co/chloehlee/delight-fm-epi-colon-age
-- Modelo fundacional base: https://huggingface.co/chloehlee/delight-fm
-- Variante Epi-ileum: https://huggingface.co/chloehlee/delight-fm-epi-ileum
-- Variante Stromal: https://huggingface.co/chloehlee/delight-fm-stromal
-- Variante Immune: https://huggingface.co/chloehlee/delight-fm-immune
-- Repositorio de codigo y workflows: https://github.com/ChloeHJ/delight_fm_v1
+- Modelo companion de edad: https://huggingface.co/chloehlee/delight-fm-epi-colon-age
+- Modelo base de la familia: https://huggingface.co/chloehlee/delight-fm
+- DELIGHT-FM Epi-ileum: https://huggingface.co/chloehlee/delight-fm-epi-ileum
+- DELIGHT-FM Stromal: https://huggingface.co/chloehlee/delight-fm-stromal
+- DELIGHT-FM Immune: https://huggingface.co/chloehlee/delight-fm-immune
+- Repositorio de codigo: https://github.com/ChloeHJ/delight_fm_v1
 - Dataset de soporte: https://huggingface.co/datasets/chloehlee/delight_fm_v1-data
 - Perfil del autor: https://huggingface.co/chloehlee

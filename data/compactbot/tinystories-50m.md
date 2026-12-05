@@ -2,125 +2,101 @@
 
 ## Resumen
 
-tinystories-50m es un modelo de lenguaje decoder-only de 54.804.992 parámetros entrenado desde cero por el usuario Compactbot sobre el corpus TinyStories, una colección de cuentos infantiles breves, simples y altamente repetitivos. No es un derivado de un modelo preentrenado existente: el tokenizador BPE de 8.192 entradas, la arquitectura y los pesos se construyeron de forma independiente, y el resultado se publica en safetensors junto a un cargador autocontenido (`load_model.py`).
+tinystories-50m es un modelo de lenguaje transformer de 56.902.144 parámetros entrenado desde cero por Compactbot sobre el corpus TinyStories, una colección de relatos infantiles simples y altamente repetitivos. Se trata de la ampliación de escala de la línea `tinystories-24m` → `tinystories-50m` y su propósito es servir como objeto de estudio de cómo un transformer pequeño aprende un dominio estrecho y repetitivo, no como un modelo de propósito general.
 
-El modelo es la escala superior de una línea que arranca en `tinystories-24m`. Mientras el hermano de 24M se entrenó con 18,2 tokens por parámetro, esta versión lo hace con 8,17 tokens por parámetro (≈447,86M tokens tras retokenizar con BPE-8192), es decir, un presupuesto de cómputo por parámetro deliberadamente menor para poder completar una época en una única GPU de consumo. El resultado es un modelo que escribe cuentos fluidos y coherentes dentro de su dominio y que degrada rápido fuera de él.
+La versión v2, publicada el 25 de septiembre de 2026, reentrena el modelo con un tokenizador BPE de vocabulario 12288 (frente a los 8192 de la v1) y sustituye por completo a la versión anterior en el mismo repositorio. La mejora es medible: la pérdida de validación retenida pasa de 1,6566 en v1 a 1,3837 en v2, lo que se traduce en una perplejidad aproximada de 3,99 sobre el split de validación de TinyStories.
 
-Su relevancia es fundamentalmente metodológica y didáctica: es un ejemplo completo y reproducible de pipeline de LLM a pequeña escala (tokenizador, transformer pre-norm con RMSNorm, embeddings atados, entrenamiento con AdamW en una sola RTX 5090 con un pico de ~15 GB) con métricas honestas publicadas, como una perplejidad de 5,24 en el split de validación de TinyStories. El autor declara explícitamente que los benchmarks generales no son significativos para este modelo y no los reporta.
+Arquitectura transformer decoder-only de 16 capas, dimensión 512, 8 cabezas de atención y ventana máxima de 512 tokens, con embeddings atados y normalización RMSNorm. El modelo solo soporta inglés y su generación fuera del dominio de cuentos infantiles se degrada de forma notable, por lo que su uso en producción queda restringido a tareas de generación de relatos dentro de ese dominio o a experimentación educativa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal (estilo GPT), pre-norm con RMSNorm |
-| Parametros totales | 54.804.992 (verificado contra la cabecera de safetensors) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (max seq len) |
-| Tipos de cuantizacion | no disponible; solo se publican pesos en float32. No hay GGUF ni cuantizaciones oficiales |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (float32, 99 tensores, 210 MB); tokenizer.json en formato `tokenizers`; config.json |
-
-Detalles arquitectonicos adicionales:
-
-| Parametro | Valor |
-|---|---|
-| Capas (L) | 16 |
-| d_model (D) | 512 |
-| Cabezas de atencion (H) | 8 (dimension por cabeza 64) |
-| Dimension FFN | 2048 (4x D) |
-| Vocabulario | 8192 (BPE) |
-| Embeddings | atados por peso (lm_head = token embedding) |
-| Normalizacion | RMSNorm (2 por bloque + final) |
-| Activacion | GELU |
-| Atencion | causal, sin bias en las capas lineales |
-| Dtype de entrenamiento/publicacion | float32 |
-
-Desglose de parametros (suma exacta 54.804.992): token embedding 8192 x 512 = 4.194.304; position embedding 512 x 512 = 262.144; 16 bloques x 3.146.752 = 50.348.032 (2 RMSNorm de 512 + qkv 512x1536 + proj 512x512 + fc1 512x2048 + fc2 2048x512); RMSNorm final 512.
+| Arquitectura | Transformer decoder-only (causal), pre-norm con RMSNorm, activación GELU |
+| Parámetros totales | 56.902.144 |
+| Parámetros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantización | no disponible (pesos publicados en float32; no se documentan versiones GGUF ni cuantizadas) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (float32, 99 tensores, 227 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only causal convencional: 16 bloques con atencion multi-cabeza de 8 cabezas (dimension 64), FFN de 2.048 unidades y activacion GELU, normalizacion RMSNorm en configuracion pre-norm (dos por bloque mas una final) y proyecciones lineales sin termino de bias. Los embeddings de token estan atados al `lm_head`, lo que ahorra 4.194.304 parametros y es un factor relevante en un modelo de este tamano. La ventana de contexto es de 512 tokens, coherente con la longitud de los cuentos del corpus.
+El modelo es un transformer decoder-only con atención causal, 16 bloques, d_model de 512, 8 cabezas de atención de dimensión 64 y FFN de 2048 (4× d_model). Usa RMSNorm en configuración pre-norm (dos por bloque más una final), GELU como activación y capas lineales sin sesgo. Los embeddings de token están atados con la cabeza de salida (`lm_head = tok`), lo que reduce el recuento de parámetros: embedding de token de 12288 × 512 = 6.291.456, embedding posicional de 512 × 512 = 262.144, 16 bloques de 3.146.752 cada uno (50.348.032 en total) y una RMSNorm final de 512. La suma exacta coincide con los 56.902.144 parámetros verificados en la cabecera de safetensors.
 
-El entrenamiento se realizo desde cero sobre TinyStories (dataset `ronendagan/TinyStories`), con aproximadamente 447,86M tokens tras retokenizar a BPE-8192, lo que supone 8,17 tokens por parametro. Se uso AdamW con decaimiento coseno del learning rate y warmup, con un pico de 6e-4. El batch efectivo fue de 64 secuencias de 512 tokens, es decir, 32.768 tokens por paso, durante 13.668 pasos (una época completa); el mejor checkpoint se selecciono en el paso 13.250. Todo el entrenamiento cupo en una unica NVIDIA RTX 5090 de 32 GB con un consumo pico de ~15 GB. La perdida de validacion final fue de 1,6371 (1,6566 en el mejor checkpoint).
-
-No se menciona en la informacion disponible ninguna fase de RLHF, DPO, SFT ni ajuste por instrucciones; el modelo es un generador de texto base, no un asistente conversacional. Tampoco se documentan innovaciones como decodificacion especulativa, atencion lineal o atencion por ventanas: se trata de atencion causal densa estandar.
+El entrenamiento se realizó sobre TinyStories (ronendagan/TinyStories) tras retokenizar con BPE-12288, resultando en 523.389.481 tokens (2.119.489 historias, aproximadamente 9,19 tokens por parámetro), con una cola retenida de 2 millones de tokens para validación. Se usó AdamW con decaimiento coseno de learning rate y warmup, pico de 6e-4 y grad clip de 1,0; batch de 64 secuencias de 512 tokens (32.768 tokens por paso) durante 15.910 pasos, equivalentes a una época completa. El hardware fue una única NVIDIA RTX 5090 de 32 GB. La pérdida de validación final fue 1,3924, con mejor checkpoint en el paso 13.500 (1,3837); los pesos publicados corresponden al checkpoint de fin de ejecución, a 0,009 del mejor. No se documenta RLHF, DPO ni ninguna fase de alineación posterior al preentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto narrativo en ingles dentro del dominio de cuentos infantiles: personajes consistentes, puntuacion correcta y frases simples y repetitivas.
-- Coherencia verificada en 9 de 9 generaciones sembradas (3 prompts de inicio de cuento x 3 semillas) segun la model card.
-- Ajuste al registro TinyStories: vocabulario sencillo y estructuras sintacticas propias de literatura infantil.
-- Decodificacion configurable con temperatura y top-k desde el cargador propio (`model.generate(..., temp=0.8, top_k=40)`).
-- Capacidad de servir como punto de partida para fine-tuning en dominios narrativos estrechos.
-- No dispone de tool calling, function calling, modo thinking, vision, audio ni capacidades de agente.
-- No dispone de capacidades multilingues: solo ingles.
-- No es un modelo instruido ni conversacional; no hay formato de chat ni plantilla de mensajes documentada.
+- Generación de texto narrativo en inglés dentro del dominio de cuentos infantiles: relatos fluidos, con personajes consistentes y puntuación correcta.
+- Generación condicionada por prompt con decodificación por temperatura y top-k (el ejemplo de la model card usa `temp=0.8, top_k=40`).
+- Modelado de lenguaje y cálculo de perplejidad sobre texto del dominio.
+- Evaluación zero-shot de verosimilitud sobre tareas de comprensión lingüística (BLiMP, ARC-Easy, PIQA, HellaSwag), gracias a que el tokenizador de 12288 tokens puede leer esos datasets.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni uso como agente.
+- No dispone de modo thinking, visión, audio ni otras modalidades.
+- Capacidad multilingüe nula: solo inglés.
 
 ## Casos de uso
 
-- Estudio de leyes de escalado en regimen pequeno: el modelo permite comparar directamente la relacion entre tokens por parametro y calidad, ya que el autor publica el dato de 8,17 tok/param para esta version frente a 18,2 tok/param del hermano de 24M sobre el mismo dominio.
-- Material docente para pipelines de LLM completos: sirve para ilustrar paso a paso el entrenamiento del tokenizador BPE, la definicion del transformer, el bucle de entrenamiento con AdamW y la evaluacion por perplejidad, sin necesidad de infraestructura de datacenter.
-- Generacion de cuentos infantiles en prototipos y demos offline: al ocupar 210 MB en float32 y funcionar en CPU, se puede integrar en aplicaciones de escritorio, kioscos o demos educativas sin conexion.
-- Aumento de datos sinteticos: se pueden generar grandes volumenes de cuentos on-domain para preentrenar o calibrar modelos mayores que operen en el mismo registro linguistico, filtrando despues por perplejidad.
-- Fine-tuning para narrativa vertical concreta: partiendo del checkpoint publicado, es viable adaptar el modelo a un subgenero muy acotado (fabulas, cuentos con estructura fija, microficciones) con presupuestos de computo minimos.
-- Investigacion sobre tokenizacion: el tokenizador BPE-8192 entrenado especificamente sobre TinyStories permite estudiar el impacto del tamano de vocabulario en modelos por debajo de 100M de parametros.
-- Alumno en experimentos de destilacion: su tamano y su baja perplejidad en dominio lo hacen util como estudiante para destilar capacidades narrativas desde modelos mayores, o como profesor de un modelo aun mas pequeno.
-- Pruebas de infraestructura de inferencia: sirve como carga ligera para validar harness de generacion, gestion de KV cache con contexto de 512 o pipelines de evaluacion, antes de escalar a modelos grandes.
+- Estudio académico de dinámicas de entrenamiento: el modelo permite reproducir el efecto de la escala y del tamaño de vocabulario sobre la perplejidad en un dominio estrecho, comparando directamente v1 (vocab 8192, val loss 1,6566) con v2 (vocab 12288, val loss 1,3837) sobre el mismo corpus.
+- Generación de cuentos infantiles sintéticos para aumento de datos: se pueden producir miles de relatos cortos en inglés con personajes y tramas simples para alimentar pipelines de investigación sobre currículos de aprendizaje o filtrado de datos.
+- Docencia y divulgación sobre transformers: con 57M de parámetros y un cargador autocontenido (`load_model.py` con la clase `TinyStoriesGPT`), el modelo cabe en cualquier GPU consumer y sirve para ilustrar tokenización BPE, atención causal, weight tying y RMSNorm en un caso real.
+- Pruebas de infraestructura de inferencia: al ser un modelo de 227 MB en float32, es útil como caso de prueba ligero para validar pipelines de despliegue, serialización safetensors y carga de tokenizadores en formato `tokenizers` antes de escalar a modelos mayores.
+- Generación de texto controlada en entornos con recursos mínimos: para aplicaciones que solo necesitan narrativa infantil en inglés, el modelo se ejecuta en CPU o en GPU de gama baja con latencia baja, sin dependencias de servicios externos.
+- Investigación sobre alucinación y degradación fuera de dominio: permite medir de forma controlada cómo un modelo entrenado en un único dominio falla al salir de él, usando las métricas zero-shot reportadas (PIQA 45,50 %, HellaSwag 54,83 %) como línea base.
 
 ## Benchmarks y rendimiento
 
-Los unicos numeros de evaluacion publicados por el autor son de dominio especifico:
-
-| Metrica | Valor | Nota |
+| Métrica | Resultado | n |
 |---|---|---|
-| Perplejidad (split de validacion de TinyStories) | 5,24 | Mejor checkpoint; entropia cruzada de validacion 1,6566 -> exp = 5,2412 |
-| Perdida de validacion final (ultimo paso) | 1,6371 | Paso 13.668 |
-| Perdida de validacion del mejor checkpoint | 1,6566 | Paso 13.250 |
-| Coherencia en generaciones sembradas | 9/9 | 3 prompts x 3 semillas, evaluacion cualitativa del autor |
+| Perplejidad retenida (TinyStories val, mejor checkpoint) | ≈ 3,99 (exp(1,3837)) | no disponible |
+| Pérdida de validación (mejor checkpoint, paso 13.500) | 1,3837 | no disponible |
+| Pérdida de validación (checkpoint publicado) | 1,3924 | no disponible |
+| BLiMP (zero-shot, log-likelihood) | 64,00 % | 200 |
+| ARC-Easy (zero-shot) | 51,09 % | 599 |
+| PIQA (zero-shot) | 45,50 % | 200 |
+| HellaSwag (zero-shot) | 54,83 % | 600 |
 
-El autor indica explicitamente que benchmarks generales como BLiMP, ARC o PIQA no son significativos para un modelo de este tipo y se omiten deliberadamente. No se han publicado resultados de benchmarks en la informacion disponible mas alla de los anteriores.
+Las métricas zero-shot son de un solo disparo, sin few-shot, sobre un modelo de 57M entrenado en un único dominio; el propio autor las presenta como referencia de escala, no como resultado competitivo.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en float32: aproximadamente 0,22 GB para los pesos (210 MB de safetensors) mas el KV cache y activaciones, que con contexto de 512 y batch pequeno son despreciables.
-- VRAM en otras precisiones (estimacion aritmetica sobre 54,8M parametros, no publicada por el autor): ~110 MB en fp16/bf16, ~55 MB en int8. No existe conversion oficial a estas precisiones.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente. El modelo cabe en GTX 1050, GTX 1650, MX150/250, iGPU modernas y tambien en CPU.
-- Entrenamiento: el autor lo completo en una unica NVIDIA RTX 5090 de 32 GB con un pico de ~15 GB. Cualquier GPU de 16 GB o mas deberia bastar con el mismo batch, y con gradient accumulation podria bajarse a 8-12 GB.
-- Despliegue: la via documentada es `transformers` junto con el cargador `load_model.py` incluido en el repositorio, que define la clase `TinyStoriesGPT`. No hay GGUF, por lo que llama.cpp y Ollama no lo soportan directamente; vLLM y TGI no incluyen esta arquitectura custom entre las soportadas de serie, y no se documenta integracion con ellos.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia en float32: aproximadamente 0,23 GB para los pesos más la memoria de activaciones y caché KV para 512 tokens, en torno a 0,3-0,5 GB en total.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU con latencia aceptable para generación de texto corto.
+- GPU de datacenter (A100, H100) innecesarias; el modelo se entrenó en una única RTX 5090 de 32 GB.
+- Opciones de despliegue: el repositorio incluye un cargador propio (`load_model.py`) que instancia `TinyStoriesGPT` y el tokenizador BPE; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al no publicarse pesos GGUF no hay ruta directa a llama.cpp sin conversión manual.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dataset | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Compactbot/tinystories-50m | 54.804.992 | 512 | ronendagan/TinyStories | apache-2.0 | Entrenado desde cero; perplejidad de validacion 5,24; solo ingles |
-| StoryGPT (ZiadXI) | ~50M (decoder-only) | no disponible | TinyStories | no disponible | Entrenado desde cero; se presenta como pipeline completo, de tokenizador BPE a generacion |
-| hayder86al/tinystories-50m-instruct | ~50M (no confirmado) | no disponible | TinyStories | no disponible | Variante con ajuste por instrucciones; datos de entrenamiento y metricas no disponibles |
-| Fathi7ma/tiny-stories-gpt2 | GPT-2 small fine-tuned (no se especifica cifra exacta) | no disponible | TinyStories | no disponible | No parte de cero: es un fine-tuning de GPT-2 small, por lo que su coste de entrenamiento y su comportamiento fuera de dominio difieren |
+| Compactbot/tinystories-50m | 56,9M | 512 | Cuentos infantiles (TinyStories) | Apache 2.0 | Hugging Face |
+| Compactbot/tinystories-24m (versión anterior de la línea) | no disponible en la información | no disponible | Cuentos infantiles | no disponible | Hugging Face |
+| Modelos GPT-2 pequeños de referencia | no disponible en la información | no disponible | Generalista | no disponible | no disponible |
 
-Los tres modelos comparables pertenecen al mismo ecosistema TinyStories y persiguen el mismo objetivo de generacion de cuentos simples. La diferencia principal de esta ficha es la publicacion explicita de la perplejidad de validacion, el desglose exacto de parametros y el numero de tokens de entrenamiento, datos que no estan disponibles en las alternativas encontradas.
+No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio estrecho: fuera de TinyStories la generacion degrada de forma marcada. El propio autor advierte que no debe usarse para codigo, matematicas o texto abierto.
-- La perplejidad de 5,24 es especifica de dominio y no es comparable con la de modelos de proposito general.
-- Solo ingles: no hay soporte multilingue y no se ha evaluado su comportamiento en otros idiomas.
-- Contexto limitado a 512 tokens, insuficiente para conversaciones largas, documentos o razonamiento multi-paso.
-- No esta alineado con instrucciones ni con preferencias humanas: no hay RLHF, DPO ni SFT documentados. No debe desplegarse como asistente conversacional.
-- Riesgo de alucinacion y de incoherencia: el autor reconoce artefactos menores a esta escala, como comillas mal formadas y algunos fallos logicos.
-- Sesgos: al entrenarse sobre cuentos infantiles, puede reproducir estereotipos de genero, roles familiares y estructuras narrativas simplistas presentes en el corpus. No se ha realizado ninguna evaluacion de sesgo documentada.
-- Riesgo de sobreajuste al estilo del dataset: las salidas tienden a la repeticion y a formulas narrativas prefijadas.
-- Uso comercial: la licencia apache-2.0 lo permite, pero no se ofrece ninguna garantia de calidad, exactitud ni idoneidad para produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, y creado en septiembre de 2026: no hay evidencia de uso en produccion ni de validacion por terceros.
-- No existe version GGUF ni cuantizada, y la arquitectura custom puede requerir adaptaciones para integrarse en servidores de inferencia estandar.
+- No es un modelo de propósito general: la generación fuera del dominio de cuentos infantiles se degrada y no debe esperarse coherencia en código, matemáticas o texto abierto.
+- La perplejidad baja (≈ 3,99) es específica del dominio y no es comparable con métricas de modelos generalistas.
+- Las métricas zero-shot (BLiMP 64,00 %, ARC-Easy 51,09 %, PIQA 45,50 %, HellaSwag 54,83 %) están cerca o por debajo del azar en varias tareas y no deben interpretarse como capacidad de razonamiento.
+- Artefactos esperables a esta escala: comillas mal formadas ocasionales y deslices lógicos puntuales en las generaciones.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Ventana de contexto limitada a 512 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Sesgos conocidos: no se documentan análisis de sesgo en la información proporcionada; al entrenarse sobre un corpus de cuentos infantiles, el modelo puede reproducir estereotipos presentes en ese material.
+- Riesgo de alucinación: alto fuera de dominio; dentro de dominio el riesgo se limita a inconsistencias narrativas menores.
+- Licencia Apache 2.0, que permite uso comercial, pero el propio autor desaconseja cualquier uso más allá del dominio de historias infantiles.
+- No se publican pesos cuantizados ni integraciones con frameworks de inferencia estándar, lo que exige usar el cargador incluido o convertir los pesos manualmente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Compactbot/tinystories-50m
-- Dataset de entrenamiento: https://huggingface.co/datasets/ronendagan/TinyStories
-- StoryGPT, transformer de ~50M preentrenado desde cero sobre TinyStories: https://github.com/ZiadXI/StoryGPT
-- hayder86al/tinystories-50m-instruct (variante con ajuste por instrucciones): https://huggingface.co/hayder86al/tinystories-50m-instruct
-- Fathi7ma/tiny-stories-gpt2 (GPT-2 small ajustado sobre TinyStories): https://huggingface.co/Fathi7ma/tiny-stories-gpt2
-- Listado de modelos gratuitos de referencia (sin relacion directa con este modelo): https://github.com/ClawLabsAI/free-ai-models
-- tinystories.ai es un servicio comercial de cuentos personalizados sin relacion con este modelo.
+- Dataset TinyStories (versión usada): https://huggingface.co/datasets/ronendagan/TinyStories
+- Dataset TinyStories original (referencia del paper): no disponible en la información proporcionada
+- Paper de TinyStories: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

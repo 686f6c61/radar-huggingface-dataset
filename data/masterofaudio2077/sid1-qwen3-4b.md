@@ -2,101 +2,101 @@
 
 ## Resumen
 
-sid1-qwen3-4b es un ajuste fino por aprendizaje por refuerzo (GRPO) del modelo Qwen/Qwen3-4B, desarrollado por el usuario masterofaudio2077, especializado en búsqueda agéntica de documentos para preguntas multi-salto. A diferencia de un modelo conversacional, no genera respuestas: opera como un agente que dispone de cuatro herramientas (`search_dense`, `search_bm25`, `read`, `report`) y devuelve una lista ordenada de identificadores de documentos relevantes para responder a la pregunta.
+sid1-qwen3-4b es un ajuste fino por aprendizaje por refuerzo (GRPO) sobre Qwen/Qwen3-4B, desarrollado por el usuario masterofaudio2077. No es un modelo conversacional ni un generador de respuestas: su tarea es actuar como agente de busqueda documental para preguntas multi-salto, es decir, recibe una pregunta y devuelve una lista ordenada de identificadores de documentos necesarios para responderla, encadenando busquedas densas y por palabras clave salto a salto.
 
-El modelo parte de la arquitectura transformer densa de Qwen3-4B, con 4.022.468.096 parámetros, y se entrena únicamente con RL, sin ajuste supervisado previo, usando como recompensa el NDCG de la lista reportada frente a los párrafos de soporte anotados en los conjuntos de datos. La receta sigue el informe técnico de SID-1, escalado a un modelo de 4B, tres datasets públicos (MuSiQue, HotpotQA, 2WikiMultiHopQA) y una sola GPU.
+El modelo parte de los 4.022.468.096 parametros de Qwen3-4B, todos ellos entrenados, y conserva la misma arquitectura y nombres de tensores que el modelo base, por lo que se carga con AutoModelForCausalLM en formato bf16 safetensors. Se entreno exclusivamente con RL, sin ajuste supervisado, usando como recompensa el NDCG de la lista reportada frente a los parrafos de apoyo anotados en MuSiQue, HotpotQA y 2WikiMultiHopQA.
 
-Es relevante como artefacto de investigación sobre búsqueda agéntica con modelos pequeños: demuestra que un modelo de 4B puede aprender un bucle de búsqueda multi-salto con RL puro. No obstante, es un checkpoint temprano (175 de 400 pasos planificados) y su evaluación es exclusivamente in-domain, por lo que debe tratarse como material de estudio y no como componente listo para producción.
+Es relevante como artefacto de investigacion: replica a escala reducida (un solo GPU, tres datasets publicos, 175 de 400 pasos previstos) la receta del informe tecnico SID-1. Su interes practico esta en estudiar el paso de recuperacion agentica y en integrarlo como componente de un sistema de QA, no como modelo autonomo. La licencia Apache 2.0 y el soporte de tool calling lo hacen desplegable, pero su parada temprana y su evaluacion exclusivamente in-domain limitan su uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-4B), mismo esquema de tensores que el modelo base |
-| Parámetros totales | 4.022.468.096 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en bf16 safetensors) |
-| Idiomas soportados | Inglés |
+| Arquitectura | Transformer decoder-only (Qwen3), sin cambios estructurales respecto al base |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16 safetensors) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la arquitectura del Qwen/Qwen3-4B original, un transformer denso de 4.022 millones de parámetros, sin modificaciones estructurales: los nombres de tensores y la arquitectura son idénticos, de modo que carga con `AutoModelForCausalLM`. Todos los parámetros fueron entrenados durante el ajuste.
+La arquitectura es la del modelo base Qwen3-4B: un transformer decoder-only denso de 4.022 millones de parametros, sin modificaciones en la topologia ni en los nombres de tensores, lo que permite cargarlo directamente con AutoModelForCausalLM. No se trata de un MoE ni de una arquitectura hibrida SSM; el ajuste no altera la estructura, solo los pesos.
 
-El entrenamiento es exclusivamente por refuerzo con GRPO (Group Relative Policy Optimization), sin fase de ajuste supervisado, ya que no existe texto objetivo que imitar. La recompensa es el NDCG de la lista de documentos reportada por el agente frente a los párrafos de soporte anotados en los datasets. El agente opera con un esquema de herramientas fijo (búsqueda densa, búsqueda BM25, lectura y reporte) y un system prompt concreto; el modelo fue entrenado sobre ese formato exacto. El checkpoint publicado corresponde al paso 175 de los 400 planificados, por lo que la fase de decaimiento del learning rate nunca se ejecutó.
+El entrenamiento es exclusivamente por aprendizaje por refuerzo con GRPO, sin fase de ajuste supervisado, porque no existe texto objetivo que imitar. La recompensa es el NDCG de la lista de documentos reportada frente a los parrafos de apoyo anotados en los tres datasets. El modelo aprende a encadenar llamadas a cuatro herramientas (search_dense, search_bm25, read y report) sobre una coleccion de parrafos de Wikipedia. El entrenamiento se detuvo en el paso 175 de los 400 previstos, antes de que comenzara la fase de decaimiento de la tasa de aprendizaje; en los checkpoints de 96 preguntas la puntuacion se habia estancado en torno a 0,66 desde el paso 100. No se reportan datos sobre numero de tokens de entrenamiento ni composicion detallada del dataset mas alla de los tres benchmarks citados.
 
 ## Capacidades
 
-- Búsqueda agéntica multi-salto: formula consultas sucesivas, alterna búsqueda semántica y por palabras clave, y refina la búsqueda salto a salto.
-- Uso de herramientas con esquema fijo: `search_dense`, `search_bm25`, `read` y `report`, definidas como function calling.
-- Recuperación de documentos: devuelve una lista ordenada de identificadores de documentos relevantes, no texto de respuesta.
-- Fusión de múltiples muestras: admite combinación de varias ejecuciones mediante Reciprocal Rank Fusion (RRF) para mejorar el NDCG.
-- No es un modelo conversacional: no responde preguntas ni mantiene diálogo.
-- No utiliza la herramienta `read` en la práctica (0,0 llamadas por trayectoria durante el entrenamiento).
-- Capacidad multilingüe limitada al inglés.
+- Recuperacion documental multi-salto: dada una pregunta, ejecuta busquedas encadenadas y devuelve una lista ordenada de ids de documentos relevantes.
+- Uso de herramientas con esquema fijo: search_dense (busqueda semantica por embeddings), search_bm25 (busqueda por palabras clave), read (lectura de documento completo) y report (cierre y entrega de la lista).
+- Razonamiento multi-paso orientado a recuperacion: planifica que buscar en cada salto segun los resultados previos.
+- Fusión de muestras: admite ejecucion con 1 o 4 muestras por pregunta, combinando resultados mediante Reciprocal Rank Fusion (RRF).
+- Soporte de function calling segun el esquema exacto con el que fue entrenado.
+- Capacidad multilingue: no disponible; solo ingles.
+- No genera respuestas finales, no es conversacional y no soporta modos de pensamiento explicitos mas alla del bucle de herramientas.
 
 ## Casos de uso
 
-- Recuperación en pipelines de question answering: se usa como paso de retrieval previo a un modelo generador; recibe la pregunta y devuelve los ids de los documentos que un lector posterior debe sintetizar.
-- Investigación sobre RL para agentes: sirve como referencia reproducible de entrenamiento GRPO con recompensa basada en NDCG sobre un bucle de herramientas.
-- Evaluación de búsqueda agéntica frente a recuperación vectorial plana: el Space de demostración permite comparar el agente con búsqueda vectorial simple sobre las mismas colecciones.
-- Búsqueda multi-salto sobre corpus tipo Wikipedia: adecuado para preguntas que requieren encadenar evidencia de varios documentos, como las de MuSiQue o HotpotQA.
-- Prototipado de asistentes de investigación documental: integrado en un orquestador que gestione las llamadas a herramientas, puede localizar las fuentes necesarias antes de redactar un informe.
-- Estudio de sensibilidad a formatos de prompt y esquemas de herramientas: al estar entrenado sobre un único esquema, permite analizar cuánto degrada el rendimiento al cambiar el formato.
-- Experimentos de fusión de muestras: útil para medir la ganancia de RRF con 4 muestras frente a una sola ejecución en tareas de retrieval.
+- Componente de recuperacion en sistemas de QA multi-salto: se le pasa la pregunta del usuario y devuelve los ids de los documentos que un generador posterior usara para redactar la respuesta; encaja porque su salida es precisamente la lista ordenada de evidencias.
+- Investigacion sobre recuperacion agentica: sirve para reproducir y estudiar la receta SID-1 a escala de 4B y un solo GPU, comparando el comportamiento del agente con busqueda vectorial plana.
+- Busqueda sobre corpus de Wikipedia o documentacion interna con estructura similar: al haberse entrenado sobre parrafos de Wikipedia, funciona mejor en colecciones de pasajes cortos con titulo y extracto.
+- Pipelines de RAG con etapa de reordenacion: la fusion de 4 muestras mediante RRF (NDCG 0,729) puede usarse como re-ranker sobre los candidatos de un retriever clasico.
+- Evaluacion de tecnicas de RL para agentes: su entrenamiento sin SFT y con recompensa NDCG lo convierte en banco de pruebas para estudiar senales de recompensa y estabilidad del entrenamiento.
+- Demostraciones y docencia sobre agentes con herramientas: el Space de demostracion permite reproducir ejecuciones grabadas o lanzar el modelo en vivo junto a busqueda vectorial simple.
+- Analisis de errores en recuperacion multi-salto: al reportar hasta 20 documentos, permite estudiar el equilibrio entre recall y precision en la etapa de recuperacion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre un pool de dev de 600 preguntas (200 por dataset) de MuSiQue, HotpotQA y 2WikiMultiHopQA:
+Resultados declarados por el autor (no verificados) sobre un pool de 600 preguntas de desarrollo (200 por dataset) de MuSiQue, HotpotQA y 2WikiMultiHopQA.
 
-| Métrica | Configuración | Valor |
-|---|---|---|
-| NDCG | 1 muestra | 0,684 |
-| NDCG | 4 muestras fusionadas (RRF) | 0,729 |
-| Recall | 1 muestra | 0,699 |
+| Metrica | Valor |
+|---|---|
+| NDCG, 1 muestra | 0,684 |
+| NDCG, 4 muestras fusionadas (RRF) | 0,729 |
+| Recall, 1 muestra | 0,699 |
 
-No se han publicado en la información disponible resultados comparativos con el modelo base ni con otros sistemas de retrieval.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 8 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 12-16 GB.
-- GPU recomendadas: A100, H100 o L40S para despliegue con concurrencia; RTX 4090 (24 GB) suficiente para inferencia en bf16 de una sola instancia.
-- GPU de consumo: cabe en RTX 4090 y en GPUs de 16 GB con cuantización a 8 bits; en 12 GB requiere cuantización a 4 bits (no se publican pesos GGUF oficiales).
-- Opciones de despliegue: `transformers` con `device_map="auto"` (método documentado); compatible con text-generation-inference según los tags del repositorio; vLLM y llama.cpp no están documentados en la información disponible.
-- Latencia y throughput: no disponibles. El coste de la configuración de 4 muestras fusionadas implica cuatro ejecuciones completas del bucle por pregunta.
+- VRAM estimada para inferencia en bf16: en torno a 8-9 GB solo para pesos, mas overhead de contexto y cache KV; el repo ocupa 8,1 GB.
+- GPU recomendadas: A100 o H100 para mayor throughput; tambien cabe en RTX 4090 (24 GB) y en GPUs consumer de 12-16 GB en bf16 con contexto moderado.
+- Cabe en GPU consumer: si, en RTX 4090, RTX 3090 y tarjetas de 12 GB o mas en bf16; no se documentan pesos cuantizados oficiales.
+- Opciones de despliegue: transformers (AutoModelForCausalLM), text-generation-inference (tag text-generation-inference y endpoints_compatible); no se documenta soporte de llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles. El coste se multiplica por cuatro si se usa la configuracion de 4 muestras fusionadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sid1-qwen3-4b | 4.022 M | No disponible | Búsqueda agéntica multi-salto | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-4B (base) | 4.022 M | No disponible en la información | Generación de texto general | Apache 2.0 | Hugging Face |
-| SID-1 (informe técnico) | No disponible | No disponible | Búsqueda agéntica multi-salto | No disponible | Referencia técnica |
+| sid1-qwen3-4b | 4.022 millones | no disponible | Recuperacion agentica multi-salto | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B (base) | 4.022 millones | no disponible | Generacion de texto general | Apache 2.0 | Hugging Face |
+| SID-1 (informe tecnico) | no disponible | no disponible | Recuperacion agentica multi-salto | no disponible | Referencia de investigacion |
 
-No se dispone de datos de rendimiento del modelo base ni de SID-1 en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos numericos comparativos con el modelo base ni con SID-1 en la informacion proporcionada; el autor solo senala cualitativamente que el ajuste reporta mas documentos que el base (hasta 20), con mayor recall y NDCG pero menor precision.
 
 ## Limitaciones y advertencias
 
-- Evaluación exclusivamente in-domain: entrenamiento y evaluación usan los mismos tres benchmarks sobre párrafos de Wikipedia; no hay evidencia de generalización a otros estilos de pregunta o colecciones.
-- Checkpoint temprano: detenido en el paso 175 de 400, sin fase de decaimiento del learning rate; la puntuación se estabilizó en torno a 0,66 desde el paso 100 en los checkpoints de 96 preguntas.
-- No utiliza la herramienta `read`: depende de los extractos de 160 caracteres devueltos por las búsquedas, por lo que no abre documentos completos.
-- Menor precisión: reporta hasta 20 documentos, lo que eleva recall y NDCG a costa de reducir la precisión.
-- Una sola ejecución con una sola semilla: sin intervalos de confianza; la evaluación de 600 preguntas y los checkpoints intermedios de 96 preguntas son ruidosos.
-- Coste de la mejor configuración: el NDCG de 0,729 requiere cuatro ejecuciones completas por pregunta.
-- Dependencia estricta del formato: entrenado con un único esquema de herramientas y un único system prompt; otros formatos pueden no ser seguidos correctamente.
-- No entrenado sobre la web abierta, otros idiomas ni otros tipos de colecciones; solo inglés.
-- Hereda los sesgos y modos de fallo de Qwen3-4B y del texto de Wikipedia que indexa.
-- Licencia Apache 2.0 permite uso comercial, pero el estado de investigación y la falta de validación fuera de dominio desaconsejan su uso en producción sin evaluación propia.
+- Evaluacion exclusivamente in-domain: entrenamiento y evaluacion provienen de los mismos tres benchmarks sobre parrafos de Wikipedia; no hay evidencia de generalizacion a otros estilos de pregunta o colecciones.
+- Parada temprana: 175 de 400 pasos, sin fase de decaimiento de la tasa de aprendizaje; la puntuacion se estanco en torno a 0,66 desde el paso 100.
+- Nunca usa la herramienta read: se registro 0,0 llamadas por trayectoria durante el entrenamiento; se apoya en extractos de 160 caracteres devueltos por las busquedas.
+- Menor precision: reporta hasta 20 documentos, lo que eleva recall y NDCG a costa de precision.
+- Una sola ejecucion y una sola semilla: sin intervalos de confianza; los checkpoints de 96 preguntas son ruidosos.
+- Coste de la configuracion de 4 muestras: requiere cuatro ejecuciones completas por pregunta.
+- Dependencia estricta del esquema de herramientas y del system prompt de entrenamiento; otros esquemas pueden no funcionar.
+- No es un modelo de chat ni responde preguntas; no se entreno sobre web abierta ni otros idiomas.
+- Hereda sesgos y fallos del modelo base Qwen3 y del texto de Wikipedia que indexa.
+- Riesgo de alucinacion en los ids reportados si la coleccion no coincide con la esperada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masterofaudio2077/sid1-qwen3-4b
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
 - Demo (Agentic Search, Trained with RL): https://huggingface.co/spaces/masterofaudio2077/sid1-agentic-search
-- Código del bucle de agente y notebook de entrenamiento: https://huggingface.co/spaces/masterofaudio2077/sid1-agentic-search/tree/main
-- Informe técnico de SID-1: https://www.sid.ai/research/sid-1-technical-report
+- Codigo del bucle de agente y notebook de entrenamiento: https://huggingface.co/spaces/masterofaudio2077/sid1-agentic-search/tree/main
+- Informe tecnico SID-1: https://www.sid.ai/research/sid-1-technical-report
 - Dataset MuSiQue: https://huggingface.co/datasets/dgslibisey/MuSiQue
 - Dataset HotpotQA: https://huggingface.co/datasets/hotpotqa/hotpot_qa
-- Dataset 2WikiMultiHopQA: https://huggingface.co/datasets/framolfese/2WikiMultihopQA
+- Dataset 2WikiMultihopQA: https://huggingface.co/datasets/framolfese/2WikiMultihopQA

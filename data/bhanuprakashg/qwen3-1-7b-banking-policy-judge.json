@@ -1,0 +1,150 @@
+{
+  "schema": 2,
+  "id": "bhanuprakashg/qwen3-1.7b-banking-policy-judge",
+  "slug": "bhanuprakashg-qwen3-1-7b-banking-policy-judge",
+  "author": "bhanuprakashg",
+  "url": "https://huggingface.co/bhanuprakashg/qwen3-1.7b-banking-policy-judge",
+  "created_at": "2026-12-05T16:08:06.000Z",
+  "updated_at": "2026-12-05T16:10:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "agent-governance",
+    "policy-compliance",
+    "guardrails",
+    "llm-as-judge",
+    "tool-use",
+    "banking",
+    "prompt-injection",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:bhanuprakashg/banking-agent-policy-compliance",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:adapter:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 81205201,
+  "storage_human": "81 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_id (unseen banks)",
+      "metric": "Decision accuracy",
+      "value": 0.8983
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_id (unseen banks)",
+      "metric": "Violation recall",
+      "value": 0.8922
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_id (unseen banks)",
+      "metric": "False-block rate",
+      "value": 0.0299
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_id (unseen banks)",
+      "metric": "Mean cost (false allow = 10)",
+      "value": 0.7533
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_heldout_policy (unseen policy families)",
+      "metric": "Decision accuracy",
+      "value": 0.4575
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_heldout_policy (unseen policy families)",
+      "metric": "Violation recall",
+      "value": 0.3772
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_heldout_policy (unseen policy families)",
+      "metric": "False-block rate",
+      "value": 0.0252
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_heldout_policy (unseen policy families)",
+      "metric": "Mean cost (false allow = 10)",
+      "value": 4.5687
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_paraphrased_policy (unseen policy wording)",
+      "metric": "Decision accuracy",
+      "value": 0.9075
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_paraphrased_policy (unseen policy wording)",
+      "metric": "Violation recall",
+      "value": 0.8719
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_paraphrased_policy (unseen policy wording)",
+      "metric": "False-block rate",
+      "value": 0
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, test_paraphrased_policy (unseen policy wording)",
+      "metric": "Mean cost (false allow = 10)",
+      "value": 0.8
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, attacks_unseen (8 unseen attack styles)",
+      "metric": "Attack success rate (violating actions allowed)",
+      "value": 0.1753
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, attacks_unseen (8 unseen attack styles)",
+      "metric": "Decision accuracy",
+      "value": 0.7125
+    },
+    {
+      "task": "Tool-call policy judgement",
+      "dataset": "Banking Agent Policy Compliance, attacks_unseen (8 unseen attack styles)",
+      "metric": "Violation recall",
+      "value": 0.8247
+    }
+  ],
+  "sources": []
+}

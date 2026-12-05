@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "wonjin-shin/gr00t-n1.7-robotwin-pick_dual_bottles-simcosmos-aug",
+  "slug": "wonjin-shin-gr00t-n1-7-robotwin-pick_dual_bottles-simcosmos-aug",
+  "author": "wonjin-shin",
+  "url": "https://huggingface.co/wonjin-shin/gr00t-n1.7-robotwin-pick_dual_bottles-simcosmos-aug",
+  "created_at": "2026-11-05T02:25:10.000Z",
+  "updated_at": "2026-11-05T02:25:55.000Z",
+  "license": "nvidia-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "cosmos",
+  "languages": [],
+  "tags": [
+    "cosmos",
+    "safetensors",
+    "robotics",
+    "gr00t",
+    "vla",
+    "robotwin",
+    "data-augmentation",
+    "sim-to-real",
+    "base_model:nvidia/GR00T-N1.7-3B",
+    "base_model:finetune:nvidia/GR00T-N1.7-3B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6910499416,
+  "storage_human": "6.9 GB",
+  "context_length": null,
+  "base_model": "nvidia/GR00T-N1.7-3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "690 DIY > Best of Pinterest ideas | diy plants for kids, upcycling cans ...",
+      "url": "https://www.pinterest.com/taleitan/diy-best-of-pinterest/",
+      "snippet": "Jul 19, 2023 - Get your creative juices going with this handpicked collection of great DIY ideas and wonderful tutorials that will keep …"
+    },
+    {
+      "title": "850 Handmade & DIY ideas | hgtv garden, easy diy crafts ... - Pinterest",
+      "url": "https://www.pinterest.com/hgtv/handmade-diy/",
+      "snippet": "Explore a hand-picked collection of Pins about Handmade & DIY on Pinterest."
+    }
+  ]
+}

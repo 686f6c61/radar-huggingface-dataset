@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Plant Disease Demo - a Hugging Face Space by jackton439",
-      "url": "https://huggingface.co/spaces/jackton439/plant-disease-demo",
-      "snippet": "ai plant disease detector"
-    },
-    {
-      "title": "Plant Disease Detector - a Hugging Face Space by DP-PLANT",
-      "url": "https://huggingface.co/spaces/DP-PLANT/Plant-detector-ai",
-      "snippet": "Upload a clear picture of a plant leaf and the app uses a trained AI model to tell if the leaf is healthy or has a common potato or tomato disease. It shows the confidence score, a simple bar chart..."
-    }
-  ]
+  "sources": []
 }

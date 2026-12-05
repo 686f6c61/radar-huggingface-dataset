@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Srna Tokenizer es un tokenizador especializado en lengua serbia desarrollado por Mihailo Škorić (usuario `procesaur` en Hugging Face). No es un modelo de lenguaje generativo, sino un componente de tokenización que implementa varias capas de normalización para igualar los dos alfabetos del serbio (cirílico y latino) y reducir el numero de tokens redundantes en el vocabulario. Resuelve un problema concreto: los tokenizadores genericos tratan el cirilico y el latino como secuencias completamente distintas, lo que duplica representaciones y desperdicia capacidad del vocabulario en un idioma que usa ambos sistemas de escritura de forma nativa.
+Srna Tokenizer es un tokenizador especializado para el serbio, desarrollado por Mihailo Škorić (usuario `procesaur` en Hugging Face) en coautoría con Nikola Janković y Tanja Samardžić. No es un modelo de lenguaje completo, sino un componente de tokenización que aplica varias capas de normalización para igualar los alfabetos cirílico y latino del serbio, reduciendo la duplicación de tokens en el vocabulario y mejorando la compresión efectiva del texto.
 
-El tokenizador aplica tres mecanismos de compresion: compresion de escritura (una palabra en cirilico se marca con `<boc>`...`<eoc>` preservando la informacion necesaria para restaurar el alfabeto al decodificar), compresion de capitalizacion (una palabra capitalizada se marca con `<cap>` y se normaliza a minusculas) y compresion de mayusculas (una palabra en mayusculas se marca con `<up>` y se normaliza a minusculas, evitando la fragmentacion en caracteres individuales). El resultado es una representacion unificada que reduce la duplicacion en el vocabulario y facilita el aprendizaje de modelos que operan sobre serbio.
+El tokenizador cubre tres transformaciones principales: compresión de alfabeto (marcando fragmentos en cirílico con etiquetas `boc`/`eoc`), compresión de capitalización (etiqueta `cap` para la inicial mayúscula) y compresión de mayúsculas sostenidas (etiqueta `up`). Estas etiquetas permiten reconstruir el texto original durante la decodificación, de modo que una misma palabra en cirílico o latino, en minúscula o con mayúsculas, comparte representación base en el vocabulario.
 
-El repositorio tiene un tamano de 0.0 GB (componente ligero), licencia Apache 2.0, y esta etiquetado con `custom_code`, lo que implica que requiere `trust_remote_code=True` para cargarse. Es relevante para quienes entrenan o ajustan modelos para serbio, croata, bosnio o serbocroata, donde la mezcla de alfabetos es habitual. La fecha de creacion del repositorio es 2026-04-29 y la ultima actualizacion 2026-11-02.
+El proyecto es relevante para quien entrene o adapte modelos de lenguaje en serbio, ya que reduce el tamaño efectivo del vocabulario necesario y facilita el aprendizaje al unificar variantes ortográficas. La licencia es Apache 2.0 y el repositorio ocupa 0.0 GB, lo que indica que solo contiene código y configuración del tokenizador, no pesos de un modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador de subpalabras con capas de normalizacion personalizadas (custom_code) |
-| Parametros totales | no disponible (no es un modelo neuronal) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (depende del modelo que lo use) |
-| Tipos de cuantizacion | no disponible (no aplica a tokenizadores) |
+| Arquitectura | Tokenizador de subpalabras con capas de normalización personalizadas (custom_code) |
+| Parametros totales | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no aplica a un tokenizador) |
 | Idiomas soportados | serbio (sr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (tokenizador; ficheros de vocabulario y merges del tokenizador) |
+| Formato de pesos | no disponible (repositorio de código; tamaño 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-Srna es un tokenizador de subpalabras (presumiblemente basado en BPE o SentencePiece, aunque la model card no especifica el algoritmo exacto) con extensiones de codigo personalizado (`custom_code`) que implementan la logica de compresion y restauracion. La innovacion principal no esta en el algoritmo de tokenizacion base, sino en las capas de normalizacion que se aplican antes de la tokenizacion y se revierten durante la decodificacion.
+Srna Tokenizer se implementa como un tokenizador de tipo `SrnaTokenizer` con código personalizado (`custom_code`), cargable mediante `AutoTokenizer` de Transformers con `trust_remote_code=True`. Su funcionamiento se basa en aplicar capas de normalización antes de la segmentación en subpalabras: compresión de alfabeto (etiquetas `boc`/`eoc` para delimitar fragmentos en cirílico), compresión de capitalización (etiqueta `cap`) y compresión de mayúsculas (etiqueta `up`). Estas capas preservan la información necesaria para reconstruir el texto original en la decodificación, evitando tokens separados para variantes como `Tekst` y `tekst`.
 
-Se definen tres transformaciones reversibles. La compresion de escritura convierte una palabra en cirilico `текст` en `<boc> tekst<eoc>`, preservando la informacion del alfabeto en etiquetas especiales. La compresion de capitalizacion convierte `Tekst` en `<cap> tekst`. La compresion de mayusculas convierte `TEKST` en `<up> tekst`, evitando que palabras en mayusculas se fragmenten en caracteres individuales. La restauracion del cirilico depende de listas de excepciones para digrafos (`dž`, `lj`, `nj` y en algunos casos `dj`), que segun la model card son las mas completas disponibles para serbio, heredadas del software Cirilizator.
-
-No se especifican en la informacion disponible el numero de tokens del vocabulario, el corpus de entrenamiento del tokenizador ni el numero de tokens procesados. El dataset asociado en la model card es `procesaur/sr-tokenizer-test`, que parece ser un conjunto de prueba mas que de entrenamiento. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion, ya que no es un modelo generativo.
+El tokenizador incluye listas de excepciones para dígrafos del serbio (`dž`, `lj`, `nj` y en casos especiales `dj`) con el fin de restaurar correctamente el cirílico, listas adoptadas del software Cirilizator. El repositorio declara el dataset `procesaur/sr-tokenizer-test` como referencia de pruebas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron técnicas de RLHF o DPO, ya que no se trata de un modelo generativo.
 
 ## Capacidades
 
-- Tokenizacion y detokenizacion reversible de texto en serbio en alfabeto cirilico y latino.
-- Compresion de escritura: unifica cirilico y latino en una representacion comun con etiquetas `<boc>`/`<eoc>` y restauracion en decodificacion.
-- Compresion de capitalizacion: normaliza `Tekst` a `<cap> tekst` y restaura la capitalizacion al decodificar.
-- Compresion de mayusculas: normaliza `TEKST` a `<up> tekst` y restaura al decodificar, evitando fragmentacion en caracteres.
-- Manejo de digrafos serbios (`dž`, `lj`, `nj`, `dj`) con listas de excepciones para la restauracion correcta del cirilico.
-- Opciones de configuracion: `case_compression`, `script_compression` y `omit_tags` para desactivar capas de normalizacion o suprimir las etiquetas en la salida.
-- Reduccion de tokens redundantes en el vocabulario al no necesitar entradas separadas para variantes de escritura, capitalizacion y mayusculas.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un tokenizador.
+- Tokenización y detokenización del serbio en alfabeto cirílico y latino con reconstrucción exacta del texto original (la model card muestra `text==decoded` como `True`).
+- Compresión de alfabeto: unifica cirílico y latino en el vocabulario marcando el fragmento con etiquetas `boc`/`eoc`.
+- Compresión de capitalización: representa `Tekst` como etiqueta `cap` más `tekst`, evitando tokens duplicados.
+- Compresión de mayúsculas sostenidas: representa `TEKST` como etiqueta `up` más `tekst`, evitando la fragmentación en caracteres sueltos.
+- Opciones de configuración: `case_compression`, `script_compression` y `omit_tags` permiten desactivar capas o eliminar las etiquetas de la salida.
+- Restauración de cirílico con listas de excepciones para dígrafos del serbio.
+- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un tokenizador.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje para serbio: usar Srna como tokenizador base reduce el vocabulario necesario al unificar cirilico y latino, lo que se traduce en embeddings mas eficientes y menor consumo de parametros dedicados a variantes ortograficas.
-- Ajuste fino de modelos multilingues existentes sobre corpus serbios: el tokenizador puede adaptarse a modelos ya entrenados, aunque la model card recomienda desactivar la compresion de capitalizacion y mayusculas si no se reentrena el modelo, para evitar desalineacion con los embeddings preexistentes.
-- Normalizacion de corpus para NLP serbio: en tareas de clasificacion, NER o analisis de sentimiento, Srna permite procesar textos que mezclan alfabetos sin duplicar representaciones, simplificando el preprocesamiento.
-- Construccion de pipelines de traduccion automatica serbio-castellano u otros pares: la representacion unificada de ambos alfabetos reduce la dispersion del vocabulario y mejora la cobertura en el lado fuente.
-- Indexacion y busqueda en motores de recuperacion de informacion para medios serbios: al normalizar variantes de escritura y capitalizacion, se mejora la coincidencia entre consultas y documentos que usan alfabetos distintos.
-- Investigacion linguistica computacional sobre digrafos y ortografia serbia: las listas de excepciones implementadas permiten estudiar y validar la restauracion cirilica en corpus reales.
-- Sistemas de correccion ortografica o normalizacion de texto: el tokenizador puede usarse como capa de preprocesamiento reversible para tareas de limpieza y reescritura que requieran preservar la forma original.
+- Entrenamiento de modelos de lenguaje en serbio: el tokenizador reduce la duplicación de tokens entre cirílico y latino, liberando espacio en el vocabulario para vocabulario específico del dominio y mejorando la compresión del corpus.
+- Adaptación de modelos existentes al serbio: la model card indica que se puede adaptar un tokenizador o modelo existente; en ese caso recomienda desactivar la compresión de capitalización y mayúsculas si no se va a hacer fine-tuning del modelo.
+- Normalización de corpus mixtos cirílico-latino: útil en pipelines de preprocesamiento de textos serbios que mezclan ambos alfabetos, ya que unifica la representación sin perder la información de alfabeto.
+- Sistemas de búsqueda y recuperación de información en serbio: al compartir representación entre variantes ortográficas, mejora la coincidencia de términos entre documentos escritos en cirílico y en latino.
+- Análisis de textos con mayúsculas sostenidas: la compresión `up` evita la fragmentación en caracteres de titulares o énfasis, manteniendo la capacidad de reconstruir el original.
+- Evaluación y pruebas de tokenización: el dataset `procesaur/sr-tokenizer-test` sirve como referencia para validar la reconstrucción exacta (`text==decoded`) en pipelines de control de calidad.
+- Preprocesamiento para clasificación de texto o etiquetado en serbio: la reducción de redundancia en el vocabulario puede simplificar el espacio de características en tareas supervisadas.
 
 ## Benchmarks y rendimiento
 
@@ -56,36 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un tokenizador y no un modelo neuronal, no requiere VRAM ni GPU para su funcionamiento.
-- Se ejecuta en CPU con requisitos minimos de memoria (el repositorio ocupa 0.0 GB).
-- Compatible con cualquier entorno que soporte `transformers` con `trust_remote_code=True`.
-- No aplica despliegue con vLLM, llama.cpp, Ollama o TGI como modelo independiente; se integra en el pipeline de tokenizacion del modelo que lo utilice.
-- La latencia y el throughput dependen del modelo de lenguaje al que acompanie, no del tokenizador en si.
+- No requiere GPU: es un tokenizador basado en código Python, ejecutable en CPU.
+- VRAM estimada para inferencia: no aplica (0 GB de pesos; el repositorio ocupa 0.0 GB).
+- GPU recomendadas: no aplica.
+- Cabe en cualquier equipo, incluidos portátiles y entornos sin acelerador.
+- Opciones de despliegue: biblioteca Transformers de Hugging Face con `AutoTokenizer` y `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Idioma | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Srna Tokenizer | Serbio (sr) | Normalizacion de escritura, capitalizacion y mayusculas con restauracion | Apache 2.0 | Hugging Face (`procesaur/Srna_tokenizer`) |
-| Tokenizadores multilingues genericos (p. ej. los de XLM-R o mT5) | Multilingue | BPE/SentencePiece sin normalizacion especifica de escritura | Segun modelo | Amplia |
-| Tokenizadores especificos para serbocroata | Serbio/croata/bosnio | BPE estandar sin capas de compresion de escritura | Variable | No disponible en la informacion proporcionada |
+| Tokenizador | Idioma | Normalización de alfabeto | Compresión de mayúsculas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Srna Tokenizer | serbio | sí (cirílico/latino con etiquetas) | sí (`cap`, `up`) | Apache 2.0 | Hugging Face |
+| Tokenizadores BPE genéricos (p. ej. los de modelos multilingües) | multilingüe | no específica para serbio | no | variable según modelo | Hugging Face |
+| Tokenizadores específicos para serbio de modelos locales | serbio | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa detallada con alternativas especificas para serbio no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros tokenizadores específicos para serbio en la información proporcionada para una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La restauracion del cirilico es una tarea compleja y depende de listas de excepciones para digrafos; puede fallar en casos no cubiertos por dichas listas.
-- La compresion de capitalizacion y mayusculas puede introducir errores de restauracion en textos con convenciones ortograficas atipicas.
-- La model card advierte que, al adaptar modelos existentes, se recomienda desactivar la compresion de capitalizacion y mayusculas si no se realiza un ajuste fino del modelo, para evitar desalineacion con los embeddings originales.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar el codigo antes de usarlo en produccion.
-- Solo cubre serbio (`sr`); no esta disenado para otros idiomas ni para texto multilingue mixto.
-- No se documentan sesgos especificos, pero al ser un tokenizador puede heredar sesgos de representacion del corpus con el que se construyo el vocabulario, no disponible en la informacion proporcionada.
-- No es un modelo generativo: no puede usarse para responder preguntas, generar codigo ni realizar razonamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de las dependencias de `custom_code` y de las listas de excepciones heredadas de Cirilizator.
+- La restauración del cirílico es una tarea compleja y depende de listas de excepciones para dígrafos (`dž`, `lj`, `nj` y en casos especiales `dj`); errores en esas listas pueden producir reconstrucciones incorrectas.
+- La model card advierte que, al adaptar tokenizadores o modelos existentes, se recomienda desactivar la compresión de capitalización y mayúsculas si no se realiza fine-tuning del modelo.
+- Solo cubre el serbio; no está pensado para otros idiomas ni para texto multilingüe.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
+- El uso de `trust_remote_code=True` implica ejecutar código del autor del repositorio; conviene revisar el código antes de desplegarlo en producción.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte.
+- No se han publicado métricas de compresión, cobertura de vocabulario ni evaluaciones comparativas en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/procesaur/Srna_tokenizer
 - Perfil del autor: https://huggingface.co/procesaur
-- Repositorio Cirilizator (listas de excepciones para digrafos): https://github.com/turanjanin/cirilizator/
-- Dataset asociado: https://huggingface.co/datasets/procesaur/sr-tokenizer-test
+- Dataset de pruebas: https://huggingface.co/datasets/procesaur/sr-tokenizer-test
+- Software Cirilizator (listas de excepciones para dígrafos): https://github.com/turanjanin/cirilizator/
+- Cita académica (BibTeX en la model card): Škorić, Mihailo; Janković, Nikola; Samardžić, Tanja (2026), entrada `skoric2026:llmtokenizers` (el texto de la cita está truncado en la información disponible).

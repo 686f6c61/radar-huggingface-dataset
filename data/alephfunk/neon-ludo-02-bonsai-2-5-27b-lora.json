@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "AlephFunk/neon-ludo-02-bonsai-2.5-27b-lora",
+  "slug": "alephfunk-neon-ludo-02-bonsai-2-5-27b-lora",
+  "author": "AlephFunk",
+  "url": "https://huggingface.co/AlephFunk/neon-ludo-02-bonsai-2.5-27b-lora",
+  "created_at": "2026-12-05T13:05:42.000Z",
+  "updated_at": "2026-12-05T13:06:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 54394880,
+  "parameters_human": "54.4M",
+  "storage_bytes": 452500979,
+  "storage_human": "453 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

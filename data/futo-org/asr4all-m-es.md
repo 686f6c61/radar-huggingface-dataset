@@ -2,66 +2,66 @@
 
 ## Resumen
 
-asr4all-m-es es un modelo de reconocimiento automático del habla (ASR) en castellano desarrollado por FUTO, una organización centrada en software libre y privacidad. Con 55,7 millones de parámetros (50,3 M acústicos y 5,3 M para el módulo PCEC), el modelo está diseñado específicamente para inferencia en CPU, dispositivos móviles y entornos edge, priorizando la eficiencia energética y el factor de tiempo real (RTFx) sobre la precisión bruta de modelos mucho más grandes.
+asr4all-m-es es un modelo de reconocimiento automático del habla (ASR) en castellano desarrollado por FUTO, una organización centrada en software de código abierto y privacidad. Se trata de un modelo de 55,7 millones de parámetros (50,3 M acústicos y 5,3 M para el módulo PCEC) diseñado específicamente para inferencia en dispositivos de borde, móviles y CPU, con modos de streaming de baja y alta latencia a partir de los mismos pesos. Su relevancia radica en que ofrece un rendimiento competitivo en WER (4,65 % de media en los conjuntos de prueba del Open ASR Leaderboard en español) con un factor de tiempo real (RTFx) muy superior al de modelos de tamaño comparable, gracias a una arquitectura propietaria optimizada para operaciones SIMD y NEON.
 
-La arquitectura es propietaria y no convencional: combina superbloques convolucionales DFSMN con atención LDSA y de ventana deslizante, junto con squeeze-excitation causal, y decodifica mediante CTC sobre un vocabulario BPE de 256 tokens más blank, operando sobre características mel a 25 Hz. El modelo se destila de un teacher Granite-Speech CTC adaptado al castellano y soporta streaming con latencia configurable en tiempo de ejecución desde los mismos pesos, lo que permite ajustar el compromiso entre latencia y precisión sin cambiar de modelo.
+El modelo se distribuye junto con un pequeño modelo de lenguaje auxiliar (PCEC) que aplica puntuación, mayúsculas y corrección ligera de errores, y con un detector de actividad de voz (VAD) ultraligero de 2.537 parámetros basado en kiloVAD. La arquitectura combina bloques convolucionales DFSMN con atención LDSA y de ventana deslizante, en modalidad causal, con decodificación CTC sobre un vocabulario BPE de 256 tokens más blank, operando sobre características mel a 25 Hz. Está destilado de un profesor Granite-Speech CTC adaptado al español.
 
-Su relevancia actual radica en que ofrece ASR de calidad competitiva (WER medio de 4,65 % en los conjuntos españoles del Open ASR Leaderboard) con un consumo de cómputo muy reducido: 64,7 RTFx en un Intel i9-12900K de un solo hilo y 50,3 RTFx en un Pixel 10. Incluye además un detector de actividad de voz ultraligero de 2.537 parámetros y un módulo de puntuación, capitalización y corrección de errores, todo bajo licencia FUTO Ethical Use 1.0 que permite uso comercial con restricciones éticas.
+La licencia es futo-ethical-use-1.0, que permite uso comercial con restricciones éticas (por ejemplo, prohíbe la vigilancia masiva). El modelo solo soporta español y se exporta en múltiples formatos y cuantizaciones para transformers, ONNX y ExecuTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFSMN conv superblocks + LDSA y sliding-window attention, causal squeeze-excitation (SE); CTC sobre BPE-256+blank; features mel a 25 Hz |
-| Parametros totales | 55.732.961 (50,3 M acusticos + 5,3 M PCEC) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (streaming con caches de contexto izquierdo por capa; latencia configurable) |
-| Tipos de cuantizacion | int8 (executorch-xnnpack), fp32, bf16, fp16 (openvino, cuda); exportaciones en ONNX y ExecuTorch |
-| Idiomas soportados | es (castellano) |
-| Licencia | futo-ethical-use-1.0 (uso comercial permitido con restricciones eticas, p. ej. prohibicion de vigilancia masiva) |
-| Formato de pesos | safetensors, ONNX, ExecuTorch (.pte), transformers |
+| Arquitectura | DFSMN conv superblocks + LDSA y atención de ventana deslizante, causal squeeze-excitation (SE); CTC sobre BPE-256+blank; características mel a 25 Hz |
+| Parametros totales | 55.732.961 (50,3 M acústicos + 5,3 M PCEC) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (streaming con cachés de contexto izquierdo por capa; latencia configurable en tiempo de ejecución) |
+| Tipos de cuantizacion | int8, fp32, bf16, fp16 (según backend y plataforma) |
+| Idiomas soportados | español (es) |
+| Licencia | futo-ethical-use-1.0 |
+| Formato de pesos | safetensors, ONNX, ExecuTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura causal personalizada que combina superbloques convolucionales DFSMN con mecanismos de atención LDSA y de ventana deslizante, más módulos de squeeze-excitation causal. La salida se produce mediante CTC sobre un vocabulario BPE de 256 tokens más blank, sobre características mel extraídas a 25 Hz. Para streaming, mantiene caches de contexto izquierdo por capa, de modo que cada frame de audio se codifica una sola vez; esto permite modos de baja y alta latencia a partir de los mismos pesos, con latencia configurable en tiempo de ejecución.
+La arquitectura es propietaria y combina bloques convolucionales DFSMN (Deep Feedforward Sequential Memory Networks) con atención LDSA (Long-term Dynamic Self-Attention) y atención de ventana deslizante, todo en modalidad causal con squeeze-excitation (SE) causal. La decodificación se realiza mediante CTC sobre un vocabulario BPE de 256 tokens más el token blank, con características mel extraídas a 25 Hz. El streaming se implementa mediante cachés de contexto izquierdo por capa, de modo que cada fotograma de audio se codifica una sola vez, lo que permite modos de baja y alta latencia configurables en tiempo de ejecución a partir de los mismos pesos.
 
-El entrenamiento se basa en destilación de conocimiento (logits y estados ocultos) desde un teacher Granite-Speech CTC adaptado al castellano. Los datos declarados incluyen espnet/yodas3, espnet/yodas-granary, facebook/voxpopuli, facebook/multilingual_librispeech, gttsehu/basque_parliament_1 y basis-ai/basis-conversations-1500. El modelo se distribuye junto a un VAD ultraligero basado en kiloVAD (arXiv:2607.25870) podado a 2.537 parámetros, que procesa 1 segundo de audio y devuelve 21 predicciones a intervalos de 40 ms con 200 ms de contexto cada una.
+El entrenamiento se basa en destilación de conocimiento (KD) desde un profesor Granite-Speech CTC adaptado al español, usando pérdida sobre logits y sobre estados ocultos. Los datos de entrenamiento incluyen los conjuntos espnet/yodas3, espnet/yodas-granary, facebook/voxpopuli, facebook/multilingual_librispeech, gttsehu/basque_parliament_1 y basis-ai/basis-conversations-1500. No se especifica en la información disponible el número total de tokens de audio ni si hubo etapas de RLHF o DPO (no aplica habitualmente en ASR). Como innovación destacable, el modelo incluye un VAD ultraligero de 2.537 parámetros basado en kiloVAD (arXiv:2607.25870), que procesa 1 segundo de audio y devuelve 21 predicciones a intervalos de 40 ms con 200 ms de contexto cada una.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en castellano con decodificación CTC.
-- Streaming con latencia configurable (modos de baja y alta latencia desde los mismos pesos).
-- Inferencia en CPU, móvil y edge, con operaciones vectorizadas SIMD y NEON.
-- Detección de actividad de voz (VAD) ultraligera independiente del ASR, útil para wake detection.
-- Módulo PCEC (puntuación, capitalización y corrección ligera de errores) acoplado al ASR.
-- Exportación a múltiples runtimes: transformers, ONNX, ExecuTorch.
-- No soporta tool calling, agentes ni razonamiento multi-step: es un modelo puramente acústico.
-- Capacidad multilingüe limitada al castellano.
+- Reconocimiento automático del habla en español con decodificación CTC.
+- Streaming con latencia configurable en tiempo de ejecución (modos de baja y alta latencia desde los mismos pesos).
+- Puntuación, capitalización y corrección ligera de errores mediante el módulo PCEC (modelo de lenguaje auxiliar).
+- Detección de actividad de voz (VAD) ultraligera e independiente del ASR, útil para wake detection o activación del ASR.
+- Inferencia optimizada para CPU con delegación a operaciones SIMD y NEON.
+- Exportación a múltiples runtimes: transformers, ONNX, ExecuTorch, OpenVINO, CUDA.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step (es un modelo puramente ASR).
+- Capacidad multilingüe limitada al español exclusivamente.
 
 ## Casos de uso
 
-- Subtitulado en tiempo real en aplicaciones de videollamada: el modo streaming de baja latencia (`stream_c16r4`) permite transcribir audio continuo en CPU con RTFx de 24,6 en un i9-12900K de un solo hilo, suficiente para mantener el ritmo de la conversación.
-- Transcripción en dispositivos móviles sin conexión: con 55,7 M de parámetros y exportación ExecuTorch int8, cabe en un Pixel 10 y ofrece 17,5 RTFx en el modo de baja latencia, habilitando dictado offline con privacidad total.
-- Asistentes de voz con activación por palabra clave: el VAD de 2.537 parámetros detecta actividad de voz con consumo mínimo y puede disparar el ASR solo cuando hay habla, reduciendo el gasto energético en dispositivos alimentados por batería.
-- Post-procesado de transcripciones para documentación: el módulo PCEC añade puntuación, mayúsculas y corrección ligera de errores con un sobrecoste de solo 2-7 % en x86 a un hilo, produciendo texto listo para publicar.
-- Procesamiento por lotes en servidores sin GPU: con 64,7 RTFx en un i9-12900K (int8) y 75,8 RTFx en un Ryzen 7 PRO 8700GE (openvino bf16), un solo servidor CPU puede transcribir grandes volúmenes de audio español a bajo coste.
-- Integración en sistemas embebidos y domótica: la exportación ExecuTorch y el soporte de Raspberry Pi 4 (1,2-2,4 RTFx) permiten añadir control por voz a dispositivos de bajo consumo sin depender de la nube.
-- Análisis de conversaciones en centros de atención telefónica: el WER de 4,13 % en MLS y 4,02 % en FLEURS sobre español lo hace adecuado para transcribir grabaciones con calidad de audio variable y alimentar analítica posterior.
+- Transcripción en dispositivos móviles: el modelo cabe en un teléfono y funciona con ExecuTorch int8 en CPU, con RTFx de 7,6 a 17,5 en Pixel 4 y Pixel 10 respectivamente, lo que permite dictado y notas de voz sin conexión.
+- Subtitulado en tiempo real: el modo streaming de baja latencia (stream_c16r4) permite generar subtítulos con retardo mínimo en aplicaciones de videollamada o retransmisión, gracias a las cachés de contexto izquierdo por capa.
+- Asistentes de voz embebidos: la combinación de VAD ultraligero (2.537 parámetros) y ASR permite implementar wake detection y activación por voz en dispositivos de bajo consumo sin depender de la nube.
+- Transcripción de reuniones y conversaciones: el módulo PCEC añade puntuación y mayúsculas, lo que mejora la legibilidad de las transcripciones largas en aplicaciones de productividad.
+- Análisis de llamadas en centros de contacto: el modelo puede transcribir audio telefónico en español en servidores CPU (RTFx de 24,6 a 64,7 en i9-12900K con ExecuTorch int8) para análisis posterior de calidad y cumplimiento.
+- Accesibilidad para personas con discapacidad auditiva: integración en aplicaciones de transcripción en vivo sobre Raspberry Pi 4 (RTFx de 1,2 a 2,4) para paneles informativos o quioscos de bajo coste.
+- Procesamiento por lotes en GPU: con CUDA y batch 16 en RTX 6000 Max-Q se alcanza un RTFx de aproximadamente 28.000, adecuado para transcribir grandes volúmenes de archivos de audio en pipelines de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (WER %, menor es mejor, normalizador español del Open ASR Leaderboard, configuración c256r32):
+Resultados de WER (%) en los conjuntos de prueba del Open ASR Leaderboard en español, con el normalizador propio del leaderboard (c256r32, menor es mejor):
 
-| Dataset | CTC sin PCEC | Con PCEC |
+| Conjunto de datos | CTC simple WER % | Con PCEC |
 |---|---|---|
 | Common Voice (CoVoST 2 test) | 5,87 | 5,79 |
 | MLS | 4,19 | 4,13 |
 | FLEURS | 4,10 | 4,02 |
 | Media | 4,72 | 4,65 |
 
-RTFx (un hilo, mayor es mejor, clip de 120 s, mediana de 3 ejecuciones):
+RTFx (un solo hilo, mayor es mejor, clip de 120 s, mediana de 3 ejecuciones):
 
-| Plataforma | Backend | `stream_c16r4` | `stream_c512r8` |
+| Plataforma | Backend | stream_c16r4 RTFx | stream_c512r8 RTFx |
 |---|---|---|---|
 | Pixel 4 | executorch-xnnpack int8 | 7,6 | 16,5 |
 | Pixel 10 | executorch-xnnpack int8 | 17,5 | 50,3 |
@@ -73,48 +73,40 @@ RTFx (un hilo, mayor es mejor, clip de 120 s, mediana de 3 ejecuciones):
 | i9-12900K | openvino-igpu fp16 | 9,8 | 43,0 |
 | RTX 6000 Max-Q (batch 16) | cuda | 28.412,8 | 27.988,3 |
 
-Nota del autor: las filas de RTFx se midieron sobre el modelo medium en inglés, de arquitectura y cómputo por frame idénticos, con solo diferencias de vocabulario.
+El módulo PCEC añade entre un 2 % y un 7 % de tiempo de inferencia en x86 a un hilo. Las filas de RTFx se midieron con el modelo medium en inglés, que comparte arquitectura y coste computacional por fotograma; solo difieren los vocabularios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está pensado para CPU y no requiere GPU.
-- GPU recomendadas: no necesarias; con CUDA en RTX 6000 Max-Q (batch 16) se alcanzan 28.412,8 RTFx, pero el objetivo del modelo es CPU y edge.
-- Cabe en GPU de consumo: sí, con enorme holgura (55,7 M de parámetros, repo de 0,7 GB), aunque no es su escenario óptimo.
-- Despliegue: transformers (one-shot y streaming), ONNX Runtime, ExecuTorch con backend xnnpack, OpenVINO (CPU, bf16, iGPU fp16), CUDA.
-- Latencia y throughput: RTFx de 7,6 a 75,8 según plataforma y modo de streaming; el PCEC añade un 2-7 % de tiempo de inferencia en x86 a un hilo.
-- Configuraciones recomendadas por plataforma: int8 con ExecuTorch en móvil y CPU Intel, bf16 con OpenVINO en Ryzen, fp16 con OpenVINO en iGPU.
+- VRAM estimada para inferencia: al tratarse de un modelo de 55,7 M de parámetros, los pesos en fp32 ocupan aproximadamente 223 MB, en fp16 unos 111 MB y en int8 unos 56 MB. La VRAM necesaria es mínima y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: el modelo está optimizado para CPU; en GPU se ha probado con RTX 6000 Max-Q (CUDA, batch 16). Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero el rendimiento en GPU no es el objetivo principal del diseño.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer e incluso en iGPU (se reporta openvino-igpu fp16 en i9-12900K).
+- Opciones de despliegue: transformers (one-shot y streaming), ONNX Runtime, ExecuTorch (xnnpack), OpenVINO, CUDA. No se mencionan vLLM, llama.cpp ni Ollama, que no son aplicables a este tipo de modelo ASR.
+- Latencia y throughput estimados: RTFx de 1,2 a 75,8 en CPU de un solo hilo según plataforma y configuración de streaming; RTFx de aproximadamente 28.000 en RTX 6000 Max-Q con batch 16. El VAD procesa 1 s de audio por llamada con 21 predicciones a intervalos de 40 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER es (referencia) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| asr4all-m-es | 55,7 M | streaming configurable | 4,65 media (CV/MLS/FLEURS) | futo-ethical-use-1.0 | Hugging Face |
-| Whisper large-v3 | 1.550 M | 30 s por ventana | no disponible en la informacion | MIT | Hugging Face, OpenAI |
-| Whisper small | 244 M | 30 s por ventana | no disponible en la informacion | MIT | Hugging Face, OpenAI |
-| Granite-Speech CTC (teacher) | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face (IBM) |
+No se dispone en la información proporcionada de datos de benchmarks de modelos comparables (por ejemplo, Whisper small/medium, Wav2Vec2 en español) medidos con el mismo normalizador y en las mismas condiciones, por lo que no es posible establecer una comparativa numérica fiable. Como referencia cualitativa, el modelo compite en la categoría de ASR en español de tamaño pequeño (decenas de millones de parámetros) orientado a inferencia en CPU y dispositivos de borde, donde sus principales ventajas declaradas son el streaming nativo con latencia configurable, el bajo consumo y el alto RTFx en CPU.
 
-La comparación cuantitativa con alternativas no puede completarse con los datos proporcionados: no se dispone de WER de los modelos comparables en los mismos conjuntos con el mismo normalizador. La ventaja diferencial de asr4all-m-es es su relación entre precisión y coste computacional en CPU, no su precisión absoluta frente a modelos de mayor tamaño.
+| Modelo | Parámetros | Contexto | WER español | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| asr4all-m-es | 55,7 M | streaming configurable | 4,65 % (media OAL) | futo-ethical-use-1.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta castellano; no hay capacidades multilingües ni cambio de idioma.
-- Es un modelo puramente ASR: no realiza razonamiento, tool calling ni generación de texto libre.
-- Los resultados de benchmarks están declarados por el autor y no verificados (`verified: false` en el model-index); conviene reproducirlos antes de adoptarlos como referencia.
-- La licencia futo-ethical-use-1.0 permite uso comercial pero impone restricciones éticas, como la prohibición de vigilancia masiva; es necesario revisar el texto completo de la licencia antes de integrarlo en producción.
-- El WER puede degradarse con acentos no representados en los datos de entrenamiento, audio con ruido intenso o solapamiento de hablantes; los conjuntos de evaluación son predominantemente lectura y habla preparada.
-- El módulo PCEC puede introducir correcciones erróneas en dominios especializados (terminología técnica, nombres propios).
-- El VAD y el ASR son componentes separados; la integración de ambos en un pipeline de producción requiere trabajo adicional de orquestación.
-- El modelo tiene muy pocas descargas y likes en el momento de la ficha, por lo que la validación comunitaria es aún escasa.
+- Solo soporta español; no es multilingüe.
+- Es un modelo ASR puro: no soporta tool calling, agentes ni razonamiento; el módulo PCEC solo añade puntuación, mayúsculas y corrección ligera.
+- Riesgo de alucinación y errores en audio con ruido, acentos no representados en el entrenamiento o solapamiento de hablantes; el WER reportado corresponde a conjuntos de prueba específicos y puede degradarse en dominios distintos.
+- La licencia futo-ethical-use-1.0 permite uso comercial pero impone restricciones éticas, incluyendo la prohibición de vigilancia masiva; es necesario revisar el texto completo de la licencia antes de desplegarlo en producción.
+- Los resultados de RTFx se midieron con el modelo medium en inglés de la misma familia, no directamente con este modelo en español; el autor indica que la arquitectura y el coste por fotograma son idénticos, pero solo difieren los vocabularios.
+- Los benchmarks declarados en el model-index no están verificados (verified: false).
+- La longitud de contexto no está especificada; el streaming depende de las cachés de contexto izquierdo por capa y de la configuración de latencia elegida.
+- No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset, lo que dificulta evaluar la cobertura de acentos y dominios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/futo-org/asr4all-m-es
-- Paper kiloVAD: https://arxiv.org/abs/2607.25870
-- Licencia: https://huggingface.co/futo-org/asr4all-m-es/blob/main/LICENSE
-- Dataset espnet/yodas3: https://huggingface.co/datasets/espnet/yodas3
-- Dataset espnet/yodas-granary: https://huggingface.co/datasets/espnet/yodas-granary
-- Dataset facebook/voxpopuli: https://huggingface.co/datasets/facebook/voxpopuli
-- Dataset facebook/multilingual_librispeech: https://huggingface.co/datasets/facebook/multilingual_librispeech
-- Dataset gttsehu/basque_parliament_1: https://huggingface.co/datasets/gttsehu/basque_parliament_1
-- Dataset basis-ai/basis-conversations-1500: https://huggingface.co/datasets/basis-ai/basis-conversations-1500
-- Open ASR Leaderboard: https://huggingface.co/spaces/hf-audio/open_asr_leaderboard
+- Paper de kiloVAD: https://arxiv.org/abs/2607.25870
+- Licencia: futo-ethical-use-1.0 (archivo LICENSE en el repositorio de Hugging Face)
+- Repositorio de FUTO: no disponible en la información proporcionada
+- Blog o demo: no disponible en la información proporcionada

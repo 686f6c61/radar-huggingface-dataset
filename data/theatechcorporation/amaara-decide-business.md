@@ -2,108 +2,112 @@
 
 ## Resumen
 
-amaara-decide-business es un modelo de decisión estructurada de 0,8 mil millones de parámetros (873.438.784 exactamente) desarrollado por The A-Tech Corporation PTY LTD (Queensland, Australia) mediante un ajuste fino supervisado sobre `unsloth/Qwen3.5-0.8B`. A diferencia de un modelo generativo convencional, no produce prosa: recibe un estado de negocio en JSON, una pregunta y un conjunto de opciones, y devuelve en una única pasada forward una elección con probabilidad calibrada para cada opción. Está diseñado para integrarse como componente de decisión dentro de flujos de trabajo empresariales automatizados.
+amaara-decide-business es un modelo de decisión estructurada de 0,8 mil millones de parámetros desarrollado por The A-Tech Corporation PTY LTD (Queensland, Australia). A diferencia de un modelo generativo convencional, no produce texto: recibe un estado de negocio en formato JSON, una pregunta y un conjunto de opciones, y devuelve una elección acompañada de una probabilidad calibrada para cada opción en un único forward pass. Está afinado a partir de `unsloth/Qwen3.5-0.8B` mediante Unsloth.
 
-El modelo cubre explícitamente cuatro familias de flujos: atención al cliente (enrutado y disposición de conversaciones de soporte), incidentes de seguridad (triaje de eventos), procesamiento de facturas (reconciliación, duplicidad y severidad) y observabilidad de trazas de agentes (evaluación del estado de una traza). El autor advierte de forma explícita que no es un modelo general de decisión empresarial: una versión anterior entrenada con un pool de flujos distinto apenas superaba el azar (0,44–0,63) y perdía frente a una línea base constante en dos de los cuatro flujos evaluados.
+El modelo está entrenado específicamente para cuatro familias de flujos de trabajo: atención al cliente, triaje de incidentes de seguridad, procesamiento de facturas y observabilidad de trazas de agentes. No es un modelo de decisión empresarial general; el propio autor documenta que una versión anterior, entrenada sin esos flujos en la mezcla, apenas superaba el azar y perdía frente a una línea base constante en dos de los cuatro casos.
 
-La relevancia del modelo reside en su enfoque metodológico: incluye ablaciones de intercambio entre flujos (cross-workflow swap) para demostrar que las respuestas dependen del estado de entrada y no del reconocimiento superficial del vocabulario, además de temperaturas de calibración ajustadas e incorporadas en los artefactos. La licencia Apache 2.0 y su reducido tamaño lo hacen desplegable en hardware modesto.
+Su relevancia radica en la eficiencia y en la calibración: según la model card, alcanza una precisión media de 0,775 con un ECE de 0,096 y una latencia mediana de 147 ms, superando en ese benchmark a modelos de decisión en la nube de mayor tamaño. La licencia es propietaria (a-tech-license) y el modelo solo declara soporte de inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3.5-0.8B), ajustado como modelo de decisión estructurada |
+| Arquitectura | Transformer derivado de Qwen3.5 (fine-tuning de `unsloth/Qwen3.5-0.8B`) |
 | Parametros totales | 873.438.784 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Full merged 16-bit (FP16), FP8, GGUF (p. ej. Q8_0); carga en 4-bit vía Unsloth mencionada en el ejemplo de código |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo principal), GGUF (repo separado `amaara-decide-business-GGUF`) |
+| Tipos de cuantizacion | Full merged 16-bit, FP8, GGUF (Q4_K_M, Q8_0 y otras variantes) |
+| Idiomas soportados | en (inglés) |
+| Licencia | a-tech-license (propietaria, enlazada en el repositorio) |
+| Formato de pesos | safetensors (repo principal); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen3.5-0.8B`, un transformer decoder-only de 0,8B parámetros, y se ajusta mediante entrenamiento supervisado con la librería Unsloth (que el autor declara como 2x más rápida) junto con kernels personalizados Triton/CLEF para el mecanismo de decisión. La innovación principal no está en la arquitectura base sino en la cabeza de decisión: en lugar de generar tokens de texto, el modelo puntúa cada opción de un conjunto cerrado y devuelve una distribución de probabilidad sobre ellas en una sola pasada forward. El formato de tarea admite tres tipos de pregunta: `choice` (elección entre criterios), `score` (puntuación ordinal, p. ej. urgencia) y `noul` (booleana, p. ej. duplicidad).
+El modelo parte del checkpoint Qwen3.5-0.8B y se afina con Unsloth, que el autor describe como un entrenamiento 2x más rápido. La innovación técnica declarada son unos kernels propios de decisión en Triton/CLEF ("custom Triton/CLEF decision kernels"), orientados a la tarea de scoring estructurado en lugar de generación de texto. El modelo emite una distribución de probabilidad sobre las opciones proporcionadas en un solo forward pass, sin decodificación autoregresiva de prosa.
 
-El entrenamiento se realizó sobre un pool de flujos que incluye explícitamente las cuatro familias evaluadas (`customer_service`, `security_incidents`, `invoice_processing`, `agent_trace_observability`). El autor documenta que entrenar con un pool distinto y evaluar en estos cuatro produce resultados cercanos al azar, lo que evidencia que el modelo aprende una distribución previa del flujo si este no está presente en el entrenamiento. Se aplicó calibración de temperatura ajustada conjuntamente sobre filas de validación, con las temperaturas incorporadas en los artefactos (`clef.decision.temperature.*` en los GGUF, `temperatures.json` junto a los pesos). No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset, ni si hubo RLHF/DPO.
+El conjunto de entrenamiento cubre explícitamente las cuatro familias de flujos evaluadas (`customer_service`, `security_incidents`, `invoice_processing`, `agent_trace_observability`). La model card no detalla el número de tokens, la composición exacta del dataset ni si se emplearon RLHF o DPO. Sí documenta que los estados de entrenamiento y de test no se solapan (verificado por hashing) y que la evaluación se realiza únicamente sobre el split de test, con 200 filas por flujo.
 
 ## Capacidades
 
-- Decisión estructurada sobre opciones cerradas: devuelve elección, probabilidad por opción y confianza por pregunta.
-- Tres tipos de tarea: `choice` (selección entre criterios), `score` (escala ordinal) y `noul` (booleana sí/no).
-- Triaje y disposición de conversaciones de soporte al cliente.
+- Clasificación de decisiones estructuradas: devuelve una opción elegida más una probabilidad calibrada por opción.
+- Enrutamiento y disposición de conversaciones de soporte al cliente.
 - Triaje de eventos de seguridad.
-- Reconciliación, detección de duplicados y evaluación de severidad de facturas.
-- Lectura y juicio del estado de trazas de agentes (observabilidad).
-- Probabilidades calibradas utilizables directamente como umbrales sin post-procesado (ECE de 0,048 a 0,099 según flujo).
-- No soporta generación de texto: el endpoint de generación devuelve HTTP 501 de forma intencionada.
-- Solo inglés.
+- Conciliación, detección de duplicados y asignación de severidad en facturas.
+- Lectura y evaluación del estado de trazas de agentes (observabilidad).
+- Calibración de probabilidades (ECE entre 0,048 y 0,099 según el flujo).
+- No genera texto libre ni prosa.
+- No se documenta soporte de tool calling ni de razonamiento multi-paso más allá del scoring en un único paso.
+- Capacidades multilingües: solo inglés.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: dado el estado JSON de una conversación (historial, cliente, categoría), el modelo decide la disposición (`pay`, `manual_review`, `reject` u opciones equivalentes) con probabilidad calibrada, permitiendo umbrales de escalado a agentes humanos cuando la confianza es baja.
-- Triaje de alertas de seguridad: ante un evento con metadatos estructurados, asigna severidad y disposición en una sola pasada, adecuado para pipelines de SIEM donde se requiere baja latencia y decisiones auditables.
-- Procesamiento de facturas en cuentas a pagar: clasifica cada factura como pagar, revisar manualmente o rechazar, y detecta duplicados mediante la tarea `noul`, integrándose en flujos de reconciliación automatizada.
-- Monitorización de agentes LLM en producción: lee trazas de agentes (estado, pasos, resultados) y juzga si la traza está en un estado correcto o requiere intervención, útil como guardarraíl en sistemas multi-agente.
-- Priorización de urgencia: mediante la tarea `score`, ordena casos en niveles (rutina, pronto, inmediato) para colas de trabajo con SLA diferenciados.
-- Decisión con umbral de confianza en sistemas de aprobación: al exponer probabilidades calibradas, permite configurar políticas del tipo "auto-aprobar si p>0,9, escalar si p<0,7", reduciendo la carga de revisión manual con trazabilidad numérica.
-- Clasificación de texto estructurado en general: el pipeline declarado es `text-classification`, por lo que puede emplearse en cualquier tarea de etiquetado de opciones cerradas dentro de los flujos cubiertos.
+- Enrutamiento de tickets de soporte: dado el estado JSON de una conversación y las opciones de cola o disposición, el modelo elige el destino con una probabilidad calibrada, útil para priorizar revisiones humanas cuando la confianza es baja.
+- Triaje automático de alertas de seguridad: clasifica un evento en niveles de severidad o acciones de respuesta, con latencia de 147 ms que permite integrarlo en un pipeline de alertas en tiempo real.
+- Conciliación de facturas: decide si una factura es duplicada, si requiere revisión o su severidad, a partir del estado estructurado del documento.
+- Observabilidad de agentes: evalúa si una traza de agente ha terminado correctamente, ha fallado o requiere intervención, como paso de control de calidad en sistemas multiagente.
+- Puerta de decisión en flujos automatizados: al devolver probabilidades calibradas, permite fijar umbrales de confianza y derivar a un humano los casos inciertos.
+- Despliegue en el borde o en hardware modesto: con 0,8B parámetros y una cuantización Q4_K_M (un tercio del tamaño de Q8_0 según el autor, sin pérdida medible de precisión), cabe en entornos con recursos limitados y ofrece latencia baja.
+- Filtrado previo en pipelines de agentes: decidir qué rama de un workflow seguir sin invocar un modelo generativo mayor, reduciendo coste y latencia.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre el split de test (200 filas por flujo), sin estados compartidos entre train y test (verificado por hash):
+Resultados del split de test (200 filas por flujo), con ablaciones de intercambio de estado entre flujos:
 
-| Flujo | Accuracy | Swap mismo flujo | Swap otro flujo | Delta | Supera prior constante | ECE |
+| Flujo | Precision | Intercambio mismo flujo | Intercambio otro flujo | Delta | Supera prior constante | ECE |
 |---|---|---|---|---|---|---|
-| `customer_service` | 0,830 | 0,497 | 0,413 | +0,417 | +0,240 | 0,048 |
-| `agent_trace_observability` | 0,767 | 0,400 | 0,367 | +0,400 | +0,260 | 0,052 |
-| `security_incidents` | 0,770 | 0,515 | 0,383 | +0,387 | +0,165 | 0,055 |
-| `invoice_processing` | 0,833 | 0,540 | 0,479 | +0,354 | +0,213 | 0,099 |
+| customer_service | 0,830 | 0,497 | 0,413 | +0,417 | +0,240 | 0,048 |
+| agent_trace_observability | 0,767 | 0,400 | 0,367 | +0,400 | +0,260 | 0,052 |
+| security_incidents | 0,770 | 0,515 | 0,383 | +0,387 | +0,165 | 0,055 |
+| invoice_processing | 0,833 | 0,540 | 0,479 | +0,354 | +0,213 | 0,099 |
 
-Calibración (ECE antes y después del ajuste de temperatura):
+Comparativa frente al campo público System One (OpenRouter Decisions API):
 
-| Flujo | ECE antes | ECE después |
-|---|---|---|
-| `customer_service` | 0,128 | 0,048 |
-| `agent_trace_observability` | 0,167 | 0,052 |
-| `security_incidents` | 0,204 | 0,055 |
-| `invoice_processing` | 0,099 | 0,099 |
+| Modelo | Precision | ECE | Brier | p50 | McNemar vs v5 |
+|---|---|---|---|---|---|
+| Amaara Decide v5 (0,8B) | 0,775 | 0,096 | 0,029 | 147 ms | — |
+| typesafe/jev-1.14 | 0,750 | 0,089 | 0,032 | 463 ms | p = 0,026 |
+| liquid/d1.2 | 0,728 | 0,150 | 0,016 | 612 ms | p < 0,0001 |
+| cloudflare/clef-flash | 0,707 | 0,135 | 0,033 | 535 ms | p < 0,0001 |
+| inception/mercury-decide | no servido (HTTP 404) | — | — | — | — |
 
-La línea base de "respuesta más frecuente" puntúa 0,507–0,620 en estos flujos. El autor señala que la calibración de `invoice_processing` no mejora porque su error es de forma, no de escala. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor advierte que v5 se entrenó sobre la familia `typed-decisions` y se mide en un split reservado de la misma, mientras que los modelos en la nube no se entrenaron en ese benchmark. Según la model card, frente a clef:27b-cloud el resultado es p ≈ 1e-6 (284 aciertos propios contra 160 del otro modelo) y frente a clef-flash 9,1B, p = 0,022.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en FP16, aproximadamente 1,8 GB para pesos (873M parámetros × 2 bytes) más overhead de activaciones; en Q8_0, en torno a 0,9–1 GB; en 4-bit, cerca de 0,5 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4090) es más que suficiente; también A100/H100 para despliegues de alta concurrencia.
-- Cabe en GPU consumer: sí, en cualquier GPU con 4 GB o más de VRAM, e incluso en CPU.
-- Opciones de despliegue: llama.cpp mediante `llama-server -hf theatechcorporation/amaara-decide-business-GGUF:Q8_0 -ngl 0 -ub 2048 --threads 8`, con endpoint `/v1/systemone`; también carga vía `unsloth.FastDecisionModel.from_pretrained` con `load_in_4bit`.
-- Latencia y throughput: no disponibles en la información proporcionada; el diseño de una sola pasada forward y el tamaño de 0,8B sugieren latencias bajas, pero no se aportan cifras.
+- VRAM estimada: no disponible de forma explícita; con 873 millones de parámetros, la inferencia en 16-bit requiere aproximadamente 1,8 GB de pesos, y en Q4_K_M alrededor de 0,5-0,6 GB, más overhead de activaciones y contexto.
+- GPU recomendadas: no especificadas por el autor; por tamaño, una RTX 4090 o cualquier GPU consumer con 4-8 GB de VRAM debería ser suficiente.
+- Cabe en GPU consumer: sí, previsiblemente en tarjetas con 4 GB o más, aunque el dato no está confirmado en la documentación.
+- Opciones de despliegue: llama.cpp mediante el repositorio GGUF (`amaara-decide-business-GGUF`); el repo principal contiene safetensors en 16-bit y FP8. No se documentan vLLM, TGI ni Ollama.
+- Latencia: mediana de 147 ms en la comparativa del autor (entorno no especificado); throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos directamente comparables en la información proporcionada: los modelos de decisión estructurada con puntuación de opciones y calibración incorporada son poco comunes en el ecosistema abierto. Como referencia de tamaño y base:
+| Modelo | Parametros | Precision (benchmark) | ECE | Latencia p50 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Amaara Decide v5 | 0,8B | 0,775 | 0,096 | 147 ms | a-tech-license (propietaria) | Hugging Face |
+| typesafe/jev-1.14 | no disponible | 0,750 | 0,089 | 463 ms | no disponible | OpenRouter Decisions API |
+| liquid/d1.2 | no disponible | 0,728 | 0,150 | 612 ms | no disponible | OpenRouter Decisions API |
+| cloudflare/clef-flash | 9,1B | 0,707 | 0,135 | 535 ms | no disponible | OpenRouter Decisions API |
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|
-| amaara-decide-business | 873M | no disponible | Decisión estructurada (4 flujos) | Apache 2.0 |
-| Qwen3.5-0.8B (base) | ~0,8B | no disponible | Generación de texto general | no disponible en la información |
-| Alternativas de clasificación de texto de tamaño similar | no disponible | no disponible | Clasificación | no disponible |
+La comparación solo es válida dentro del benchmark `typed-decisions`; el autor subraya que los modelos en la nube no se entrenaron en esa distribución y que fuera de ella la ventaja podría reducirse o invertirse.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: solo cubre cuatro flujos de trabajo; no es un modelo general de decisión empresarial. Fuera de esos flujos el rendimiento cae cerca del azar, como demuestra la ablación cross-workflow (0,367–0,479).
-- Dependencia del mix de entrenamiento: la versión anterior, entrenada sin los flujos evaluados, perdía frente a una línea base constante en dos de cuatro flujos. Cualquier flujo nuevo requiere reentrenamiento o validación propia.
-- Solo inglés; no se documenta soporte multilingüe.
-- Calibración imperfecta en `invoice_processing` (ECE 0,099 sin mejora tras el ajuste); si se usan umbrales sobre sus probabilidades, deben validarse con datos propios.
-- Riesgo de alucinación no aplicable en el sentido generativo (no produce texto), pero sí de sobreconfianza en estados fuera de distribución; las probabilidades calibradas mitigan parcialmente este riesgo.
-- No soporta generación de texto (HTTP 501 intencionado), por lo que no puede usarse como modelo conversacional.
-- Sesgos: no documentados en la información disponible; al entrenarse sobre flujos empresariales concretos, puede heredar sesgos de esos datos.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento fuera de los flujos evaluados.
-- Longitud de contexto no especificada: los estados JSON largos podrían truncarse sin que se documente el límite.
+- Alcance restringido: solo está entrenado para cuatro familias de flujos; no es un modelo de decisión empresarial general.
+- Dependencia de la distribución de entrenamiento: la versión anterior, sin esos flujos en la mezcla, apenas superaba el azar y perdía frente a la línea base constante en dos de cuatro casos.
+- El benchmark comparativo es favorable por construcción (entrenamiento y evaluación en la misma familia de datos); falta el experimento fuera de distribución.
+- Calibración inferior a typesafe/jev-1.14 (ECE 0,089 frente a 0,096) y Brier peor que liquid/d1.2 (0,029 frente a 0,016).
+- Solo inglés; no se documentan capacidades multilingües.
+- No genera texto: no sirve para tareas de redacción, resumen o diálogo abierto.
+- Riesgo de alucinación no evaluado en la documentación; al ser un modelo de scoring, el riesgo se traslada a decisiones mal clasificadas con confianza alta.
+- Licencia propietaria (a-tech-license): es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
+- Longitud de contexto no documentada, lo que limita la planificación para estados JSON extensos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/theatechcorporation/amaara-decide-business
-- Pesos GGUF: https://huggingface.co/theatechcorporation/amaara-decide-business-GGUF
+- Repositorio GGUF: https://huggingface.co/theatechcorporation/amaara-decide-business-GGUF
+- Licencia: https://huggingface.co/theatechcorporation/amaara-decide-business/blob/main/LICENSE
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Unsloth (herramienta de entrenamiento): https://github.com/unslothai/unsloth
+- Comunidad del autor (Skool): https://www.skool.com/open-source-ai-builders-club/about

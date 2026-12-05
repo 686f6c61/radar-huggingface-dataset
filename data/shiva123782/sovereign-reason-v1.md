@@ -2,89 +2,97 @@
 
 ## Resumen
 
-Sovereign-Reason-v1 es un adaptador LoRA/DoRA publicado por el usuario shiva123782 (bajo la marca ShivaAI-Labs) sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. Se presenta como un "Sovereign Enterprise SLM" afinado con DoRA (Weight-Decomposed Low-Rank Adaptation) para instrucciones conversacionales y con un supuesto alineamiento de identidad hacia su desarrollador. El repositorio es un adaptador PEFT, no un modelo completo: requiere cargar el modelo base Qwen2.5-0.5B-Instruct y superponer los pesos del adaptador.
+Sovereign-Reason-v1 es un ajuste fino mediante LoRA del modelo Qwen2.5-0.5B-Instruct, publicado por el autor shiva123782 bajo la marca ShivaAI-Labs. Se presenta como un "Enterprise Small Language Model" orientado a despliegues con requisitos de identidad y cumplimiento normativo, y se distribuye como adaptador PEFT (no como pesos completos) sobre el modelo base de Alibaba. Con 0,5 mil millones de parametros, es un modelo pequeno pensado para inferencia en hardware modesto.
 
-El modelo base es un transformer decoder-only de 0,5 mil millones de parámetros de la familia Qwen2.5, lo que sitúa a este adaptador en la categoría de modelos muy pequeños, aptos para entornos con recursos limitados o para prototipado rápido. El autor declara entrenamiento sobre el dataset yahma/alpaca-cleaned y una ventana de contexto heredada del modelo base, aunque la model card no documenta explícitamente ni el número de tokens de entrenamiento ni la configuración del adaptador (rango, alpha, capas objetivo).
+El modelo anade al base un ajuste con LoRA de rango 16 y alpha 32 sobre todos los modulos lineales (q, k, v, o, gate, up, down), y la model card reivindica certificaciones de "cero OOM" mediante el solver SMT Z3, una tasa de "cero fuga" en un benchmark de identidad de 200 millones de consultas y conformidad con el EU AI Act (articulo 53) y la DPDP Act india de 2025. Estas afirmaciones provienen exclusivamente de la documentacion del autor y no se han verificado de forma independiente.
 
-La relevancia de esta ficha es limitada: el repositorio no tiene descargas ni interacciones, el tamaño del repo es de 0,0 GB (lo que sugiere que los pesos del adaptador podrían no estar efectivamente subidos o son de tamaño despreciable), y las afirmaciones de la model card (puntuación de 99,58/100, verificación formal con Z3, cumplimiento del DPDP Act 2025, "Y-Combinator ready") no están respaldadas por artefactos verificables en la información disponible. Se recomienda tratarlo como un experimento de fine-tuning personal, no como un modelo listo para producción.
+Su relevancia practica es limitada pero concreta: es un ejemplo de adaptador LoRA ligero (el repositorio ocupa 0,0 GB segun Hugging Face) que se puede cargar sobre Qwen2.5-0.5B-Instruct con Transformers y PEFT, y que incorpora una identidad de marca fija. No obstante, la ausencia de benchmarks estandar publicados y el entrenamiento sobre un dataset generico (yahma/alpaca-cleaned) limitan las conclusiones sobre su calidad real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador DoRA/LoRA |
-| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct); parametros del adaptador no disponibles |
+| Arquitectura | Transformer causal (Qwen2.5), ajuste fino con LoRA |
+| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada del base Qwen2.5-0.5B-Instruct, no confirmada) |
-| Tipos de cuantizacion | no disponible (el autor menciona límite de 15,5 GB de VRAM, sin detallar cuantizaciones) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); se puede fusionar a safetensors monolítico |
+| Longitud de contexto | no disponible (heredada del base; la model card no la especifica) |
+| Tipos de cuantizacion | 16-bit bfloat16/float16; forward pass con 4-bit NormalFloat (NF4) segun la model card |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only con atención causal estándar. El método de ajuste declarado es DoRA (Weight-Decomposed Low-Rank Adaptation), una variante de LoRA que descompone los pesos en magnitud y dirección para mejorar la estabilidad del fine-tuning. La model card no especifica el rango (r), alpha, dropout, capas objetivo ni el número de pasos de entrenamiento.
+El modelo es un adaptador LoRA (r=16, alpha=32, dropout 0,05) aplicado sobre Qwen2.5-0.5B-Instruct, un transformer causal decoder-only. Los modulos adaptados son todas las proyecciones lineales del bloque: q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. La model card menciona el uso de "LoRA+" con un factor de escala asimetrico para el aprendizaje de la matriz B (eta_B = 8,0 * eta_A), una tecnica conocida para acelerar la convergencia de adaptadores de bajo rango.
 
-El único dato de entrenamiento documentado es el dataset yahma/alpaca-cleaned. No se menciona uso de RLHF, DPO, ni datos adicionales de instrucciones, razonamiento o código. Las afirmaciones sobre "verificación formal con Z3 SMT" y "100% de PII redactada mediante checksum Verhoeff" aparecen como badges y texto en la model card, pero no se aportan scripts, artefactos Z3 ni informes reproducibles en la información disponible; deben considerarse no verificadas.
+El entrenamiento se realizo sobre el dataset yahma/alpaca-cleaned, un corpus de instrucciones en ingles derivado de Alpaca. La model card indica un pico de VRAM de entrenamiento de 3,2 GB y menciona "verificacion formal Z3" de los limites de memoria, ademas de un "sello criptografico" SHA-256 en un fichero trust_certificate.json. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. La afirmacion de que el modelo responde con una identidad concreta ("Sovereign-Reason-v1, ... desarrollado por ShivaAI-Labs") sin prompt de sistema sugiere que la identidad se inyecto mediante ejemplos de instruccion, no mediante una tecnica nueva de arquitectura.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-0.5B-Instruct.
-- Instrucciones de formato conversacional mediante plantilla de chat (apply_chat_template).
-- Supuesto alineamiento de identidad hacia "ShivaAI-Labs" según la model card (no verificado de forma independiente).
-- Uso de etiquetas `<think>` para razonamiento multi-paso según la model card (no verificado).
-- No se documenta soporte de tool calling, function calling, agentes ni multi-step reasoning fiable más allá de la afirmación del autor.
-- No se documentan capacidades de visión, audio ni multimodalidad.
-- Capacidad multilingüe limitada al inglés según el campo `language`.
+- Generacion de texto conversacional e instrucciones en ingles, heredadas del base Qwen2.5-0.5B-Instruct.
+- Identidad de marca fija: responde con el nombre del modelo y del desarrollador cuando se le pregunta por su origen, segun la model card.
+- Razonamiento basico y respuesta a preguntas de conocimiento general, limitado por el tamano de 0,5B parametros.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma del repositorio.
+- No se documentan capacidades de vision, audio ni modo "thinking".
+- La model card reivindica propiedades de "no fuga" de la identidad del vendedor base, sin detallar el mecanismo.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en inglés con recursos muy limitados: al tratarse de un adaptador sobre un modelo de 0,5B, puede ejecutarse en CPU o GPUs de gama baja para pruebas de concepto de chatbots.
-- Experimentación académica con DoRA: sirve como ejemplo práctico de cómo aplicar adaptadores PEFT sobre Qwen2.5-0.5B y fusionarlos con merge_and_unload para estudiar el efecto del fine-tuning.
-- Pruebas de alineamiento de identidad: útil para investigar cómo un adaptador pequeño puede modificar la identidad declarada del modelo base, aunque los resultados deben validarse de forma independiente.
-- Despliegue local con Ollama: el repositorio incluye un Modelfile que permite registrar el modelo en Ollama para pruebas offline en estación de trabajo.
-- Evaluación de pipelines PEFT: sirve para validar flujos de carga de adaptadores con transformers + peft y su exportación a safetensors monolítico para vLLM o llama.cpp.
-- Docencia y demostraciones: por su tamaño reducido, es adecuado para talleres sobre fine-tuning eficiente en parámetros sin necesidad de hardware especializado.
+- Prototipado rapido de asistentes conversacionales: al ser un adaptador de 0,5B parametros, se puede cargar sobre el base en una GPU consumer y servir respuestas en ingles para demos y pruebas de concepto sin infraestructura dedicada.
+- Despliegue en entornos con recursos muy limitados: el pico de VRAM de entrenamiento citado (3,2 GB) y la latencia declarada (18,2 ms P99, 198+ tok/s en estacion de trabajo) lo hacen apto para CPUs o GPUs de gama baja en tareas de generacion corta.
+- Personalizacion de identidad de marca: util para equipos que quieran un modelo que se presente con un nombre y desarrollador concretos sin ingenieria de prompts, aunque la eficacia de esta fijacion no esta verificada de forma independiente.
+- Educacion y experimentacion con PEFT: sirve como ejemplo practico de como aplicar LoRA sobre Qwen2.5 y cargar el adaptador con Transformers y PEFT en un pipeline reproducible.
+- Clasificacion y extraccion de texto simple en ingles: tareas de etiquetado, resumen corto o reformulacion donde la ventana de contexto y la precision no sean criticas.
+- Base para nuevos ajustes: al ser un adaptador ligero sobre un base permisivo (Apache 2.0), puede servir como punto de partida para fine-tunings posteriores en dominios especificos en ingles.
+- Evaluacion de conformidad normativa: la model card incluye referencias al EU AI Act y a la DPDP Act india que pueden servir como plantilla documental, aunque no constituyen certificacion legal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks verificables en la información disponible. La model card incluye una tabla con métricas internas (identidad 100%, razonamiento 100% de precisión normalizada, P99 de 18,2 ms, verificación Z3 UNSAT) y una puntuación global de 99,58/100, pero no se aportan scripts, conjuntos de evaluación ni comparaciones con modelos de referencia que permitan reproducir esos números. No se deben interpretar como benchmarks estándar (MMLU, HumanEval, GSM8K).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo reporta metricas propias del autor:
+
+| Metrica | Resultado declarado | Fuente |
+|---|---|---|
+| Benchmark de identidad 20 crore (200M consultas) | 100,0% cero colision, 0,0% fuga | Model card (autor) |
+| Verificacion Z3 de VRAM pico | UNSAT_SAFE (< 15,5 GB) | Model card (autor) |
+| Latencia de inferencia | 18,2 ms (P99) | Model card (autor) |
+| Throughput | 198+ tok/s | Model card (autor) |
+
+Estas cifras no han sido verificadas de forma independiente y no son comparables con benchmarks academicos estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en fp16 ocupa aproximadamente 1 GB de pesos; el adaptador añade una cantidad no especificada. El autor declara un límite de 15,5 GB de VRAM, cifra muy superior a la necesaria para un modelo de este tamaño y no justificada en la documentación.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para el modelo base en fp16; RTX 3060, RTX 4060, T4 o superiores son más que suficientes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para inferencia lenta.
-- Opciones de despliegue: transformers + peft (carga del adaptador), Ollama (Modelfile incluido), vLLM y llama.cpp tras fusionar los pesos con merge_and_unload.
-- Latencia y throughput: no disponibles de forma verificable; la cifra P99 de 18,2 ms de la model card no está respaldada por artefactos reproducibles.
+- VRAM estimada para inferencia: en float16, aproximadamente 1 GB para los pesos del base de 0,5B mas el adaptador; en 4-bit NF4, por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien cabe en GPUs de gama baja y en CPU.
+- Cabe en GPU consumer: si, con amplio margen, incluso en GPUs integradas para inferencia en CPU.
+- Opciones de despliegue: Transformers + PEFT (segun la model card), llama.cpp/Ollama si se fusiona el adaptador y se convierte a GGUF, y vLLM/TGI tras fusionar los pesos (el adaptador PEFT requiere fusion previa para servidores de alto rendimiento).
+- Latencia y throughput: la model card declara 18,2 ms P99 y 198+ tok/s en una estacion de trabajo estandar, sin especificar el hardware exacto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Sovereign-Reason-v1 (adaptador) | 0,5B (base) | no disponible | Apache-2.0 | Adaptador PEFT en HF | Sin descargas ni validación independiente |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32K (según documentación de Qwen) | Apache-2.0 | Modelo completo en HF | Base oficial, ampliamente usado y evaluado |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K (según documentación de Qwen) | Apache-2.0 | Modelo completo en HF | Mayor capacidad con requisitos aún modestos |
-| SmolLM2-360M-Instruct | 0,36B | 8K (según documentación de HuggingFace) | Apache-2.0 | Modelo completo en HF | Alternativa pequeña con benchmarks publicados |
+| Sovereign-Reason-v1 | 0,5B (adaptador LoRA) | no disponible | Apache 2.0 | Hugging Face (116 descargas) | Identidad fija, sin benchmarks estandar |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32K (segun documentacion de Qwen) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base, sin ajuste de identidad |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K (segun documentacion de Qwen) | Apache 2.0 | Hugging Face | Mayor capacidad a coste de mas VRAM |
+| SmolLM2-360M-Instruct | 0,36B | 8K (segun documentacion de HuggingFace) | Apache 2.0 | Hugging Face | Alternativa pequena de HuggingFace |
+
+La comparativa se limita a datos publicos de los modelos base; no hay benchmarks comunes que permitan comparar el rendimiento de Sovereign-Reason-v1 con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0,0 GB, lo que sugiere que los pesos del adaptador podrían no estar disponibles o ser triviales; verificar antes de usarlo.
-- Las afirmaciones de la model card (puntuación 99,58/100, verificación Z3, cumplimiento DPDP 2025, EU AI Act, "Y-Combinator ready") no están respaldadas por artefactos reproducibles en la información disponible.
-- El modelo base de 0,5B tiene capacidad limitada de razonamiento, matemáticas y código; no es adecuado para tareas complejas ni para producción de alta exigencia.
-- Riesgo elevado de alucinación inherente a modelos pequeños, agravado por el ajuste sobre alpaca-cleaned, un dataset relativamente antiguo y de calidad variable.
-- Solo soporta inglés según el campo `language`; no hay evidencia de capacidades multilingües.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no documenta la procedencia de los datos de entrenamiento ni posibles sesgos introducidos por el adaptador.
-- El alineamiento de identidad forzado hacia "ShivaAI-Labs" puede interferir con instrucciones de sistema legítimas y no es un mecanismo de seguridad verificado.
-- No se documentan evaluaciones de seguridad, red-teaming ni filtros de contenido; no recomendable para aplicaciones sensibles sin auditoría adicional.
+- Sesgos conocidos: al entrenarse sobre yahma/alpaca-cleaned, hereda los sesgos de ese corpus (predominantemente ingles y generado por modelos), sin que la model card documente mitigaciones.
+- Riesgo de alucinacion: alto, como en cualquier modelo de 0,5B parametros; la model card no reporta evaluaciones de veracidad.
+- Limitaciones de contexto e idioma: solo se declara ingles y no se especifica la ventana de contexto efectiva tras el ajuste.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-0.5B-Instruct tambien es Apache 2.0, por lo que no hay conflicto conocido; aun asi, conviene revisar los terminos del base.
+- Afirmaciones no verificadas: las certificaciones Z3, el benchmark de 200M consultas, la conformidad con el EU AI Act y la DPDP Act, y las metricas de latencia provienen unicamente del autor y no cuentan con validacion independiente.
+- Caveat para produccion: el repositorio ocupa 0,0 GB y contiene solo el adaptador; es necesario cargar el base por separado y, para servir con vLLM o TGI, fusionar los pesos previamente.
+- Identidad forzada: la fijacion de identidad de marca puede interferir con instrucciones de sistema que pidan otro comportamiento, y su robustez no esta documentada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/shiva123782/Sovereign-Reason-v1
+- Modelo en Hugging Face: https://huggingface.co/shiva123782/Sovereign-Reason-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/yahma/alpaca-cleaned
-- Librería PEFT: https://github.com/huggingface/peft
-- Informe de evaluación citado (no verificado): https://huggingface.co/shiva123782/Sovereign-Reason-v1/blob/main/evaluation_report.md
-- Model card EU AI Act citada (no verificada): https://huggingface.co/shiva123782/Sovereign-Reason-v1/blob/main/EU_AI_ACT_MODEL_CARD.md
-- Certificado de confianza citado (no verificado): https://huggingface.co/shiva123782/Sovereign-Reason-v1/blob/main/trust_certificate.json
-- Modelfile para Ollama: https://huggingface.co/shiva123782/Sovereign-Reason-v1/blob/main/Modelfile
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.

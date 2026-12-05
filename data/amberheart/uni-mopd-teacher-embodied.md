@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Uni-MOPD-Teacher-Embodied es un especialista de dominio único dentro del banco Uni-MOPD, un conjunto de modelos derivados del mismo checkpoint base mediante destilación on-policy multi-profesor (MOPD). Lo desarrolla el usuario AmberHeart siguiendo el trabajo descrito en la model card, "Strong Starts, Simple Recipes: Unified Multi-Teacher On-Policy Distillation from Multimodal Specialists". El modelo parte de Qwen/Qwen3-VL-30B-A3B-Instruct, un modelo vision-lenguaje de mezcla de expertos ya instruido, y se post-entrena con una ruta propia que termina en aprendizaje por refuerzo sobre el dominio de comprensión encarnada (embodied understanding).
+Uni-MOPD-Teacher-Embodied es un especialista de dominio único perteneciente al banco Uni-MOPD, desarrollado por AmberHeart. Se trata de un modelo vision-lenguaje multimodal de tipo mixture-of-experts (MoE) post-entrenado a partir del checkpoint base Qwen/Qwen3-VL-30B-A3B-Instruct, siguiendo una ruta de post-entrenamiento propia que culmina en aprendizaje por refuerzo sobre el dominio de comprensión encarnada (embodied understanding). Con 31.070.754.032 parámetros totales y pesos en bfloat16 distribuidos en 13 shards de safetensors, el modelo resuelve tareas de interpretación de escenas y razonamiento visual orientado a agentes y robótica.
 
-La relevancia de este repositorio es doble. Por un lado, es una pieza de un experimento metodológico: demuestra que un especialista de dominio puede obtenerse a partir de un modelo base común y combinarse después con otros especialistas del mismo origen mediante mezcla en el espacio de pesos y destilación a nivel de token. Por otro, es un artefacto utilizable de forma independiente: un modelo multimodal de 31.070.754.032 parámetros totales, con arquitectura Qwen3-VL-MoE, pesos en bfloat16 repartidos en 13 shards safetensors y licencia Apache 2.0.
+El modelo se enmarca en el trabajo "Strong Starts, Simple Recipes: Unified Multi-Teacher On-Policy Distillation from Multimodal Specialists", que propone una receta de destilación on-policy multi-profesor. La idea central es que el punto de partida del estudiante es una variable de diseño: se inicializa con una fusión uniforme libre de entrenamiento de especialistas que comparten el mismo modelo base, y después se refina mediante una destilación corta con muestreo uniforme de dominios y divergencia KL inversa sobre el vocabulario completo. El banco cubre cinco dominios: razonamiento STEM, VQA general, comprensión de documentos/OCR/gráficos, GUI grounding y comprensión encarnada.
 
-El modelo no está pensado como asistente general, sino como profesor o componente especializado en tareas de percepción y razonamiento sobre entornos físicos, robótica y comprensión de escenas. Su contexto, idiomas y datos exactos de entrenamiento no están documentados en la información disponible.
+Este repositorio concreto contiene el especialista de comprensión encarnada, que lidera su propio dominio entre los cinco especialistas del banco. Es relevante para investigadores y desarrolladores que necesitan un componente docente (teacher) en pipelines de destilación o que buscan un modelo especializado en interpretación visual para agentes embodied, con licencia Apache 2.0 y compatibilidad con el ecosistema transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL-MoE (transformer multimodal con mezcla de expertos), clase `Qwen3VLMoeForConditionalGeneration` |
-| Parametros totales | 31.070.754.032 |
-| Parametros activos | no disponible (el nombre del base sugiere ~3B activos, no confirmado en la ficha) |
+| Arquitectura | Transformer vision-lenguaje con mixture-of-experts (Qwen3-VL MoE) |
+| Parametros totales | 31.070.754.032 (aproximadamente 31,07 mil millones) |
+| Parametros activos | no disponible (el modelo base es A3B, pero la cifra activa no se detalla en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (13 shards, bfloat16) |
+| Formato de pesos | safetensors (bfloat16, 13 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del checkpoint base Qwen/Qwen3-VL-30B-A3B-Instruct: un transformer multimodal de mezcla de expertos que procesa entradas de imagen y texto y genera texto, con la clase de Hugging Face `Qwen3VLMoeForConditionalGeneration` y procesador asociado `AutoProcessor`. El repositorio ocupa 62,2 GB y contiene 13 shards safetensors en bfloat16.
+El modelo hereda la arquitectura del checkpoint base Qwen3-VL-30B-A3B-Instruct: un transformer multimodal con mezcla de expertos que procesa entradas de imagen y texto y genera texto. La clase de implementación es `Qwen3VLMoeForConditionalGeneration`, disponible en transformers a partir de la versión 4.57.1. El modelo base es un modelo instruido, por lo que la arquitectura ya incorpora alineación conversacional antes del post-entrenamiento específico de dominio.
 
-El entrenamiento sigue la receta Uni-MOPD descrita en la model card. El punto de partida es el checkpoint base compartido por los cinco especialistas del banco (STEM, VQA general, OCR/documentos, GUI grounding y embodied understanding). Cada especialista sigue una ruta de post-entrenamiento distinta y termina con aprendizaje por refuerzo en su propio dominio. En este caso, el dominio es la comprensión encarnada. La model card indica que este especialista "lidera su propio dominio entre los cinco", pero no publica métricas concretas ni detalles sobre el volumen de datos, la composición del dataset o los hiperparámetros de RL. El método global Uni-MOPD combina una inicialización mediante mezcla uniforme sin entrenamiento de los especialistas y un refinamiento breve con MOPD, muestreo uniforme de dominios y KL inversa sobre el vocabulario completo; esos detalles corresponden al estudiante unificado, no necesariamente a este profesor individual.
+El entrenamiento de este especialista sigue la ruta de su dominio dentro del banco Uni-MOPD: parte del checkpoint base compartido, se post-entrena por una vía propia y finaliza con aprendizaje por refuerzo sobre el dominio de comprensión encarnada. La innovación metodológica del trabajo es la combinación de un "strong start" (fusión uniforme de especialistas en el espacio de pesos, sin entrenamiento) con una receta simple de destilación on-policy multi-profesor con muestreo uniforme de dominios y KL inversa de vocabulario completo. Al compartir arquitectura y vocabulario con los demás especialistas, el modelo permite tanto la fusión en espacio de pesos como la destilación a nivel de token. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas como DPO.
 
 ## Capacidades
 
-- Generación de texto e imagen-a-texto: el pipeline declarado es `image-text-to-text`, con soporte de conversaciones multimodales mediante plantilla de chat.
-- Comprensión de escenas y entornos físicos: es un especialista de dominio en embodied understanding, orientado a describir y razonar sobre imágenes de entornos reales.
-- Razonamiento visual: al derivar de Qwen3-VL, conserva la capacidad multimodal del base, aunque el post-entrenamiento se centra en su dominio.
-- Conversación multi-turno: el procesador aplica plantilla de chat con roles, lo que permite diálogos con historial.
-- Integración con el ecosistema Transformers: requiere `transformers>=4.57.1` y es compatible con endpoints.
-- Capacidades de tool calling, agentes, matemáticas o código: no documentadas específicamente para este especialista; deben asumirse las del modelo base, sin garantía tras el post-entrenamiento.
+- Generación de texto y razonamiento multimodal a partir de pares imagen-texto.
+- Comprensión de escenas y razonamiento visual orientado a dominios embodied (interpretación de entornos, objetos y relaciones espaciales).
+- Respuesta a preguntas visuales (VQA) en el contexto de su especialización.
+- Conversación multi-turno con entradas multimodales, gracias a la plantilla de chat del modelo base.
+- Procesamiento de imágenes mediante `AutoProcessor` y generación condicionada con `generate`.
+- Capacidad de actuar como profesor (teacher) en pipelines de destilación on-policy, que es su función principal dentro del banco Uni-MOPD.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking, visión o audio especiales: no disponible en la información proporcionada más allá de la entrada imagen-texto.
 
 ## Casos de uso
 
-- Descripción de escenas para robótica: el modelo recibe una imagen de cámara y genera una descripción estructurada del entorno (objetos, disposición, estado), útil como módulo de percepción en pipelines de manipulación.
-- Anotación de datasets de embodied AI: sirve para preetiquetar imágenes de entornos físicos con descripciones y respuestas a preguntas, reduciendo el coste de anotación manual antes de una revisión humana.
-- Evaluación de navegación y grounding espacial: puede formular respuestas sobre la posición relativa de objetos en una escena, lo que permite construir benchmarks internos de comprensión espacial.
-- Profesor en destilación: su función original es supervisar las respuestas de un estudiante unificado en el dominio embodied dentro de la receta Uni-MOPD, generando etiquetas de alta calidad sobre consultas de entrenamiento.
-- Asistencia a personas con discapacidad visual: con una imagen del entorno, el modelo puede generar descripciones textuales de obstáculos y objetos cercanos, siempre con supervisión y sin sustituir sistemas certificados.
-- Análisis de imágenes industriales o de almacén: descripción de estados de estanterías, maquinaria o zonas de trabajo a partir de capturas, integrable en flujos de inspección con revisión humana.
-- Componente de un sistema multi-modelo: al compartir arquitectura y vocabulario con el resto del banco, puede combinarse por mezcla de pesos o destilación con otros especialistas para construir un modelo generalista.
+- Destilación on-policy multi-profesor: el modelo actúa como profesor del dominio embodied en la receta Uni-MOPD, supervisando las respuestas del estudiante a consultas de ese dominio mediante KL inversa sobre el vocabulario completo. Es su uso principal y para el que fue diseñado.
+- Comprensión de escenas para robótica: interpretar imágenes de un entorno físico y responder preguntas sobre objetos, posiciones y relaciones espaciales, lo que permite a un agente embodied razonar sobre su entorno antes de planificar acciones.
+- Anotación asistida de datos embodied: generar descripciones y respuestas de referencia sobre imágenes de entornos para construir datasets de entrenamiento de modelos de navegación o manipulación.
+- Evaluación de modelos de visión-lenguaje: usar el especialista como referencia de dominio para medir la calidad de otros modelos en tareas de comprensión encarnada.
+- Investigación en integración de capacidades: comparar el comportamiento del especialista frente al estudiante unificado Uni-MOPD para estudiar cómo la destilación preserva o pierde capacidades de dominio.
+- Generación de descripciones multimodales en pipelines de datos: procesar lotes de imágenes y producir texto asociado con `AutoProcessor` y `generate`, integrándose en flujos de preprocesamiento.
+- Prototipado de asistentes visuales especializados: desplegar el modelo como servicio de image-text-to-text para consultas de comprensión de escenas en entornos controlados.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +56,47 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 62 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se necesitan del orden de 70-80 GB.
-- Cuantización: no se documentan tipos ni checkpoints cuantizados; habría que generarlos a partir de los safetensors.
-- GPU recomendadas: una H100 de 80 GB o una A100 de 80 GB cubren los pesos en bf16 con margen limitado; para mayor holgura, dos A100/H100 de 80 GB con paralelismo de tensor.
-- GPU de consumo: no cabe en una RTX 4090 de 24 GB en bf16; sería necesario cuantizar a 4 bits (aproximadamente 16-18 GB de pesos) y aun así el margen es ajustado por el procesador visual y la caché.
-- Opciones de despliegue: Transformers con `device_map="auto"` según la model card; vLLM, TGI o llama.cpp no están confirmados para esta arquitectura en la información disponible, aunque el tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con pesos en bfloat16 (31,07 mil millones de parámetros), se requieren aproximadamente 62 GB solo para los pesos, más memoria para activaciones y caché KV. El tamaño del repositorio (62,2 GB) es coherente con esta estimación.
+- GPU recomendadas: para bfloat16 completo se necesita hardware de clase A100 80 GB o H100 80 GB; una configuración multi-GPU también es viable con `device_map="auto"`.
+- Cabe en GPU de consumo: no en bfloat16. Sería necesario cuantizar (por ejemplo, a 4 bits) para intentar encajar en GPUs de consumo de gama alta con suficiente VRAM, aunque no se proporcionan recetas de cuantización en la información disponible.
+- Opciones de despliegue: transformers (versión 4.57.1 o superior) con `Qwen3VLMoeForConditionalGeneration` y `AutoProcessor`. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Uni-MOPD-Teacher-Embodied | 31,07 B | no disponible | Embodied understanding | Apache 2.0 | Hugging Face, 19 descargas |
-| Qwen/Qwen3-VL-30B-A3B-Instruct | no disponible en la ficha | no disponible | General multimodal | no disponible | Hugging Face (base) |
-| Uni-MOPD-Teacher-STEM | mismo base | no disponible | Razonamiento STEM | Apache 2.0 | Hugging Face (mismo banco) |
-| Uni-MOPD-Teacher-GUI | mismo base | no disponible | GUI grounding | Apache 2.0 | Hugging Face (mismo banco) |
+| Uni-MOPD-Teacher-Embodied | 31,07 mil millones | no disponible | Comprensión encarnada | Apache 2.0 | Hugging Face, ModelScope |
+| Qwen/Qwen3-VL-30B-A3B-Instruct | no disponible | no disponible | Multimodal general | no disponible | Hugging Face |
+| Uni-MOPD (estudiante unificado) | no disponible | no disponible | Cinco dominios integrados | Apache 2.0 | Hugging Face, ModelScope |
+| Uni-MOPD-Teacher-STEM | no disponible | no disponible | Razonamiento STEM | Apache 2.0 | Hugging Face, ModelScope |
 
-La comparación más directa es con el checkpoint base y con los otros especialistas del banco, que comparten arquitectura, vocabulario y licencia. Frente al base, este modelo debería mejorar en su dominio a costa de posible degradación en tareas generales, aunque no hay métricas publicadas que lo cuantifiquen. No se dispone de datos para comparar con alternativas externas de tamaño similar.
+Los especialistas del banco comparten arquitectura, vocabulario y checkpoint base, por lo que la comparación relevante es entre dominios: este modelo lidera el dominio embodied según la model card, mientras que los demás especialistas cubren STEM, VQA, OCR y GUI. El estudiante Uni-MOPD integra las capacidades de los cinco. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el post-entrenamiento con RL en un solo dominio puede degradar capacidades generales del base; no se han publicado evaluaciones que midan esa pérdida.
-- Sesgos: no documentados, pero hereda los del checkpoint base Qwen3-VL y los de los datos de entrenamiento del dominio embodied, no descritos.
-- Alucinación: como modelo generativo multimodal, puede describir objetos o relaciones espaciales inexistentes; en aplicaciones de robótica o accesibilidad esto es crítico y exige verificación.
-- Idiomas: no se especifican; el soporte multilingüe del base no está garantizado tras el post-entrenamiento.
-- Contexto: la longitud máxima no está documentada, lo que impide planificar despliegues con entradas largas.
-- Licencia: Apache 2.0 permite uso comercial, pero se debe conservar el archivo `NOTICE` con la declaración de modificaciones y cumplir las condiciones del modelo base.
-- Madurez: 19 descargas y 0 likes en el momento de la ficha; es un artefacto de investigación sin validación comunitaria ni soporte.
-- Requisitos: 62 GB de pesos en bf16 hacen inviable el despliegue en hardware de consumo sin cuantización, y no se ofrecen versiones cuantizadas oficiales.
+- Es un especialista de dominio único: su rendimiento fuera de la comprensión encarnada puede ser inferior al del modelo base o al del estudiante unificado.
+- No se han publicado resultados de benchmarks, por lo que no hay evidencia cuantitativa de rendimiento en la información disponible.
+- Riesgo de alucinación inherente a los modelos generativos multimodales; no se documentan mitigaciones específicas.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Limitaciones de contexto e idioma: no disponible; la model card no detalla la ventana de contexto ni los idiomas soportados.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar las obligaciones de atribución y las condiciones del modelo base Qwen3-VL.
+- Requiere transformers 4.57.1 o superior; versiones anteriores no cargarán la clase `Qwen3VLMoeForConditionalGeneration`.
+- El uso previsto principal es como profesor en pipelines de destilación; su despliegue directo en producción no está documentado ni validado en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-Embodied
+- Modelo en Hugging Face: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-Embodied
+- Paper: https://arxiv.org/abs/2611.34397
+- Código: https://github.com/AmberHeart/Uni-MOPD
+- Página del proyecto: https://amberheart.github.io/Uni-MOPD/
+- Colección en Hugging Face: https://huggingface.co/collections/AmberHeart/uni-mopd
+- Colección en ModelScope: https://modelscope.cn/collections/AmberHeart/Uni-MOPD
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct
+- Estudiante unificado: https://huggingface.co/AmberHeart/Uni-MOPD
+- Fusión inicial: https://huggingface.co/AmberHeart/Uni-MOPD-Merge
+- Especialista STEM: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-STEM
+- Especialista VQA: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-VQA
+- Especialista OCR: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-OCR
+- Especialista OCR (Bank2): https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-OCR-Bank2
+- Especialista GUI: https://huggingface.co/AmberHeart/Uni-MOPD-Teacher-GUI

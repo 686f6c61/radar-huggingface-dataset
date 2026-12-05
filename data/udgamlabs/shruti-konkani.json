@@ -56,16 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shruti | Udgam Labs",
-      "url": "https://udgamlabs.com/models/shruti",
-      "snippet": "Small offline speech-to-text models by Udgam Labs, one per language, each with English, built on Cactus Whistle. 11 languages. They run on a phone and in the browser. Open weights under Apache-2.0."
-    },
-    {
-      "title": "Models - Udgam Labs",
-      "url": "https://udgamlabs.com/models",
-      "snippet": "Every model Udgam Labs has released, newest first. Each has its own page with results, examples and where it falls short."
-    }
-  ]
+  "sources": []
 }

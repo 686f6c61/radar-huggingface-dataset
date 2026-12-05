@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "sezerbozkurt/bert-base-uncased-finetuned-mrpc-run_1",
+  "slug": "sezerbozkurt-bert-base-uncased-finetuned-mrpc-run_1",
+  "author": "sezerbozkurt",
+  "url": "https://huggingface.co/sezerbozkurt/bert-base-uncased-finetuned-mrpc-run_1",
+  "created_at": "2026-12-04T18:35:22.000Z",
+  "updated_at": "2026-12-05T13:26:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "generated_from_trainer",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:finetune:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": 109483778,
+  "parameters_human": "109.5M",
+  "storage_bytes": 2189935613,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tracking Azure History with Azure Resource Graph",
+      "url": "https://devblogs.microsoft.com/premier-developer/tracking-azure-history-with-azure-resource-graph/",
+      "snippet": "Oct 19, 2022 · John Folberth explores how Azure Resource Graph can help you can track environmental changes that span multiple …"
+    }
+  ]
+}

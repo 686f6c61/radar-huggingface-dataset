@@ -2,98 +2,95 @@
 
 ## Resumen
 
-`verilog-embed-base` es un modelo de embeddings de texto especializado en la búsqueda de módulos Verilog y SystemVerilog a partir de una descripción en lenguaje natural. Lo desarrolla roboco-io dentro del proyecto Silicon Model Factory, un proyecto operado por agentes, y parte de `nomic-ai/CodeRankEmbed` como modelo base, sobre el que se aplica un ajuste fino supervisado. Resuelve un problema concreto de la ingeniería de hardware: localizar implementaciones de módulos (FIFOs, arbitros, máquinas de estados) dentro de grandes bases de código RTL escritas por terceros.
+verilog-embed-base es un modelo de embeddings de texto especializado en recuperar módulos Verilog y SystemVerilog a partir de una descripción en lenguaje natural. Lo desarrolla roboco-io (Silicon Model Factory, un proyecto operado por agentes) mediante fine-tuning de nomic-ai/CodeRankEmbed sobre pares comentario-módulo extraídos de repositorios de GitHub con licencias permisivas. Resuelve un problema concreto: la búsqueda semántica de código de descripción de hardware, donde los embeddings generalistas de código rinden peor que en lenguajes de software convencionales.
 
-Arquitectónicamente es un transformer bi-encoder de tipo `nomic_bert` con 136.731.648 parámetros totales, una longitud de contexto de 512 tokens y salida de embeddings normalizables para similitud coseno. Su relevancia actual radica en que los modelos de embeddings de código generalistas rinden de forma subóptima en HDL, y este modelo demuestra una mejora medible y estadísticamente validada sobre su base en una tarea de recuperación real, con un protocolo de evaluación precomprometido y datos de entrenamiento filtrados por licencia.
+El modelo tiene 136.731.648 parámetros (~137 M), una longitud de contexto configurable de hasta 512 tokens y se distribuye en formato safetensors con código de arquitectura propio (nomic_bert) que requiere `trust_remote_code=True`. Su relevancia actual radica en que es un modelo pequeño y desplegable en una sola GPU consumer, con una mejora medible y documentada sobre su modelo base en una tarea de recuperación específica de HDL, y con un protocolo de evaluación precomprometido y reproducible.
 
-El modelo se publica bajo licencia Apache-2.0, con pesos en safetensors, y está pensado para integrarse en pipelines de búsqueda semántica de código mediante `sentence-transformers` o Text Embeddings Inference (TEI).
+No es un modelo generativo: es un encoder de frases (sentence-transformers) que produce vectores normalizados para similitud coseno, orientado a pipelines de búsqueda y no a generación de código.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bi-encoder (`nomic_bert`, código custom del modelo base) |
-| Parametros totales | 136.731.648 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (`max_seq_length`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre comentarios en repositorios GitHub, predominantemente en inglés) |
-| Licencia | Apache-2.0 (modelo base MIT) |
-| Formato de pesos | safetensors (requiere `safe_serialization=True` por el código custom del base) |
+| Arquitectura | Transformer encoder (nomic_bert, código propio copiado del modelo base) |
+| Parametros totales | 136.731.648 (~137 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | hasta 512 tokens (configurable vía `max_seq_length`) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones publicadas; el repo solo contiene safetensors) |
+| Idiomas soportados | no disponible (las descripciones de entrenamiento son comentarios de código; el idioma de los mismos no se especifica) |
+| Licencia | Apache-2.0 (modelo base MIT; código copiado bajo MIT) |
+| Formato de pesos | safetensors (requiere `model_kwargs={"safe_serialization": True}`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder derivado de `nomic-ai/CodeRankEmbed`, que a su vez se apoya en una arquitectura `nomic_bert` con código propio (`trust_remote_code=True`). Genera un vector por entrada, de modo que consultas y módulos se codifican de forma independiente y se comparan mediante producto escalar sobre embeddings normalizados. La ventana de entrada está limitada a 512 tokens, suficiente para comentarios de descripción y para módulos RTL de tamaño moderado.
+El modelo es un encoder tipo BERT (nomic_bert) heredado de nomic-ai/CodeRankEmbed, con 137 M de parámetros. Se entrena con `CachedMultipleNegativesRankingLoss`, batch size 64, 3 épocas, learning rate 2e-5 y longitud máxima de entrada de 512 tokens, durante 396 pasos en una única Tesla T4. La selección del checkpoint se hizo exclusivamente con el split de desarrollo.
 
-El ajuste fino se realizó sobre 8.482 pares comentario-módulo extraídos de repositorios GitHub de Verilog y SystemVerilog con licencias permisivas (MIT, Apache-2.0, BSD-3-Clause, BSD-2-Clause y CC0-1.0), seleccionados vía GitHub Search API con al menos 10 estrellas, sin forks ni repos archivados. Se excluyeron ficheros con avisos de copyright de vendor, código generado, marcadores privados, testbenches, módulos duplicados y descripciones duplicadas; el split se hizo por propietario para evitar fuga de información. No se usaron descripciones generadas por LLM. El entrenamiento empleó `CachedMultipleNegativesRankingLoss`, batch de 64, 3 épocas, learning rate 2e-5, longitud máxima de 512 tokens, 396 pasos sobre una única Tesla T4, con selección del checkpoint únicamente sobre el split de desarrollo.
+Los datos de entrenamiento son 8.482 pares comentario-módulo. Cada par consiste en el comentario escrito inmediatamente encima de una declaración `module` y el código del módulo. Las fuentes son repositorios de GitHub de Verilog/SystemVerilog con licencias MIT, Apache-2.0, BSD-3-Clause, BSD-2-Clause y CC0-1.0, filtrados por al menos 10 estrellas, no fork, no archivados, y con exclusión de ficheros con avisos de copyright de proveedor, código generado o marcadores privados. Se eliminaron testbenches, módulos duplicados y descripciones duplicadas, y el split se hizo por propietario para evitar fuga de información. No se usaron descripciones generadas por LLM. El código de arquitectura copiado del modelo base se modificó el 2026-11-29 para funcionar tanto con `transformers` 4.x como 5.x (la versión upstream llamaba a `get_extended_attention_mask`, eliminado en 5.x para esta clase).
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación semántica (retrieval) de código Verilog y SystemVerilog.
-- Búsqueda de módulos a partir de descripciones en lenguaje natural (query-to-code).
-- Codificación de módulos RTL como documentos indexables en un corpus vectorial.
-- Soporte de prefijo de consulta específico (`Represent this query for searching relevant code: `), que debe aplicarse solo a las queries y no al código.
-- Embeddings normalizables para similitud coseno y búsqueda por producto escalar.
-- Integración con `sentence-transformers` y compatibilidad con Text Embeddings Inference (`text-embeddings-inference`, `endpoints_compatible`).
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un modelo de representación.
+- Generación de embeddings de texto para similitud semántica (pipeline `sentence-similarity`).
+- Recuperación de módulos Verilog/SystemVerilog a partir de descripciones en lenguaje natural.
+- Producción de vectores normalizados aptos para similitud coseno y búsqueda por vecino más cercano.
+- Uso de prefijo de consulta específico (`Represent this query for searching relevant code: `) aplicado solo a la query, no al código.
+- Compatibilidad con `sentence-transformers` 5.7.0 y 6.3.0, y con `transformers` 4.57.6 y 5.24.1.
+- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
+- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un encoder.
 
 ## Casos de uso
 
-- Búsqueda semántica de módulos RTL en una base de código corporativa: indexar todos los módulos Verilog/SystemVerilog con el encoder de documentos y permitir consultas como "synchronous FIFO with configurable depth", recuperando candidatos por similitud coseno sobre vectores normalizados.
-- Asistencia a ingenieros en la reutilización de IP interna: dado un catálogo de módulos propios, el modelo permite localizar implementaciones existentes antes de escribir código nuevo, reduciendo duplicación.
-- Construcción de un motor de búsqueda tipo "code search" sobre repositorios públicos: el modelo está entrenado con pares de repositorios permisivos, por lo que encaja en índices de código abierto con atribución de licencia.
-- Integración en pipelines de CI/CD de documentación: generar o validar que cada módulo tiene un comentario descriptivo recuperable, detectando módulos sin descripción útil mediante consultas de prueba y umbrales de similitud.
-- Enriquecimiento de asistentes de código para HDL: usar el modelo como componente de recuperación (RAG) que alimenta a un LLM generador con módulos relevantes como contexto, sin que el propio modelo genere texto.
-- Deduplicación y auditoría de catálogos RTL: comparar embeddings de módulos entre repositorios para detectar copias renombradas o implementaciones equivalentes, aunque con las cautelas indicadas en limitaciones.
-- Búsqueda multilingüe limitada: no evaluado en otros idiomas; en la práctica solo es fiable con descripciones en inglés, el idioma dominante de los comentarios de entrenamiento.
+- Búsqueda semántica de módulos en un repositorio de HDL: indexar todos los módulos de un proyecto y permitir consultas como "synchronous FIFO with configurable depth" para recuperar el módulo relevante por similitud de embeddings. Adecuado porque el modelo está entrenado exactamente en ese mapeo descripción-módulo.
+- Asistente de descubrimiento de IP interna: en una empresa con catálogo de bloques Verilog, construir un buscador que devuelva los módulos candidatos a partir de una descripción funcional, reduciendo el tiempo de localización de reutilización de IP.
+- Recomendación de código en entornos de diseño: sugerir módulos existentes mientras un ingeniero escribe un comentario de cabecera, usando el comentario como query contra un índice de embeddings.
+- Deduplicación y catalogación semántica: agrupar módulos funcionalmente equivalentes calculando similitud entre embeddings de sus descripciones y código, para auditorías de catálogo.
+- Enriquecimiento de documentación: dado un módulo sin comentario, buscar módulos similares ya documentados y proponer descripciones candidatas (con revisión humana).
+- Filtrado en pipelines de minería de repositorios: puntuar pares candidatos descripción-módulo durante la recolección de datasets de HDL, priorizando los de mayor similitud semántica.
+- Búsqueda en documentación técnica de hardware: indexar descripciones de módulos y responder consultas de ingenieros en un portal interno, dado el bajo coste de despliegue en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre `verilog-comment-module-heldout-v1` (1.642 pares retenidos de propietarios no vistos en entrenamiento), medida el 2026-11-27 en la misma GPU y script para ambos modelos. Intervalos del 95 % por bootstrap con 1.000 remuestreos.
+Evaluación sobre el test set `verilog-comment-module-heldout-v1` (1.642 pares retenidos de propietarios no vistos en entrenamiento; una query = un comentario, corpus = todos los módulos del test, un módulo relevante por query). Intervalos del 95 % por bootstrap con 1.000 remuestreos.
 
 | Modelo | nDCG@10 | Intervalo 95 % | MRR@10 | Recall@1 | Recall@10 |
 |---|---|---|---|---|---|
 | verilog-embed-base | 0.7492 | 0.7307-0.7651 | 0.7068 | 0.6102 | 0.8800 |
 | nomic-ai/CodeRankEmbed | 0.6920 | 0.6726-0.7098 | 0.6464 | 0.5512 | 0.8350 |
 
-La diferencia en nDCG@10 es de +0.0572, por encima del criterio de aceptación precomprometido de +0.04. No se han publicado resultados en benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+Diferencia en nDCG@10: +0.0572. Criterio de aceptación precomprometido: superar al baseline en al menos 0.04 nDCG@10; resultado: cumplido. Ambas mediciones se hicieron el 2026-11-27 en la misma GPU y con el mismo script.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, aproximadamente 0,55 GB solo de pesos (136,7 M de parámetros); con overhead de activaciones y tokenizador, un entorno de 2-4 GB es suficiente para lotes pequeños.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, así como en Tesla T4 (la propia GPU usada para el entrenamiento).
-- GPU recomendadas para indexación a gran escala: A100, H100, L4 o T4 para throughput alto; el modelo es lo bastante pequeño como para ejecutarse en CPU en escenarios de baja concurrencia.
-- Opciones de despliegue: `sentence-transformers` (requiere `trust_remote_code=True` y `model_kwargs={"safe_serialization": True}`), Text Embeddings Inference (TEI) por su compatibilidad declarada, y cualquier framework que cargue safetensors con el código custom del base.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en fp32, ~0,55 GB solo de pesos (137 M × 4 bytes), más activaciones y overhead; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más. El repo ocupa 0,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el entrenamiento se realizó en una Tesla T4, lo que da una referencia de que la inferencia es trivial en ese hardware.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante, RTX 3060/4060, etc.).
+- Opciones de despliegue: `sentence-transformers` (con `trust_remote_code=True` y `safe_serialization=True`), Text Embeddings Inference (tag del repo), y endpoints compatibles. No se documenta soporte GGUF/llama.cpp ni Ollama.
+- Latencia y throughput: no disponible (no se publican cifras de latencia ni throughput en la información proporcionada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | nDCG@10 (verilog heldout) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | nDCG@10 en test HDL | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| roboco-io/verilog-embed-base | 136,7 M | 512 | 0.7492 | Apache-2.0 | Hugging Face |
-| nomic-ai/CodeRankEmbed | no disponible en la información | 512 | 0.6920 | MIT | Hugging Face |
-| Modelos de embeddings de código generalistas (p. ej. familia CodeBERT/GraphCodeBERT) | no disponible en la información | no disponible | no evaluados en este test set | variable | Hugging Face |
+| verilog-embed-base | 137 M | 512 | 0.7492 | Apache-2.0 | Hugging Face |
+| nomic-ai/CodeRankEmbed | no disponible en la información | 512 (medido a 512) | 0.6920 | MIT | Hugging Face |
+| Embeddings de código generalistas (p. ej. modelos de sentence-transformers para código) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación cuantitativa publicada es contra el modelo base. No hay datos de benchmarks frente a otros modelos de embeddings de código en el conjunto de evaluación del autor.
+La única comparación con datos medidos en la misma tarea es frente a su modelo base CodeRankEmbed, sobre el que mejora +0.0572 nDCG@10. No se han publicado en la información disponible comparaciones con otros modelos de embeddings de código o de HDL.
 
 ## Limitaciones y advertencias
 
-- Las descripciones de entrenamiento son comentarios escritos por los autores originales; las consultas reales pueden ser más cortas, vagas o estar en otros idiomas, y el modelo no se evaluó en esos casos.
-- El test set asigna un único módulo relevante por consulta; un módulo igualmente válido pero no etiquetado cuenta como fallo, lo que puede infraestimar el rendimiento real.
-- El filtro de duplicados compara código y nombres de módulo; copias renombradas entre repositorios pueden permanecer y elevar artificialmente las métricas.
-- El filtro de licencias se basa en el fichero de licencia del repositorio y coincidencias de palabras clave; puede pasar por alto ficheros con licencia distinta a la del repositorio.
-- No evaluado en recuperación código-a-código ni en otros lenguajes de descripción de hardware como VHDL o Chisel.
-- Riesgo de alucinación no aplicable en el sentido generativo (no produce texto), pero sí de recuperaciones irrelevantes si la consulta cae fuera del dominio Verilog/SystemVerilog o está en un idioma no cubierto.
-- Sesgos conocidos: no documentados explícitamente; el corpus se limita a repositorios con al menos 10 estrellas y licencias permisivas, lo que sesga hacia proyectos populares y descripciones en inglés.
-- Licencia Apache-2.0 permite uso comercial; el modelo base es MIT y los datos de entrenamiento provienen de repositorios permisivos listados en `data-sources.json`, aunque la atribución de datos debe revisarse en despliegues comerciales.
-- Requiere `trust_remote_code=True` por el código custom del modelo base, lo que implica ejecutar código del repositorio; conviene auditar dicho código en entornos de producción.
+- Las descripciones de entrenamiento son comentarios escritos por los autores originales de los módulos; las queries reales pueden ser más cortas, más vagas o estar en otros idiomas, y el modelo no se evaluó en esos casos.
+- El test set tiene un único módulo relevante por query: un módulo que encaje igual de bien pero no sea el etiquetado cuenta como fallo, lo que puede infravalorar el rendimiento real.
+- El filtro de duplicados compara código y nombres de módulos; copias renombradas del mismo módulo entre repositorios pueden permanecer y elevar las puntuaciones.
+- El filtro de licencias se basa en el fichero de licencia del repositorio y coincidencias de palabras clave por fichero; puede pasar por alto ficheros cuya licencia difiera de la del repositorio.
+- No se evaluó en recuperación código-a-código ni en otros lenguajes de descripción de hardware como VHDL o Chisel.
+- Riesgo de alucinación no aplica en sentido generativo (es un encoder), pero sí existe riesgo de recuperaciones semánticamente plausibles pero funcionalmente incorrectas.
+- Sesgos conocidos: no documentados explícitamente; el corpus se limita a repositorios con licencias permisivas y ≥10 estrellas, lo que puede sesgar hacia estilos de código y documentación de proyectos populares.
+- Requiere `trust_remote_code=True` y el flag `safe_serialization=True`; el código copiado se modificó para compatibilidad con `transformers` 5.x, por lo que versiones futuras podrían requerir ajustes.
+- Licencia Apache-2.0 permite uso comercial; el modelo base es MIT y el código copiado se distribuye bajo MIT, con la modificación descrita.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/roboco-io/verilog-embed-base
 - Modelo base: https://huggingface.co/nomic-ai/CodeRankEmbed
-- Organización roboco-io: https://huggingface.co/roboco-io
-- Fichero de fuentes de datos: `data-sources.json` en el repositorio del modelo
-- Conjunto de evaluación: `verilog-comment-module-heldout-v1` (referenciado en la model card, sin URL pública en la información disponible)
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
-- sentence-transformers: https://www.sbert.net/
+- Fichero de fuentes de datos del repo: `data-sources.json` (en el repositorio del modelo)
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

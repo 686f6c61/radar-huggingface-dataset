@@ -2,103 +2,109 @@
 
 ## Resumen
 
-CueReflex-E4B es un adaptador LoRA de tipo System-1 desarrollado por OidLabs, afinado a partir de `google/gemma-4-E4B-it`. Su funcion no es generar texto, sino responder a una pregunta de decision estructurada devolviendo, en un unico forward pass, una distribucion de probabilidad calibrada sobre un conjunto acotado de opciones. Admite tres tipos de decision: seleccion categorica (`choice`, de 2 a 16 opciones), verificacion binaria (`noul`, no/yes) y puntuacion ordinal (`score`, niveles de rubrica de 0 a K-1).
+CueReflex-E4B es un adaptador LoRA de tipo System-1 desarrollado por OidLabs sobre el modelo base `google/gemma-4-E4B-it`. A diferencia de un modelo generativo convencional, CueReflex no produce texto: recibe un estado (estructurado o no estructurado), una pregunta de decisión y un conjunto acotado de criterios u opciones, y devuelve en un único forward pass una distribución de probabilidad calibrada sobre esas opciones. La arquitectura combina un adaptador LoRA (`r=32`, `alpha=64`) con una cabeza de lectura de letras de respuesta derivada de los embeddings de salida del modelo base, aplicando softcapping sobre los logits (`30.0`).
 
-La propuesta es relevante porque ataca un problema recurrente en pipelines agenticos: sustituir una llamada generativa completa por un clasificador ligero y calibrado, reduciendo latencia y coste, y aportando probabilidades utilizables en umbrales de decision. El adaptador se publica con licencia Apache-2.0 y un objetivo declarado de servir como baseline reproducible para evaluacion independiente, no como estado del arte.
+El modelo resuelve el problema de tomar decisiones discretas y calibradas sin coste de generación autoregresiva. Soporta tres tipos de decisión: `choice` (selección categórica entre 2 y 16 opciones), `noul` (verificación binaria no/yes) y `score` (gradación ordinal sobre niveles de rúbrica ordenados). La ventana de contexto es de 8.192 tokens de prompt, con rechazo explícito de entradas más largas en lugar de truncarlas.
 
-Esta es la version v0.1: el autor advierte que los resultados de JevBench son diagnosticos locales y no puntuaciones oficiales de leaderboard, y que el runtime de inferencia y las instrucciones de reproduccion estan pendientes de publicacion.
+La relevancia actual reside en su enfoque: en lugar de forzar a un LLM generativo a emitir una decisión en texto y parsearla, CueReflex expone directamente una distribución calibrada. En la evaluación diagnóstica pública de JevBench (231 ítems) mejora la precisión zero-shot del modelo base del 64,94% al 80,09%, y reduce la ECE de 0,2569 a 0,0946, lo que indica una calibración sustancialmente mejor. Se distribuye con licencia Apache-2.0 y un runtime de inferencia autónomo incluido en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Gemma-4 (adaptador `r=32`, `alpha=64`) + cabecera de lectura de letra-respuesta congelada (`decision_head.pt`) con logit softcapping a 30.0 |
-| Parametros totales | no disponible (el repo ocupa 0.3 GB y contiene solo el adaptador) |
-| Parametros activos | no disponible (el modelo base es `gemma-4-E4B-it`; el autor no detalla el reparto de expertos) |
-| Longitud de contexto | 4.096 tokens (longitud maxima de secuencia declarada) |
+| Arquitectura | LoRA (`r=32`, `alpha=64`) sobre `google/gemma-4-E4B-it` + cabeza de lectura de letras de respuesta derivada de los embeddings de salida del base, con softcapping de logits (`30.0`) |
+| Parametros totales | no disponible (adaptador LoRA; el repo pesa 0,9 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8.192 tokens de prompt (entradas mayores se rechazan, sin truncado) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) + `decision_head.pt`; libreria `peft` |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base `google/gemma-4-E4B-it` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 y alpha 64 montado sobre el modelo base `google/gemma-4-E4B-it`, que permanece congelado. Sobre la representacion del modelo base se aplica una cabecera de lectura congelada (`decision_head.pt`) que proyecta hacia las letras de respuesta (A-P), con softcapping de logits fijado en 30.0 para contener la magnitud de los logits. La salida es una distribucion de probabilidad sobre las opciones, sin decodificacion autoregresiva de texto.
+CueReflex-E4B no es un modelo completo, sino un adaptador PEFT sobre Gemma-4-E4B-it. La innovación principal es la sustitución de la generación de texto por una lectura directa de logits: se construye una cabeza de lectura sobre las letras de respuesta (`A`–`P`, hasta 16 opciones) a partir de los embeddings de salida del modelo base, y se aplica softcapping con valor `30.0` para estabilizar los logits. El formato de prompt es `sandwich` (Pregunta, Estado, Pregunta, Opciones). La inferencia autónoma no necesita `decision_head.pt`.
 
-El entrenamiento se realizo sobre 76.800 ejemplos estructurados de decision de procedencia comercial-friendly, cubriendo las tareas `choice`, `noul` y `score`. La temperatura de calibracion se fijo en la identidad (T = 1.0) para los tres tipos de decision, seleccionada sobre validacion retenida bajo una politica de no-afinado con T >= 1.0. Los 231 items publicos de JevBench se usaron exclusivamente como evaluacion diagnostica externa, sin entrar en entrenamiento ni en el ajuste de parametros o de la temperatura.
+El entrenamiento se realizó sobre ejemplos estructurados de decisión de tipo comercial-friendly, cubriendo las tareas `choice`, `noul` y `score`. No se documenta el número de tokens ni la composición exacta del dataset. La calibración de temperatura se ajustó sobre 5.000 decisiones de validación con una política de no afilado (`T >= 1.0`): `choice: 1.0135042228440614`, `noul: 1.0`, `score: 1.0332528501042386`. Los 231 ítems públicos de JevBench se usaron únicamente como evaluación diagnóstica externa, no en entrenamiento ni para ajustar parámetros o temperaturas. El release v0.3 incorpora además un ajuste opcional de banda de compromiso para `noul` (`noul_commit_band`), que transforma probabilidades `yes` en `(0.20, 0.50)` a `0.199` y en `[0.50, 0.80)` a `0.801`; está activado por defecto en `inference_config.json`.
 
 ## Capacidades
 
-- Clasificacion categorica (`choice`) sobre entre 2 y 16 opciones etiquetadas de A a P.
-- Verificacion binaria (`noul`) con salida no/yes.
-- Puntuacion ordinal (`score`) sobre niveles de rubrica ordenados de 0 a K-1.
-- Salida de distribucion de probabilidad calibrada en un solo forward pass, sin generacion de texto.
-- Procesamiento de estado estructurado o no estructurado junto con la pregunta de decision y los criterios u opciones acotados.
-- Calibracion explicita de temperatura (T = 1.0) orientada a que las probabilidades sean utilizables en umbrales.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, vision, audio ni modo thinking.
+- Selección categórica calibrada (`choice`) entre 2 y 16 opciones, devolviendo la opción elegida y la distribución de probabilidad completa.
+- Verificación binaria (`noul`) con etiquetas `no`/`yes` y probabilidades calibradas.
+- Gradación ordinal (`score`) sobre niveles de rúbrica ordenados de `0` a `K-1`.
+- Decisión en un único forward pass, sin generación autoregresiva de texto.
+- Procesamiento de estados estructurados o no estructurados junto con criterios acotados.
+- Ajuste de calibración de temperatura por tipo de decisión, almacenado en `inference_config.json`.
+- Banda de compromiso opcional para decisiones binarias (`noul`).
+- Servicio HTTP y evaluación JevBench mediante el runtime incluido en `inference/`.
+- No soporta tool calling generativo, agentes multi-paso ni modos de razonamiento extendido: su función es la decisión puntual, no la conversación.
 
 ## Casos de uso
 
-- Enrutado de decisiones en pipelines agenticos: dado un estado en texto y un conjunto acotado de rutas posibles, el modelo devuelve la probabilidad de cada ruta en una sola pasada, lo que permite aplicar umbrales y derivar a un humano o a un modelo generativo cuando la confianza es baja.
-- Moderacion y verificacion binaria: la tarea `noul` permite comprobar si un contenido cumple un criterio dado (no/yes) con una probabilidad calibrada, adecuada para colas de revision con umbral configurable.
-- Evaluacion automatica con rubricas: la tarea `score` asigna un nivel ordinal de 0 a K-1 sobre criterios definidos, util para puntuar respuestas de modelos o candidatos en procesos de evaluacion estandarizados.
-- Triaje de tickets y clasificacion operativa: con hasta 16 categorias y 4.096 tokens de contexto, puede clasificar incidencias con el historial relevante incluido en la entrada.
-- Control de calidad en generacion: verificar si una salida generada satisface una condicion (fidelidad, formato, politica) antes de publicarla, usando la probabilidad como senal de bloqueo.
-- Seleccion entre variantes en sistemas de retrieval o ranking: elegir entre un conjunto pequeno de candidatos recuperados, aprovechando la calibracion para comparar alternativas de forma consistente.
-- Sustitucion de llamadas generativas por inferencia ligera: al no generar texto, reduce el coste por decision frente a un LLM generativo en tareas donde solo se necesita la etiqueta y su probabilidad.
+- Selección de herramienta en agentes: dado un estado de conversación y un catálogo de herramientas con descripciones, el modelo devuelve la herramienta correcta con probabilidad calibrada; el ejemplo público de JevBench reserva una mesa de restaurante eligiendo `book_restaurant`. Es adecuado porque evita el parseo de texto y expone incertidumbre directamente.
+- Enrutamiento de tickets de soporte: clasificar una consulta entrante entre categorías predefinidas (facturación, técnico, cuenta, etc.) en un solo forward pass, con la distribución de probabilidad para decidir si se escala a un humano cuando la confianza es baja.
+- Verificación de requisitos o guardrails: usar `noul` para comprobar si un texto cumple una condición binaria (por ejemplo, si una respuesta contiene datos personales) con probabilidad calibrada y banda de compromiso configurable.
+- Evaluación ordinal de calidad: aplicar `score` para puntuar respuestas generadas o contenido según una rúbrica ordenada, aprovechando la calibración de temperatura específica para este tipo de tarea.
+- Triaje de decisiones operativas: elegir entre acciones acotadas (reintentar, escalar, descartar, notificar) a partir de un estado del sistema, con latencia de un único paso y sin coste de decodificación.
+- Clasificación de intenciones en pipelines de voz o chat: mapear una transcripción a una de hasta 16 intenciones con distribución de probabilidad para umbrales de confianza y fallback.
+- Evaluación automática de pipelines de decisión: servir como componente reproducible en tests y benchmarks internos, ya que el release incluye instrucciones de reproducción y un evaluador offline.
 
 ## Benchmarks y rendimiento
 
-Resultados diagnosticos locales sobre los 231 items publicos de JevBench, comparados con el modelo base en zero-shot:
+Resultados diagnósticos locales sobre los 231 ítems públicos de JevBench (`original.jsonl`, `easy.jsonl`, `hard.jsonl`), medidos con el evaluador offline usando las temperaturas del release (`noul_commit_band` desactivado, ECE de 10 bins). La precisión es argmax local, no una puntuación oficial de leaderboard.
 
-| Metrica | Zero-shot (`gemma-4-E4B-it`) | CueReflex-E4B |
-|---|---|---|
-| Accuracy | 64,94% (150/231) | 80,52% (186/231) |
-| Log Loss | 1,1725 | 0,4738 |
-| Brier Score | 0,5639 | 0,2607 |
-| ECE (10 bins) | 0,2569 | 0,0684 |
-| Cobertura | 100,0% | 100,0% |
+| Metrica | Zero-shot (`gemma-4-E4B-it`) | CueReflex-E4B v0.3 |
+|---|---:|---:|
+| Accuracy | 64,94% (150/231) | 80,09% (185/231) |
+| Log Loss | 1,1725 | 0,5715 |
+| Brier Score | 0,5639 | 0,2952 |
+| ECE | 0,2569 | 0,0946 |
+| Coverage | 100,0% | 100,0% |
 
-Desglose por nivel de dificultad:
+Precisión por nivel público:
 
-| Nivel | Items | Zero-shot | CueReflex-E4B |
-|---|---|---|---|
+| Nivel | Items | Zero-shot | CueReflex-E4B v0.3 |
+|---|---:|---:|---:|
 | Easy | 48 | 48/48 (100,00%) | 48/48 (100,00%) |
-| Original | 72 | 65/72 (90,28%) | 72/72 (100,00%) |
-| Hard | 111 | 37/111 (33,33%) | 66/111 (59,46%) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Original | 72 | 65/72 (90,28%) | 70/72 (no disponible el resto del desglose en la información proporcionada) |
+| Hard | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma directa; el adaptador ocupa 0,3 GB y requiere cargar el modelo base `gemma-4-E4B-it` completo, cuyos requisitos de memoria no se detallan en la informacion proporcionada.
+- El adaptador LoRA pesa 0,9 GB, pero la inferencia requiere cargar el modelo base `google/gemma-4-E4B-it`, cuyo tamaño y requisitos de VRAM no se detallan en la información disponible.
+- VRAM estimada para inferencia: no disponible (depende del modelo base y de la cuantización, no documentadas).
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible; depende del modelo base y de la cuantizacion empleada, dato no publicado.
-- Opciones de despliegue: el autor indica que el runtime de inferencia y las instrucciones de reproduccion estan pendientes de publicacion. La carga del adaptador se realiza mediante la libreria `peft`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. El autor describe el modelo como de decision rapida en un unico forward pass, pero no aporta cifras.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: runtime propio incluido en el paquete `inference/` (instalable con `pip install ./inference`), con soporte de servicio HTTP y evaluación JevBench. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el diseño de un único forward pass sin generación sugiere menor coste que la decodificación autoregresiva, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CueReflex-E4B | no disponible (adaptador sobre `gemma-4-E4B-it`) | 4.096 tokens | Decision calibrada System-1 sobre opciones acotadas | Apache-2.0 | Hugging Face (v0.1) |
-| `google/gemma-4-E4B-it` | no disponible | no disponible | LLM generativo multimodal de proposito general | no disponible en la informacion | Hugging Face |
-| Alternativas de clasificacion calibrada | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables de decisión calibrada en la información proporcionada. La referencia natural es el propio modelo base en modo zero-shot, cuyos resultados en JevBench se recogen en la tabla de benchmarks: CueReflex-E4B v0.3 supera al base en precisión (80,09% frente a 64,94%), log loss (0,5715 frente a 1,1725), Brier score (0,2952 frente a 0,5639) y ECE (0,0946 frente a 0,2569).
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (clasificadores de decision calibrados sobre LLM) en la documentacion proporcionada.
+| Modelo | Parametros | Contexto | JevBench accuracy | Licencia |
+|---|---|---|---|---|
+| CueReflex-E4B v0.3 | no disponible (LoRA sobre Gemma-4-E4B-it) | 8.192 tokens | 80,09% | Apache-2.0 |
+| `google/gemma-4-E4B-it` (zero-shot) | no disponible | no disponible | 64,94% | licencia Gemma (requiere aceptar términos) |
+| Otros modelos de decisión calibrada | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Version v0.1: el autor la presenta como baseline reproducible, no como estado del arte; los resultados de JevBench son diagnosticos locales y no puntuaciones oficiales.
-- El runtime de inferencia y las instrucciones de reproduccion no estan publicados, lo que dificulta la validacion independiente.
-- El modelo no genera texto: solo devuelve distribuciones sobre opciones predefinidas, con un maximo de 16 opciones y 4.096 tokens de entrada.
-- La calibracion (T = 1.0) se selecciono sobre validacion retenida; puede degradarse en distribuciones de datos distintas de las de entrenamiento.
-- No se documentan sesgos conocidos, composicion detallada del dataset ni cobertura idiomatica; los idiomas soportados figuran como no disponibles.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de sobreconfianza en la distribucion de probabilidad fuera de dominio.
-- Licencia Apache-2.0 permite uso comercial, aunque el modelo base `gemma-4-E4B-it` puede tener condiciones propias que deben verificarse por separado.
-- Al depender de un adaptador LoRA y de una cabecera congelada, cualquier cambio en el modelo base invalida el adaptador.
+- El modelo no genera texto: solo emite distribuciones sobre opciones acotadas; no sirve para diálogo, redacción ni razonamiento abierto.
+- Límite estricto de 8.192 tokens de prompt; las entradas más largas se rechazan en lugar de truncarse, lo que exige preprocesado en producción.
+- Máximo de 16 opciones (`A`–`P`) por pregunta de decisión.
+- No se documentan los idiomas soportados; el rendimiento fuera del inglés es incierto.
+- No se detalla la composición del dataset de entrenamiento ni el número de tokens, lo que limita la reproducibilidad del ajuste.
+- Riesgo de alucinación de decisión: al devolver siempre una distribución sobre las opciones dadas, puede elegir una opción incorrecta con alta confianza si el estado de entrada es ambiguo o queda fuera de la distribución de entrenamiento.
+- Los resultados de JevBench son diagnósticos locales, no puntuaciones oficiales de leaderboard; el desglose por nivel `hard` no está disponible en la información proporcionada.
+- La banda de compromiso `noul` altera artificialmente las probabilidades `yes` hacia valores fijos; si se usa, debe documentarse el efecto en los umbrales de decisión.
+- La licencia Apache-2.0 cubre el adaptador, pero el uso requiere aceptar los términos de acceso del modelo base Gemma; conviene revisar las condiciones del base para uso comercial.
+- La calibración de temperatura se ajustó sobre 5.000 decisiones de validación; su transferencia a dominios muy distintos no está garantizada.
+- El runtime de inferencia descarga automáticamente el modelo base, lo que requiere autenticación previa (`hf auth login`).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oidlabs/cue-reflex-4B
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Guía de inferencia autónoma: https://huggingface.co/oidlabs/cue-reflex-4B/blob/main/inference/README.md
+- Ejemplo público de JevBench: https://github.com/fstandhartinger/jevbench/blob/609a664e81f46e03731600bd7bd9f1b7a61257c5/datasets/public/easy.jsonl#L44

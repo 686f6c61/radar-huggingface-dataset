@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "sambal/WellLogLLM-3.7B",
+  "slug": "sambal-welllogllm-3-7b",
+  "author": "sambal",
+  "url": "https://huggingface.co/sambal/WellLogLLM-3.7B",
+  "created_at": "2026-11-10T14:18:29.000Z",
+  "updated_at": "2026-11-29T20:13:13.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "k2_horizon",
+    "text-generation",
+    "welllogllm",
+    "k2-horizon",
+    "3.7b",
+    "grpo",
+    "petrophysics",
+    "conversational",
+    "custom_code",
+    "base_model:sambal/k2-horizon-3.7b-lndpo-rpo-full-checkpoint-400",
+    "base_model:finetune:sambal/k2-horizon-3.7b-lndpo-rpo-full-checkpoint-400",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 437,
+  "trending_score": 0,
+  "parameters": 5058255360,
+  "parameters_human": "5.06B",
+  "storage_bytes": 10137185900,
+  "storage_human": "10.1 GB",
+  "context_length": null,
+  "base_model": "sambal/k2-horizon-3.7b-lndpo-rpo-full-checkpoint-400",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sambal (cuisine) — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Sambal_%28cuisine%29",
+      "snippet": "Le sambal est un condiment ou une sauce d'origine indonésienne et malaisienne à base de piments. Il peut être plus ou moins …Read more"
+    },
+    {
+      "title": "Sambal - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Sambal",
+      "snippet": "Sambal may be served raw or cooked and can function as a condiment, a flavouring base or a standalone side dish. The history of …Read more"
+    },
+    {
+      "title": "Sambal - Recette Traditionnelle Indonésienne | 196 flavors",
+      "url": "https://www.196flavors.com/fr/indonesie-sambal/",
+      "snippet": "Adapté aux végétariens et végétaliens et d’origine indonésienne, le sambal, également connu sous le nom de sambal oelek, est …Read more"
+    },
+    {
+      "title": "La recette de sauce sambal oelek maison la plus facile à faire!",
+      "url": "https://chefcuisto.com/recette/sambal-oelek-maison/",
+      "snippet": "Aug 25, 2026 · Vous êtes un gros fan de la sauce Sambal Oelek et vous aimeriez en faire à la maison? Voici une recette super facile!"
+    },
+    {
+      "title": "Le sambal oelek, qu'est-ce que c'est - Marc Winer",
+      "url": "https://marcwiner.com/sambal-oelek/",
+      "snippet": "Oct 24, 2022 · “Sambal” est mot indonésien qui désigne directement le mélange à base de piments, tandis que “oelek” se rapporte …Read more"
+    }
+  ]
+}

@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ristorante Pizzeria Piccola Napoli - Lieferservice - Bern - Essen ...",
-      "url": "https://www.piccolanapoli.ch/",
-      "snippet": "Wir vom Ristorante Pizzeria Piccola Napoli bieten Gerichte von hervorragender Qualität und laden Sie herzlich ein, unsere köstliche …"
-    },
-    {
-      "title": "Domino's Pizza | Pizzakurier und Take Away - Jetzt Online Bestellen",
-      "url": "https://www.dominos.ch/",
-      "snippet": "Domino's Pizza - Der weltweit grösste Lieferservice! Bestelle online zur Lieferung oder komm in einem unserer Stores vorbei. …"
-    },
-    {
-      "title": "Pizza Delivery - Bern Innere Stadt - Ristorante Pizzeria Piccola Napoli",
-      "url": "https://www.piccolanapoli.ch/en/pizza-delivery-bern-innere-stadt",
-      "snippet": "Order online from Ristorante Pizzeria Piccola Napoli. Pizza Delivery in Bern Innere Stadt. Our mouth-watering dishes are prepared …"
-    },
-    {
-      "title": "Pizza — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Pizza",
-      "snippet": "La pizza est une recette de cuisine traditionnelle de la cuisine italienne, originaire de Naples à base de galette de pâte à pain, garnie …"
-    },
-    {
-      "title": "Pizza Delivery - Bern Innere Stadt - Pizzeria Babylon",
-      "url": "https://www.pizzeriababylon.ch/en/pizza-delivery-bern-innere-stadt",
-      "snippet": "Order online from Pizzeria Babylon. Pizza Delivery in Bern Innere Stadt. Our mouth-watering dishes are prepared with care and fresh …"
-    }
-  ]
+  "sources": []
 }

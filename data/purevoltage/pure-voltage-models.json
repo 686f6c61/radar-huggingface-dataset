@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Purevoltage/pure-voltage-models",
+  "slug": "purevoltage-pure-voltage-models",
+  "author": "Purevoltage",
+  "url": "https://huggingface.co/Purevoltage/pure-voltage-models",
+  "created_at": "2026-11-17T23:36:00.000Z",
+  "updated_at": "2026-11-18T10:26:38.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "audio",
+    "automatic-speech-recognition",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7233478208,
+  "storage_human": "7.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

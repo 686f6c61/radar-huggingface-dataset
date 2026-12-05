@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "vibeflowai/ai-slop",
+  "slug": "vibeflowai-ai-slop",
+  "author": "vibeflowai",
+  "url": "https://huggingface.co/vibeflowai/ai-slop",
+  "created_at": "2026-12-04T07:34:42.000Z",
+  "updated_at": "2026-12-05T14:48:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "ai-text-detection",
+    "text-classification",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B-Base",
+    "base_model:quantized:Qwen/Qwen3.5-4B-Base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 22369451230,
+  "storage_human": "22.4 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-4B-Base",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

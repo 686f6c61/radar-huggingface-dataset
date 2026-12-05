@@ -2,118 +2,122 @@
 
 ## Resumen
 
-Scuttle-1.7B es un modelo de decisión de un solo paso desarrollado por Multiqueue, derivado del backbone híbrido LFM3-1.7B de Liquid AI. No es un modelo generativo al uso: su función es puntuar, en una única pasada hacia delante, qué páginas de un grafo de documentos son relevantes para una consulta y hacia qué enlaces conviene expandir la búsqueda. Sustituye la generación autorregresiva de texto por dos cabezas de decisión entrenadas (una para páginas y otra para enlaces) que producen probabilidades calibradas.
+Scuttle-1.7B es un modelo de decisión de una sola pasada desarrollado por Multiqueue, derivado del backbone híbrido LFM3-1.7B de Liquid AI. No es un modelo generativo al uso: no produce texto autorregresivamente, sino que evalúa páginas y enlaces de un grafo documental para decidir qué nodos explorar a continuación. Se compone de los pesos del backbone (18 capas lineales convolucionales y de atención deslizante de coste O(N) más 6 capas de atención completa, con ventana de 262K tokens) y de unas cabezas de decisión entrenadas de 15 KB en fp32 que calculan probabilidades calibradas.
 
-El modelo resuelve un problema concreto: la búsqueda en paralelo tipo enjambre sobre grafos de documentos enlazados (citas académicas, hipervínculos wiki, referencias cruzadas legales). En lugar de razonar paso a paso con texto, evalúa hasta 100 enlaces por forward pass y prioriza el frente de exploración, lo que reduce drásticamente la latencia frente a usar los mismos pesos como agente generativo.
+El problema que resuelve es la búsqueda de información sobre grafos de documentos enlazados (citas académicas, hipervínculos wiki, referencias cruzadas legales). En lugar de encadenar turnos de un LLM generativo, Scuttle puntúa hasta 100 enlaces por forward pass y prioriza la frontera de exploración, lo que reduce la latencia de búsqueda en uno o dos órdenes de magnitud frente a agentes generativos del mismo tamaño.
 
-Con 1.728.801.536 parámetros y una ventana de contexto de 262K tokens heredada de LFM3, se distribuye bajo la licencia LFM Open License v1.0 y está pensado para integrarse en pipelines de recuperación de información, CLI y servidores MCP para agentes. Su relevancia actual radica en que demuestra que un modelo pequeño puede superar a agentes generativos del mismo tamaño en tareas de búsqueda estructurada con una fracción del coste computacional.
+Es relevante ahora porque ofrece una alternativa de bajo coste (menos de 1 GiB de VRAM en su cuantización empaquetada por defecto) a los modelos frontera en la nube para tareas de retrieval agéntico, con licencia abierta y un servidor MCP incluido en el repositorio de código.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida LFM3: 18 capas conv/sliding lineales O(N) + 6 capas de atención completa |
-| Parametros totales | 1.728.801.536 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer híbrido (18 capas conv/sliding lineales O(N) + 6 capas de atención completa) sobre backbone LFM3-1.7B, con cabezas de decisión lineales acopladas |
+| Parámetros totales | 1.728.801.536 (1,7B) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 262.144 tokens (262K) |
-| Tipos de cuantizacion | BF16, 8-bit (LLM.int8), 4-bit NF4 |
-| Idiomas soportados | en (inglés) |
-| Licencia | LFM Open License v1.0 (código CLI/MCP bajo MIT) |
-| Formato de pesos | safetensors (backbone) + scuttle_heads.pt (cabezas de decisión fp32, 15 KB) |
+| Tipos de cuantización | BF16, 8-bit (bitsandbytes LLM.int8), 4-bit NF4, 4-bit empaquetado propio (g64, incluye embeddings), 3-bit HQQ, 2-bit HQQ, 1.58-bit ternario, 1-bit binario |
+| Idiomas soportados | Inglés (en) |
+| Licencia | lfm-open-1.0 (license_name: lfm-open-1.0; el código, CLI y servidor MCP del repositorio están bajo MIT) |
+| Formato de pesos | safetensors (model.safetensors BF16 de 3,46 GB; scuttle_int4.safetensors de 973 MB) y scuttle_heads.pt (cabezas fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone híbrido LFM3-1.7B de Liquid AI, que combina 18 capas de convolución y atención deslizante de coste lineal O(N) con 6 capas de atención completa, lo que permite manejar contextos de 262K tokens con un coste de memoria contenido. Sobre ese backbone se añaden dos cabezas de decisión entrenadas en fp32 de apenas 15 KB: `page_head` (proyección de 2048 a 1 dimensión que estima P(página contribuye | consulta, página)) y `link_head` (proyección de 2048 a 6 dimensiones que estima seis probabilidades ordinales acumuladas de distancia P(d ≤ k | consulta, enlace) para k ∈ {0, 1, 2, 3, 4, 6}). Estas seis salidas se combinan mediante pesos de Abel exactos (0,50, 0,22, 0,12, 0,07, 0,05, 0,04) para producir prioridades calibradas del frente de búsqueda sobre hasta 100 enlaces por forward pass, sin generación de texto autorregresiva.
+El modelo reutiliza el backbone híbrido de LFM3-1.7B: 18 capas lineales convolucionales y de atención deslizante con complejidad O(N) combinadas con 6 capas de atención completa, lo que permite procesar contextos de hasta 262K tokens con coste contenido. Sobre la representación de 2048 dimensiones del backbone se acoplan dos cabezas lineales entrenadas: `page_head` (2048 → 1), que estima P(página contribuye | consulta, página), y `link_head` (2048 → 6), que produce seis cabezas ordinales acumulativas P(d ≤ k | consulta, enlace) para k ∈ {0, 1, 2, 3, 4, 6}, combinadas con pesos de Abel exactos (0,50; 0,22; 0,12; 0,07; 0,05; 0,04) para generar prioridades de frontera calibradas sobre hasta 100 enlaces por forward pass.
 
-El entrenamiento se realizó sobre 4 topologías de grafo distintas: 255.575 documentos, 543.516 aristas y 4,05 millones de etiquetas verificadas de 100 enlaces (citas de LitSearch, citas de unarXive, hipervínculos de Wikispeedia y referencias cruzadas estatutarias § del eCFR de derecho federal estadounidense). Se empleó una pérdida de frente multi-menú agrupada por petición y 2 rondas de DAgger on-policy equilibrado multi-dominio de 100 enlaces. La innovación técnica destacable es la sustitución de la decodificación generativa por cabezas de clasificación calibradas, lo que elimina la latencia de generación token a token.
+El entrenamiento cubrió 4 topologías de grafo distintas (255.575 documentos, 543.516 aristas y 4,05 millones de etiquetas verificadas de 100 enlaces): citas de LitSearch, citas de unarXive, hipervínculos de Wikispeedia y referencias cruzadas de sección (§) del eCFR de derecho federal estadounidense. Se usó una pérdida de frontera multi-menú agrupada por petición y dos rondas de DAgger on-policy balanceado multi-dominio de 100 enlaces. La innovación clave es la ausencia total de decodificación autorregresiva: toda la decisión se resuelve en un único prefill.
 
 ## Capacidades
 
-- Puntuación de relevancia de páginas: estima la probabilidad calibrada de que un documento contribuya a responder una consulta.
-- Priorización de enlaces: evalúa hasta 100 enlaces por forward pass y estima su distancia al objetivo mediante cabezas ordinales acumuladas.
-- Búsqueda en grafo tipo enjambre: soporta exploración paralela de múltiples frentes sobre grafos de documentos enlazados.
-- Recuperación de información (IR): mejora el recall y el top-3 frente a BM25 en dominios como literatura científica, derecho federal y wikis.
-- Extracción de características: el pipeline declarado en Hugging Face es `feature-extraction`, por lo que puede usarse para obtener representaciones del backbone.
-- Integración con agentes vía MCP: incluye un servidor MCP (`scuttle-mcp`) para que agentes de IA consulten grafos indexados.
-- Indexación de vaults: el CLI permite indexar carpetas de Markdown, HTML y texto en un grafo consultable.
-- No soporta generación de texto libre, tool calling genérico ni razonamiento multi-paso conversacional: su diseño es de decisión de un solo paso.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Puntuación de relevancia de páginas: probabilidad calibrada de que un documento contribuya a responder una consulta.
+- Priorización de enlaces: estimación de distancia ordinal a la respuesta para hasta 100 enlaces por forward pass.
+- Búsqueda en grafo tipo enjambre (swarm search): exploración paralela de múltiples frentes sobre grafos de documentos enlazados.
+- Recuperación de información (information retrieval) sobre citas académicas, hipervínculos wiki y referencias legales.
+- Extracción de características (feature-extraction): pipeline declarado en Hugging Face.
+- Integración con agentes mediante servidor MCP incluido en el repositorio de código.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Sin generación de texto: no soporta tool calling conversacional ni razonamiento multi-paso en lenguaje natural; su «razonamiento» es la puntuación de frontera.
+- Multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Búsqueda en bases de conocimiento legales: indexar el eCFR o normativa estatutaria en un grafo de referencias § y usar Scuttle para priorizar qué secciones consultar primero, con mejoras de recall@16 de +8,2 puntos sobre BM25 en el benchmark eCFR.
-- Recuperación de literatura científica: construir un grafo de citas (LitSearch, unarXive) y emplear el modelo para expandir la búsqueda por referencias relevantes, recuperando hasta un 32,5% de los fallos de BM25 en el conjunto LitSearch.
-- Navegación de wikis y vaults personales: indexar una carpeta de notas Markdown con `scuttle index` y consultarla con `scuttle search`, aprovechando la evaluación de 100 enlaces por pasada para explorar el grafo con latencias de ~1,5 s por ejecución en RTX 4090.
-- Agentes autónomos con MCP: conectar el servidor `scuttle-mcp` a un agente para que resuelva consultas de recuperación sobre grafos indexados sin consumir generación de tokens, con offload en reposo configurable (`--idle-offload`).
-- Competiciones y retos de búsqueda (CTF de búsqueda): el modelo logró 45/60 banderas en el benchmark Search CTF con un presupuesto de ≤16 lecturas, lo que lo hace adecuado para tareas de localización de información bajo restricciones estrictas de lecturas.
-- Despliegue en hardware de gama consumer: con cuantización 4-bit NF4 ocupa 1,70 GiB estáticos (3,02 GiB de pico), lo que permite ejecutarlo en GPUs de consumo para asistentes de documentación local.
-- Pipelines de RAG con reordenación estructural: usar las puntuaciones de `page_head` como reordenador o filtro previo antes de un LLM generativo, reduciendo el número de documentos que llegan al modelo grande.
+- Búsqueda legal sobre el eCFR: dado un corpus de derecho federal estadounidense con referencias cruzadas entre secciones, el modelo prioriza qué secciones visitar a continuación para localizar la norma relevante, con una recuperación Recall@16 que sube del 55,2% al 63,4% frente a BM25.
+- Navegación de literatura científica: sobre grafos de citas de LitSearch y unarXive, permite recorrer citas de forma dirigida para localizar papers relevantes, recuperando el 32,5% de los fallos de BM25 en el presupuesto de 16 documentos.
+- Exploración de wikis internas o bases de conocimiento tipo Wikispeedia: con Recall@16 que pasa del 37,5% al 61,2%, es adecuado para asistentes que navegan documentación enlazada (vaults de Markdown, wikis corporativas).
+- Agentes de investigación con servidor MCP: al exponerse vía MCP, un agente orquestador puede delegar en Scuttle la decisión de qué enlace abrir en cada paso, reservando el LLM grande para la síntesis final.
+- Despliegue en hardware de consumo: con 0,93 GiB de VRAM estáticos en su cuantización 4-bit empaquetada, cabe en GPUs de gama media y permite búsqueda local sin coste de API.
+- Evaluación comparativa de recuperadores: sirve como baseline de retrieval neuronal de bajo coste frente a rerankers (Qwen3-Reranker-0.6B) y BM25 en pipelines de evaluación.
+- Búsqueda de bajo presupuesto de lecturas: en escenarios con límite estricto de documentos leídos (por ejemplo, 16 lecturas), su calibración de frontera maximiza la probabilidad de encontrar la respuesta dentro del presupuesto.
 
 ## Benchmarks y rendimiento
 
-Search CTF Speed Run (60 banderas de índice cero, ≤16 lecturas, RTX 4090 en caliente):
+Search CTF Speed Run (60 flags sin índice, ≤16 lecturas, RTX 4090 en caliente):
 
-| Competidor | Banderas capturadas | Tasa de resolución | Latencia / ejecución | Segundos / bandera |
-|---|---:|---:|---:|---:|
-| Scuttle-1.7B (modelo de decisión de 100 enlaces) | 45 / 60 | 75,0% | 1,19 s | 1,59 s |
-| Qwen3-Reranker-0.6B (neuronal de 24 enlaces) | 22 / 60 | 36,7% | 0,65 s | 1,78 s |
-| LFM3-1.7B Generative Agent (mismos pesos 1.7B) | 10 / 60 | 16,7% | 8,43 s | 50,56 s |
-| BM25 Graph (léxico en CPU) | 25 / 60 | 41,7% | 0,02 s | 0,04 s |
+| Competidor | Tamaño / VRAM | Flags capturadas | Tasa de resolución | Latencia / ejecución | Segundos / flag |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Modelo frontera (LLM en nube multi-turno ciego) | Nube | 58 / 60 | 96,7% | 64,2 s (mediana 36,5 s) | 66,5 s |
+| Scuttle-1.7B 4-bit empaquetado (por defecto) | 1,7B / 0,93 GiB | 46 / 60 | 76,7% | 1,42 s | 1,86 s |
+| Scuttle-1.7B BF16 | 1,7B / 3,22 GiB | 45 / 60 | 75,0% | 1,19 s | 1,59 s |
+| Qwen3-Reranker-0.6B (24 enlaces) | 0,6B / ~1,2 GiB | 22 / 60 | 36,7% | 0,65 s | 1,78 s |
+| LFM3-1.7B agente generativo (mismos pesos) | 1,7B / 3,22 GiB | 10 / 60 | 16,7% | 8,43 s | 50,56 s |
+| BM25 sobre grafo (CPU léxico) | 0B / CPU | 25 / 60 | 41,7% | 0,02 s | 0,04 s |
 
-Comparativa controlada con y sin Scuttle (1.049 consultas, presupuesto idéntico de 16 documentos):
+Comparación controlada con y sin Scuttle (1.049 consultas, presupuesto idéntico de 16 documentos):
 
-| Dominio | Consultas | Recall@16: BM25 → Scuttle | Top-3: BM25 → Scuttle | Recuperación de fallos BM25 |
-|---|---:|---:|---:|---:|
+| Dominio | Consultas | Recall@16 BM25 → Scuttle | Top-3 BM25 → Scuttle | Recuperación de fallos BM25 |
+| --- | ---: | :---: | :---: | ---: |
 | LitSearch (CS/NLP) | 199 | 59,8% → 64,3% (+4,5) | 37,2% → 53,3% (+16,1) | 26 / 80 (32,5%) |
-| eCFR (derecho federal EE. UU.) | 402 | 55,2% → 63,4% (+8,2, p=0,0008) | 35,3% → 38,8% (+3,5) | 63 / 180 (35,0%) |
-| Wikispeedia (temas enmascarados) | 448 | 37,5% → 61,2% (+23,7, p<10⁻²⁰) | 24,6% → 52,2% (+27,7) | 121 / 280 (43,2%) |
+| eCFR (derecho federal EE. UU.) | 402 | 55,2% → 63,4% (+8,2; p=0,0008) | 35,3% → 38,8% (+3,5) | 63 / 180 (35,0%) |
+| Wikispeedia (temas enmascarados) | 448 | 37,5% → 61,2% (+23,7; p<10⁻²⁰) | 24,6% → 52,2% (+27,7) | 121 / 280 (43,2%) |
 | Combinado | 1.049 | 48,5% → 62,6% (+14,1 pts) | 31,1% → 47,3% (+16,2 pts) | 210 / 540 (38,9%) |
 
-Cuantización con baja VRAM (BF16 vs 8-bit vs 4-bit NF4):
+Cuantización y Pareto de VRAM (BF16 hasta PTQ de 1 bit):
 
-| Precisión | VRAM estática | VRAM pico (100 enlaces) | CTF de 60 banderas | Retención | Latencia / ejecución | AUC / F1 de página |
-|---|---:|---:|---:|---:|---:|---:|
+| Precisión | VRAM estática | VRAM pico (100 enlaces) | CTF 60 flags | Retención | Latencia / ejecución | AUC / F1 de página |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | BF16 | 3,22 GiB | 3,99 GiB | 45 / 60 (75,0%) | 100,0% | 1.491 ms | 0,9546 / 0,7379 |
 | 8-bit (LLM.int8) | 2,40 GiB | 3,89 GiB | 44 / 60 (73,3%) | 97,8% | 1.905 ms | 0,9565 / 0,7475 |
-| 4-bit NF4 (recomendado) | 1,70 GiB | 3,02 GiB | 45 / 60 (75,0%) | 100,0% | 1.564 ms | 0,9534 / 0,7523 |
+| 4-bit NF4 | 1,70 GiB | 3,02 GiB | 45 / 60 (75,0%) | 100,0% | 1.564 ms | 0,9534 / 0,7523 |
+| 4-bit empaquetado + emb 4-bit | 0,93 GiB | 1,70 GiB | 46 / 60 (76,7%) | ~100% (102,2%) | 1.423 ms | 0,9545 / 0,7475 |
+| 3-bit HQQ (g64) + emb 4-bit | 0,76 GiB | 1,53 GiB | 36 / 60 (60,0%) | 80,0% | 2.508 ms | 0,9439 / 0,7071 |
+| Mixto 2-bit MLP + 4-bit attn/conv | 0,67 GiB | 1,48 GiB | 17 / 60 (28,3%) | 37,8% | 2.684 ms | 0,8421 / 0,0000 |
+| 2-bit HQQ (g32/g64) + emb 4-bit | 0,68 / 0,60 GiB | 1,43 / 1,34 GiB | 7 / 6 de 60 | 15,6 / 13,3% | 2.866 / 2.225 ms | 0,59 / 0,31 / 0,00 |
+| 1.58-bit ternario / 1-bit binario | 0,49 / 0,41 GiB | 1,25 / 1,14 GiB | 6 / 5 de 60 | 13,3 / 11,1% | 3.342 / 2.800 ms | 0,50 / 0,55 / 0,00 |
+
+Frente al modelo frontera en nube, recupera aproximadamente el 80% de la tasa de resolución (85% vs. 95% en derecho federal, 80% vs. 95% en LitSearch, AUC Page100 de 0,9575 vs. 0,9894) con 45× menos latencia media y 26× menos mediana, a 0,93 GiB de VRAM y coste de API nulo. Frente a los mismos pesos usados como agente generativo, es 7,1× más rápido por ejecución, captura 4,5× más flags y es 31,8× más rápido por flag capturado.
 
 ## Requisitos de hardware
 
-- VRAM estática en BF16: 3,22 GiB; pico con 100 enlaces: 3,99 GiB.
-- VRAM estática en 8-bit: 2,40 GiB; pico: 3,89 GiB.
-- VRAM estática en 4-bit NF4 (recomendado): 1,70 GiB; pico: 3,02 GiB.
-- Cabe en GPUs de consumo: los benchmarks se ejecutaron en una RTX 4090 en caliente; con 4-bit NF4 (3,02 GiB de pico) es viable en GPUs consumer con ≥4 GB de VRAM.
-- GPUs de datacenter (A100, H100) no son necesarias para inferencia, pero pueden aumentar el throughput en despliegues multi-consulta.
-- Opciones de despliegue: paquete `scuttle-search` con CLI (`scuttle index`, `scuttle search`), servidor MCP (`scuttle-mcp`) y carga vía `transformers` con `custom_code`.
-- Latencia medida: 1.491 ms (BF16), 1.905 ms (8-bit) y 1.564 ms (4-bit NF4) por ejecución de 100 enlaces en RTX 4090.
-- Throughput: no se han publicado métricas de tokens/s ni consultas/s agregadas; el modelo no genera tokens de texto.
+- VRAM de inferencia: 0,93 GiB estáticos (1,70 GiB de pico con 100 enlaces) en 4-bit empaquetado por defecto; 3,22 GiB estáticos (3,99 GiB de pico) en BF16.
+- GPU recomendadas: RTX 4090 para las cifras de latencia publicadas; cualquier GPU con al menos 2 GiB libres sirve para la versión 4-bit.
+- Cabe en GPU de consumo: sí, en todas las GPU modernas con 2-4 GiB de VRAM libre; también en iGPU o CPU para la variante 4-bit, aunque sin cifras de latencia publicadas.
+- Opciones de despliegue: transformers (librería declarada), con la variante 4-bit empaquetada en PyTorch puro sin dependencia de bitsandbytes ni kernels CUDA personalizados; compatible con endpoints. No se mencionan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1,19 s por ejecución en BF16 y 1,42 s en 4-bit empaquetado sobre RTX 4090 en caliente; carga de la variante 4-bit en 1,66 s. El throughput concreto (enlaces/s) no está publicado de forma explícita, pero se derivan hasta 100 enlaces por forward pass.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Scuttle-1.7B | 1,73B | 262K | Decisión de 100 enlaces por pasada, sin generación | LFM Open v1.0 | Hugging Face + GitHub (MIT para CLI/MCP) |
-| LFM3-1.7B (base) | 1,7B | 262K | Generación de texto / agente generativo | LFM Open v1.0 | Hugging Face (Liquid AI) |
-| Qwen3-Reranker-0.6B | 0,6B | no disponible | Reranking neuronal de 24 enlaces | no disponible en la información | Hugging Face |
-| BM25 Graph | no aplica | no aplica | Recuperación léxica en CPU | no aplica | Implementación propia |
-
-En el benchmark CTF, Scuttle-1.7B supera a Qwen3-Reranker-0.6B en tasa de resolución (75,0% vs 36,7%) y a LFM3-1.7B como agente generativo (75,0% vs 16,7%), con una latencia por ejecución 7,1 veces menor que este último. BM25 es mucho más rápido por ejecución (0,02 s) pero captura menos banderas (41,7%).
+| Modelo | Parámetros | Contexto | Enfoque | Rendimiento CTF (60 flags) | Licencia | Disponibilidad |
+| --- | ---: | ---: | --- | ---: | --- | --- |
+| Scuttle-1.7B | 1,7B | 262K | Decisión de frontera en grafo, una pasada | 46 / 60 (4-bit) | lfm-open-1.0 | Hugging Face + GitHub |
+| LFM3-1.7B (agente generativo) | 1,7B | 262K (backbone) | Generación autorregresiva multi-turno | 10 / 60 | lfm-open-1.0 (backbone) | Hugging Face |
+| Qwen3-Reranker-0.6B | 0,6B | no disponible | Reranking neuronal de 24 enlaces | 22 / 60 | no disponible en la información | Hugging Face |
+| BM25 sobre grafo | 0B (léxico) | no aplica | Recuperación léxica en CPU | 25 / 60 | no aplica | Cualquier implementación |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no genera texto ni mantiene conversaciones; usarlo fuera de tareas de decisión sobre grafos producirá resultados sin sentido.
-- Solo inglés: la model card declara únicamente `en`; el rendimiento en otros idiomas no está evaluado.
-- Dependencia del grafo: requiere indexar previamente los documentos y sus enlaces; sin un grafo de calidad, las cabezas de decisión no aportan ventaja.
-- Riesgo de calibración: las probabilidades de `page_head` y `link_head` están calibradas sobre las cuatro topologías de entrenamiento; dominios muy distintos pueden degradar la calibración.
-- Sesgos: no se documentan análisis de sesgo; los datos de entrenamiento (citas académicas, derecho federal estadounidense, Wikispeedia) pueden introducir sesgos de dominio y de cobertura geográfica.
-- Licencia: LFM Open License v1.0, no es una licencia permisiva estándar; es necesario revisar los términos del archivo `LICENSE` antes de uso comercial. El código CLI y MCP sí es MIT.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema joven, poca validación externa.
-- Requiere `trust_remote_code` por el uso de `custom_code` en `transformers`.
-- El pipeline declarado en Hugging Face es `feature-extraction`, lo que puede confundir a quien espere un modelo generativo.
+- Solo inglés: el modelo está entrenado y etiquetado únicamente para inglés; su uso en otros idiomas no está validado.
+- No es un modelo generativo: no produce texto, no soporta tool calling conversacional ni razonamiento en lenguaje natural; usarlo como LLM daría resultados degenerados.
+- Especialización de dominio: entrenado sobre cuatro topologías concretas (citas académicas, hipervínculos wiki, referencias legales); su generalización a grafos con estructura muy distinta no está demostrada.
+- Degradación severa con cuantización agresiva: por debajo de 4 bits la retención cae al 80% (3-bit) y al 15% o menos (2-bit y 1-bit), con AUC de página que se desploma hasta 0,31-0,59; el umbral práctico es 4-bit.
+- Licencia lfm-open-1.0: es una licencia «other» con nombre propio; conviene revisar el archivo LICENSE antes de uso comercial, ya que puede imponer restricciones adicionales no detalladas en la información disponible.
+- Riesgo de calibración: las probabilidades de las cabezas están calibradas sobre los dominios de entrenamiento; en corpus fuera de distribución la calibración puede no mantenerse.
+- Sesgos: no se documentan análisis de sesgo en la información disponible; al entrenarse sobre derecho federal estadounidense y literatura CS/NLP, puede heredar sesgos de esas fuentes.
+- Adopción muy baja: 107 descargas y 1 like en el momento de la consulta, lo que limita la validación independiente.
+- Dependencia de código externo: el pipeline requiere las cabezas `scuttle_heads.pt` y el código del repositorio GitHub (bajo MIT) para funcionar; el modelo por sí solo no es autosuficiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Multiqueue/scuttle-1.7b
-- Repositorio de código, CLI y servidor MCP (MIT): https://github.com/MLTQ/scuttle
-- Grafos de demostración (derecho federal EE. UU., Wikispeedia, vault Markdown): https://github.com/MLTQ/scuttle-demos
-- White paper técnico: https://github.com/MLTQ/scuttle/blob/main/WHITEPAPER.md
+- Código, CLI y servidor MCP (MIT): https://github.com/MLTQ/scuttle
+- Grafos de demostración listos para ejecutar (derecho federal EE. UU., Wikispeedia, vault Markdown): https://github.com/MLTQ/scuttle-demos
+- White paper técnico completo: https://github.com/MLTQ/scuttle/blob/main/WHITEPAPER.md

@@ -2,123 +2,99 @@
 
 ## Resumen
 
-BENKHLOUF-base (بن خلوف) es un modelo de embeddings de frases de 278 millones de parámetros desarrollado por el colectivo algerian-nlp, especializado en dariya argelina (`arq`) escrita tanto en grafía árabe como en arabizi (transliteración latina con dígitos fonéticos como 3, 7 y 9) y en code-switching con francés. Se trata de un encoder bidireccional basado en la arquitectura XLM-RoBERTa, publicado bajo licencia Apache 2.0 y empaquetado con la librería sentence-transformers. El nombre rinde homenaje a Sidi Lakhdar Ben Khlouf, poeta argelino del siglo XVI considerado el padre de la poesía popular malhun.
+BENKHLOUF es un modelo de embeddings de frases (sentence embeddings) de 278 millones de parámetros especializado en dariya argelina (`arq`), la variante dialectal del árabe hablada en Argelia. Lo desarrolla el colectivo Algerian NLP, liderado por Abderahmane Ainouche, y resuelve un problema concreto: la mayoría de modelos de embeddings multilingües rinden mal sobre dialectos magrebíes, especialmente cuando el texto alterna entre escritura árabe, arabizi (transliteración latina) y code-switching con francés.
 
-El problema que resuelve es la ausencia de modelos de recuperación semántica densa (dense retrieval) fiables para una variedad dialectal de bajos recursos como la dariya argelina. Los modelos multilingües genéricos suelen producir similitudes infladas (en torno a 0,45-0,50) entre frases coloquiales no relacionadas, lo que degrada la precisión en búsqueda y clustering. BENKHLOUF-base se entrena con Matryoshka Representation Learning (MRL) sobre pérdida Multiple Negatives Ranking (MNRL) con 123.602 pares de frases coloquiales argelinas descontaminadas.
+El modelo se construye sobre un backbone XLM-RoBERTa de 12 capas y 768 dimensiones, con un bi-encoder con mean pooling y embeddings expandidos que elevan el total a 278,1 millones de parámetros. Incorpora Matryoshka Representation Learning (MRL), lo que permite truncar los vectores de 768 a 64 dimensiones con una pérdida de calidad sorprendentemente baja, algo relevante para indexación a gran escala.
 
-Es relevante ahora porque combina dos propiedades poco habituales en modelos de bajos recursos: invariancia entre grafías (arabizi frente a árabe) con 0,708 de similitud cruzada, y compresión Matryoshka que permite truncar los embeddings de 768 a 64 dimensiones reteniendo más del 95 % de la fidelidad de recuperación, lo que reduce 12 veces el uso de memoria en bases de datos vectoriales.
+Es relevante ahora porque cubre un hueco real en recuperación semántica para el norte de África: alinea texto en árabe y en arabizi dentro del mismo espacio vectorial, lo que habilita búsqueda cross-script en aplicaciones donde los usuarios escriben indistintamente en ambos sistemas. Su licencia Apache-2.0 facilita el uso comercial sin fricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional (XLM-RoBERTa base) |
-| Parametros totales | 278.075.904 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors en float32; admite cuantizacion estandar via ONNX/optimum aunque no declarada por el autor) |
-| Idiomas soportados | arq (dariya argelina) en grafia arabe, arabizi y code-switching con frances |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (carga nativa con sentence-transformers y torch) |
-| Dimension de embedding | 768 (Matryoshka truncable a 64) |
-| Tamano del repositorio | 1,1 GB |
+| Arquitectura | Bi-encoder transformer (XLM-RoBERTa, 12 capas x 768) con mean pooling y slices Matryoshka (768 → 64d) |
+| Parametros totales | 278.075.904 (209,6M backbone + 68,4M embeddings expandidos) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128 tokens (longitud maxima de entrada) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; admite cuantizacion estandar via herramientas de la libreria) |
+| Idiomas soportados | Dariya argelina (`arq`) en escritura arabe y arabizi; code-switching frances/ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (compatible con sentence-transformers y transformers) |
 
 ## Arquitectura y entrenamiento
 
-BENKHLOUF-base es un encoder transformer bidireccional derivado de XLM-RoBERTa base, adaptado a la tarea de similitud semantica mediante sentence-transformers. No es un modelo generativo: produce vectores densos de 768 dimensiones (con truncamiento Matryoshka valido a 64). El entrenamiento emplea Multiple Negatives Ranking Loss (MNRL) sobre 123.602 pares de frases coloquiales argelinas previamente descontaminadas, con un total de 2.898 pasos globales (batch size 64) a lo largo de 3 epocas.
+BENKHLOUF es un bi-encoder con backbone XLM-RoBERTa de 12 capas y 768 dimensiones ocultas, sobre el que se aplica mean pooling enmascarado para obtener el vector de frase. Los embeddings de tokens se expandieron (68,4M de parámetros adicionales) para cubrir el vocabulario del arabizi y del code-switching francés, lo que explica que el total de parámetros supere al de un XLM-R base estándar. La innovación principal es el uso de Matryoshka Representation Learning: la pérdida se aplica de forma anidada sobre slices de 768, 512, 256, 128 y 64 dimensiones, de modo que un prefijo truncado del vector sigue siendo utilizable para búsqueda aproximada.
 
-La innovacion principal es el uso de Matryoshka Representation Learning, que concentra la energia representacional en las primeras dimensiones del vector. Segun la model card, esto permite que el corte a 64 dimensiones alcance 0,897 de similitud coseno frente a 0,853 a 768 dimensiones, es decir, el vector comprimido rinde mejor en la metrica declarada que el completo. La perdida de entrenamiento cae de 14,9100 (paso 50) a 0,0125 (paso 2.898), mientras que la perdida de validacion se estabiliza en 2,0330. Los autores reportan isotropia del espacio de embeddings (coseno medio de 0,013 entre representaciones), lo que indica ausencia de colapso de representaciones.
-
-No se documenta en la informacion disponible el uso de RLHF, DPO ni fases de alineacion adicionales; tampoco se detalla la composicion exacta del dataset mas alla del numero de pares y su caracter coloquial. La evaluacion se realizo con semilla 42 sobre 1.000 pares retenidos (2.000 frases) en una unica pasada determinista.
+El entrenamiento se realizó con Multiple Negatives Ranking Loss sobre 123.602 pares de frases descontaminados, durante 3 épocas (2.898 pasos globales, batch size 64, semilla 42, una sola pasada determinista). No se menciona en la información disponible el uso de RLHF ni DPO, algo esperable en un modelo de embeddings. La composición exacta del dataset (proporción de pares árabe-arabizi, pares negativos, fuentes) no está detallada en la model card.
 
 ## Capacidades
 
-- Generacion de embeddings de frases para similitud semantica (sentence-similarity) y extraccion de caracteristicas (feature-extraction).
-- Recuperacion densa (dense retrieval) y busqueda semantica sobre texto coloquial argelino.
-- Invariancia entre grafias: alinea arabizi (con digitos foneticos 3, 7, 9) y grafia arabe sin necesidad de transliteracion externa, con 0,708 de similitud cruzada.
-- Manejo de code-switching con frances dentro de frases dariya.
-- Embeddings comprimibles via Matryoshka de 768 a 64 dimensiones con perdida de fidelidad inferior al 5 % segun el autor.
-- No soporta tool calling ni function calling (es un encoder, no un modelo de instrucciones).
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision ni audio.
-- Capacidad multilingue limitada a la dariya argelina; no cubre otras variedades del arabe ni otros idiomas.
+- Generación de embeddings de frases para similitud semántica y recuperación densa (dense retrieval).
+- Alineación cross-script: mapea texto en escritura árabe y en arabizi al mismo espacio vectorial (similitud media documentada de 0,708 en transferencia arabizi→árabe).
+- Manejo de code-switching con francés e inglés dentro de la misma frase.
+- Compresión Matryoshka: vectores truncables a 64 dimensiones para índices 12 veces más pequeños.
+- Extracción de características (feature extraction) a nivel de token y de frase.
+- Compatible con Text Embeddings Inference (TEI) y con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de representación.
 
 ## Casos de uso
 
-- Busqueda en comercio electronico: indexar descripciones y titulos de productos en dariya (arabizi o arabe) y recuperar articulos relevantes ante consultas coloquiales, usando embeddings truncados a 64 dimensiones para reducir 12 veces el coste de almacenamiento e indexacion en la base vectorial.
-- Enrutado de tickets de soporte al cliente: clasificar y agrupar consultas entrantes en dariya hacia el equipo adecuado mediante similitud coseno contra un catalogo de intenciones previamente etiquetadas.
-- Emparejamiento de FAQ: vincular preguntas de usuarios con entradas de una base de conocimiento, aprovechando la ortogonalidad de negativos (0,001) para evitar falsos positivos entre temas no relacionados.
-- Deduplicacion de texto coloquial: detectar publicaciones o comentarios duplicados en redes sociales argelinas donde conviven grafia arabe y arabizi, gracias a la invariancia entre scripts.
-- Recuperacion aumentada por generacion (RAG): actuar como recuperador sobre corpus en dariya para alimentar a un LLM generativo, cubriendo un hueco donde los modelos multilingues genericos rinden mal.
-- Normalizacion de corpus dialectales: generar embeddings para clustering y analisis exploratorio de grandes volumenes de texto coloquial argelino en investigacion linguistica.
-- Moderacion asistida por similitud: agrupar mensajes potencialmente similares para revision humana, siempre con supervision, dado que el modelo no ha sido evaluado para toxicidad ni sesgo.
+- Búsqueda semántica en aplicaciones argelinas: indexar un catálogo de productos o artículos y permitir consultas escritas indistintamente en árabe o arabizi, aprovechando la alineación cross-script (0,708) para que "wesh rak" y "واش راك" recuperen los mismos resultados.
+- Deduplicación de contenidos en redes sociales: detectar publicaciones duplicadas o casi duplicadas donde el mismo mensaje aparece en árabe, arabizi y con mezcla de francés, usando el umbral de similitud positiva (0,853 a 768d).
+- Moderación y clustering de comentarios: agrupar mensajes de usuarios por temática en foros y plataformas argelinas, donde el vocabulario dialectal y la transliteración rompen los modelos multilingües genéricos.
+- RAG sobre documentación local: construir un pipeline de recuperación para asistentes que respondan sobre normativa, prensa o contenido cultural argelino, con un índice comprimido a 64 dimensiones para reducir costes de almacenamiento y latencia.
+- Atención al cliente: enrutar tickets hacia el departamento correcto comparando la consulta del usuario (en cualquier script) con descripciones canónicas de categorías, sin necesidad de normalizar previamente el texto.
+- Análisis de mercado y escucha social: medir similitud entre menciones de marca y quejas o elogios de referencia para clasificar sentimiento por proximidad semántica en corpus dialectales.
+- Sistemas de recomendación de contenido: calcular similitud entre perfiles de usuario y artículos a partir de descripciones cortas en dariya, con vectores de 64 dimensiones para búsqueda en tiempo real.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 1.000 pares de validacion de dariya argelina (2.000 frases), tras 3 epocas completas (2.898 pasos globales, batch size 64). Los valores `verified: false` indican que no estan verificados de forma independiente.
+Resultados declarados por el autor sobre 1.000 pares de validación de dariya argelina retenidos (2.000 frases, 3 épocas, semilla 42). No verificados de forma independiente.
 
-| Dimension de evaluacion | Tamano de representacion | Valor medido | Objetivo declarado |
-|---|---|---|---|
+| Dimension de evaluacion | Dim | Valor medido | Objetivo |
+|---|---:|---:|---:|
 | Similitud coseno de pares positivos | 768 | 0,853 | > 0,800 |
-| Similitud coseno Matryoshka truncado | 64 | 0,897 | > 0,800 |
-| Transferencia cruzada arabizi a arabe | 768 | 0,708 | > 0,650 |
+| Slice Matryoshka comprimido | 64 | 0,897 | > 0,800 |
+| Transferencia cross-script (arabizi → arabe) | 768 | 0,708 | > 0,650 |
 | Similitud coseno de pares negativos | 768 | 0,001 | < 0,050 |
-| Margen de separacion contrastivo | 768 | +0,852 | > +0,750 |
-| Isotropia (coseno medio) | 768 | 0,013 | < 0,100 |
-
-Trayectoria de entrenamiento:
-
-| Checkpoint | Paso global | Perdida de entrenamiento | Perdida de validacion | Coseno medio (isotropia) |
-|---|---|---|---|---|
-| Inicial (paso 50) | 50 | 14,9100 | no disponible | no disponible |
-| Epoca 1 | 966 | 0,0639 | 2,1770 | 0,0261 |
-| Epoca 2 | 1932 | 0,0226 | 2,0640 | 0,0168 |
-| Epoca 3 (final) | 2898 | 0,0125 | 2,0330 | 0,0160 |
-
-El autor senala que suites de referencia norteafricanas como DziriEval y MADAR estan orientadas a clasificacion, no a recuperacion o STS, y que no existen benchmarks estandarizados de retrieval para dariya argelina coloquial en ambas grafias. No se han publicado resultados en MMLU, HumanEval, GSM8K ni otros benchmarks generativos, ya que el modelo no es generativo.
+| Margen contrastivo | 768 | +0,852 | > +0,750 |
+| Isotrofia del espacio (coseno medio) | 768 | 0,013 | < 0,100 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 1,1 GB solo para pesos (278 M de parametros); con activaciones de batch moderado, del orden de 2-3 GB en total.
-- En float16: aproximadamente 560 MB de pesos; en int8: aproximadamente 280 MB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3050, RTX 4060, T4, L4). Para lotes grandes en produccion, A10G, L40S, A100 o H100 ofrecen mayor throughput.
-- Cabe sin dificultad en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas, e incluso en CPU para inferencia por lotes de tamano pequeno o medio.
-- Opciones de despliegue: sentence-transformers (nativo), Text Embeddings Inference (TEI, etiquetado como endpoints_compatible), Hugging Face Inference Endpoints, y exportacion a ONNX u OpenVINO para optimizacion. No se documentan ficheros GGUF para llama.cpp, y al no ser generativo no aplican Ollama ni vLLM en su caso de uso tipico.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia cualitativa, un encoder de 278 M de parametros procesa tipicamente cientos o miles de frases por segundo en una GPU moderna con lotes de 64-256, pero el autor no publica cifras.
+- VRAM para inferencia: aproximadamente 1,1 GB en fp32 (tamaño del repo) y en torno a 0,6 GB en fp16; el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada para volúmenes moderados; una RTX 3060, RTX 4090, T4 o L4 son suficientes. Para indexación masiva, A10G o A100 aportan margen de throughput.
+- Cabe en GPU consumer: sí, en cualquier tarjeta con 2 GB o más de VRAM; también corre en CPU con latencia aceptable para lotes pequeños.
+- Opciones de despliegue: sentence-transformers (nativo), transformers con mean pooling manual, Text Embeddings Inference (TEI), Hugging Face Inference Endpoints y contenedores propios con ONNX Runtime.
+- Latencia y throughput: no disponibles en la información proporcionada. La ventana de 128 tokens mantiene el coste por frase bajo en comparación con modelos de contexto largo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimensiones | Contexto | Idioma objetivo | Licencia | Rendimiento en dariya |
-|---|---|---|---|---|---|---|
-| BENKHLOUF-base | 278 M | 768 (Matryoshka a 64) | no disponible | Dariya argelina (arq) | Apache 2.0 | 0,853 coseno positivo, 0,708 transferencia cruzada |
-| intfloat/multilingual-e5-base | 278 M | 768 | 512 tokens | Multilingue (100 idiomas) | MIT | no disponible para dariya |
-| sentence-transformers/paraphrase-multilingual-mpnet-base-v2 | 278 M | 768 | 128 tokens | Multilingue (50 idiomas) | Apache 2.0 | no disponible para dariya |
-| FacebookAI/xlm-roberta-base | 278 M | 768 | 512 tokens | Multilingue (100 idiomas) | MIT | no disponible; no afinado para similitud |
+| Modelo | Parametros | Contexto | Idiomas foco | Licencia | Notas |
+|---|---|---|---|---|---|
+| BENKHLOUF | 278,1M | 128 tokens | Dariya argelina (arabe + arabizi) | Apache-2.0 | Matryoshka 768→64d, alineacion cross-script |
+| paraphrase-multilingual-MiniLM-L12-v2 | ~118M | 128 tokens | 50+ idiomas | Apache-2.0 | Buen rendimiento general, debil en dialectos magrebies |
+| multilingual-e5-base | ~278M | 512 tokens | 100 idiomas | MIT | Contexto mayor y multilingue amplio, sin especializacion en dariya |
+| Arabic-specific sentence transformers (varios) | variable | variable | Arabe estandar (MSA) | variable | Cubren MSA, no arabizi ni code-switching |
 
-Los tres modelos alternativos comparten tamano (278 M) y dimension de embedding (768), pero estan entrenados para cobertura multilingue amplia y no para dariya argelina especifica. No se dispone de evaluaciones publicas de estos modelos sobre el conjunto de validacion empleado por BENKHLOUF, por lo que la comparacion directa de rendimiento en este dominio no esta disponible.
+La comparación cuantitativa directa con estos modelos sobre dariya argelina no está disponible en la información proporcionada; los valores de BENKHLOUF solo son comparables con su propio conjunto de validación.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: es un encoder bidireccional y no puede producir texto, traducir ni responder preguntas de forma directa.
-- No sirve para traduccion automatica.
-- Cobertura limitada a dariya argelina: no debe usarse con otras variedades del arabe (marroqui, tunecino, egipcio, arabe estandar moderno) ni con otros idiomas.
-- No ha sido evaluado para sesgo, toxicidad ni factualidad; los pares de entrenamiento contienen expresiones informales de redes sociales y vernacular coloquial.
-- No debe usarse para decisiones automatizadas sobre personas.
-- Riesgo de alucinacion de similitud: como todo modelo de embeddings, puede asignar alta similitud a frases superficialmente parecidas pero semanticamente distintas, especialmente fuera del dominio de entrenamiento.
-- Los benchmarks declarados no estan verificados de forma independiente (`verified: false`).
-- Evaluacion realizada con una unica semilla (42) y una unica pasada; la varianza entre ejecuciones no esta documentada.
-- No existe benchmark estandarizado de retrieval o STS para dariya argelina, lo que limita la comparabilidad externa de los resultados.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre el cumplimiento normativo en escenarios sensibles.
-- No se documentan tipos de cuantizacion oficiales ni ficheros GGUF.
+- Ventana de contexto de solo 128 tokens: los documentos largos deben trocearse antes de generar embeddings.
+- Especialización estrecha: está optimizado para dariya argelina; su rendimiento en árabe estándar (MSA), otros dialectos magrebíes o textos formales no está documentado.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; el conjunto de validación (1.000 pares) es pequeño.
+- La transferencia cross-script (0,708) es notablemente inferior a la similitud intra-script (0,853), por lo que la búsqueda mixta árabe/arabizi puede degradarse en consultas ambiguas.
+- Riesgo de sesgo derivado del corpus de entrenamiento: la composición del dataset no está detallada, lo que impide auditar la representación de registros, géneros o regiones.
+- Como modelo de embeddings, no genera texto ni razona; cualquier uso generativo requiere combinarlo con un LLM.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar los términos del backbone XLM-RoBERTa subyacente y de los datos de entrenamiento originales.
+- El uso de etiquetas think no aplica a este modelo; no dispone de modo de razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/algerian-nlp/BENKHLOUF
-- Organizacion algerian-nlp en Hugging Face: https://huggingface.co/algerian-nlp
-- Documentacion de sentence-transformers: https://www.sbert.net/
-- Paper de Matryoshka Representation Learning: https://arxiv.org/abs/2205.13147
+- Organización Algerian NLP: https://huggingface.co/algerian-nlp
+- Librería sentence-transformers: https://www.sbert.net/
+- Documentación de Matryoshka Representation Learning: https://huggingface.co/blog/matryoshka
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
 - Paper de XLM-RoBERTa: https://arxiv.org/abs/1911.02116
-- Paper de Multiple Negatives Ranking Loss (Sentence-BERT): https://arxiv.org/abs/1908.10084
-- Text Embeddings Inference (TEI): https://github.com/huggingface/text-embeddings-inference
-- Suite DziriEval: no disponible
-- Suite MADAR: no disponible

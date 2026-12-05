@@ -2,93 +2,95 @@
 
 ## Resumen
 
-OpenAmer-Max VL-8B es un ajuste fino (fine-tuning) experimental del modelo Qwen3-VL-8B-Instruct, desarrollado por el usuario openamer-max. Se trata de la primera iteración de 8B parámetros del proyecto OpenAmer, un asistente personal orientado a tareas técnicas de consola (tablas, stacktraces, diffs, líneas de versión). El modelo parte de la base Qwen3-VL-8B-Instruct, sobre la que se aplicó un adaptador QLoRA entrenado con datos propios, y posteriormente se fusionó y cuantizó a 4 bits en formato GGUF (Q4_K_M).
+OpenAmer VL-8B es un modelo multimodal de tipo image-text-to-text publicado por openamer-max, un proyecto independiente que distribuye un asistente personal local y sin conexión. Se trata de un ajuste mediante QLoRA sobre la base Qwen3-VL-8B-Instruct, con un adaptador entrenado sobre un conjunto de datos propio y posteriormente fusionado con los pesos base y cuantizado a 4 bits en formato GGUF (Q4_K_M). El resultado es un modelo de 8.190.735.360 parámetros y un único archivo de 4,7 GB.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso real de ajuste fino de bajo coste sobre una GPU T4 con 807 ejemplos de entrenamiento. Por otro, el propio autor advierte que este modelo **no supera** a su predecesor de 7B en el banco de pruebas interno (17/24 frente a 22/24), por lo que se publica como ejercicio de transparencia y trazabilidad, no como una mejora lista para producción. El modelo tiene 8.190.735.360 parámetros totales y un contexto configurado de 16.384 tokens, insuficiente para los requisitos del agente OpenAmer, que exige al menos 64.000 tokens.
+El modelo está pensado para ejecutarse en local dentro del ecosistema OpenAmer, que incluye un agente de escritorio con 126 herramientas. Su entrenamiento se centró en dos áreas concretas: imágenes de consola renderizadas (tablas, trazas de pila, diffs y líneas de versión) y un conjunto reducido de ejemplos de llamadas a herramientas en formato nativo. La licencia es Apache-2.0.
 
-La información disponible es limitada: la model card está redactada en alemán, no se especifican licencia ni idiomas soportados, y no hay resultados publicados de benchmarks estándar (MMLU, HumanEval, GSM8K). Lo que sí se aporta son métricas concretas del proceso de entrenamiento y de una prueba interna de 24 tareas.
+Es relevante ahora por su transparencia: el propio autor declara que este primer ensamblaje de 8B todavía no supera al modelo de 7B que usa en producción (17/24 frente a 22/24 en un banco de 24 tareas), y que no cumple el requisito de contexto de 64.000 tokens que exige el agente. Se publica como paso intermedio verificable, no como actualización.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer multimodal (base Qwen3-VL-8B-Instruct) con adaptador QLoRA fusionado |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
+| Parámetros totales | 8.190.735.360 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 16.384 tokens (configurado en el Modelfile) |
-| Tipos de cuantizacion | Q4_K_M (único archivo publicado) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantización | Q4_K_M (GGUF) |
+| Idiomas soportados | de, bs, hr, sr, en (según etiquetas de la model card) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (archivo `openamer-max-vl-8b-Q4_K_M.gguf`, 4,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3-VL-8B-Instruct, un transformer multimodal con capacidad de visión. Sobre esta base se aplicó un adaptador QLoRA con rango 16, tasa de aprendizaje 2e-4, 3 épocas y 303 pasos de entrenamiento. El conjunto de datos constó de 807 ejemplos: 657 de texto y 150 de imagen. Las imágenes fueron consolas renderizadas (tablas, stacktraces, diffs y líneas de versión). El entrenamiento alcanzó una pérdida final de 0,5957 y un pico de VRAM de 11,42 GiB sobre una NVIDIA T4. El adaptador se fusionó con los pesos base y el resultado se cuantizó a 4 bits (Q4_K_M).
+La base es Qwen3-VL-8B-Instruct, un transformer multimodal que procesa texto e imágenes. Sobre ella se aplicó un adaptador QLoRA con rango r=16 y tasa de aprendizaje 2e-4, entrenado durante 3 épocas y 303 pasos, con una pérdida final de entrenamiento de 0,5957. El conjunto de datos constó de 807 ejemplos: 657 de texto y 150 de imagen. El entrenamiento se ejecutó en una GPU T4 con un pico de VRAM de 11,42 GiB. Posteriormente el adaptador se fusionó con los pesos base y el conjunto se cuantizó a 4 bits.
 
-Como innovación técnica destacable, el entrenamiento incluyó 40 líneas de herramientas en formato nativo `<tool_call>`, lo que habilita el uso de function calling. No se menciona el uso de RLHF, DPO ni decodificación especulativa. El contexto de 16.384 tokens es una decisión de despliegue (parámetro `num_ctx` en el Modelfile), no una característica arquitectónica de la base, que en su versión original soporta ventanas mayores.
+Las imágenes de entrenamiento son 150 capturas renderizadas de consola que cubren tablas, trazas de pila, diffs y líneas de versión, lo que orienta la capacidad visual hacia la lectura de interfaces de terminal y texto técnico en pantalla. El entrenamiento incluye además 40 líneas de ejemplo con llamadas a herramientas en el formato nativo de etiquetas tool_call. No se documenta el uso de RLHF ni DPO, ni el volumen total de tokens de texto empleado más allá del número de ejemplos.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato de asistente personal (system prompt configurable).
-- Procesamiento de imágenes: entrenado específicamente con capturas de consola (tablas, stacktraces, diffs, versiones).
-- Soporte de tool calling / function calling mediante formato nativo `<tool_call>` (40 ejemplos de entrenamiento).
-- Razonamiento multi-paso limitado: el contexto de 16.384 tokens restringe tareas de agente que requieran ventanas mayores.
-- Capacidades multilingües: no documentadas; la model card está en alemán pero no se especifican idiomas soportados.
-- No se documentan modos de "thinking", audio ni otras capacidades especiales.
+- Generación de texto conversacional en alemán, bosnio, croata, serbio e inglés.
+- Comprensión de imágenes orientada a capturas de consola: tablas, trazas de error, diffs y líneas de versión.
+- Llamada a herramientas en formato nativo de etiquetas tool_call, con 40 ejemplos de entrenamiento.
+- Ejecución local y sin conexión mediante Ollama (versión 0.4 o superior).
+- Integración con el agente OpenAmer, que aporta 126 herramientas, interfaz de escritorio, entrada de voz y control del navegador.
+- Conversación multi-turno dentro de una ventana de 16.384 tokens.
 
 ## Casos de uso
 
-- **Asistencia técnica en consola:** el modelo puede interpretar capturas de pantalla de terminales (tablas, stacktraces, diffs) y responder con explicaciones o correcciones, gracias a los 150 ejemplos de imagen con los que fue entrenado.
-- **Análisis de errores y stacktraces:** dado un volcado de error renderizado como imagen o texto, el modelo puede identificar la línea problemática y sugerir una causa probable, aprovechando el entrenamiento específico en este tipo de contenido.
-- **Revisión de diffs y cambios de código:** puede recibir una imagen o texto de un diff y describir qué cambia, útil en revisiones rápidas o en entornos donde no se dispone de acceso directo al repositorio.
-- **Asistente personal con personalidad configurable:** el system prompt permite definir una identidad concreta (en el ejemplo, un asistente personal suizo), adecuado para prototipos de asistentes domésticos o de equipo.
-- **Integración con herramientas vía function calling:** los 40 ejemplos de `<tool_call>` permiten conectar el modelo a APIs o scripts locales en flujos de automatización sencillos, siempre que la tarea quepa en 16.384 tokens.
-- **Despliegue local en hardware modesto:** al estar cuantizado a Q4_K_M (4,7 GB), puede ejecutarse en GPUs de consumo con 8 GB de VRAM mediante Ollama, lo que lo hace útil para pruebas offline y entornos sin conectividad.
-- **Docencia y experimentación con QLoRA:** el repositorio documenta hiperparámetros, tamaño del dataset y pérdida final, por lo que sirve como caso de estudio reproducible de ajuste fino de bajo coste sobre una T4.
+- Lectura de capturas de terminal: el modelo puede recibir una imagen de una consola con una traza de pila o un diff y extraer el mensaje de error o los cambios relevantes, aprovechando que fue entrenado con 150 capturas de este tipo.
+- Asistencia técnica en escritorio local: integrado en OpenAmer, permite consultar errores y comandos sin enviar datos a la nube, lo que encaja en entornos con requisitos de privacidad.
+- Análisis de tablas en imagen: puede transcribir o interpretar tablas renderizadas, útil para digitalizar salidas de herramientas que solo se muestran en pantalla.
+- Automatización con herramientas: gracias al formato nativo de llamadas, puede encadenar acciones dentro del agente OpenAmer para tareas de escritorio acotadas.
+- Soporte multilingüe en la región: cubre alemán, bosnio, croata y serbio, lo que permite atender consultas en esas lenguas en un asistente personal.
+- Prototipado y evaluación de pipelines multimodales: al ser un GGUF pequeño y de licencia permisiva, sirve para probar flujos de visión y texto en hardware modesto antes de escalar a modelos mayores.
+- Base para ajustes posteriores: al estar publicado con licencia Apache-2.0 y pesos GGUF, puede reutilizarse como punto de partida para nuevos adaptadores sobre Qwen3-VL.
 
 ## Benchmarks y rendimiento
 
-El autor publica una única medición interna sobre 24 tareas, sin detallar la composición del conjunto ni las métricas por categoría:
-
-| Modelo | Aciertos (24 tareas) |
+| Medición (mismo banco, 24 tareas) | Resultado |
 |---|---|
 | openamer-max-vl-8b (este modelo) | 17/24 |
 | openamer-max-7b (en producción) | 22/24 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MMMU) en la información disponible. Tampoco se ha medido el rendimiento en el conjunto de prueba de imágenes, según admite el propio autor.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El conjunto visual tampoco ha sido medido según la model card.
 
 ## Requisitos de hardware
 
-- **VRAM para inferencia:** el archivo Q4_K_M ocupa 4,7 GB. Con contexto de 16.384 tokens, el autor estima que un 8B con 64k requeriría unos 15 GB (4,7 GB de pesos + 9,0 GB de KV-cache + ~1,2 GB de codificador de imagen). Para 16k el KV-cache se reduce proporcionalmente, aunque no se da una cifra exacta.
-- **GPU recomendadas:** NVIDIA T4 (usada en entrenamiento, 16 GB), RTX 4090, A100, H100 para despliegues con contexto completo. En GPUs de consumo con 8 GB (por ejemplo, RTX 5060 Laptop con 8.151 MiB) el modelo cabe en pesos pero no cumple el requisito de contexto del agente OpenAmer.
-- **¿Cabe en GPU de consumo?** Sí, en GPUs con al menos 8 GB de VRAM para contexto corto; no para ventanas de 64k.
-- **Opciones de despliegue:** Ollama (soporte directo vía `ollama run hf.co/openamer-max/openamer-max-vl-8b:Q4_K_M`), llama.cpp (formato GGUF). No se documenta compatibilidad con vLLM ni TGI.
-- **Latencia y throughput:** no disponibles.
+- VRAM estimada: unos 6 GB de RAM según la tabla del autor; 8 GB de VRAM medidos en ejecución.
+- El archivo GGUF Q4_K_M ocupa 4,7 GB.
+- Cabe en GPU de consumo: se cita una RTX 5060 Laptop con 8.151 MiB, suficiente para los pesos pero no para el contexto completo de 64k.
+- Con contexto de 64.000 tokens se estiman unos 15 GB de VRAM (4,7 de pesos + 9,0 de caché KV + 1,2 de codificador de imagen), por encima de la GPU citada.
+- Despliegue mediante Ollama (>= 0.4) con `ollama run hf.co/openamer-max/openamer-max-vl-8b:Q4_K_M` o creando un Modelfile propio con `num_ctx 16384` y `temperature 0.3`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| openamer-max-vl-8b | 8,19B | 16.384 | 17/24 (prueba interna) | no disponible | GGUF en HF |
-| openamer-max-7b | ~7B (no confirmado) | 65.536 | 22/24 (prueba interna) | no disponible | en producción (no se detalla) |
-| Qwen3-VL-8B-Instruct (base) | ~8B | no disponible en esta ficha | no disponible | no disponible en esta ficha | Hugging Face (Qwen) |
-
-La comparación con la base Qwen3-VL-8B-Instruct no es posible con los datos aportados: no se han publicado mediciones del ajuste frente al modelo original en el mismo banco de pruebas. El propio autor reconoce que este 8B es inferior a su 7B en producción, lo que sitúa al modelo por debajo de su predecesor en la práctica.
+| openamer-max-vl-8b | 8,2B | 16.384 | Apache-2.0 | GGUF Q4_K_M | Ajuste QLoRA sobre Qwen3-VL-8B; 17/24 en banco propio |
+| openamer-max-7b | no disponible | 65.536 | no disponible | no disponible | En producción; 22/24 en el mismo banco |
+| Qwen3-VL-8B-Instruct | 8B (clase) | no disponible en la información | no disponible en la información | safetensors (base) | Modelo base sin ajuste |
 
 ## Limitaciones y advertencias
 
-- **Rendimiento inferior al predecesor:** 17/24 frente a 22/24 en la prueba interna de 24 tareas. El autor lo declara explícitamente y no lo recomienda como estándar.
-- **Contexto insuficiente para el agente OpenAmer:** 16.384 tokens frente a los 64.000 que exige el agente; en la GPU objetivo (8.151 MiB) no es posible ampliarlo a 64k.
-- **Visión no evaluada:** el modelo se entrenó con 150 imágenes de consola, pero no se ha medido en el conjunto de prueba de imágenes.
-- **Riesgo de alucinación:** no cuantificado; al ser un ajuste fino sobre 807 ejemplos, la especialización es estrecha y puede degradar el comportamiento general de la base.
-- **Licencia no especificada:** no se indica licencia, lo que impide evaluar restricciones de uso comercial. La licencia de la base Qwen3-VL-8B-Instruct tampoco se detalla en la información disponible.
-- **Idiomas no documentados:** no se especifica qué idiomas soporta; la model card está en alemán pero el entrenamiento podría estar sesgado hacia ese idioma.
-- **Tool calling limitado:** solo 40 ejemplos de `<tool_call>`, insuficiente para flujos de agente complejos.
-- **Sin benchmarks estándar:** no hay datos de MMLU, HumanEval ni similares, lo que impide comparar con el ecosistema.
-- **Fecha de creación futura:** el repositorio figura creado el 2026-11-18, dato anómalo que conviene verificar antes de usarlo en producción.
+- El propio autor indica que este ensamblaje no supera al 7B en producción (17/24 frente a 22/24), por lo que no debe tratarse como una mejora.
+- La ventana de contexto es de 16.384 tokens, insuficiente para el requisito de 64.000 tokens del agente OpenAmer; con 64k se necesitarían unos 15 GB de VRAM.
+- La capacidad visual solo se entrenó con 150 capturas de consola y no se ha medido en un conjunto de prueba de imagen, por lo que su generalización fuera de ese dominio es incierta.
+- El ajuste se basa en 807 ejemplos, un volumen reducido que limita la cobertura de casos y aumenta el riesgo de sobreajuste al dominio de terminal.
+- Riesgo de alucinación no cuantificado; no hay benchmarks estándar publicados.
+- Idiomas declarados limitados a de, bs, hr, sr y en; el rendimiento fuera de ellos no está documentado.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye como GGUF cuantizado y sin garantías del autor.
+- La model card está redactada en alemán y contiene enlaces a descargas externas y a una cuenta de donaciones; conviene verificar su procedencia antes de ejecutar binarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/openamer-max/openamer-max-vl-8b
-- Modelo base Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Descarga directa del GGUF: https://huggingface.co/openamer-max/openamer-max-vl-8b/resolve/main/openamer-max-vl-8b-Q4_K_M.gguf
+- Hugging Face: https://huggingface.co/openamer-max/openamer-max-vl-8b
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Sitio web del proyecto: https://openamer-max.github.io
+- Lista de compatibilidad de dispositivos: https://openamer-max.github.io/geraetepass/
+- API de traducción: https://openamer-max-openamer-translate.hf.space/health
+- Código fuente: https://github.com/openamer-max/openamer
+- Descarga del agente para Windows: https://github.com/openamer/openamer/releases/download/v261127/OpenAmer-Setup-261127-win-x64.exe
+- Grupo de soporte: https://www.facebook.com/groups/1862788325147358/
+- Donaciones: https://www.paypal.com/qrcodes/p2pqrc/BVZD4HRJ9G6YG

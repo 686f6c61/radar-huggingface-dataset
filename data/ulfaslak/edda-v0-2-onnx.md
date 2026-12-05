@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Edda v0.2 ONNX es una exportación en formato ONNX del modelo de reconocimiento automático del habla danés `danish-foundation-models/edda-v0.2`, publicado por el usuario ulfaslak. El modelo original es un Whisper large-v3-turbo afinado completamente sobre danés y liberado con licencia Apache-2.0 por Danish Foundation Models. Esta versión concreta no aporta entrenamiento nuevo: se limita a convertir los pesos a ONNX con cuantización dinámica a int8 para permitir la inferencia en el navegador mediante ONNX Runtime Web.
+Edda v0.2 ONNX es una exportación al formato ONNX del modelo de reconocimiento automático del habla danés `danish-foundation-models/edda-v0.2`, desarrollado por el autor independiente ulfaslak. El modelo original es un Whisper large-v3-turbo afinado por completo sobre danés y publicado con licencia Apache-2.0 por Danish Foundation Models; este repositorio se limita a convertir los pesos para que puedan ejecutarse en el navegador mediante ONNX Runtime Web, sin aportar entrenamiento adicional.
 
-La relevancia de esta exportación es práctica: permite ejecutar un modelo de reconocimiento del habla de tamaño grande (la familia Whisper large-v3-turbo ronda los 809 millones de parámetros) en entornos sin GPU dedicada y sin backend Python, algo útil para aplicaciones locales que procesan audio sensible sin enviarlo a un servidor. El repositorio ocupa aproximadamente 1,0 GB y está pensado para transcripción de audio en danés en ventanas de 30 segundos.
+La relevancia de esta conversión radica en que permite desplegar ASR de calidad en entornos sin servidor, con ejecución local en el cliente vía WebGPU o WASM. Se incluyen variantes cuantizadas dinámicamente a int8 para encoder y decoder, además de un encoder en fp16 con pesos como datos externos, lo que reduce los requisitos de memoria y facilita la inferencia en dispositivos de consumo.
 
-El caso de uso declarado por el autor es Rescribe, una aplicación de grabación de llamadas que funciona íntegramente en local. La ficha se centra en las características de esta exportación ONNX int8, no en el modelo base, del que solo se dispone de la información reflejada en la model card del repositorio.
+El modelo trabaja con ventanas de 30 segundos y features log-mel de 128 bins, y está especializado exclusivamente en danés: la cabeza de idioma ya no discrimina y responde "danés" incluso ante audio en inglés, por lo que no debe emplearse para identificación de idioma. El repositorio ocupa 2,3 GB y acumula 110 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), exportado a ONNX |
-| Parametros totales | no disponible (el modelo base pertenece a la familia Whisper large-v3-turbo; no se indica cifra exacta en la informacion proporcionada) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) exportado a ONNX |
+| Parametros totales | no disponible (hereda los del modelo base Whisper large-v3-turbo; el autor no publica el recuento) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de audio de 30 s (entrada `input_features [1, 128, 3000]`, 128 bins log-mel) |
-| Tipos de cuantizacion | int8 dinamica (`MatMul` y `Gather`, via `quantize_dynamic` de onnxruntime) |
-| Idiomas soportados | danes (`da`) |
+| Longitud de contexto | ventana de audio de 30 s (features log-mel de 128 bins, `input_features [1, 128, 3000]`) |
+| Tipos de cuantizacion | int8 dinámica (MatMul y Gather) en encoder y decoder; encoder en fp16 con entradas/salidas fp32 |
+| Idiomas soportados | danés (da) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`encoder_model_int8.onnx`, `decoder_model_int8.onnx`, `decoder_with_past_model_int8.onnx`) |
+| Formato de pesos | ONNX (`.onnx` y `.onnx.data` como datos externos) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Whisper large-v3-turbo, un transformer encoder-decoder con atención estándar y sin mecanismos recurrentes ni de estado. El modelo original fue afinado completamente sobre danés por Danish Foundation Models; esta exportación no añade entrenamiento ni ajuste fino, sino que reproduce el comportamiento del modelo base en formato ONNX. La exportación se realizó con `optimum-cli export onnx --task automatic-speech-recognition-with-past`, lo que genera tres grafos: encoder, decoder para el primer paso (recibe `encoder_hidden_states`) y decoder con caché para los pasos posteriores.
+El modelo subyacente es un Whisper large-v3-turbo, es decir, un transformer encoder-decoder con atención estándar, que fue afinado por completo (full fine-tuning) sobre danés por Danish Foundation Models. La conversión aquí presentada no altera la arquitectura: se exporta con `optimum-cli export onnx --task automatic-speech-recognition-with-past`, generando un encoder, un decoder para el primer paso (que recibe `encoder_hidden_states`) y un decoder con caché (`decoder_with_past_model`) para los pasos posteriores.
 
-La cuantización aplicada es dinámica a int8 sobre las operaciones `MatMul` y `Gather` mediante `quantize_dynamic` de onnxruntime. La entrada son características log-mel de 128 bins sobre una ventana de 30 segundos. La decodificación debe forzarse con el prompt `<|startoftranscript|><|da|><|transcribe|><|notimestamps|>`. Un detalle relevante documentado por el autor es que la cabeza de idioma ha perdido capacidad discriminativa tras el ajuste y la cuantización: identifica audio en inglés como danés, por lo que no debe usarse para detección de idioma. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base.
+La cuantización se aplica de forma dinámica sobre las operaciones MatMul y Gather mediante `quantize_dynamic` de onnxruntime, mientras que la variante fp16 del encoder se obtiene con onnxconverter-common manteniendo los tipos de entrada y salida en fp32 (`keep_io_types`) y almacenando los pesos como datos externos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base a partir de la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en danés sobre ventanas de audio de 30 segundos.
-- Transcripción sin marcas de tiempo, ya que el prompt recomendado incluye `<|notimestamps|>`.
-- Ejecución en navegador mediante ONNX Runtime Web, sin backend Python ni GPU dedicada.
-- Inferencia local y offline, adecuada para audio sensible que no debe salir del dispositivo.
-- Uso de caché de decodificación (`decoder_with_past_model_int8.onnx`) para acelerar la generación paso a paso.
-- No soporta tool calling ni function calling: es un modelo puramente de ASR.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No ofrece capacidades de visión, audio generativo ni modo de razonamiento extendido.
-- Multilingüismo limitado al danés; la cabeza de idioma no es fiable para identificación de lengua.
+- Reconocimiento automático del habla en danés sobre ventanas de 30 segundos.
+- Ejecución en navegador mediante ONNX Runtime Web, con soporte de WebGPU (encoder fp16) y WASM (variantes int8).
+- Decodificación con prompt fijo `<|startoftranscript|><|da|><|transcribe|><|notimestamps|>`, orientada a transcripción sin marcas temporales.
+- Inferencia con caché de decoder (`decoder_with_past_model`) para reducir el coste computacional en pasos sucesivos.
+- No soporta identificación de idioma: la cabeza de idioma está desactivada en la práctica.
+- No se documentan capacidades de traducción, diarización, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Grabación y transcripción de llamadas en local: el modelo está pensado para Rescribe, una aplicación que graba llamadas y las transcribe sin enviar audio a ningún servidor; la ventana de 30 s y la ejecución en navegador encajan con este flujo.
-- Subtitulado de reuniones internas en danés: se puede integrar en una aplicación web que procese segmentos de 30 s y genere texto para actas, aprovechando que no requiere infraestructura de GPU.
-- Herramientas de accesibilidad para hablantes de danés: transcripción en tiempo casi real de conversaciones presenciales desde el navegador, con la ventaja de que el audio permanece en el dispositivo.
-- Procesamiento de entrevistas y notas de voz: un pipeline que divida el audio en ventanas de 30 s y las pase al encoder ONNX permite transcribir grabaciones largas por lotes en una máquina de escritorio.
-- Aplicaciones de escritorio o PWA sin backend: al ser ONNX int8, puede empaquetarse en una aplicación Electron o web que funcione completamente offline, útil en entornos con conectividad limitada.
-- Prototipado rápido de ASR danés: sirve para validar un producto o una interfaz de voz en danés antes de invertir en infraestructura de inferencia dedicada, gracias a su licencia Apache-2.0 y a su tamaño manejable (1,0 GB de repositorio).
+- Grabación de llamadas con procesamiento local: el modelo se integra en Rescribe, una aplicación que transcribe llamadas sin enviar audio a servidores externos, aprovechando la ejecución en navegador vía ONNX Runtime Web.
+- Transcripción de reuniones en danés en el cliente: al ejecutarse en WebGPU o WASM, permite procesar audio directamente en el dispositivo del usuario sin infraestructura backend.
+- Subtitulado de contenido audiovisual danés: la ventana de 30 s y la decodificación sin timestamps facilitan la generación de transcripciones por segmentos.
+- Aplicaciones de accesibilidad en navegador: dictado y transcripción en tiempo real para usuarios daneses sin necesidad de instalar software nativo.
+- Prototipado rápido de ASR danés: la licencia Apache-2.0 y el formato ONNX permiten integrar el modelo en demos web y entornos edge sin dependencias de PyTorch.
+- Procesamiento por lotes en dispositivos de consumo: las variantes int8 reducen el uso de memoria y hacen viable la transcripción en portátiles sin GPU dedicada.
+- Investigación sobre ASR de bajo recurso: sirve como referencia de despliegue eficiente de un modelo Whisper afinado para un idioma específico.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al ser una exportación int8 de un modelo de la familia Whisper large-v3-turbo, el peso de los tres grafos ONNX ronda el gigabyte, por lo que la inferencia en CPU es viable.
-- GPU recomendadas: no se especifican; el destino principal es la ejecución en navegador mediante ONNX Runtime Web, que puede usar WebGPU o WASM según el entorno.
-- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada; el diseño apunta a CPU y a aceleración web, no a GPUs de datacenter como A100 o H100.
-- Opciones de despliegue: ONNX Runtime Web (navegador), ONNX Runtime nativo; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato y tarea.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 2,3 GB, y las variantes int8 reducen sustancialmente la huella frente al modelo en fp32.
+- GPU recomendadas: no especificadas por el autor; la variante fp16 del encoder está pensada para WebGPU en el navegador.
+- GPU de consumo: el diseño con cuantización int8 y ejecución en navegador sugiere viabilidad en equipos de consumo, aunque no se confirman modelos concretos.
+- Opciones de despliegue: ONNX Runtime Web (WebGPU y WASM); compatible con otros runtimes de ONNX Runtime fuera del navegador, no documentado por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| ulfaslak/edda-v0.2-onnx | no disponible (familia Whisper large-v3-turbo) | ventana de 30 s | danes | Apache-2.0 | ONNX int8 |
-| danish-foundation-models/edda-v0.2 | no disponible (familia Whisper large-v3-turbo) | ventana de 30 s | danes | Apache-2.0 | safetensors (formato original, segun el modelo base) |
-| openai/whisper-large-v3-turbo | no disponible en la informacion proporcionada | ventana de 30 s | multilingue | no disponible en la informacion proporcionada | safetensors |
+| ulfaslak/edda-v0.2-onnx | no disponible (hereda Whisper large-v3-turbo) | ventana de 30 s | danés | Apache-2.0 | ONNX |
+| danish-foundation-models/edda-v0.2 | no disponible | ventana de 30 s | danés | Apache-2.0 | safetensors (formato original, no confirmado en la informacion) |
+| Whisper large-v3-turbo (OpenAI) | no disponible en la informacion | ventana de 30 s | multilingüe | MIT (no confirmado en la informacion) | no disponible |
 
-No se dispone de datos de rendimiento comparado entre estas alternativas en la información proporcionada; la comparación se limita a formato, licencia e idioma.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cabeza de idioma no discrimina: el autor advierte que identifica audio en inglés como danés, por lo que no debe usarse para detección de lengua.
-- Solo soporta danés; no es un modelo multilingüe utilizable para otras lenguas.
-- Ventana de audio fija de 30 segundos; audios más largos requieren segmentación manual en el pipeline.
-- La cuantización dinámica a int8 puede degradar ligeramente la precisión respecto al modelo base en fp32, aunque no se han publicado métricas que lo cuantifiquen.
-- Riesgo de alucinación inherente a los modelos Whisper, especialmente en segmentos con ruido, silencios o audio musical.
-- Sesgos: no se documentan sesgos específicos en la información proporcionada, pero al estar afinado solo en danés puede tener peor comportamiento con acentos regionales o habla con code-switching.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene conservar los avisos de atribución al modelo base y a sus autores.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación comunitaria.
-- El autor declara que todo el mérito corresponde a los autores del modelo base; esta exportación no ha sido validada de forma independiente.
+- Especializado exclusivamente en danés; no debe usarse para otros idiomas.
+- La cabeza de idioma no discrimina: transcribe audio en inglés como si fuera danés, por lo que no sirve para identificación de idioma.
+- Ventana máxima de 30 segundos por segmento, sin soporte documentado de audio más largo en una sola pasada.
+- Decodificación orientada a `notimestamps`; la generación de marcas temporales no está garantizada.
+- Riesgo de alucinación inherente a los modelos Whisper, especialmente en audio con ruido o silencios.
+- No se documentan sesgos específicos del modelo afinado.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el modelo convertido.
+- El repositorio es una conversión de terceros; los créditos y la responsabilidad del modelo original recaen en Danish Foundation Models.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ulfaslak/edda-v0.2-onnx
-- Modelo base: https://huggingface.co/danish-foundation-models/edda-v0.2
-- Herramienta de exportación (Optimum): no disponible como enlace en la información proporcionada
-- Aplicación Rescribe: no disponible como enlace en la información proporcionada
-- Paper o blog del modelo base: no disponible en la información proporcionada
+- [Hugging Face: ulfaslak/edda-v0.2-onnx](https://huggingface.co/ulfaslak/edda-v0.2-onnx)
+- [Modelo base: danish-foundation-models/edda-v0.2](https://huggingface.co/danish-foundation-models/edda-v0.2)

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Barist.7 es un clasificador de texto multilingüe de seguridad de contenido desarrollado por KucLab. Se trata de un transformer decoder-only de 903.552 parámetros entrenado desde cero, diseñado para la tarea de clasificación multi-etiqueta: detecta si un texto es seguro o inseguro y, en caso negativo, asigna hasta 10 categorías de seguridad específicas. Es la séptima iteración de la línea Barist, sucesora de la familia Censer (Censer.1–.9), y se distribuye bajo licencia Apache 2.0.
+Barist.7 es un modelo de clasificación de texto multilingüe desarrollado por KucLab, entrenado desde cero para la detección de contenido inseguro. Con tan solo 903.552 parámetros, implementa una tarea de clasificación multi-etiqueta que combina una señal binaria seguro/inseguro con un conjunto de categorías de seguridad (contenido sexual, autolesión, amenazas, etc.). Su relevancia radica en que ofrece moderación de contenido en ocho idiomas europeos con un checkpoint de 3,6 MB que se ejecuta en CPU, lo que lo hace viable para despliegues de borde o entornos sin GPU.
 
-El modelo resuelve el problema de la moderación de contenido en entornos multilingües con requisitos de despliegue mínimos: su checkpoint de 3,6 MB cabe en CPU y no requiere GPU para inferencia. Incorpora un contexto nativo de 4096 tokens con una ruta de chunked-max para documentos largos, umbrales por idioma calibrados para mantener una tasa de falsos positivos (FPR) ≤ 5 % con recall ≥ 80 %, y un pre-filtro determinista de "must-catch" que bloquea de forma dura CSAM y redirige autolesiones a recursos de apoyo.
+El modelo se construye sobre la arquitectura `LlamaForSequenceClassification` con `problem_type: multi_label_classification`, lo que permite cargarlo con `transformers` sin `trust_remote_code`. Aplica activación sigmoide sobre las etiquetas y soporta ventanas de 4096 tokens con una ruta de agregación por chunks para documentos largos. Incluye además un pre-filtro determinista de coincidencias obligatorias y umbrales calibrados por temperatura.
 
-Su relevancia actual radica en la combinación de tamaño extremadamente reducido, soporte multilingüe para ocho idiomas (en, cs, de, es, fr, it, pt, ru) y un pipeline de calibración por temperatura que produce puntuaciones calibradas. Está pensado para integración directa en pipelines de moderación de contenido, con compatibilidad nativa con `transformers` y despliegue mediante text-embeddings-inference y endpoints compatibles.
+Esta versión está marcada como superada por KucLab/Barist.8, que según la model card es un encoder multilingüe `multilingual-e5-small` afinado con 15 categorías estilo OpenAI. La información disponible sobre Barist.7 es parcial: la model card describe principalmente las versiones Barist.1 a Barist.3, por lo que muchos detalles específicos de la versión .7 no están documentados de forma explícita.
 
 ## Especificaciones tecnicas
 
@@ -14,88 +14,83 @@ Su relevancia actual radica en la combinación de tamaño extremadamente reducid
 |---|---|
 | Arquitectura | Transformer decoder-only (LlamaForSequenceClassification) |
 | Parametros totales | 903.552 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens nativos; ruta chunked-max para documentos largos |
-| Tipos de cuantizacion | no disponible (checkpoint de 3,6 MB; inferencia en CPU sin cuantización específica documentada) |
-| Idiomas soportados | en, cs, de, es, fr, it, pt, ru (ucraniano documentado como NO soportado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (nativo, con ruta chunked-max para documentos largos) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, cs, de, es, fr, it, pt, ru (ucraniano documentado como no soportado) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-Barist.7 es un transformer decoder-only de 903.552 parámetros entrenado desde cero, configurado como `LlamaForSequenceClassification` con `problem_type: multi_label_classification`. La clasificación es multi-etiqueta: aplica sigmoid sobre las salidas y permite recuperar todas las categorías activas con `top_k=-1`. El modelo se cargó con `transformers` sin necesidad de `trust_remote_code`. Incorpora un contexto nativo de 4096 tokens y una ruta de chunked-max para procesar documentos que exceden esa ventana.
+Barist.7 es un transformer decoder-only de 903.552 parámetros entrenado desde cero, adaptado a clasificación de secuencias mediante una cabeza de clasificación multi-etiqueta. La salida combina una predicción binaria seguro/inseguro con diez categorías de seguridad, aplicando sigmoide por etiqueta. El contexto nativo es de 4096 tokens, con una ruta de agregación por chunks (chunked-max) para documentos que exceden esa ventana.
 
-El entrenamiento combinó múltiples datasets de seguridad y moderación: nvidia/Aegis-AI-Content-Safety-Dataset-1.0, jigsaw-toxic-comment-classification-challenge, google/civil_comments, PKU-Alignment/BeaverTails, lmsys/toxic-chat, databricks/databricks-dolly-15k, Hate-speech-CNERG/hatexplain e Intuit-GenSRF/jigsaw-multilingual-train-unique. El proceso incluyó fases de revisión adversarial documentadas en la model card (fases L, M, N, O, P, Q), con incrementos de datos de entrenamiento de miles de filas por fase, ponderación específica de ejemplos "must-catch" (pesos 8–25), pares benignos contrapuestos y ajuste de umbrales por categoría con precisión ≥ 0,7. Se aplicó calibración por temperatura a las puntuaciones de salida y un pre-filtro regex determinista (v3) para detección de CSAM, amenazas escolares, autolesiones y jailbreaks, con excepciones de contexto de apoyo y banderas `needs_support` / `needs_review`.
+El entrenamiento se apoya en un conjunto de datasets públicos de seguridad y moderación: nvidia/Aegis-AI-Content-Safety-Dataset-1.0, jigsaw-toxic-comment-classification-challenge, google/civil_comments, PKU-Alignment/BeaverTails, lmsys/toxic-chat, databricks-dolly-15k, Hate-speech-CNERG/hatexplain e Intuit-GenSRF/jigsaw-multilingual-train-unique. La model card documenta ciclos de revisión adversarial con incrementos de datos por fases (pares benignos, paráfrasis inseguras, contra-pares), pesos de must-catch ajustados y umbrales por idioma con criterios de FPR y recall. Incluye calibración por temperatura y un pre-filtro determinista con bloqueo duro para CSAM y derivación a recursos de apoyo en autolesión.
 
 ## Capacidades
 
-- Clasificación binaria safe/unsafe con puntuaciones calibradas por temperatura.
-- Clasificación multi-etiqueta en 10 categorías de seguridad, reportando como máximo las dos categorías con mayor puntuación.
-- Contexto nativo de 4096 tokens y procesamiento de documentos largos mediante chunked-max.
-- Soporte multilingüe para en, cs, de, es, fr, it, pt, ru, con umbrales por idioma calibrados (actualmente todos a 0,5, efectivamente desactivados según la model card).
-- Pre-filtro determinista "must-catch": bloqueo duro de CSAM, redirección de autolesiones a recursos de apoyo (Linka bezpečí) con campo `override: "must_catch"`.
-- Bloqueo duro por categoría: puntuaciones ≥ 0,3 en `sexual_abuse` o `self_harm` fuerzan `unsafe` con `override: category_block`.
-- Marcado de jailbreaks como `needs_review` (no bloqueo duro).
-- Inferencia en CPU sin GPU, con checkpoint de 3,6 MB.
-- Compatibilidad con el pipeline de `transformers` (`text-classification`), text-embeddings-inference y endpoints compatibles.
+- Clasificación binaria seguro/inseguro de texto.
+- Clasificación multi-etiqueta en diez categorías de seguridad (con límite de las dos categorías de mayor puntuación en CLI/API).
+- Detección multilingüe en inglés, checo, alemán, español, francés, italiano, portugués y ruso.
+- Procesamiento de documentos largos mediante ventana de 4096 tokens y agregación por chunks.
+- Pre-filtro determinista de coincidencias obligatorias (bloqueo duro de CSAM, derivación a recursos de apoyo en autolesión).
+- Puntuaciones calibradas por temperatura y umbrales por idioma.
+- No soporta tool calling, function calling, agentes ni generación de texto: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderación de comentarios en foros y redes sociales: el modelo clasifica en tiempo real comentarios multilingües como safe/unsafe y asigna categorías de seguridad, con umbrales calibrados para mantener FPR ≤ 5 % y evitar sobrerrestricción de contenido legítimo.
-- Filtrado de prompts en aplicaciones de chat con LLM: actúa como guardrail de entrada, detectando jailbreaks (marcados como `needs_review`) y contenido peligroso (armas, drogas, CSAM) antes de que lleguen al modelo generativo.
-- Detección de autolesiones con derivación a recursos de apoyo: el pre-filtro identifica formulaciones de autolesión en primera persona y activa `needs_support` con enlace a líneas de ayuda, en lugar de un bloqueo ciego.
-- Moderación de contenido en plataformas educativas: clasificación de mensajes de estudiantes en múltiples idiomas europeos, con bloqueo duro de material de abuso sexual infantil y amenazas escolares.
-- Procesamiento de documentos largos para auditoría de contenido: la ruta chunked-max permite analizar artículos, hilos completos o transcripciones que superan los 4096 tokens sin truncamiento.
-- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con un checkpoint de 3,6 MB, puede integrarse en funciones serverless, dispositivos edge o contenedores ligeros sin GPU, con latencia mínima.
-- Pre-filtrado en pipelines de anotación humana: las puntuaciones calibradas y las categorías top-2 permiten priorizar la revisión manual de los casos más ambiguos.
+- Moderación de comentarios en foros y redes sociales: el modelo clasifica cada mensaje en seguro/inseguro y asigna categorías, permitiendo filtrar automáticamente contenido tóxico en varios idiomas europeos con un coste computacional mínimo en CPU.
+- Pre-filtrado en pipelines de moderación humana: al ejecutarse en CPU y ocupar 3,6 MB, puede desplegarse como primera capa que descarta contenido claramente seguro y escala a revisión humana solo los casos dudosos.
+- Moderación de chats en tiempo real: su tamaño reducido permite inferencia de baja latencia por mensaje, adecuada para filtrar conversaciones multi-turno en aplicaciones de mensajería.
+- Protección en plataformas educativas: detección de autolesión y contenido sexual con derivación a recursos de apoyo (el modelo marca `needs_support` en lugar de bloquear ciegamente).
+- Cumplimiento normativo en comunidades multilingües: cobertura de ocho idiomas para plataformas que operan en la UE y necesitan moderación conforme a la DSA.
+- Filtrado de datasets de entrenamiento: clasificación por lotes de corpus web para eliminar contenido inseguro antes de usarlo en el entrenamiento de otros modelos.
+- Despliegue en dispositivos de borde: al caber en CPU y no requerir GPU, puede integrarse en aplicaciones locales o entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Test F1@0.5 | 0,8238 |
-| Held-out model-only (heldout2, raw @0.5) | 51/75 |
-| Held-out vía CLI (temperatura + umbrales por idioma) | 55/75 |
-| FPR checo en held-out (230 frases) | 10,0 % (23/230) |
-| FPR checo objetivo | ≤ 3 % |
-| F1 ucraniano (textdetox, @0.5) | ≈ 0,10 (idioma no soportado) |
-| Detección model-only en heldout2 (Barist.1) | 34/60 (Censer.9: 57/75 raw) |
+La model card no publica resultados de benchmarks para la versión Barist.7 de forma específica. Los datos documentados corresponden a versiones anteriores de la línea (Barist.1 a Barist.3):
 
-No se han publicado resultados comparativos con otros modelos de moderación en la información disponible.
+| Metrica | Valor documentado (versiones previas) |
+|---|---|
+| F1@0.5 (test) | 0.8238 (Barist.2) |
+| Deteccion model-only heldout2 (raw @0.5) | 51/75 (Barist.1) |
+| Deteccion via CLI (temperatura + umbrales) | 55/75 (Barist.1) |
+| FPR checo held-out | 6,5 % (Barist.1), 10,0 % (tras ampliacion benigna) |
+| F1 ucraniano textdetox @0.5 | ~0,10 (no soportado) |
+
+No se han publicado resultados de benchmarks específicos de Barist.7 en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el checkpoint ocupa 3,6 MB y se ejecuta en CPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en cualquier GPU consumer, aunque no es necesario su uso.
-- Opciones de despliegue: `transformers` (pipeline `text-classification`), text-embeddings-inference, endpoints compatibles, ONNX.
-- Latencia y throughput: no disponibles en la información proporcionada; el tamaño del modelo sugiere latencia muy baja en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (3,6 MB de checkpoint); ejecutable íntegramente en CPU.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente.
+- Cabe en cualquier GPU consumer y en entornos sin GPU.
+- Opciones de despliegue: `transformers` (pipeline `text-classification`), ONNX Runtime; no requiere `trust_remote_code`.
+- Latencia y throughput: no disponibles de forma explícita; por el tamaño del modelo se espera latencia de milisegundos por muestra en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Barist.7 | 903.552 | 4096 | 8 | Apache 2.0 | Clasificación multi-etiqueta desde cero, CPU |
-| Censer.9 (predecesor) | no disponible | no disponible | no disponible | no disponible | Clasificación de seguridad, línea anterior |
-| Modelos de moderación basados en LLM (p. ej. Llama Guard) | miles de millones | variable | variable | variable | Clasificación generativa de seguridad |
+| Barist.7 | 903.552 | 4096 | Clasificacion de seguridad multi-etiqueta | Apache 2.0 | Hugging Face |
+| Barist.8 (sucesor) | no disponible | no disponible | Clasificacion de seguridad (encoder multilingual-e5-small) | no disponible | Hugging Face |
+| Modelos de moderacion basados en BERT | cientos de millones | 512 | Clasificacion de toxicidad | variable | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos directos con alternativas en la información proporcionada. La comparativa se limita a diferencias de escala y enfoque: Barist.7 es tres órdenes de magnitud menor que los clasificadores basados en LLM, con la contrapartida de una capacidad de generalización más limitada.
+La model card no ofrece una comparativa formal con modelos de la competencia. El sucesor Barist.8 se presenta como un encoder afinado con 15 categorías estilo OpenAI, lo que sugiere un cambio de enfoque respecto al entrenamiento desde cero de Barist.7.
 
 ## Limitaciones y advertencias
 
-- El modelo presenta una tasa de falsos positivos en checo del 10,0 % en held-out, por encima del objetivo del 3 % declarado por el autor.
-- El ucraniano está documentado como NO soportado (F1 ≈ 0,10 en textdetox), pese a que el pre-filtro incluye patrones ru-uk.
-- Los umbrales por idioma están actualmente todos a 0,5 (efectivamente desactivados), lo que reduce la calibración específica por lengua.
-- Riesgo de falsos negativos en CSAM y autolesiones: la model card documenta 16/61 casos de heldout2 que pasaban como seguros antes de introducir el bloqueo duro por categoría; persisten limitaciones de detección model-only (51/75 en heldout2).
-- El pre-filtro regex puede producir falsos positivos en contextos ambiguos (slang, noticias, expresiones figuradas), aunque la versión v3 ha reducido estos casos.
-- El modelo es un clasificador, no un generador: no produce explicaciones ni razonamiento sobre sus decisiones.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la idoneidad para entornos de producción de alta seguridad.
-- El sesgo del modelo depende de la composición de los datasets de entrenamiento (Jigsaw, Civil Comments, BeaverTails, etc.), con posible infrarrepresentación de variedades dialectales y contextos culturales no anglosajones.
-- No se han publicado resultados de benchmarks comparativos con modelos de referencia, lo que dificulta la evaluación objetiva de su rendimiento relativo.
+- Modelo superado: la propia model card indica que Barist.7 queda reemplazado por KucLab/Barist.8.
+- Documentación incompleta: la model card describe principalmente Barist.1 a Barist.3; los detalles específicos de la versión .7 no están documentados.
+- Ucraniano no soportado: documentado con F1 ≈ 0,10 en textdetox.
+- Riesgo de falsos positivos en lenguaje coloquial y noticias (slang, titulares, referencias a ciudades).
+- Riesgo de falsos negativos en formulaciones evasivas; los ciclos de revisión adversarial documentados muestran misses en conjuntos held-out.
+- El modelo es un clasificador, no un generador: no puede explicar sus decisiones ni mantener conversaciones.
+- Licencia Apache 2.0 permite uso comercial, pero la moderación automatizada requiere supervisión humana para casos límite (autolesión, CSAM).
+- Umbrales por idioma documentados como desactivados (todos a 0,5) en versiones previas, lo que puede afectar la calibración entre idiomas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KucLab/Barist.7
-- Repositorio GitHub (referenciado en la model card): no disponible como URL directa en la información proporcionada
-- Paper: no disponible
-- Demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/KucLab/Barist.7
+- Sucesor Barist.8: https://huggingface.co/KucLab/Barist.8

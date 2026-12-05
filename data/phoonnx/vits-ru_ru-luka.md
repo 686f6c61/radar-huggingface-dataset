@@ -2,49 +2,54 @@
 
 ## Resumen
 
-vits-ru_ru-luka es un modelo de síntesis de voz (text-to-speech) en ruso basado en la arquitectura VITS, desarrollado originalmente por el usuario superkeka y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo toma texto en ruso (ru-RU), lo convierte a fonemas mediante espeak-ng y genera audio de voz de una única hablante identificada como "luka". Su relevancia radica en que permite integrar TTS en ruso en aplicaciones Python y en el ecosistema OVOS sin depender de servicios en la nube, con un peso de repositorio de aproximadamente 0,1 GB.
+vits-ru_ru-luka es un modelo de sintesis de voz (text-to-speech) en ruso, concretamente en la variante ru-RU, basado en la arquitectura VITS. Lo desarrolla el autor superkeka y lo empaqueta Phoonnx para su libreria de TTS sobre ONNX, de modo que pueda ejecutarse de forma portable en Python y en el ecosistema OVOS. El modelo original forma parte del proyecto piper-tts-luka y se distribuye aqui en formato ONNX con la licencia Apache 2.0.
 
-El modelo es una conversión de los pesos originales de Piper (superkeka/piper-tts-luka, variante "medium" para ru_RU) a formato ONNX, lo que facilita su despliegue en entornos con recursos limitados, incluidos dispositivos de borde y navegadores mediante phoonnx.js. La licencia Apache 2.0 declarada por el autor original permite uso comercial, aunque conviene verificar las condiciones del modelo upstream.
+El modelo resuelve la conversion de texto a audio en ruso a partir de fonemas generados con espeak-ng en alfabeto IPA. No se trata de un modelo de lenguaje generativo ni de un sistema multimodal: es un sintetizador acustico VITS de tamano reducido (el repositorio ocupa 0,1 GB), pensado para sintesis de voz ligera y local, sin dependencia de servicios en la nube.
 
-Se trata de un modelo especializado y de alcance reducido: un solo idioma, una sola voz y sin capacidades de clonación ni control de estilo. Su utilidad está en pipelines de TTS rusas embebidas, asistentes de voz locales y prototipos de accesibilidad, no en tareas generales de lenguaje.
+Su relevancia actual radica en que permite integrar voz rusa en asistentes y aplicaciones de escritorio o embebidas mediante la libreria phoonnx, con un coste computacional bajo y una licencia permisiva. La informacion disponible no detalla el numero de parametros ni la longitud de contexto, ya que no son magnitudes aplicables a un modelo TTS de este tipo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, variante Piper "medium") |
+| Arquitectura | VITS (sintesis de voz extremo a extremo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada de texto por frase) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (no aplica a TTS) |
+| Tipos de cuantizacion | no disponible (pesos ONNX) |
 | Idiomas soportados | ruso (ru-RU) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (repositorio de 0,1 GB) |
+| Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta; incorpora alineamiento monotónico mediante búsqueda y modelado de duración para producir audio directamente desde fonemas. La variante empaquetada corresponde al modelo "medium" de Piper para ru_RU, un tamaño intermedio orientado a un equilibrio entre calidad y velocidad de inferencia.
+El modelo emplea la arquitectura VITS, un sistema de sintesis de voz neuronal de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial en el entrenamiento. VITS genera formas de onda directamente a partir de fonemas, sin necesidad de un vocoder separado en inferencia. No se dispone de informacion sobre el numero de parametros, las horas de audio de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste fino o alineamiento forzado.
 
-No se dispone de información sobre el número de tokens de audio utilizados, la composición del dataset de entrenamiento, ni si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables habitualmente en TTS). El front-end de texto utiliza fonemas generados con espeak-ng en alfabeto IPA; el modelo no incluye normalización de texto propia, que se delega en la librería scriptconv.
+La innovacion practica de este empaquetado es el front-end de texto: phoonnx delega la normalizacion y la conversion a fonemas en la libreria scriptconv, que usa EspeakPhonemizer de espeak-ng para producir la entrada IPA. El modelo se distribuye en formato ONNX, lo que permite ejecucion portable con ONNX Runtime tanto en Python como en el navegador mediante phoonnx.js. No se documentan innovaciones adicionales como decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en ruso (ru-RU) con una única voz femenina ("luka").
-- Entrada basada en fonemas IPA generados por espeak-ng, lo que requiere tener espeak-ng instalado o el extra `phoonnx[espeak]` (port espyak, con posibles discrepancias fonéticas).
-- Generación de audio WAV mediante la API `voice.synthesize_wav(text, wav_file)` de phoonnx.
-- Integración como plugin TTS en OVOS (`ovos-tts-plugin-phoonnx`) configurable desde `mycroft.conf`.
-- Ejecución en navegador mediante phoonnx.js con entrada espeak o unicode.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking.
+- Sintesis de voz en ruso (ru-RU) a partir de texto escrito.
+- Generacion de audio en formato WAV mediante la API de phoonnx.
+- Conversion de texto a fonemas IPA con espeak-ng como front-end.
+- Ejecucion local en Python a traves de TTSModelManager.
+- Integracion como plugin de TTS en OVOS mediante ovos-tts-plugin-phoonnx.
+- Ejecucion en navegador con phoonnx.js (entrada espeak o unicode).
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Asistentes de voz locales en ruso: el modelo se integra en OVOS como módulo TTS y permite respuestas habladas sin conexión a internet, adecuado para dispositivos domésticos con recursos limitados.
-- Lectura de notificaciones y alertas en aplicaciones de escritorio: con un repositorio de 0,1 GB y formato ONNX, puede empaquetarse dentro de una aplicación Python para leer mensajes del sistema en ruso.
-- Accesibilidad para personas con discapacidad visual: conversión de texto de pantalla a voz en herramientas rusas, con latencia baja al ejecutarse en CPU.
-- Prototipado de interfaces conversacionales: permite validar flujos de diálogo en ruso antes de contratar un servicio TTS en la nube, gracias a la licencia Apache 2.0 y a la ausencia de coste por petición.
-- Generación de audiolibros o contenido narrado de forma automatizada: la voz única y consistente es adecuada para narración por lotes de textos largos divididos en frases.
-- TTS en el navegador: mediante phoonnx.js y la demo de TigreGotico, se puede ofrecer síntesis de voz rusa en una aplicación web sin backend, útil para demos y entornos educativos.
-- Pruebas de pipelines de voz en CI: al ser un artefacto ONNX pequeño, se puede incluir en tests automatizados que verifiquen la generación de audio sin depender de servicios externos.
+- Asistentes de voz en ruso: el modelo se integra en OVOS configurando el plugin ovos-tts-plugin-phoonnx en mycroft.conf, de modo que el asistente sintetice respuestas habladas en ru-RU de forma local.
+- Lectura de textos y articulos: se puede pasar un parrafo en ruso a voice.synthesize_wav y volcar el resultado a un fichero WAV para generar audiolibros o versiones habladas de contenido escrito.
+- Accesibilidad: sintesis de voz para lectores de pantalla o aplicaciones de asistencia que necesiten pronunciar texto ruso sin conexion a internet.
+- Sistemas embebidos y de bajo consumo: al ser un modelo VITS de 0,1 GB en ONNX, puede desplegarse en dispositivos con recursos limitados donde no cabe un TTS de mayor tamano.
+- Prototipado de interfaces de voz: desarrolladores que construyan demos de IVR o interfaces conversacionales en ruso pueden usar el modelo para generar respuestas de audio rapidamente.
+- Aplicaciones web: mediante phoonnx.js y su demo en tigregotico.pt/demo se puede ofrecer sintesis de voz rusa en el navegador sin backend.
+- Generacion de avisos y notificaciones habladas: integracion en pipelines que conviertan mensajes de texto en audio para alertas o anuncios automatizados en ruso.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +57,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB) se espera un consumo de memoria muy reducido, del orden de cientos de MB, ejecutable en CPU.
-- GPU recomendadas: no se especifican; el modelo está pensado para inferencia en CPU y en dispositivos de borde. Cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) podría acelerar la inferencia, pero no hay datos publicados.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer con varios GB de VRAM, e incluso en CPU sin GPU dedicada.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, phoonnx.js en navegador; al ser ONNX, también puede ejecutarse con ONNX Runtime directamente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible; por el tamano del repositorio (0,1 GB) se espera un consumo de memoria muy bajo, aunque no se documenta una cifra concreta.
+- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion en CPU mediante ONNX Runtime.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el reducido tamano, aunque no se confirma en la documentacion.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), phoonnx.js (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Voces | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Phoonnx/vits-ru_ru-luka | VITS (Piper medium) | ru-RU | 1 | Apache 2.0 | ONNX | Hugging Face, phoonnx, OVOS |
-| superkeka/piper-tts-luka (upstream) | VITS (Piper medium) | ru-RU | 1 | Apache 2.0 | Piper/ONNX | Hugging Face |
-| Otros modelos Piper ru_RU | VITS | ru-RU | múltiples | variable | Piper/ONNX | Hugging Face, rhasspy/piper |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-ru_ru-luka (este) | VITS | ru-RU | ONNX | Apache 2.0 | Hugging Face, phoonnx |
+| superkeka/piper-tts-luka (upstream) | VITS (Piper) | ru-RU | Piper | Apache 2.0 | Hugging Face |
+| Otros modelos VITS de la coleccion Phoonnx | VITS | varios | ONNX | segun modelo | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia) en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Una sola voz y un solo idioma: no admite cambio de hablante, emoción ni estilo.
-- Dependencia de espeak-ng para la fonemización; si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
-- No incluye normalización de texto propia; números, abreviaturas y símbolos deben normalizarse antes mediante scriptconv u otra herramienta.
-- Riesgo de alucinación acústica y artefactos en frases largas o con puntuación atípica, propio de los modelos VITS.
-- Sesgos de la voz y del corpus de entrenamiento original no documentados; no hay información sobre la diversidad de hablantes ni de dominios del dataset.
-- Licencia Apache 2.0 declarada por el upstream, pero conviene verificar la model card de superkeka/piper-tts-luka para confirmar condiciones de uso comercial y atribución.
-- Sin datos publicados de benchmarks, latencia ni calidad subjetiva (MOS), lo que dificulta evaluar su idoneidad en producción frente a alternativas.
-- Uso limitado a TTS: no debe emplearse para tareas de lenguaje general, razonamiento ni generación de texto.
+- Solo soporta ruso (ru-RU); no es multilingue.
+- La calidad de pronunciacion depende de espeak-ng: con el port espyak algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Requiere instalar espeak-ng o el extra phoonnx[espeak] para el front-end de fonemas.
+- No se documentan sesgos especificos, pero al ser un modelo de voz puede reflejar sesgos del corpus de entrenamiento original, del que no hay informacion.
+- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si puede producir prosodia o pronunciacion incorrecta en textos fuera de dominio.
+- Licencia Apache 2.0 permite uso comercial, aunque la model card indica que la licencia la declara el proyecto upstream; conviene verificar los terminos del repositorio original.
+- No hay datos publicados de benchmarks ni de latencia, lo que dificulta evaluar su calidad frente a alternativas.
+- El modelo fue creado y actualizado en fechas de 2026 segun los metadatos; verificar la vigencia del empaquetado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ru_ru-luka
-- Modelo upstream: https://huggingface.co/superkeka/piper-tts-luka/tree/main/ru/ru_RU/luka/medium
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio upstream: https://huggingface.co/superkeka/piper-tts-luka/tree/main/ru/ru_RU/luka/medium
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
 - phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
-- Referencia de arquitectura VITS: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

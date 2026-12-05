@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`code-embed-v3-150m-ft-behaviour` es un modelo de embeddings de código derivado de `Alibaba-NLP/gte-modernbert-base` mediante fine-tuning. Lo desarrolla el autor independiente `divakantpandey` como artefacto de investigación para el paper *Does Execution-Verified Near-Miss Training Teach Code Embeddings to Prefer Working Code? A Negative Result*. No es un modelo orientado a producción: su propósito es reproducir los resultados del estudio, no mejorar la búsqueda de código.
+code-embed-v3-150m-ft-behaviour es un modelo de embeddings de código desarrollado por Divakant Pandey como artefacto de investigación para el artículo *Does Execution-Verified Near-Miss Training Teach Code Embeddings to Prefer Working Code? A Negative Result*. Se trata de un fine-tuning de Alibaba-NLP/gte-modernbert-base (arquitectura ModernBERT, 149 millones de parámetros) sobre una mezcla de datos de replay más un 11% de pares near-miss verificados por ejecución, es decir, mutantes y reescrituras de CodeContests validados en sandbox y gemelos bug/fix de SWE-smith.
 
-El modelo parte de la arquitectura ModernBERT (familia de encoders transformer con attention eficiente y contexto extendido) con 149.014.272 parámetros y embeddings de 768 dimensiones, con soporte de Matryoshka hasta 64 dimensiones. Se ha entrenado sobre 240.054 filas, de las cuales un 11,0 % son pares *near-miss* verificados por ejecución en sandbox (mutantes y reescrituras de CodeContests, y pares bug/fix de SWE-smith).
+El modelo resuelve una pregunta de investigación concreta: si el entrenamiento con ejemplos casi correctos pero no funcionales enseña al embedder a preferir código que funciona. La respuesta, según el autor, es negativa: la ganancia en ExecRetrieval es pequeña y no significativa (exec@1 +0.014, McNemar p = 0.21), mientras que provoca un colapso severo en AppsRetrieval (de 57.67 a 18.87). El autor es explícito al advertir que no es un mejor embedder de código que su modelo base.
 
-Su relevancia es metodológica: el autor declara explícitamente que "no es un mejor embedder de código que su base" y que los datos near-miss producen una mejora pequeña y no significativa en ExecRetrieval, además de provocar el colapso de AppsRetrieval (de 57,67 a 18,87). La ficha resulta útil para investigadores que quieran auditar el experimento o entender por qué no conviene desplegarlo.
+Es relevante ahora por su valor metodológico: publica resultados negativos con tests pareados, datos de entrenamiento descontaminados y todos los artefactos de reproducción, algo poco habitual en la literatura de embeddings. Para uso en producción de búsqueda de código, el autor recomienda directamente el modelo base.
 
 ## Especificaciones tecnicas
 
@@ -14,42 +14,43 @@ Su relevancia es metodológica: el autor declara explícitamente que "no es un m
 |---|---|
 | Arquitectura | ModernBERT (encoder transformer), CLS pooling, embeddings normalizados |
 | Parametros totales | 149.014.272 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (evaluación); entrenamiento a 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; sin GGUF ni cuantizaciones publicadas) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (evaluación); 512 tokens en entrenamiento |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con text-embeddings-inference) |
 | Idiomas soportados | en, code |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (librería sentence-transformers) |
+| Dimension de embedding | 768 (Matryoshka: 512, 256, 128, 64) |
+| Modelo base | Alibaba-NLP/gte-modernbert-base |
+| Tamano del repo | 14,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT con pooling CLS y salida normalizada de 768 dimensiones, con truncamiento Matryoshka a 512, 256, 128 y 64 dimensiones. Se inicializa desde `Alibaba-NLP/gte-modernbert-base` y se fine-tunea con pérdida de ranking multi-negativos con caché, temperatura 0,015, objetivo Matryoshka, learning rate 2e-5, batch 16, una época, 14.995 pasos y pesos maestros en float32 con una única semilla. Los datos ascienden a 240.054 filas (11,0 % near-miss), con una fuente por batch, y están descontaminados contra MTEB(Code, v1), CoIR, CoREB(v1), ExecRetrieval y CoQuIR.
+El modelo parte de gte-modernbert-base, un encoder ModernBERT con pooling CLS y embeddings normalizados de 768 dimensiones, con truncamiento Matryoshka a 512, 256, 128 y 64 dimensiones. El fine-tuning se realizó sobre 240.054 filas (11,0% near-miss), durante 14.995 pasos con batch de 16, una época y una sola fuente por batch. La pérdida empleada es cached multiple-negatives ranking con temperatura 0.015 y Matryoshka, learning rate 2e-5 y 512 tokens de entrenamiento. Los pesos maestros se mantuvieron en float32 y se usó una única semilla.
 
-La innovación técnica del experimento es el uso de pares *near-miss* verificados por ejecución: mutantes y reescrituras de CodeContests comprobados en sandbox, más gemelos bug/fix de SWE-smith. Las consultas llevan un prompt de tarea (`nl2code`, `code2code`, `code2nl`, `text2sql`, etc., definidos en `config_sentence_transformers.json`) y los documentos no llevan prompt. Los números del paper comparan embeddings en float32; MTEB(Code) se puntuó en float16 para ambos fine-tunes.
+La innovación técnica del trabajo es el conjunto de datos near-miss: pares de código casi correcto frente a código correcto, verificados por ejecución en sandbox (mutantes y reescrituras de CodeContests, gemelos bug/fix de SWE-smith). Los datos de entrenamiento están descontaminados contra MTEB(Code, v1), CoIR, CoREB(v1), ExecRetrieval y CoQuIR. Existe un control de solo replay entrenado con las mismas filas de replay sin los datos near-miss, lo que permite aislar el efecto de estos últimos. Las consultas aceptan un prompt de tarea (nl2code, code2code, code2nl, text2sql), mientras que los documentos no llevan prompt.
 
 ## Capacidades
 
-- Extracción de features y generación de embeddings de texto y código para similitud semántica.
-- Búsqueda de código (code search) y recuperación de fragmentos relevantes a partir de consultas en lenguaje natural.
-- Tareas de correspondencia nl2code, code2code, code2nl y text2sql mediante prompts de tarea.
-- Embeddings truncables por Matryoshka (768, 512, 256, 128 y 64 dimensiones), útil para indexación con menor coste de almacenamiento.
-- Compatible con text-embeddings-inference y con la librería sentence-transformers.
-- Soporte de contexto hasta 8.192 tokens en evaluación.
-- Idiomas: inglés y código; no se declaran otras lenguas naturales.
+- Generación de embeddings de código y texto para búsqueda semántica y similitud (pipeline sentence-similarity).
+- Recuperación natural language to code (nl2code) mediante prompt de tarea específico.
+- Recuperación code to code (code2code), code to natural language (code2nl) y text to SQL (text2sql).
+- Embeddings Matryoshka truncables a 512, 256, 128 y 64 dimensiones para indexación con menor coste de almacenamiento.
+- Extracción de características (feature-extraction) compatible con text-embeddings-inference y endpoints compatibles.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un encoder de embeddings.
 
 ## Casos de uso
 
-- Reproducción del experimento del paper: cargar el modelo junto con el control `code-embed-v3-150m-ft-control` y recalcular las métricas ExecRetrieval, CoQuIR pairwise, MTEB(Code, v1) y AppsRetrieval para verificar los resultados publicados.
-- Auditoría metodológica de entrenamiento con datos near-miss: comparar este modelo con el control para aislar el efecto de los pares verificados por ejecución frente al mix de replay.
-- Estudio del colapso en AppsRetrieval: analizar por qué la incorporación de near-miss degrada AppsRetrieval de 57,67 a 18,87 y documentar el fenómeno en trabajos sobre robustez de embeddings de código.
-- Evaluación de embeddings Matryoshka en código: probar el rendimiento relativo de las dimensiones truncadas (512, 256, 128, 64) en tareas de recuperación sobre el corpus de evaluación del paper.
-- Análisis de prompts de tarea: verificar el efecto de los prompts `nl2code`, `code2code`, `code2nl` y `text2sql` en la similitud entre consulta y documento.
-- Base para ablaciones de datos: reutilizar el pipeline del repositorio `code-embed-v3` con los datasets `code-embed-v3-data` y `code-embed-v3-synth` para entrenar variantes con distintas proporciones de near-miss.
-- No se recomienda su uso en producción para búsqueda de código; para ese fin el autor remite al modelo base.
+- Reproducción de resultados de investigación: ejecutar la comparación del artículo entre base, control y piloto near-miss con los mismos datos y tests pareados, gracias a la publicación de los artefactos de evaluación.
+- Estudio de entrenamiento con ejemplos negativos cercanos: usar el par piloto/control para analizar cómo afectan los pares near-miss verificados por ejecución al espacio de embeddings.
+- Búsqueda de código en bases internas pequeñas: indexar funciones y recuperarlas con consultas en lenguaje natural usando el prompt nl2code, aceptando que el modelo base rinde mejor en MTEB(Code).
+- Recuperación de fragmentos de código similares para tareas de deduplicación o detección de clones, mediante code2code y embeddings truncados a 128 dimensiones para reducir memoria.
+- Traducción de consultas a SQL en prototipos: el prompt text2sql permite recuperar esquemas y consultas de referencia en un sistema de asistencia a analistas.
+- Baseline académico en experimentos de retrieval de código: servir como punto de comparación negativo frente a embedders de producción en estudios sobre sesgos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (misma máquina, float32, 8.192 tokens; MTEB(Code) en float16 para los fine-tunes):
+Resultados publicados por el autor, misma máquina, float32 y 8.192 tokens (MTEB(Code) puntuado en float16 para los dos fine-tunes):
 
 | Modelo | exec@1 | beats_paired | CoQuIR pairwise | MTEB(Code, v1) | AppsRetrieval |
 |---|---|---|---|---|---|
@@ -57,44 +58,44 @@ Resultados publicados en la model card (misma máquina, float32, 8.192 tokens; M
 | replay-only control | 0.0852 | 0.0905 | 0.5588 | 69.75 | 53.89 |
 | near-miss pilot (este modelo) | 0.0990 | 0.1054 | 0.5527 | 66.02 | 18.87 |
 
-Comparaciones pareadas pilot vs control sobre consultas: exec@1 +0,014 (McNemar p = 0,21), beats_paired +0,015 (p = 0,18), CoQuIR pairwise -0,006 (bootstrap p = 0,043). El fine-tuning sobre el mix de replay por sí solo cuesta aproximadamente 2 puntos de MTEB(Code).
+Comparaciones pareadas piloto frente a control: exec@1 +0.014 (McNemar p = 0.21), beats_paired +0.015 (p = 0.18), CoQuIR pairwise -0.006 (bootstrap p = 0.043). El autor concluye que la ganancia en ExecRetrieval no es significativa, que los datos near-miss causan por sí solos el colapso de AppsRetrieval y que el fine-tuning sobre la mezcla de replay cuesta unos 2 puntos de MTEB(Code).
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 0,6 GB en float32 para los 149 millones de parámetros; aproximadamente 0,3 GB en float16. El tamaño del repositorio (14,3 GB) incluye artefactos adicionales, no solo los pesos.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente para inferencia; A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU consumer: sí, incluidas GTX 1650, RTX 3060, RTX 4090 y similares.
-- Opciones de despliegue: sentence-transformers, text-embeddings-inference (el modelo está marcado como compatible con endpoints), y frameworks de inferencia estándar para encoders (por ejemplo, vLLM con soporte de embedding, ONNX Runtime o Hugging Face TEI).
-- Latencia y throughput: no disponibles en la información proporcionada. El contexto de 8.192 tokens en ModernBERT abarata el coste de attention frente a transformers clásicos, pero no se publican cifras.
+- VRAM para inferencia: el modelo tiene 149 millones de parámetros; en float32 ocupa aproximadamente 0,6 GB de pesos, y en float16 alrededor de 0,3 GB. Con overhead de activaciones y batches, cabe holgadamente en GPUs de 4 GB o menos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; para alto throughput en servidor, A100 o H100 con text-embeddings-inference.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB o más; también puede ejecutarse en CPU para volúmenes moderados.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference (tag endpoints_compatible), Hugging Face Inference Endpoints; el formato safetensors es compatible con los runners habituales.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| code-embed-v3-150m-ft-behaviour | 149 M | 8.192 | apache-2.0 | Artefacto de investigación; MTEB(Code) 66,02; AppsRetrieval 18,87 |
-| Alibaba-NLP/gte-modernbert-base | 149 M (aprox., misma base) | 8.192 | apache-2.0 | Modelo base recomendado por el autor para code search; MTEB(Code) 71,78; AppsRetrieval 57,67 |
-| divakantpandey/code-embed-v3-150m-ft-control | 149 M | 8.192 | apache-2.0 | Control replay-only del mismo experimento; MTEB(Code) 69,75; AppsRetrieval 53,89 |
+| Modelo | Parametros | Contexto | MTEB(Code, v1) | AppsRetrieval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| code-embed-v3-150m-ft-behaviour | 149 M | 8.192 | 66.02 | 18.87 | apache-2.0 | Hugging Face |
+| gte-modernbert-base | 149 M | 8.192 | 71.78 | 57.67 | apache-2.0 | Hugging Face |
+| code-embed-v3-150m-ft-control | 149 M | 8.192 | 69.75 | 53.89 | apache-2.0 | Hugging Face |
 
-No se dispone de datos de otros embedders de código de tamaño comparable en la información proporcionada.
+El propio autor recomienda el modelo base para búsqueda de código, dado que supera al piloto en MTEB(Code) y AppsRetrieval. No se dispone de comparación con embedders de código de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara que el modelo no supera a su base y que se publica únicamente para reproducir el paper; no debe usarse como embedder de código en producción.
-- Degradación severa en AppsRetrieval (18,87 frente a 57,67 del base), atribuida por el autor a los datos near-miss.
-- Caída de MTEB(Code, v1) hasta 66,02 frente a 71,78 del base, en parte por el propio fine-tuning sobre el mix de replay (unos 2 puntos) y en parte por los near-miss.
-- Una sola semilla de entrenamiento por modelo, lo que limita la significancia estadística de las diferencias observadas.
-- Las 939 consultas de ExecRetrieval no permiten resolver diferencias de un punto.
-- Solo se estudió un modelo base, lo que restringe la generalización de las conclusiones.
-- Idiomas limitados a inglés y código; no se declaran capacidades multilingües en lenguaje natural.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí riesgo de recuperaciones irrelevantes en búsqueda; no hay evaluación de sesgos publicada.
-- Licencia apache-2.0 permite uso comercial, pero el autor desaconseja el despliegue por los motivos de rendimiento anteriores.
+- El autor declara explícitamente que este modelo no es un mejor embedder de código que su base y que se publica solo para reproducir el artículo.
+- Colapso severo en AppsRetrieval (18.87 frente a 57.67 del base), atribuido por el autor a los datos near-miss.
+- Pérdida de aproximadamente 2 puntos de MTEB(Code) por el fine-tuning sobre la mezcla de replay, incluso en el control.
+- Una sola semilla de entrenamiento por modelo y un único modelo base estudiado, lo que limita la generalización de las conclusiones.
+- Las 939 consultas de ExecRetrieval no permiten resolver diferencias de un punto, según el propio autor.
+- Idiomas limitados a inglés y código; no hay soporte multilingüe declarado.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de recuperaciones irrelevantes en dominios alejados del entrenamiento.
+- Licencia apache-2.0 permite uso comercial, pero el rendimiento inferior al base desaconseja su uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/divakantpandey/code-embed-v3-150m-ft-behaviour
 - Modelo base: https://huggingface.co/Alibaba-NLP/gte-modernbert-base
-- Modelo control (replay-only): https://huggingface.co/divakantpandey/code-embed-v3-150m-ft-control
-- Dataset de filas replay: https://huggingface.co/datasets/divakantpandey/code-embed-v3-data
+- Control de solo replay: https://huggingface.co/divakantpandey/code-embed-v3-150m-ft-control
+- Dataset de filas de replay: https://huggingface.co/datasets/divakantpandey/code-embed-v3-data
 - Dataset de filas near-miss: https://huggingface.co/datasets/divakantpandey/code-embed-v3-synth
-- Salidas de evaluación, tests pareados y logs: https://huggingface.co/divakantpandey/code-embed-v3-src
-- Repositorio con receta, log de investigación y drivers: https://github.com/divakantpandey/code-embed-v3
+- Salidas de evaluación y logs: https://huggingface.co/datasets/divakantpandey/code-embed-v3-src
+- Repositorio con receta y drivers de experimentos: https://github.com/divakantpandey/code-embed-v3
+- Preprint (DOI): https://doi.org/10.5281/zenodo.24402953

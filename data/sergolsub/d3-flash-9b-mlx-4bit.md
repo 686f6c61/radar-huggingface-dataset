@@ -2,105 +2,95 @@
 
 ## Resumen
 
-`d3-flash-9B-MLX-4bit` es una conversión a 4 bits en formato MLX del modelo `vllm-sr/d3-flash`, un modelo de aproximadamente 8.390 millones de parámetros (8,39 B) orientado a tareas de decisión estructurada. Lo publica el usuario `sergolsub` y está pensado para ejecutarse en Apple Silicon mediante la librería `mlx_lm`. No es un modelo conversacional generalista: su interfaz principal es un método `decide()` que recibe un texto y un conjunto de preguntas tipadas (`noul`, `choice`, `score`) y devuelve respuestas estructuradas.
+d3-flash-9B-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo base vllm-sr/d3-flash, publicada por el usuario sergolsub para su ejecución en Apple Silicon mediante la librería `mlx_lm`. No se trata de un modelo nuevo entrenado desde cero, sino de una derivación de pesos que preserva la arquitectura y el comportamiento del modelo original (identificado con la arquitectura qwen3_5 en las etiquetas del repositorio) reduciendo el espacio en disco de 16,79 GB en bf16 a 5,38 GB.
 
-La relevancia de esta ficha radica en que documenta una conversión de cuantización concreta, con métricas de calidad medidas por el autor (precisión del 86,7 % en 4 bits frente al 90,0 % en bf16), latencia (mediana de 604 ms) y consumo de memoria (6,01 GB de pico residente en un Mac mini M4 Pro de 48 GB). Es, por tanto, un artefacto de despliegue en local más que un modelo nuevo: no hay reentrenamiento ni cambios de arquitectura, solo cuantización afín de 4 bits sobre una conversión previa de 8 bits.
+El modelo no es un generador de texto conversacional al uso: su interfaz principal es una función `decide()` que emite decisiones estructuradas sobre una entrada textual, con tres modos de salida (noul, choice y score). Esto lo orienta a tareas de clasificación, enrutamiento y puntuación dentro de pipelines, más que a la generación libre de texto. El repositorio incluye código de inferencia propio (`d3_mlx.py`), configuración de decisión y pesos de una cabeza de lectura (`readout.safetensors`).
 
-El modelo base pertenece a la familia `qwen3_5` según los tags de Hugging Face, con licencia Apache 2.0 heredada del repositorio original. La información pública disponible es escasa: no hay model card del modelo base incluida, no se publican idiomas soportados y no hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada.
+La relevancia de esta ficha radica en que documenta una conversión cuantizada con métricas de degradación medidas empíricamente (KL frente a bf16, perplejidad y precisión en un conjunto de evaluación propio), lo que permite evaluar el coste real de bajar a 4 bits en lugar de asumirlo. La licencia es Apache 2.0, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia `qwen3_5`, según tags de HF); incluye cabezas de decisión personalizadas (`decision_config.json`, `joint_config.json`) |
-| Parametros totales | 8.392.695.024 (8,39 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | qwen3_5 (según etiquetas del repo; requiere `custom_code`) |
+| Parametros totales | 8.392.695.024 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afín (MLX), derivada de una conversión previa de 8 bits; grupo de cuantización no especificado |
+| Tipos de cuantizacion | 4 bits afín con group size, formato MLX; existe también versión 8 bits del mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada de `vllm-sr/d3-flash`) |
-| Formato de pesos | safetensors en layout MLX (3 shards: 4,00 GB + 1,37 GB + índice); repo total 5,4 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en layout MLX (3 shards), más `readout.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base no está documentada en la información disponible. Los tags de Hugging Face indican `qwen3_5` como arquitectura de referencia y `custom_code`, lo que implica que la carga requiere código propio (`d3_mlx.py`, 40.757 bytes) en lugar de una clase estándar de transformers. El repositorio incluye además `decision_config.json` y `joint_config.json`, que definen la glue de inferencia para las cabezas de decisión, y un fichero `readout.safetensors` de 4 MB que probablemente contiene los pesos de esas cabezas.
+El modelo base vllm-sr/d3-flash emplea una arquitectura de tipo transformer identificada como qwen3_5, con pesos en bf16 de 16,79 GB. Esta conversión no introduce cambios arquitectónicos ni reentrenamiento: el autor indica explícitamente "no retraining, no architecture changes". El proceso consistió en dequantizar la conversión previa a 8 bits del mismo autor y recuantizar a 4 bits afín, manteniendo el mismo group size.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión a 4 bits se realizó según el autor mediante dequantización de la versión MLX de 8 bits y recuantización afín a 4 bits con el mismo tamaño de grupo, sin reentrenamiento ni cambios de arquitectura. El repositorio incluye un `kl_audit.json` (61.846 bytes) que sugiere una auditoría de divergencia KL entre la versión cuantizada y la original, aunque su contenido no se detalla en la información proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original pasó por fases de RLHF o DPO; la model card no los documenta. La innovación técnica destacable de esta publicación no está en el entrenamiento sino en la cabecera de decisión: el modelo expone una función `decide()` que recibe un texto y un diccionario de tareas con tipos `noul` (booleano), `choice` (selección entre criterios) y `score` (puntuación ordinal), devolviendo decisiones estructuradas en lugar de texto libre. El repositorio incluye un `chat_template.jinja`, un `decision_config.json` y un `joint_config.json` que gobiernan esa inferencia.
 
 ## Capacidades
 
-- Decisión estructurada: el método `decide()` responde a preguntas tipadas sobre un texto de entrada, con tres tipos documentados: `noul` (sí/no/desconocido), `choice` (selección entre criterios con etiqueta y descripción) y `score` (puntuación sobre una escala de criterios ordenados).
-- Procesamiento de texto de entrada en lenguaje natural (el ejemplo de la model card usa tickets de soporte en inglés).
-- Múltiples preguntas por llamada: el ejemplo muestra un diccionario con varias claves (`refund`, `team`, `severity`) evaluadas sobre el mismo texto.
-- Soporte de instrucciones por pregunta: cada tarea incluye su propio campo `instructions` y, en el caso de `choice`, un mapa `criteria` con descripciones.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Toma de decisiones estructuradas en tres modalidades: binaria (noul), elección entre categorías definidas por el usuario (choice) y puntuación sobre una escala ordinal (score).
+- Procesamiento de texto de entrada en lenguaje natural para clasificación y enrutamiento.
+- Soporte de múltiples tareas por llamada: el ejemplo de uso pasa un diccionario con varias claves de decisión.
+- Inferencia en Apple Silicon mediante MLX, con carga en 3,41 s y memoria residente máxima de 6,01 GB.
+- No se documentan capacidades de generación de texto libre, código, matemáticas, visión ni tool calling.
+- No se documentan capacidades multilingües ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: clasificar cada mensaje entrante en un equipo (`billing`, `shipping`, etc.) mediante una pregunta de tipo `choice` con criterios descritos, tal como muestra el ejemplo de la model card con el pedido #7821.
-- Detección de intención de reembolso: usar una pregunta `noul` ("¿el cliente quiere un reembolso?") sobre el texto del ticket para enrutar automáticamente a facturación o a un agente humano.
-- Priorización de incidencias: asignar severidad con una pregunta `score` sobre criterios ordenados (`cosmetic`, `annoying`, `blocks`), útil para colas de soporte técnico o alertas de operaciones.
-- Enrutamiento de errores en pipelines: clasificar mensajes de error de sistemas (por ejemplo, "disk quota exceeded on the worker") por severidad o equipo responsable antes de abrir un incidente.
-- Moderación o filtrado binario: preguntas `noul` sobre textos cortos para decidir si un contenido requiere revisión, con latencia de ~604 ms por decisión en el hardware de referencia.
-- Procesamiento local en portátiles Apple Silicon: al ocupar 5,38 GB en disco y 6,01 GB de pico residente, permite ejecutar clasificación de decisiones en un Mac sin GPU dedicada ni conexión a la nube, útil para datos sensibles que no deben salir del dispositivo.
-- Extracción de etiquetas en lotes pequeños: con 2,45 decisiones cortas por segundo sostenidas en M4 Pro, es viable procesar colas moderadas de tickets o logs en local.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y un diccionario con las categorías del equipo (facturación, envíos, etc.) y devuelve la etiqueta elegida, tal como muestra el ejemplo de la model card con el pedido #7821.
+- Detección de intención de reembolso: usando el modo noul con la instrucción "Does the customer want a refund?", se puede preclasificar si un mensaje implica solicitud de devolución antes de pasarlo a un agente humano o a un flujo automatizado.
+- Priorización de incidencias: con el modo score sobre una escala como ["cosmetic", "annoying", "blocks"], el modelo asigna severidad a errores técnicos (por ejemplo, "disk quota exceeded") para ordenar la cola de trabajo.
+- Moderación o triaje de contenido: clasificación binaria de mensajes según criterios definidos por el equipo, con la ventaja de ejecutarse localmente en un Mac sin enviar datos a la nube.
+- Automatización de flujos en estaciones de trabajo Apple: al caber en 6 GB de memoria residente, puede integrarse en scripts o herramientas de escritorio que necesiten clasificar entradas en tiempo real con latencia mediana de 604 ms.
+- Evaluación de calidad de conversiones cuantizadas: el repositorio sirve como referencia reproducible para medir el impacto de la cuantización a 4 bits frente a bf16 y 8 bits sobre un mismo conjunto de evaluación.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son la evaluación propia del autor sobre la calidad tras la cuantización y las métricas de ejecución en un Mac mini M4 Pro de 48 GB. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Los datos proceden de la evaluación propia del autor sobre un conjunto no especificado, ejecutada en un Mac mini M4 Pro de 48 GB. No son benchmarks estándar como MMLU o HumanEval.
 
-| Metrica | 4 bits (este modelo) | bf16 (referencia) |
-|---|---|---|
-| Accuracy global | 86,7 % | 90,0 % |
-| noul | 85,0 % | 92,5 % |
-| choice | 88,0 % | 88,0 % |
-| score | 88,0 % | 88,0 % |
-| Perplejidad de calibración | 1,899 | 1,850 |
+| Version | Precision | noul | choice | score | PPL | KL vs original | Disco | Latencia mediana |
+|---|---|---|---|---|---|---|---|---|
+| original (bf16) | 90,0 % | 92,5 % | 88,0 % | 88,0 % | 1,850 | referencia | 16,79 GB | 634 ms |
+| 8 bits | 90,0 % | 92,5 % | 88,0 % | 88,0 % | 1,843 | 2,96e-04 | 9,35 GB | 646 ms |
+| 4 bits | 86,7 % | 85,0 % | 88,0 % | 88,0 % | 1,899 | 2,14e-02 | 5,38 GB | 604 ms |
 
-| Metrica de ejecución (Mac mini M4 Pro 48 GB) | Valor |
-|---|---|
-| Tamano en disco | 5,38 GB |
-| Tiempo de carga | 3,41 s |
-| Memoria residente pico | 6,01 GB |
-| Latencia de decisión (mediana) | 604 ms |
-| Throughput sostenido (decisiones cortas) | 2,45 /s |
+El KL de salida por fila frente a bf16 es de media 2,14e-02 nats, con p95 de 9,09e-02 y máximo de 1,75e-01 sobre 100 filas. La degradación se concentra en la tarea noul (de 92,5 % a 85,0 %), mientras que choice y score se mantienen idénticos. El throughput sostenido es de 2,45 decisiones cortas por segundo.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~6 GB de pico residente en la configuración medida (Mac mini M4 Pro, 48 GB); el repo ocupa 5,38 GB en disco.
-- Hardware de referencia validado: Apple Silicon con MLX (`mlx_lm`); el autor reporta medidas en un Mac mini M4 Pro de 48 GB.
-- GPU NVIDIA: no hay información sobre compatibilidad ni rendimiento en CUDA; el formato es safetensors en layout MLX, no directamente cargable por vLLM o TGI sin conversión.
-- GPU de consumo: cabe en equipos Apple Silicon con al menos ~8 GB de memoria unificada, aunque no se han publicado medidas para configuraciones menores.
-- Opciones de despliegue: `mlx_lm` con el cargador propio `d3_mlx.py` incluido en el repo; no se documenta soporte para llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: 604 ms de mediana por decisión y 2,45 decisiones cortas por segundo en el hardware de referencia; no hay datos para otro hardware.
+- Memoria residente máxima medida: 6,01 GB en MLX 4 bits, con 5,38 GB en disco.
+- Hardware de referencia: Mac mini M4 Pro con 48 GB de memoria unificada; latencia mediana de 604 ms y carga de 3,41 s.
+- Cabe en equipos Apple Silicon con al menos 8 GB de memoria unificada, aunque no se han publicado medidas en configuraciones inferiores.
+- No está pensado para GPU NVIDIA: el formato es MLX y la librería declarada es `mlx`, no vLLM, llama.cpp ni TGI.
+- Opciones de despliegue: `mlx_lm` con el cargador propio `d3_mlx.py` incluido en el repositorio; requiere `custom_code`.
+- No se dispone de datos de throughput en otros equipos ni de latencia con lotes grandes.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (clasificación/decisión estructurada de ~8-9 B parámetros) en la información proporcionada. La comparación más directa posible es con el propio modelo base y su conversión de 8 bits, de los que solo se conocen los datos de calidad ya tabulados arriba.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision en eval | Licencia | Formato |
 |---|---|---|---|---|---|
-| `sergolsub/d3-flash-9B-MLX-4bit` | 8,39 B | no disponible | Apache 2.0 | safetensors MLX 4-bit | Hugging Face (15 descargas) |
-| `vllm-sr/d3-flash` (base) | no disponible | no disponible | Apache 2.0 | no disponible | Hugging Face |
-| Conversión MLX 8-bit del autor | no disponible | no disponible | Apache 2.0 | safetensors MLX 8-bit | no disponible como repo público en la información dada |
+| d3-flash-9B-MLX-4bit | 8,39 B | no disponible | 86,7 % | Apache 2.0 | MLX 4 bits |
+| d3-flash-9B-MLX-8bit | 8,39 B | no disponible | 90,0 % | Apache 2.0 | MLX 8 bits |
+| vllm-sr/d3-flash (bf16) | 8,39 B | no disponible | 90,0 % | Apache 2.0 | safetensors bf16 |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría (clasificadores de decisión de ~9 B) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits degrada la calidad de forma medible: la precisión global baja del 90,0 % al 86,7 % y la tarea `noul` cae del 92,5 % al 85,0 %; la perplejidad de calibración sube de 1,850 a 1,899.
-- No hay información sobre sesgos del modelo base ni sobre su composición de entrenamiento, por lo que no se puede evaluar el riesgo de sesgo demográfico o cultural.
-- Riesgo de alucinación no cuantificado: no se han publicado evaluaciones de fidelidad en las tareas de decisión más allá del conjunto propio del autor.
-- Idiomas soportados no declarados; los ejemplos de la model card están en inglés y no hay evidencia de rendimiento en castellano.
-- Longitud de contexto no disponible, lo que impide planificar su uso con documentos largos.
-- La licencia Apache 2.0 se hereda del repositorio original; el autor advierte de que, en caso de conflicto, prevalece la licencia del repositorio upstream.
-- El modelo requiere código propio (`custom_code`, `d3_mlx.py`) y no se carga con clases estándar de transformers; esto complica su integración en pipelines convencionales y su auditoría.
-- Solo está validado en Apple Silicon con MLX; no hay evidencia de funcionamiento en CUDA, ROCm ni CPU.
-- El número de descargas (15) y de likes (0) indica una adopción muy baja, sin validación independiente de las métricas reportadas por el autor.
-- El repositorio incluye un fichero `kl_audit.json` cuya metodología y conclusiones no se detallan en la información disponible.
+- La cuantización a 4 bits degrada la precisión global del 90,0 % al 86,7 % y la tarea noul del 92,5 % al 85,0 %; para casos donde noul sea crítica conviene usar la versión de 8 bits.
+- El modelo no es un generador de texto: su interfaz es `decide()` con tareas predefinidas, lo que limita su uso a clasificación y puntuación.
+- No se documentan sesgos, idiomas soportados ni comportamiento en dominios distintos al conjunto de evaluación del autor.
+- El conjunto de evaluación no está descrito (tamaño, procedencia, distribución), por lo que las cifras de precisión no son directamente extrapolables a producción.
+- Riesgo de alucinación no evaluado: al emitir decisiones estructuradas, el fallo se manifiesta como etiqueta incorrecta o puntuación errónea, no como texto inventado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor indica que prevalece la licencia del repositorio original en caso de conflicto.
+- Requiere código personalizado (`custom_code`, `d3_mlx.py`) y no es cargable con herramientas estándar sin ese cargador.
+- Solo se ha medido en Apple Silicon; no hay garantías de funcionamiento ni rendimiento en otras plataformas.
+- La fecha de creación del repositorio (2026-11-21) y el número reducido de descargas (121) indican un modelo reciente y con poca validación externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sergolsub/d3-flash-9B-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/sergolsub/d3-flash-9B-MLX-4bit
 - Modelo base: https://huggingface.co/vllm-sr/d3-flash
-- Librería MLX: no se proporciona enlace en la información disponible
-- Paper, blog o demo: no disponibles en la información proporcionada
+- Versión 8 bits del mismo autor: https://huggingface.co/sergolsub/d3-flash-9B-MLX-8bit
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

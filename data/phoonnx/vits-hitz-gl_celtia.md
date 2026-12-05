@@ -2,47 +2,54 @@
 
 ## Resumen
 
-vits-hitz-gl_celtia es un modelo de síntesis de voz (text-to-speech) publicado por Phoonnx, derivado del repositorio agregador Phoonnx/phoonnx-vits y extraído de la carpeta `hitz-gl_celtia`. Se distribuye en formato ONNX y está pensado para su uso con la librería phoonnx, un runtime de inferencia de voz open source. El modelo emplea la arquitectura VITS, un sistema neuronal de TTS de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta.
+`vits-hitz-gl_celtia` es un modelo de síntesis de voz (text-to-speech) en gallego, empaquetado por Phoonnx a partir del modelo original `HiTZ/TTS-gl_celtia` desarrollado por el HiTZ Center (Universidad del País Vasco). Utiliza la arquitectura VITS, un modelo generativo condicional de extremo a extremo que combina un codificador de texto, un prior variacional y un decodificador basado en GAN para producir audio directamente a partir de fonemas, sin necesidad de un vocoder externo.
 
-El identificador del modelo (`gl_celtia`) sugiere que la voz corresponde a una hablante femenina en gallego (código de idioma `gl`), con nombre de voz "celtia", aunque la model card no lo confirma explícitamente ni detalla los datos de entrenamiento. El repositorio tiene un tamaño de 0.1 GB, lo que es coherente con un modelo VITS de tamaño moderado empaquetado en ONNX, y se distribuye bajo licencia MIT.
+El modelo está orientado a la conversión de texto a voz en gallego de España (`gl-ES`), con entrada de texto basada en el alfabeto y fonemizador Cotovia. Su empaquetado para la librería phoonnx lo hace directamente desplegable en Python y en el ecosistema OVOS (Open Voice OS) como plugin de TTS, lo que reduce la fricción de integración en asistentes de voz y aplicaciones de accesibilidad.
 
-La relevancia de este modelo es acotada: se trata de un artefacto derivado de un agregador de voces Piper/espeak, sin métricas publicadas, sin descargas registradas y sin documentación técnica propia más allá de la referencia al repositorio fuente. Resulta útil para quien necesite una voz gallega integrable en phoonnx o en pipelines compatibles con ONNX, pero no constituye un modelo de propósito general ni compite con sistemas TTS de gran escala.
+Es relevante para desarrolladores que necesitan TTS de calidad en una lengua minoritaria como el gallego, con un modelo ligero (repo de 0,1 GB), licencia Apache 2.0 y formato ONNX, lo que facilita su ejecución en entornos sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech neuronal de extremo a extremo) |
+| Arquitectura | VITS (end-to-end TTS con prior variacional y decodificador GAN) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS) |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX) |
-| Idiomas soportados | presumiblemente gallego (`gl`), no confirmado en la model card |
-| Licencia | MIT |
+| Longitud de contexto | no disponible (modelo TTS, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | gallego (`gl-ES`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas Cotovia, alfabeto Cotovia |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de despliegue | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), una arquitectura que integra en un único sistema el codificador de texto, el modelado de duración, el prior variacional condicionado por texto y un decodificador de audio basado en flujos normalizadores y un generador tipo HiFi-GAN. El entrenamiento combina pérdidas de reconstrucción, pérdida adversarial y modelado variacional, lo que permite generar audio de forma directa sin un vocoder separado.
+VITS es una arquitectura de síntesis de voz de extremo a extremo que integra en un único modelo el codificador de texto, el prior variacional, el decodificador acústico y el vocoder. Emplea entrenamiento adversarial (GAN) combinado con modelado variacional y alineamiento monotónico para aprender la correspondencia entre fonemas y formas de onda sin necesidad de alineamientos forzados previos. Esta arquitectura produce audio de forma directa y con latencia baja, sin un vocoder separado.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus, el hablante de referencia ni si se aplicaron técnicas de ajuste fino adicionales. El modelo se distribuye como artefacto ONNX dentro de un repositorio agregador de voces Piper/espeak; la model card solo indica la carpeta de origen (`hitz-gl_celtia`) y el identificador de voz en phoonnx (`hitz/gl_celtia-vits`), sin aportar detalles sobre el pipeline de conversión ni sobre el front-end fonético empleado en el caso concreto de esta voz.
+El modelo original fue desarrollado por el HiTZ Center y entrenado para gallego de España. La información disponible no detalla el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente en TTS). El empaquetado de Phoonnx añade una capa de normalización y conversión de texto mediante `scriptconv`, que utiliza el fonemizador `CotoviaPhonemizer` para transformar el texto en la secuencia de fonemas que consume el modelo.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) en un único paso de inferencia.
-- Presumiblemente orientado al idioma gallego, dado el código `gl` del identificador, aunque no se documenta formalmente.
-- Ejecución mediante ONNX Runtime, lo que facilita el despliegue en CPU sin dependencias de GPU.
-- Integración con la librería phoonnx a través del identificador de voz `hitz/gl_celtia-vits`.
-- No se documentan capacidades de clonación de voz, control de estilo, emoción, tool calling, agentes ni procesamiento multimodal.
+- Síntesis de voz en gallego (`gl-ES`) a partir de texto escrito.
+- Normalización y conversión de texto a fonemas Cotovia mediante `scriptconv`.
+- Generación de audio en formato WAV a través de la API de phoonnx.
+- Integración como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`).
+- Ejecución en Python mediante `TTSModelManager` y carga de voces (`hitz/gl_celtia-vits`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni visión.
+- Capacidad monolingüe: únicamente gallego.
 
 ## Casos de uso
 
-- Lector de pantalla para aplicaciones en gallego: el modelo puede sintetizar texto de interfaces o documentos en voz alta mediante ONNX Runtime en CPU, sin necesidad de GPU, lo que lo hace adecuado para aplicaciones de accesibilidad en dispositivos modestos.
-- Generación de audiolibros o contenido narrado en gallego: al ser un modelo VITS ligero (repositorio de 0.1 GB), permite sintetizar pasajes largos por fragmentos en un servidor modesto o incluso en un portátil.
-- Asistentes de voz embebidos: su formato ONNX y su tamaño reducido permiten integrarlo en aplicaciones de escritorio o sistemas empotrados con phoonnx como runtime, ofreciendo respuestas habladas en gallego.
-- Localización de contenido multimedia: doblaje o sustitución de pistas de voz en vídeos educativos o institucionales en gallego, generando pistas de audio a partir de guiones de texto.
-- Pruebas de concepto en investigación de TTS: sirve como referencia de una voz Piper/espeak convertida a ONNX para comparar latencia y calidad frente a otras arquitecturas dentro del ecosistema phoonnx.
-- Automatización de avisos y notificaciones: generación dinámica de mensajes de voz en gallego para sistemas de megafonía, paneles informativos o contestadores, donde el coste por inferencia en CPU es bajo.
+- Asistentes de voz en gallego: integración como motor TTS en OVOS para responder a comandos de voz y leer respuestas del asistente en gallego, aprovechando el plugin nativo `ovos-tts-plugin-phoonnx`.
+- Accesibilidad web y aplicaciones móviles: lectura en voz alta de contenido textual para usuarios gallegohablantes con discapacidad visual, usando la API de phoonnx en Python para generar WAV bajo demanda.
+- Audiolibros y contenido editorial: conversión de textos largos en gallego a audio narrado, procesando el texto por fragmentos con el fonemizador Cotovia para mantener una pronunciación consistente.
+- Sistemas de megafonía y avisos automatizados: generación de anuncios pregrabados en gallego para transporte público, aeropuertos o comercios, con despliegue en CPU gracias al formato ONNX y al reducido tamaño del modelo.
+- Localización de videojuegos y aplicaciones: doblaje de diálogos y textos de interfaz al gallego en producciones que necesitan voces sintéticas sin coste de licencia, al ser Apache 2.0.
+- Investigación en lenguas minoritarias: uso como línea base o componente en estudios de TTS para gallego, comparando con otros sistemas y contribuyendo a la preservación digital del idioma.
+- Kioscos interactivos y tótems informativos: síntesis dinámica de respuestas en gallego en entornos públicos, donde el bajo consumo de recursos permite ejecución en hardware modesto.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al distribuirse en ONNX y con un repositorio de 0.1 GB, es plausible su ejecución en CPU, pero no hay cifras oficiales de memoria.
-- GPU recomendadas: no disponible; no se documenta ningún requisito de GPU.
-- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX permite ejecución en CPU y, potencialmente, en GPU mediante ONNX Runtime, pero el autor no lo especifica.
-- Opciones de despliegue: ONNX Runtime a través de la librería phoonnx; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a TTS).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y el formato ONNX, el modelo es muy ligero y cabe holgadamente en GPU de consumo e incluso en CPU.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime; no requiere A100 ni H100. Una RTX 4090 o superior es sobredimensionada para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna (incluso integradas) y en CPU.
+- Opciones de despliegue: phoonnx (Python), ONNX Runtime, plugin `ovos-tts-plugin-phoonnx` para OVOS.
+- Latencia y throughput: no disponibles en la información proporcionada; por la arquitectura VITS y el tamaño del modelo, se espera latencia baja en CPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamano | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Phoonnx/vits-hitz-gl_celtia | VITS | repo 0.1 GB | presumiblemente gallego | MIT | ONNX | sin benchmarks ni descargas |
-| Voces Piper (p. ej. es_ES, gl_ES) | VITS | del orden de decenas de MB por voz | multiples | variable segun voz | ONNX | ecosistema Piper, ampliamente desplegado |
-| Coqui TTS (modelos VITS) | VITS | variable | multilingue | MPL-2.0 / variable | PyTorch, ONNX | framework con toolkit completo |
-| Otras voces de Phoonnx/phoonnx-vits | VITS | variable por carpeta | variable | variable por subcarpeta | ONNX | mismo repositorio agregador |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-hitz-gl_celtia (este) | VITS | gallego (gl-ES) | Apache 2.0 | ONNX | Hugging Face, phoonnx, OVOS |
+| HiTZ/TTS-gl_celtia (upstream) | VITS | gallego (gl-ES) | Apache 2.0 | no disponible | Hugging Face |
+| Otros modelos VITS de la colección Phoonnx | VITS | varias lenguas | según modelo | ONNX | Hugging Face |
 
-La comparación cuantitativa de calidad (MOS, latencia) no está disponible para ninguno de los artefactos derivados de este agregador en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay métricas de calidad, MOS ni evaluaciones publicadas; la calidad de la voz no está verificada de forma independiente.
-- El idioma real del modelo no está confirmado en la model card; el código `gl` del identificador es la única evidencia y podría no corresponder a un gallego estándar o completo.
-- El modelo es un artefacto derivado de un agregador; la licencia MIT indicada en la cabecera convive con la nota de la fuente de que "las licencias siguen a los originales por subcarpeta", lo que introduce ambigüedad para uso comercial.
-- Riesgo de alucinación fonética o de pronunciación incorrecta en palabras fuera del vocabulario o con grafías poco frecuentes, habitual en sistemas TTS basados en espeak.
-- Sin documentación sobre el hablante, el corpus ni el front-end fonético empleado, lo que dificulta evaluar sesgos de acento, género o registro.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni comunidad que reporte incidencias.
-- El tamaño del repositorio (0.1 GB) sugiere un modelo pequeño; no se recomienda asumir calidad de estudio para doblaje profesional sin una evaluación previa.
+- Modelo monolingüe: solo sintetiza gallego (`gl-ES`); no admite otros idiomas.
+- Dependencia del fonemizador Cotovia: la calidad de la síntesis depende de la correcta normalización y fonemización del texto de entrada; texto mal normalizado puede producir pronunciaciones erróneas.
+- No se han publicado métricas objetivas (MOS, WER, etc.) en la información disponible, por lo que la calidad percibida no está cuantificada.
+- Riesgo de artefactos acústicos y prosodia limitada inherente a modelos VITS entrenados con datasets acotados; no se detalla el tamaño ni la diversidad del corpus de entrenamiento.
+- Sesgos de voz: al no documentarse la composición del dataset, se desconoce la diversidad de hablantes, acentos y registros cubiertos.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream `HiTZ/TTS-gl_celtia` y de las dependencias (`scriptconv`, fonemizador Cotovia) antes de producción.
+- El modelo está empaquetado para phoonnx; su uso fuera de esa librería requiere cargar el ONNX directamente y replicar el pipeline de fonemización.
+- No apto para tareas de texto, razonamiento, código ni visión.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Phoonnx/vits-hitz-gl_celtia
-- Repositorio fuente agregador: https://huggingface.co/Phoonnx/phoonnx-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio kasanoma (referenciado en la model card fuente): https://github.com/michsethowusu/kasanoma
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hitz-gl_celtia
+- Modelo upstream: https://huggingface.co/HiTZ/TTS-gl_celtia
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

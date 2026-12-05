@@ -52,14 +52,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "ngqtrung/Qwen3.5-9B-MOPD-SFT-vid · Hugging Face",
-      "url": "https://huggingface.co/ngqtrung/Qwen3.5-9B-MOPD-SFT-vid",
-      "snippet": "Domain SFT teacher for the vid domain of the MOPD project (multi-teacher on-policy distillation for 8-9B vision-language models). Domain: video understanding (temporal, long video, reasoning)."
-    },
-    {
-      "title": "Video-MOPD: Multi-Teacher On-Policy Distillation for Video Understanding",
-      "url": "https://www.emergentmind.com/papers/2609.09300",
-      "snippet": "Video understanding demands a convergence of complementary capabilities across perception, temporal understanding, and complex reasoning, which are difficult to jointly optimize within a single model. We introduce Video-MOPD-8B, an open-weight model dedicated to video understanding tasks. To fundamentally enhance its capabilities, we conduct targeted reinforcement learning (RL) optimization ..."
+      "title": "Watch videos together and comment or react to them ... - Facebook",
+      "url": "https://www.facebook.com/techridertips/videos/how-to-control-watch-party-on-facebook-group-/293714855299426/",
+      "snippet": "Watch videos together and comment or react to them simultaneously to the group with others. Currently, only admins can host a …Read more"
     }
   ]
 }

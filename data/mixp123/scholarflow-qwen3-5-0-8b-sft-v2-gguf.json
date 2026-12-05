@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mixp123/scholarflow-qwen3.5-0.8b-sft-v2-gguf",
+  "slug": "mixp123-scholarflow-qwen3-5-0-8b-sft-v2-gguf",
+  "author": "mixp123",
+  "url": "https://huggingface.co/mixp123/scholarflow-qwen3.5-0.8b-sft-v2-gguf",
+  "created_at": "2026-12-05T15:33:53.000Z",
+  "updated_at": "2026-12-05T15:34:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "en",
+    "vi"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "translation",
+    "scholarflow",
+    "en",
+    "vi",
+    "base_model:Qwen/Qwen3.5-0.8B",
+    "base_model:quantized:Qwen/Qwen3.5-0.8B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 752393024,
+  "parameters_human": "752.4M",
+  "storage_bytes": 534701856,
+  "storage_human": "535 MB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

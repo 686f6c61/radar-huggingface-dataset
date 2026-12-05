@@ -2,86 +2,91 @@
 
 ## Resumen
 
-`vits-hf_community_raphaelmerx_piper-voices` es un paquete de pesos VITS para síntesis de voz (text-to-speech) publicado por el usuario Phoonnx dentro de su ecosistema `phoonnx`, una librería de inferencia ONNX orientada a TTS. El repositorio no contiene un modelo entrenado desde cero, sino un subconjunto extraído del repositorio agregador `Phoonnx/phoonnx-vits`, concretamente la carpeta `hf_community__raphaelmerx__piper-voices`, que a su vez empaqueta voces Piper de la comunidad. Los pesos se distribuyen en formato ONNX y la librería asociada es `phoonnx`.
+El modelo `Phoonnx/vits-hf_community_raphaelmerx_piper-voices` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx en formato ONNX para su uso con su librería de TTS. El modelo original procede de `raphaelmerx/piper-voices`, concretamente de la voz `tdt_TL/joao/medium`, y ha sido adaptado para funcionar dentro del ecosistema phoonnx, que lo integra tanto en Python como en el asistente de voz OVOS.
 
-El modelo resuelve un problema muy concreto: servir voces Piper ya entrenadas (originalmente pensadas para el motor Piper de Rhasspy) en un runtime ONNX alternativo, de modo que un desarrollador pueda cargar la carpeta y sintetizar audio sin depender de la herramienta original. La relevancia es, por tanto, de infraestructura y empaquetado más que de investigación: el valor está en la portabilidad de voces existentes y en la integración con el pipeline `text-to-speech` de Hugging Face.
+La relevancia de este modelo radica en su empaquetado específico: convierte una voz Piper del ecosistema original a un formato ONNX consumible por phoonnx, una librería de TTS centrada en inferencia ligera. El modelo está pensado para síntesis de voz en la lengua `tdt-TL` (tetun-dili, la variante de Timor Oriental), un idioma de bajos recursos para el que existen pocos recursos de TTS disponibles.
 
-La información disponible es muy escasa: el repositorio tiene 0 descargas y 0 likes, ocupa 0,1 GB, no declara idiomas y la model card es fundamentalmente un aviso de procedencia. No se publican parámetros, contexto, benchmarks ni detalles de entrenamiento, porque en sentido estricto no es un modelo único sino una colección de voces. Esta ficha refleja esa limitación de forma explícita.
+El repositorio es de pequeño tamaño (0,1 GB), lo que refleja que se trata de una voz individual y no de un modelo fundacional de gran escala. La licencia es MIT y el pipeline declarado es text-to-speech. No se dispone de información sobre el número de parámetros, la longitud de contexto ni los datos de entrenamiento en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS), según los tags del repositorio |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantización | no disponible (pesos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (la model card menciona voces para Twi, Chichewa y Makhuwa en el repositorio origen, pero no se confirma qué voces concretas incluye esta carpeta) |
+| Arquitectura | VITS (variational inference text-to-speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | `tdt-TL` (tetun-dili, Timor Oriental) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak, alfabeto IPA |
+| Tamaño del repositorio | 0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial multiperiodo durante el entrenamiento. Genera waveform directamente a partir de fonemas, sin vocoder externo separado, y produce audio de forma no autoregresiva, lo que permite latencias bajas en inferencia. Los pesos de este repositorio son conversiones ONNX de voces Piper, que a su vez usan VITS con un front-end fonético de espeak-ng.
+El modelo emplea la arquitectura VITS, un modelo generativo de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional y un decodificador generativo basado en flujos normalizadores y un vocoder HiFi-GAN integrado. VITS se caracteriza por generar audio de forma directa a partir de fonemas sin necesidad de un vocoder separado en tiempo de inferencia, lo que reduce la latencia y simplifica el despliegue.
 
-No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo ajuste por RLHF o DPO; estos datos corresponden a los entrenamientos originales de cada voz Piper y no se reproducen en la model card. La innovación técnica del repositorio es el empaquetado: mantiene las rutas de ficheros del repositorio origen `Phoonnx/phoonnx-vits` y expone los pesos a la librería `phoonnx` para su carga directa.
+El modelo procede de la voz `joao` de calidad `medium` del proyecto `raphaelmerx/piper-voices`, dentro de la rama `tdt/tdt_TL`. La entrada de texto se convierte a fonemas mediante espeak-ng (o su port espyak) y se representa en alfabeto IPA. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO, ya que la model card no los detalla. El empaquetado para phoonnx consiste en la exportación a ONNX y la integración con la librería `scriptconv` para la normalización de texto y la fonemización.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto, mediante pesos VITS en ONNX.
-- Conversión de texto a fonemas a través del front-end de espeak-ng que emplean las voces Piper originales.
-- Generación de audio no autoregresiva, adecuada para inferencia en tiempo real o casi real.
-- Carga mediante la librería `phoonnx` y el pipeline `text-to-speech` de Hugging Face.
-- Soporte multilingüe potencial limitado a las voces incluidas; la model card cita Twi, Chichewa y Makhuwa en el repositorio origen, pero no confirma la composición exacta de esta carpeta.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking: es un modelo exclusivamente de salida de voz.
+- Síntesis de voz (text-to-speech) a partir de texto en `tdt-TL`, convirtiendo el texto a fonemas espeak en alfabeto IPA.
+- Generación de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Integración con el asistente de voz OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en Python mediante `TTSModelManager` y en el navegador mediante `phoonnx.js` con entrada espeak o unicode.
+- Soporte de fonemización mediante espeak-ng o el port espyak (con posibles diferencias fonéticas que pueden provocar errores de pronunciación).
+- No se dispone de información sobre tool calling, agentes, razonamiento multi-paso ni capacidades multimodales, ya que es un modelo exclusivamente de TTS.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos en voz alta: cargando los pesos ONNX con `phoonnx`, se puede convertir texto plano en audio para aplicaciones de accesibilidad, aprovechando que VITS genera waveform de forma no autoregresiva y con latencia baja.
-- Asistentes de voz embebidos: al ser pesos ONNX ligeros (repo de 0,1 GB), encajan en dispositivos con recursos limitados donde no cabe un modelo TTS de mayor tamaño.
-- Generación de audiolibros y pódcast automatizados: la naturaleza determinista y rápida de VITS permite procesar lotes de texto largos por fragmentos y ensamblar el audio resultante.
-- Pruebas de integración en pipelines de Hugging Face: el repositorio declara `pipeline_tag: text-to-speech`, por lo que sirve para validar flujos de carga y síntesis dentro de la plataforma sin entrenar nada.
-- Prototipado de interfaces conversacionales: útil para generar respuestas habladas en demos y pruebas de usabilidad antes de invertir en un modelo TTS comercial.
-- Evaluación comparativa de voces Piper: al conservar las rutas del repositorio origen, permite probar distintas voces de la comunidad con un mismo runtime y comparar calidad y latencia.
-- Migración desde Piper a un runtime ONNX alternativo: equipos que ya usan voces Piper pueden reutilizarlas con `phoonnx` sin volver a entrenar, reduciendo el coste de cambio de herramienta.
+- Síntesis de voz para la lengua tetun-dili en aplicaciones de accesibilidad: el modelo permite convertir texto escrito en `tdt-TL` a audio, lo que resulta adecuado para lectores de pantalla y herramientas de accesibilidad dirigidas a hablantes de Timor Oriental, un idioma con escasos recursos de TTS.
+- Asistente de voz en OVOS: mediante el plugin `ovos-tts-plugin-phoonnx`, el modelo se integra en el asistente de voz OVOS configurando la voz `piper_community/raphaelmerx/tdt-TL_joao` en `mycroft.conf`, lo que permite respuestas habladas en tetun-dili.
+- Generación de audiolibros y contenido educativo: al ser un modelo ligero (0,1 GB) y ejecutable en CPU mediante ONNX, puede procesar lotes de texto para producir narraciones en `tdt-TL` sin necesidad de GPU.
+- Síntesis de voz en el navegador: a través de `phoonnx.js`, el modelo puede ejecutarse en el cliente con entrada espeak o unicode, lo que habilita aplicaciones web de TTS sin backend dedicado.
+- Localización de contenidos digitales: organizaciones que traducen materiales a tetun-dili pueden generar versiones en audio de documentos, noticias o guías mediante la API de phoonnx.
+- Pruebas de pronunciación y lingüística computacional: investigadores del idioma pueden usar el modelo para generar muestras de voz y evaluar la fonemización espeak frente a espyak, detectando discrepancias fonéticas en palabras concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio completo ocupa 0,1 GB, por lo que el peso en memoria de los pesos ONNX es del orden de decenas o pocos cientos de MB según la voz cargada.
-- GPU recomendadas: no se especifican. Por el tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) es sobradamente suficiente; también es viable la inferencia en CPU.
-- ¿Cabe en GPU consumer? Sí, con margen amplio, dado el tamaño del repositorio.
-- Opciones de despliegue: librería `phoonnx` (runtime principal declarado); al ser ONNX, es compatible con ONNX Runtime y con otros ejecutores ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de un modelo de 0,1 GB en ONNX, es probable que quepa en memoria de CPU sin GPU, pero no se confirma en la información.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio sugiere que podría ejecutarse en hardware modesto, pero no se aportan datos.
+- Opciones de despliegue: phoonnx (Python y OVOS), `phoonnx.js` (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamaño | Licencia | Formato | Notas |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| `Phoonnx/vits-hf_community_raphaelmerx_piper-voices` | VITS | repo 0,1 GB | MIT | ONNX | Voces Piper empaquetadas para `phoonnx`; 0 descargas |
-| Piper (rhasspy/piper) | VITS | variable por voz | MIT (mayoría de voces) | ONNX | Motor original de referencia para estas voces |
-| `Phoonnx/phoonnx-vits` | VITS | no disponible | no disponible | ONNX | Repositorio agregador del que se extrae esta carpeta |
-| Coqui TTS (voces VITS) | VITS y otras | variable | MPL-2.0 / otras según modelo | PyTorch, ONNX | Suite TTS más amplia, con más voces e idiomas documentados |
+| Phoonnx/vits-hf_community_raphaelmerx_piper-voices | VITS | `tdt-TL` | MIT | ONNX | Hugging Face |
+| raphaelmerx/piper-voices (voz original joao medium) | VITS | `tdt-TL` | no disponible en la informacion | Piper | Hugging Face |
+| Otras voces VITS de la coleccion Phoonnx | VITS | variables | MIT (segun coleccion) | ONNX | Hugging Face |
 
-La comparación se limita a la categoría de TTS ligero basado en VITS; no se dispone de datos de calidad (MOS) ni de rendimiento para establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a aspectos de arquitectura, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta qué voces concretas contiene esta carpeta ni sus idiomas; la referencia a Twi, Chichewa y Makhuwa corresponde al repositorio origen y puede no aplicar a este subconjunto.
-- El repositorio origen advierte de que algunas voces (`tw-kasanoma`, `ny-kasanoma`, `vmw-kasanoma`) no declaran licencia y llevan `license: other`; aunque este repositorio declare MIT, conviene revisar el README de cada subcarpeta antes de un uso comercial.
-- No hay información sobre sesgos acústicos, calidad de pronunciación ni cobertura fonética de las voces incluidas.
-- Riesgo de alucinación en sentido estricto no aplica, pero sí de artefactos de audio y pronunciaciones incorrectas en texto fuera del dominio de entrenamiento de cada voz.
-- Sin benchmarks, métricas de MOS ni evaluaciones publicadas: no es posible avalar la calidad en producción con datos objetivos.
-- Actividad nula en Hugging Face (0 descargas, 0 likes) y actualización única en noviembre de 2026: no hay garantía de mantenimiento.
-- No es un modelo de propósito general: no genera texto, no razona y no soporta tool calling; usarlo fuera de TTS no tiene sentido.
+- El modelo solo soporta la lengua `tdt-TL`; no es multilingüe y no se debe esperar calidad en otros idiomas.
+- La fonemización depende de espeak-ng; si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras, según advierte la model card.
+- No se dispone de información sobre sesgos, riesgo de alucinación (en TTS se traduce en pronunciaciones incorrectas) ni evaluación de calidad subjetiva (MOS).
+- La licencia es MIT, lo que permite uso comercial, pero la model card indica que la licencia del release upstream rige sus propios términos; conviene verificar la licencia de la voz original en `raphaelmerx/piper-voices`.
+- El modelo tiene 0 descargas significativas y 0 likes, lo que sugiere poca validación por parte de la comunidad; no hay evidencia de uso en producción.
+- Al ser un modelo de TTS, no admite tool calling, agentes ni razonamiento; cualquier expectativa en ese sentido es inadecuada.
+- La fecha de creación indicada (2026-11-14) es posterior a la fecha actual, lo que puede indicar un error en los metadatos del repositorio; conviene tratarla con cautela.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_raphaelmerx_piper-voices
-- Repositorio origen: https://huggingface.co/Phoonnx/phoonnx-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Voces Kasanoma (referencia en la model card): https://github.com/michsethowusu/kasanoma
+- Upstream (voz original): https://huggingface.co/raphaelmerx/piper-voices/tree/main/tdt/tdt_TL/joao/medium
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en vivo: https://tigregotico.pt/demo
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

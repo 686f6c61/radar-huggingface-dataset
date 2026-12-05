@@ -2,73 +2,88 @@
 
 ## Resumen
 
-systemsage es un reloj de envejecimiento (aging clock) desarrollado por el equipo de pyaging que predice la edad biológica multisistémica a partir de datos de metilación de ADN en sangre completa. El modelo integra 11 puntuaciones de sistemas fisiológicos asociados a mortalidad junto con una predicción de edad cronológica basada en metilación, utilizando análisis de componentes principales (PCA) y regresión elastic net de Cox. El resultado se reescala a un valor con unidades de edad, lo que permite cuantificar la heterogeneidad del envejecimiento entre distintos sistemas del organismo.
+Systems Age es un reloj epigenético compuesto desarrollado por el consorcio liderado por Sehgal, Markov, Qin et al. y publicado en *Nature Aging* en 2025. No es un modelo de lenguaje: es un predictor de edad biológica multisistémica que integra once puntuaciones de sistemas fisiológicos asociados a mortalidad junto con una predicción de edad cronológica basada en metilación de ADN. El resultado se reescala a un valor interpretable como edad.
 
-Publicado en 2025 en Nature Aging (Sehgal et al.), este modelo representa una herramienta relevante para la investigación biomédica del envejecimiento, ya que permite obtener una medida compuesta del estado fisiológico a partir de una única muestra de sangre. A diferencia de los relojes de envejecimiento clásicos que predicen edad cronológica o mortalidad, systemsage ofrece una visión desagregada por sistemas, lo que facilita estudios sobre envejecimiento diferencial y evaluación de intervenciones. El modelo se distribuye bajo licencia BSD-3-Clause y se integra en la librería pyaging, con un repositorio de aproximadamente 2 GB.
+Técnicamente se implementa como una combinación de análisis de componentes principales (PCA) seguido de una regresión elastic net de Cox, aplicada sobre datos de metilación de ADN de sangre completa en *Homo sapiens*. El modelo se distribuye a través de la librería `pyaging`, que actúa como catálogo y motor de ejecución de relojes epigenéticos.
+
+Su relevancia radica en que cuantifica la heterogeneidad del envejecimiento entre distintos sistemas fisiológicos a partir de una única prueba de metilación sanguínea, en lugar de ofrecer una única estimación global de edad biológica. Esto permite estudiar qué sistema envejece más rápido en un individuo dado, con aplicaciones en investigación epidemiológica y biomarcadores de envejecimiento.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | PCA + regresión elastic net de Cox |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no aplica |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular sobre datos de metilación) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Licencia | MIT para el software; pesos restringidos a uso en investigación según los términos de los autores originales |
+| Formato de pesos | no disponible (distribuido vía `pyaging`) |
 
 ## Arquitectura y entrenamiento
 
-systemsage no es un modelo de aprendizaje profundo, sino un modelo estadístico basado en dos etapas. Primero, se aplica PCA sobre las mediciones de metilación de ADN para reducir la dimensionalidad de los datos de CpG. Después, se utiliza una regresión elastic net de Cox para modelar la asociación entre las puntuaciones de 11 sistemas fisiológicos (por ejemplo, cardiovascular, inmunológico, metabólico) y la mortalidad, combinando estas puntuaciones con una predicción de edad cronológica por metilación. El resultado final se reescala a una escala de edad biológica.
+El modelo combina dos etapas. Primero, un análisis de componentes principales reduce la dimensionalidad de las once puntuaciones de sistemas fisiológicos asociadas a mortalidad, más una predicción de edad cronológica derivada de metilación de ADN. Después, una regresión elastic net con penalización tipo Cox (modelo de riesgos proporcionales) ajusta la combinación de esas componentes. La salida se reescala a una escala de edad interpretable.
 
-El entrenamiento se realizó con datos de metilación de sangre completa de cohortes humanas, aunque no se especifican el número de muestras ni la composición exacta del conjunto de datos en la información disponible. La elección de PCA y elastic net permite obtener un modelo interpretable y con bajo coste computacional, a diferencia de los enfoques basados en redes neuronales. No se menciona el uso de RLHF, DPO u otras técnicas de ajuste propias de modelos de lenguaje, ya que no es aplicable a este tipo de modelo.
+Los datos de entrenamiento son perfiles de metilación de ADN de sangre completa en humanos, con las once puntuaciones de sistema derivadas de literatura previa sobre mortalidad. La model card no detalla el número exacto de muestras, la composición del cohorte ni si hubo validación externa más allá de lo reportado en la publicación. El modelo se publicó en 2025 y la referencia principal es el artículo de *Nature Aging*.
 
 ## Capacidades
 
-- Predicción de edad biológica multisistémica: combina 11 sistemas fisiológicos en una única puntuación compuesta.
-- Desagregación por sistemas: permite analizar qué sistemas envejecen más rápido o más lento en un individuo.
-- Integración con pyaging: se puede utilizar directamente mediante `pya.pred.predict_age(adata, ["systemsage"])` sobre datos de metilación en formato AnnData.
-- Específico para Homo sapiens y tejido de sangre completa.
-- Entrada de datos: matriz de metilación de ADN (probetas CpG) procesada previamente.
-- No genera texto, no procesa lenguaje natural ni tiene capacidades de visión, audio o tool calling.
+- Predicción de edad biológica multisistémica a partir de metilación de ADN de sangre completa.
+- Descomposición del envejecimiento en once sistemas fisiológicos asociados a mortalidad.
+- Predicción de edad cronológica a partir de metilación (componente integrada en el pipeline).
+- Salida reescalada a una escala tipo edad para facilitar interpretación.
+- Integración directa con el ecosistema `pyaging` mediante `pya.pred.predict_age(adata, ["systemsage"])`.
+- Soporte de tool calling / function calling: no aplica.
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingües: no aplica.
+- Modo thinking, visión o audio: no aplica.
 
 ## Casos de uso
 
-- Investigación en biomarcadores de envejecimiento: permite cuantificar la edad biológica de un individuo y compararla con su edad cronológica, útil en estudios longitudinales de envejecimiento.
-- Estudios epidemiológicos: se puede aplicar a grandes cohortes con datos de metilación para identificar factores asociados a un envejecimiento acelerado o retardado en diferentes sistemas.
-- Evaluación de intervenciones antienvejecimiento: sirve como endpoint para medir el efecto de fármacos, dietas o cambios de estilo de vida sobre la edad biológica multisistémica.
-- Medicina de precisión: ayuda a identificar pacientes con envejecimiento acelerado en sistemas concretos, orientando estrategias de prevención personalizadas.
-- Análisis de datos de metilación en laboratorios: se integra en pipelines de pyaging, facilitando su uso en entornos de investigación con datos de microarrays o secuenciación.
-- Validación de nuevos relojes de envejecimiento: puede servir como referencia comparativa para desarrollar o calibrar otros modelos predictivos de edad biológica.
+- Estudios epidemiológicos de envejecimiento: aplicar el reloj a cohortes con metilación de sangre completa para analizar la heterogeneidad del envejecimiento entre individuos y entre sistemas fisiológicos.
+- Identificación de sistemas envejecidos prematuramente: comparar las once puntuaciones de sistema para detectar qué órgano o sistema muestra una edad biológica desproporcionada respecto a la cronológica.
+- Biomarcador en ensayos de intervención: usar la edad biológica multisistémica como variable de resultado en estudios sobre dieta, ejercicio o fármacos con potencial geroprotector.
+- Análisis de asociación genética y ambiental: relacionar variantes o exposiciones con la aceleración del envejecimiento en sistemas concretos.
+- Reproducción de resultados publicados: ejecutar el modelo con `pyaging` para replicar los hallazgos del artículo original sobre datos propios.
+- Investigación traslacional en longevidad: combinar la salida del reloj con otras métricas clínicas para estratificar riesgo en estudios observacionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se proporcionan métricas como correlación con edad cronológica, precisión en la predicción de mortalidad o comparaciones con otros relojes de envejecimiento.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la información disponible.
-- Dado que el modelo es una combinación de PCA y regresión lineal, la inferencia es computacionalmente ligera y probablemente pueda ejecutarse en CPU con pocos recursos de memoria.
-- El repositorio tiene un tamaño de 2 GB, que puede incluir pesos del modelo y datos auxiliares, pero no se detalla el desglose.
-- Para su uso con pyaging, se recomienda disponer de un entorno Python con las dependencias de la librería (no especificadas).
+- Inferencia sobre datos tabulares de metilación; no requiere GPU para el cálculo del modelo en sí.
+- El cuello de botella es el preprocesado de los datos de metilación y la carga de los pesos (repositorio de 8,1 GB).
+- CPU suficiente para ejecutar la regresión; memoria RAM recomendada en función del tamaño del dataset de metilación (típicamente cientos de MB a varios GB).
+- GPU no necesaria; opcional para pipelines de preprocesado a gran escala.
+- Despliegue mediante la librería `pyaging` en Python; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa en los datos proporcionados. Existen otros relojes de envejecimiento como Horvath, PhenoAge o GrimAge, pero no se han encontrado comparaciones numéricas con systemsage en la documentación disponible. La principal diferencia es que systemsage ofrece una puntuación multisistémica, mientras que muchos relojes clásicos predicen edad biológica global o mortalidad.
+| Modelo | Tipo | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Systems Age | PCA + elastic net de Cox | Edad biológica multisistémica (11 sistemas) | MIT (software); pesos restringidos a investigación | Hugging Face vía `pyaging` |
+| Relojes epigenéticos de primera generación (p. ej. Horvath, Hannum) | Regresión penalizada sobre CpGs | Edad cronológica estimada | Variable según autor | Múltiples implementaciones |
+| Relojes de edad biológica de segunda generación (p. ej. PhenoAge, GrimAge) | Regresión penalizada con variables clínicas | Edad biológica / riesgo de mortalidad | Variable según autor | Múltiples implementaciones |
+
+La comparación cuantitativa con estos relojes no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo estadístico, no causal: las asociaciones entre metilación y mortalidad no implican causalidad.
-- Requiere datos de metilación de alta calidad y procesados según el estándar de pyaging; la aplicación a otros tipos de tejido o especies no está soportada.
-- Puede presentar sesgos poblacionales si las cohortes de entrenamiento no son representativas de la población objetivo.
-- No es un modelo de lenguaje y no debe utilizarse para tareas de procesamiento de texto.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda revisar los términos de la publicación original (Nature Aging) para posibles restricciones adicionales.
-- No se han publicado métricas de rendimiento, por lo que su precisión en poblaciones diversas es desconocida.
+- Los pesos están restringidos a uso en investigación según los términos de los autores originales; la licencia MIT de `pyaging` no relicencia los pesos.
+- Entrenado exclusivamente con metilación de ADN de sangre completa en *Homo sapiens*; no es trasladable a otros tejidos ni especies sin validación.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite prompts.
+- El rendimiento depende críticamente del preprocesado de los datos de metilación y de la coincidencia de las sondas utilizadas con las esperadas por el modelo.
+- No se detallan en la model card los sesgos de composición del cohorte de entrenamiento ni la validación en poblaciones diversas.
+- Riesgo de interpretación excesiva: la salida es una estimación estadística, no un diagnóstico clínico.
+- No debe usarse en decisiones clínicas sin validación adicional y supervisión profesional.
+- El repositorio ocupa 8,1 GB, lo que puede ser relevante para despliegues con recursos limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pyaging/systemsage
-- Documentación de pyaging: https://pyaging.readthedocs.io
-- Publicación original: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. Nature Aging, 5, 1880–1896. https://doi.org/10.1038/s43587-025-00958-3
+- Modelo en Hugging Face: https://huggingface.co/pyaging/systemsage
+- Catálogo de relojes `pyaging`: https://pyaging.readthedocs.io
+- Artículo: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. *Nature Aging*, 5, 1880–1896. https://doi.org/10.1038/s43587-025-00958-3

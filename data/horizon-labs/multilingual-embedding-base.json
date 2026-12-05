@@ -148,31 +148,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Horizons Le parti - Édouard Philippe",
-      "url": "https://horizonsleparti.fr/",
-      "snippet": "Participez à construire une nouvelle offre politique avec Edouard Philippe ! Vous partagez nos valeurs ? Rejoignez le parti Horizons !"
-    },
-    {
-      "title": "Optique Horizon — Opticiens & audioprothésiste à Grenoble",
-      "url": "https://optique-horizon.com/",
-      "snippet": "Optique Horizon : 3 magasins d'optique à Grenoble et Saint-Martin-d'Hères. Lunettes, lentilles de contact, examen de vue, audition. …"
-    },
-    {
-      "title": "Contact - Horizons Le parti",
-      "url": "https://horizonsleparti.fr/contact/",
-      "snippet": "Contactez-nous Vous souhaitez participer localement ? Apporter une expertise ? Exprimer votre soutien ? Vous pouvez nous joindre …"
-    },
-    {
-      "title": "Écouter Horizon en direct et gratuit",
-      "url": "https://www.radio-en-ligne.fr/horizon",
-      "snippet": "Écoutez Horizon en direct et gratuit sur l'internet. Les plus grandes radios en ligne de France dans www.radio-en-ligne.fr."
-    },
-    {
-      "title": "Infos pratiques - Horizons",
-      "url": "https://www.horizons-meylan.com/infos-pratiques/",
-      "snippet": "Infos pratiques Pour toutes informations complémentaires,n'hésitez pas à venir nous rencontrer à l'accueil d'Horizons !"
-    }
-  ]
+  "sources": []
 }

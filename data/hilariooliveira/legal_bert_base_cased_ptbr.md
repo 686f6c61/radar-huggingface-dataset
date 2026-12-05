@@ -2,101 +2,97 @@
 
 ## Resumen
 
-`hilariooliveira/legal_bert_base_cased_ptbr` es un modelo de clasificación de texto en portugués brasileño obtenido mediante fine-tuning de `dominguesm/legal-bert-base-cased-ptbr`, un BERT base adaptado al dominio jurídico. Lo publica el usuario hilariooliveira en Hugging Face y está pensado para tareas de clasificación sobre texto legal, aunque la model card no especifica el conjunto de etiquetas ni el corpus de entrenamiento empleado.
+legal_bert_base_cased_ptbr es un modelo de clasificación de texto en portugués de Brasil especializado en el dominio jurídico, publicado por el usuario hilariooliveira en Hugging Face. Se trata de un ajuste fino (fine-tuning) del checkpoint dominguesm/legal-bert-base-cased-ptbr, que a su vez deriva de la familia BERT base, adaptada al vocabulario y corpus legal brasileño. El modelo resultante tiene 125.981.189 parámetros y se distribuye en formato safetensors bajo licencia CC-BY-4.0.
 
-Arquitectónicamente es un transformer encoder de tipo BERT con 125.981.189 parámetros (aproximadamente 126 M), pesos en safetensors y un repositorio de 1,0 GB que incluye los checkpoints de entrenamiento. El modelo se generó automáticamente con el `Trainer` de Transformers y declara métricas de validación de 0,96 de accuracy y 0,9595 de F1 tras dos épocas, con una pérdida de validación de 0,0767.
+El modelo resuelve una tarea concreta: la clasificación automática de documentos o fragmentos de texto jurídico en portugués. Según la model card, el ajuste se realizó durante 2 épocas con un learning rate de 5e-05 y batch size de 16, alcanzando en el conjunto de evaluación una pérdida de 0,0607, una exactitud de 0,96 y un F1 de 0,9597. Estos resultados sugieren un rendimiento alto en la tarea específica para la que fue entrenado, aunque el autor no documenta qué dataset se utilizó ni qué etiquetas predice el modelo.
 
-Su relevancia es acotada: se trata de un fine-tune de nicho, con solo 30 descargas y sin documentación sobre el dataset ni las clases objetivo. Resulta útil como punto de partida o referencia para clasificación de documentos jurídicos en portugués, pero no debe adoptarse en producción sin validar previamente el etiquetado y el dominio real de aplicación.
+Es relevante ahora porque el procesamiento de lenguaje natural jurídico en portugués sigue siendo un nicho con pocos recursos abiertos, y este checkpoint ofrece una alternativa ligera (aprox. 1 GB de repositorio) y desplegable en infraestructura modesta para pipelines de clasificación documental. No obstante, la documentación es mínima y el modelo está pensado como punto de partida más que como solución lista para producción sin validación adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (BERT base) |
+| Arquitectura | BERT (transformer encoder bidireccional) |
 | Parametros totales | 125.981.189 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (arquitectura BERT base: típicamente 512 tokens) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; admite cuantización dinámica estándar de PyTorch) |
-| Idiomas soportados | no disponible (el modelo base está orientado a portugués brasileño) |
-| Licencia | cc-by-4.0 |
+| Longitud de contexto | no disponible (arquitectura BERT base, típicamente 512 tokens, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | portugués de Brasil (implícito por el modelo base y el dominio; no declarado explícitamente) |
+| Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors |
-| Tarea (pipeline) | text-classification |
-| Modelo base | dominguesm/legal-bert-base-cased-ptbr |
-| Tamano del repositorio | 1,0 GB |
-| Descargas / likes | 30 / 0 |
-| Fecha de creacion | 2026-11-12 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base (12 capas, 768 dimensiones ocultas, 12 cabezas de atención, vocabulario cased) con una cabeza de clasificación de secuencias añadida durante el fine-tuning. Parte de `dominguesm/legal-bert-base-cased-ptbr`, un checkpoint ya adaptado al dominio jurídico en portugués, y se reentrena sobre un dataset no identificado en la model card (aparece como `None`).
+El modelo es un transformer encoder de tipo BERT base, con 125.981.189 parámetros, ajustado a partir de dominguesm/legal-bert-base-cased-ptbr. La arquitectura subyacente corresponde a BERT base cased, es decir, un encoder bidireccional con vocabulario sensible a mayúsculas y minúsculas, adaptado previamente al dominio legal en portugués por el autor del checkpoint base. Sobre esa base, hilariooliveira aplicó un fine-tuning supervisado para clasificación de texto.
 
-El entrenamiento se realizó con el `Trainer` de Transformers 5.22.2 y PyTorch 2.14.1+cu130, con AdamW (betas 0,9/0,999, epsilon 1e-8), learning rate 5e-5, scheduler lineal, batch size de 16 en entrenamiento y evaluación, semilla 42 y 2 épocas (626 pasos). No se documenta el número de tokens de entrenamiento, la composición del dataset, el número de clases ni si hubo técnicas adicionales como RLHF, DPO o decodificación especulativa (no aplicables en un encoder de clasificación).
+El entrenamiento se realizó con el Trainer de Hugging Face durante 2 épocas, con learning rate 5e-05, batch size de 16 tanto en entrenamiento como en evaluación, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, y scheduler lineal. El conjunto de datos de entrenamiento no se especifica en la model card (aparece como "None dataset"), por lo que no se conoce la composición, el número de ejemplos ni las clases objetivo. No se documenta el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo encoder para clasificación. Las versiones de framework declaradas son Transformers 5.23.0, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3.
 
 ## Capacidades
 
-- Clasificación de texto: devuelve etiquetas y puntuaciones para secuencias de entrada mediante la pipeline `text-classification`.
-- Dominio jurídico en portugués brasileño: hereda del modelo base la adaptación al vocabulario y estilo del lenguaje legal.
-- Procesamiento de documentos individuales: adecuado para fragmentos de texto de hasta la longitud máxima admitida por el tokenizador BERT (habitualmente 512 tokens).
-- Extracción de embeddings contextuales: al ser un encoder BERT, puede usarse para obtener representaciones vectoriales de texto legal.
-- Compatibilidad con Text Embeddings Inference y endpoints: los tags indican soporte para despliegue con TEI y endpoints compatibles.
-- No soporta generación de texto, tool calling, agentes, visión, audio ni modos de razonamiento extendido.
-- Capacidades multilingües: no documentadas; el modelo base está orientado al portugués.
+- Clasificación de texto: tarea principal del modelo (pipeline text-classification), orientada a etiquetar fragmentos o documentos jurídicos en portugués.
+- Codificación contextual bidireccional: al ser un encoder BERT, genera representaciones contextuales útiles para tareas downstream (extracción de embeddings, similitud semántica, clustering).
+- Dominio jurídico en portugués de Brasil: hereda del checkpoint base el vocabulario y la exposición a corpus legal brasileño.
+- No soporta generación de texto: es un modelo encoder, no un modelo causal de lenguaje.
+- Tool calling / function calling: no soportado.
+- Agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingües: no declaradas; el modelo está orientado al portugués.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Clasificación de contratos y documentos jurídicos: el modelo puede etiquetar fragmentos de contratos en portugués según la taxonomía con la que fue entrenado, aprovechando el vocabulario legal del checkpoint base; requiere confirmar previamente qué clases aprendió.
-- Triaje de consultas legales: en un despacho o servicio de atención jurídica, clasificar automáticamente consultas entrantes por área (laboral, civil, penal) si el fine-tune cubre esas categorías.
-- Enrutamiento de expedientes: usar la etiqueta predicha para dirigir documentos a la cola de trabajo o al equipo correspondiente dentro de un flujo de gestión documental.
-- Filtrado y moderación de contenido legal: detectar categorías de texto en corpus jurídicos (por ejemplo, cláusulas abusivas o tipos de contrato) dentro de pipelines de revisión.
-- Generación de embeddings para búsqueda semántica: extraer representaciones del encoder para indexar documentos legales en un sistema de recuperación, aunque conviene comparar con el modelo base sin fine-tune.
-- Prototipado e investigación: servir como baseline rápido para experimentos de clasificación jurídica en portugués, dado su tamaño reducido y su licencia permisiva CC BY 4.0.
-- Validación de pipelines de clasificación: al ser un modelo pequeño (126 M de parámetros), puede ejecutarse en CPU para pruebas de integración antes de escalar a modelos mayores.
+- Clasificación de peticiones en atención al cliente jurídica: el modelo puede etiquetar consultas entrantes por tipo (laboral, civil, tributario, etc.) para enrutarlas al departamento adecuado, aprovechando su ajuste al dominio legal en portugués.
+- Triaje de documentos en despachos de abogados: clasificación automática de contratos, demandas, sentencias y escritos en un repositorio documental, reduciendo el trabajo manual de catalogación.
+- Moderación y filtrado de contenido legal en plataformas: detección de la categoría de un texto para aplicar políticas de revisión o derivación a revisores humanos.
+- Enriquecimiento de bases de datos jurídicas: asignación de etiquetas temáticas a grandes volúmenes de texto para facilitar búsquedas facetadas y análisis estadísticos.
+- Extracción de embeddings para búsqueda semántica: uso del encoder para generar representaciones vectoriales de fragmentos legales e indexarlos en un motor de búsqueda vectorial.
+- Pre-clasificación en pipelines de revisión humana: primera pasada automática sobre lotes de documentos para priorizar los casos que requieren revisión experta, dado su F1 reportado de 0,9597 en evaluación.
+- Detección de cláusulas o tipos de contrato en procesos de compliance: clasificación de fragmentos contractuales para señalar cláusulas relevantes antes de una auditoría.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (conjunto de evaluación no especificado):
+Los únicos datos disponibles son los reportados por el autor en la model card durante el entrenamiento y evaluación. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Metrica | Epoca 1 (paso 313) | Epoca 2 (paso 626) |
+| Metrica | Epoca 1 (step 313) | Epoca 2 (step 626) |
 |---|---|---|
-| Training loss | 0,0506 | 0,0613 |
-| Validation loss | 0,0976 | 0,0767 |
+| Training loss | 0,0887 | 0,0340 |
+| Validation loss | 0,0935 | 0,0607 |
 | Accuracy | 0,928 | 0,96 |
-| F1 | 0,9282 | 0,9595 |
+| F1 | 0,9270 | 0,9597 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible, ni comparaciones con otros modelos. El `model-index` del repositorio está vacío.
+El model-index del autor no incluye resultados adicionales (lista vacía). No hay comparación con otros modelos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (126 M de parámetros, aproximadamente 0,5 GB de pesos más overhead); en fp16 alrededor de 0,25 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso una GTX 1650 pueden ejecutar el modelo con holgura. También funciona en CPU con latencias aceptables para clasificación.
-- Cabe en cualquier GPU consumer y en entornos sin GPU; es adecuado para despliegue en contenedores ligeros.
-- Opciones de despliegue: `transformers` con pipeline de clasificación, Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles de Hugging Face, y exportación a ONNX para inferencia optimizada.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU y moderado en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: al tratarse de un BERT base de ~126 M de parámetros, la inferencia en fp32 requiere aproximadamente 0,5 GB de VRAM; en fp16, alrededor de 0,25 GB, más el overhead de activaciones y batch.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060 o superior ofrece holgura para lotes grandes. Para entrenamiento o fine-tuning, se recomienda A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante, con margen).
+- Opciones de despliegue: transformers (pipeline text-classification), Text Embeddings Inference (el tag text-embeddings-inference y endpoints_compatible así lo indican), y exportación a ONNX o TorchScript para servir con infraestructura propia. No se declara compatibilidad con llama.cpp ni Ollama, al no ser un modelo generativo.
+- Latencia y throughput: no disponibles en la información proporcionada; en una GPU moderna se espera latencia de milisegundos por lote, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hilariooliveira/legal_bert_base_cased_ptbr | 126 M | no disponible (BERT base) | Clasificación de texto legal (pt-BR) | CC BY 4.0 | Hugging Face, 30 descargas |
-| dominguesm/legal-bert-base-cased-ptbr (modelo base) | ~110 M (BERT base) | no disponible (BERT base) | Modelo de lenguaje legal pt-BR (MLM) | no disponible en la información | Hugging Face |
-| BERTimbau base | ~110 M | 512 tokens | Modelo de lenguaje pt-BR general | no disponible en la información | Hugging Face |
-| Legal-BERT (variantes en inglés) | ~110 M | 512 tokens | Modelo de lenguaje legal en inglés | no disponible en la información | Hugging Face |
+| hilariooliveira/legal_bert_base_cased_ptbr | 125.981.189 | no disponible | Clasificación de texto legal (pt-BR) | CC-BY-4.0 | Hugging Face |
+| dominguesm/legal-bert-base-cased-ptbr | no disponible (BERT base) | no disponible | Modelo base legal pt-BR (preentrenamiento) | no disponible en la información | Hugging Face |
+| BERT base multilingüe (bert-base-multilingual-cased) | ~178 M | 512 tokens (típico) | Clasificación / embeddings multilingüe | Apache 2.0 (típico) | Hugging Face |
 
-La comparación es limitada porque no hay benchmarks comunes publicados para este fine-tune. Frente al modelo base, la diferencia principal es la cabeza de clasificación y el ajuste supervisado; frente a BERTimbau, la ventaja es la especialización en dominio jurídico, a costa de un corpus de preentrenamiento presumiblemente más reducido.
+La comparación con alternativas se limita a estos referentes porque no se dispone de datos de rendimiento comparables en la información proporcionada. El modelo aquí descrito se distingue por estar ajustado específicamente a una tarea de clasificación legal en portugués, mientras que el checkpoint base es de preentrenamiento y el BERT multilingüe es genérico.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, las clases objetivo ni el dominio exacto de evaluación; las métricas de 0,96 de accuracy y 0,9595 de F1 no son reproducibles sin esa información.
-- Riesgo de sobreajuste: solo 2 épocas y 626 pasos sobre un dataset no identificado; la pérdida de entrenamiento aumenta en la segunda época (0,0506 a 0,0613) mientras baja la de validación, lo que sugiere un conjunto de validación pequeño o poco representativo.
-- Sesgos desconocidos: al no documentarse la composición del corpus, no es posible evaluar sesgos de género, origen o tipo de documento jurídico.
-- Riesgo de alucinación: bajo en sentido estricto (es un clasificador, no genera texto), pero las etiquetas predichas pueden ser incorrectas fuera de la distribución de entrenamiento.
-- Limitación de contexto: arquitectura BERT base, con un máximo típico de 512 tokens; los documentos largos deben fragmentarse.
-- Idioma: no se declaran idiomas soportados; el uso previsto es portugués brasileño, y el rendimiento en otros idiomas o variantes del portugués no está garantizado.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero conviene revisar las condiciones del modelo base y del corpus jurídico subyacente.
-- Madurez: 30 descargas y 0 likes; no hay evidencia de uso en producción ni de validación independiente.
-- No apto para generación, razonamiento multi-paso, tool calling ni tareas multimodales.
+- Documentación mínima: la model card indica "More information needed" en descripción, usos previstos, limitaciones y datos de entrenamiento; no se conocen las clases objetivo ni el dataset utilizado.
+- Sesgos desconocidos: al no documentarse la composición del corpus de entrenamiento, no es posible evaluar sesgos de género, raza, orientación o sesgos específicos del dominio jurídico.
+- Riesgo de alucinación: inherente a los modelos de clasificación cuando se aplican fuera de la distribución de entrenamiento; las etiquetas predichas pueden ser incorrectas en textos atípicos.
+- Limitación de contexto: la arquitectura BERT base suele limitarse a 512 tokens; textos jurídicos largos requerirán truncamiento o segmentación, aunque el límite exacto no se declara.
+- Idioma: orientado al portugués de Brasil; su rendimiento en portugués europeo u otros idiomas no está validado.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar las condiciones del modelo base (dominguesm/legal-bert-base-cased-ptbr) por posibles restricciones adicionales.
+- Sin garantías de producción: los resultados de evaluación (F1 0,9597) provienen de un único conjunto no documentado; se recomienda validación independiente antes de desplegar.
+- Fecha de creación futura en los metadatos (2026-11-20): conviene verificar la vigencia y el mantenimiento del repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hilariooliveira/legal_bert_base_cased_ptbr
 - Modelo base: https://huggingface.co/dominguesm/legal-bert-base-cased-ptbr
+- Documentación de Transformers: https://huggingface.co/docs/transformers
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

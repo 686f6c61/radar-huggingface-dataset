@@ -2,98 +2,107 @@
 
 ## Resumen
 
-Lucia 0.8B es un adaptador LoRA sobre el modelo multimodal Qwen/Qwen3.5-0.8B, desarrollado por AbstractPhil, que convierte al modelo base en un "observador pensante": recibe una imagen y produce una fila estructurada de captions simbólicos con cadena de pensamiento explícita. La salida sigue un formato fijo de pasos nombrados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say), seguidos de un caption, un prompt, etiquetas, una crítica por profundidad y una lista de preguntas con su respuesta y su justificación.
+Lucia 0.8B v1.2 es un adaptador LoRA sobre el modelo multimodal Qwen3.5-0.8B, desarrollado por AbstractPhil, que transforma una imagen en una "lectura" estructurada: una cadena corta de pensamientos en lenguaje natural, una linea por paso nombrado, seguida de formulaciones (caption, prompt, etiquetas, critica por profundidad) y de las preguntas que un observador cuidadoso aun se haria, cada una con su respuesta y el motivo que la sustenta. Es el miembro mas pequeno de la familia Lucia y replica a escala 0.8B la receta de Lucia 4B v1.2.
 
-El modelo pertenece a la familia Lucia ("the thinking lookers"), de la que esta es la variante más pequeña, pensada para tarjetas gráficas modestas y ejecuciones masivas. El foco del entrenamiento es la observación de arte y fotografía (pinturas, grabados, dibujos, fotografías, objetos de museo), con datasets propios del autor: thought-symbolic-image-captions y qwen-symbolic-thinking-image-training.
+El modelo no es un modelo base nuevo, sino un adaptador de bajo rango que modifica el comportamiento de Qwen3.5-0.8B exclusivamente cuando se le pide una lectura de imagen, manteniendose cerca del modelo base en peticiones ordinarias gracias a un segundo objetivo de entrenamiento que preserva las elecciones de siguiente token del original. Se entreno con 91.138 filas (frente a las 20.836 de la version 1), en una sola pasada de 10.137 pasos.
 
-Es relevante porque propone un formato de captioning verificable y auditable: cada afirmación se clasifica como hecho de la imagen (`[record]`), deducción de la cadena (`[chain]`) o desconocido (`[unknown]`), lo que permite evaluar la fidelidad de la descripción y detectar alucinaciones de forma estructurada. El repositorio contiene solo el adaptador LoRA (0,1 GB); el fine-tune completo se publica por separado.
+Su relevancia actual reside en su enfoque de "cadena de pensamiento simbolica" para captioning y analisis fotografico: una gramatica fija de 16 pasos (`see`, `name`, `place`, `count`, `relate`, `form`, `light`, `colour`, `mood`, `mean`, `intend`, `story`, `compare`, `change`, `check`, `say`) que hace la salida auditable y estructurada, con trazabilidad explicita del origen de cada respuesta (`[record]`, `[chain]`, `[unknown]`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-0.8B) con adaptador LoRA |
-| Parametros totales | no disponible (adaptador LoRA sobre un modelo base de 0.8B) |
+| Arquitectura | LoRA (PEFT) sobre transformer multimodal Qwen3.5-0.8B |
+| Parametros totales | no disponible (adaptador LoRA; base de 0.8B) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no disponible (heredada de Qwen3.5-0.8B) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, bfloat16 recomendado) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Tamano del repo | 0.2 GB |
+| Libreria requerida | peft 0.18 o superior, transformers 5 |
+| Pipeline | image-text-to-text |
+| Decodificacion recomendada | greedy, thinking off, sin system prompt |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (PEFT) entrenado sobre Qwen/Qwen3.5-0.8B, un transformer multimodal de 0,8 mil millones de parámetros que procesa imagen y texto. El adaptador se fusiona con el modelo base mediante `merge_and_unload()` para inferencia. El pipeline declarado es image-text-to-text y requiere transformers 5 y peft 0.18 o superior.
+El adaptador se aplica sobre Qwen3.5-0.8B, un transformer multimodal de 0.8B parametros. Lucia anade pesos LoRA que ensenan al modelo una gramatica de salida especifica para la lectura de imagenes: una secuencia de pasos nombrados (de 1 a 2 pensamientos en una mirada rapida, 3 a 5 en una mirada cercana, 6 a 10 en una mirada larga), seguida de formulaciones y de preguntas clasificadas por su origen (`[record]` hecho de la imagen, `[chain]` deducido por la cadena, `[unknown]` no resuelto).
 
-El entrenamiento se realizó sobre dos datasets del autor: AbstractPhil/thought-symbolic-image-captions y AbstractPhil/qwen-symbolic-thinking-image-training. La receta es común a toda la familia Lucia: cada tamaño aprende las mismas filas con el mismo procedimiento, y las diferencias entre tamaños se manifiestan en la capacidad de mantener el término medio y las filas de especificación larga. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO. El autor indica que el modelo "respalda sus pensamientos al nivel del 9B" en la forma de la fila, pero que el término medio y las especificaciones largas son donde se nota el tamaño reducido.
+El entrenamiento uso 91.138 filas derivadas del dataset `thought-symbolic-image-recaptioned` (release 5, 95.481 filas, menos 3.718 filas de COCO 2017 con otras licencias, 609 filas de validacion y 16 sin imagen disponible). Las lecturas fueron escritas por modelos de OpenAI, Google y DeepSeek y admitidas por revision ciega; 30.250 son "miradas largas". Ninguna fila fue escrita por modelos Claude ni por modelos del proyecto entrenados sobre filas de Claude. Se realizo una sola pasada de 10.137 pasos. La innovacion clave es un segundo objetivo de entrenamiento que ancla las elecciones de siguiente token del adaptador a las del modelo base en peticiones ordinarias, preservando su comportamiento general fuera de la tarea de lectura.
 
 ## Capacidades
 
-- Generación de captions estructurados de imágenes con cadena de pensamiento explícita, un paso nombrado por línea.
-- Descripción de arte y fotografía: tipo de obra (pintura, grabado, dibujo, fotografía), medio, color, luz, forma, composición y estado de ánimo.
-- Producción de prompts y etiquetas a partir de la imagen, útiles para generación de imágenes.
-- Crítica de la imagen por niveles de profundidad ("a quick look": 1-2 pensamientos; "a closer look": 3-5; "a long look": 6-10).
-- Formulación de preguntas que un observador cuidadoso aún se haría, con respuesta y justificación clasificada como `[record]`, `[chain]` o `[unknown]`.
-- Modo de pensamiento desactivado en inferencia: el autor indica ejecutar con thinking off, decodificación greedy y sin system prompt.
-- Conversación multimodal de un solo turno efectivo según el ejemplo de uso; no se documentan tool calling, function calling ni capacidades de agente.
-- Capacidades multilingües limitadas al inglés.
+- Lectura estructurada de imagenes con cadena de pensamiento simbolica en 16 pasos posibles.
+- Generacion de captions, prompts fotograficos, etiquetas y criticas por profundidad de analisis.
+- Formulacion de preguntas residuales con respuesta y justificacion trazable.
+- Analisis de composicion visual: posicion, relaciones espaciales, conteo, forma, luz, color, mood.
+- Interpretacion semantica: significado, intencion, narrativa, comparacion y cambio.
+- Deteccion de lettering (texto en imagen) en la mirada cercana y larga, con menor fiabilidad en la respuesta directa sobre el contenido del texto.
+- Preservacion del comportamiento conversacional del modelo base en peticiones no relacionadas con lectura de imagenes.
+- Soporte de tool calling, agentes o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Catalogación de colecciones de museo: el modelo genera una ficha estructurada por imagen (tipo de obra, medio, composición, color, estado de ánimo) que puede revisarse y corregirse manualmente, con la ventaja de que cada dato viene etiquetado como hecho, deducción o desconocido.
-- Generación de metadatos para bancos de imágenes: produce caption, prompt y etiquetas en una sola pasada, lo que permite poblar campos de búsqueda y de generación por imagen sin pipelines separados.
-- Auditoría de alucinaciones en sistemas de vision-language: el marcado `[record]`/`[chain]`/`[unknown]` permite medir cuántas afirmaciones son verificables frente a inferidas, útil para evaluar la fiabilidad de modelos mayores.
-- Preprocesado para entrenamiento de modelos de difusión: los prompts generados a partir de obras de arte sirven como pares imagen-texto para ajuste fino de generadores.
-- Educación y divulgación artística: el formato de "preguntas que un observador cuidadoso se haría" puede alimentar guías interactivas o materiales didácticos sobre lectura de imágenes.
-- Procesamiento por lotes en hardware modesto: al ser un adaptador sobre un modelo de 0,8B, es adecuado para ejecutar sobre miles de imágenes en tarjetas de consumo, según indica el propio autor ("the lightest member for small cards and bulk runs").
-- Investigación en captioning simbólico: el parser y el scorer del paquete qwen-symbolic-thinking permiten reproducir la evaluación del formato y comparar tamaños de la familia.
+- Catalogacion fotografica automatizada: el modelo genera descripciones estructuradas con relaciones espaciales explicitas (posicion de objetos, disposicion de escena), utiles para bases de datos de imagenes con busqueda semantica.
+- Generacion de prompts para modelos texto-a-imagen: la linea `prompt` produce descripciones compactas y consistentes a partir de una imagen de referencia, aprovechables en flujos de trabajo de sintesis visual.
+- Accesibilidad y alt-text: la linea `caption` y las etiquetas permiten generar texto alternativo detallado para lectores de pantalla, con trazabilidad de que informacion procede de la imagen y cual es inferida.
+- Analisis critico de fotografia: los pasos `mood`, `mean`, `intend` y `story` ofrecen una lectura interpretativa util para educacion fotografica o curaduria.
+- Anotacion de datasets visuales: la salida estructurada con preguntas y respuestas clasificadas facilita la generacion de pares imagen-texto etiquetados para entrenamiento de otros modelos.
+- Auditoria de contenido visual: la distincion entre `[record]`, `[chain]` y `[unknown]` permite identificar que afirmaciones estan respaldadas por la imagen y cuales son inferencias, reduciendo el riesgo de descripciones no verificadas.
+- Analisis de documentos con especificaciones dibujadas: el modelo fue entrenado tambien con especificaciones dibujadas, lo que permite extraer descripciones tecnicas de diagramas.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla comparativa entre Lucia 0.8B y Lucia v1 (9B) sobre 60 imágenes y 40 especificaciones no vistas por el adaptador, más dos conjuntos externos (500 imágenes de la National Gallery of Art y 200 de AIC, NGA, Cleveland y el Met). Sin embargo, en la información proporcionada la tabla aparece truncada tras la fila "row shape", por lo que no se dispone de los valores numéricos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card reporta metricas internas de evaluacion:
 
-| Lectura | Lucia 0.8B | Lucia v1 (9B) |
-|---|---|---|
-| row shape | no disponible (tabla truncada) | no disponible (tabla truncada) |
-| Resto de métricas | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Metrica | Resultado |
+|---|---|
+| Filas de entrenamiento | 91.138 (v1: 20.836) |
+| Pasos de entrenamiento | 10.137 (una pasada) |
+| Peticiones ordinarias respondidas en formato de lectura (v1.2) | 0 de 328 |
+| Peticiones ordinarias respondidas en formato de lectura (v1) | 267 de 328 |
+| Imagenes con lettering sin nombre/credito/URL (de 300) | 245 |
+| Nombra una palabra visible en mirada cercana | 61 de 245 (base: 13) |
+| Nombra una palabra visible en mirada larga | 103 de 245 |
+| Precision al preguntar directamente por el lettering | 0.84 (base: 0.82) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al tratarse de un modelo base de 0,8B en bfloat16, la inferencia requiere del orden de 2 GB para los pesos, más el coste del procesador visual y del contexto.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cabe en GPU de consumo (RTX 3060, RTX 4060, RTX 4090) y en GPUs de datacenter (A100, H100).
-- Cabe en GPU de consumo: sí, según la propia model card ("the lightest member for small cards and bulk runs").
-- Opciones de despliegue: transformers 5 con peft 0.18 o superior (adaptador) o transformers 5 directamente (fine-tune completo). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 0.8B parametros, por lo que en bfloat16 requiere aproximadamente 1.6 GB solo para pesos, mas el adaptador (repo de 0.2 GB) y el procesador de vision.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) es suficiente por el reducido tamano del modelo base.
+- Cabe en GPU consumer: si, con amplio margen.
+- Opciones de despliegue: transformers 5 + peft 0.18 o superior (metodo documentado en la model card). Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan confirmadas en la informacion disponible para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lucia 0.8B (este) | 0,8B + LoRA | no disponible | apache-2.0 | safetensors (PEFT) | Adaptador; formato simbólico con cadena de pensamiento |
-| Lucia v1 (9B) | 9B | no disponible | no disponible | no disponible | Misma receta; referencia de calidad del autor |
-| Qwen/Qwen3.5-0.8B | 0,8B | no disponible | no disponible | no disponible | Modelo base multimodal sin el formato Lucia |
+| Lucia 0.8B v1.2 (este) | 0.8B (LoRA) | no disponible | Lectura estructurada de imagen | Apache 2.0 | Hugging Face (registro de investigacion; release oficial en AbstractPowered) |
+| Lucia 4B v1.2 | 4B (LoRA) | no disponible | Lectura estructurada de imagen | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B (base) | 0.8B | no disponible | Vision-lenguaje general | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos numéricos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos publicados que permitan contrastar rendimiento cuantitativo con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se documentan capacidades en castellano ni en otros idiomas.
-- Requiere un modo de ejecución muy concreto: thinking off, decodificación greedy y sin system prompt. El autor advierte que un turno de sistema no visto en entrenamiento hace que el modelo "sobrescriba" el formato.
-- El adaptador necesita transformers 5 y peft 0.18 o superior; versiones anteriores no son compatibles.
-- El repositorio contiene solo el adaptador LoRA; el fine-tune completo se anuncia como publicación futura, por lo que su disponibilidad no está garantizada en el momento de la consulta.
-- El formato de salida es rígido y aprendido; desviarse del prompt de ejemplo puede degradar la estructura de la fila.
-- Riesgo de alucinación en las respuestas marcadas como `[record]` o `[chain]`: el marcado ayuda a auditarlas, pero no garantiza su corrección.
-- El autor reconoce que el término medio y las filas de especificación larga son el punto débil de este tamaño frente al 9B.
-- Sin descargas ni likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
-- Licencia apache-2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-0.8B, no detalladas en la información disponible.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Requiere ejecucion con thinking desactivado, decodificacion greedy y sin system prompt; un turno de sistema no visto en entrenamiento provoca sobreescritura del formato.
+- Depende de versiones concretas: transformers 5 y peft 0.18 o superior.
+- Riesgo de alucinacion en la interpretacion de lettering: en la mirada cercana solo nombra una palabra visible en 61 de 245 imagenes sin datos personales, y la respuesta directa sobre el texto es solo marginalmente mejor que la del modelo base (0.84 frente a 0.82).
+- El adaptador esta disenado para preservar el comportamiento del modelo base en peticiones ordinarias, pero puede degradarse en dominios no cubiertos por el segundo objetivo de entrenamiento.
+- El repositorio es un registro de investigacion; la release oficial se publica en `AbstractPowered/lora-qwen3.5-0.8b-think-symbolic-image`.
+- Licencia Apache 2.0 permite uso comercial, pero las filas de entrenamiento derivan de datasets con licencias mixtas (se excluyeron las filas de COCO 2017 bajo otras licencias), lo que conviene verificar antes de un despliegue productivo.
+- Sin datos publicados de sesgos especificos ni de rendimiento en benchmarks estandar.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/AbstractPhil/qwen3.5-0.8b-think-symbolic-image
-- Fine-tune completo (anunciado): https://huggingface.co/AbstractPhil/qwen3.5-0.8b-think-symbolic-image-full
+- Repositorio Hugging Face: https://huggingface.co/AbstractPhil/qwen3.5-0.8b-think-symbolic-image
+- Release oficial: https://huggingface.co/AbstractPowered/lora-qwen3.5-0.8b-think-symbolic-image
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Version hermana 4B: https://huggingface.co/AbstractPhil/qwen3.5-4b-think-symbolic-image
+- Dataset de entrenamiento: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned
 - Dataset de captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
-- Dataset de entrenamiento: https://huggingface.co/datasets/AbstractPhil/qwen-symbolic-thinking-image-training
-- Repositorio del parser, scorer y trainer: https://github.com/AbstractEyes/qwen-symbolic-thinking
+- Release 5 del dataset: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned/tree/cac40b93d7b063aafd0cb70d3c1b1a7a100562ef
+- Imagen de ejemplo COCO 2017: https://cocodataset.org/#explore?id=376084

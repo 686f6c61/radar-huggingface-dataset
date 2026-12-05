@@ -2,102 +2,107 @@
 
 ## Resumen
 
-Apertus-8B-Instruct-2509-GGUF es una redistribución cuantizada del modelo Apertus-8B-Instruct-2509, desarrollado originalmente por Swiss AI (con datos de entrenamiento completamente abiertos, según la propia model card). Esta ficha concreta corresponde al repositorio publicado por el usuario 1bit-MONSTER, que reempaqueta la cuantización Q4_K_M generada por Unsloth y añade mediciones de rendimiento reales sobre hardware Strix Halo con backend Vulkan.
+Apertus-8B-Instruct-2509-GGUF es la distribucion en formato GGUF del modelo Apertus-8B-Instruct-2509, desarrollado originalmente por Swiss AI (swiss-ai) y cuantizado por Unsloth. El repositorio analizado, publicado por 1bit-MONSTER, no contiene una cuantizacion propia: re-aloja sin modificaciones los bytes de Unsloth en una revision concreta y anade mediciones de rendimiento para su propio motor de inferencia (1bit engine) sobre hardware Strix Halo. Se trata, por tanto, de un espejo con instrumentacion, no de un modelo nuevo.
 
-El modelo resuelve un problema de despliegue: permite ejecutar un modelo de 8.053.338.176 parámetros en formato GGUF (5,1 GB de repositorio) en equipos sin GPU de datacenter, incluyendo iGPU y CPU. Está pensado para el motor de inferencia 1bit, aunque al ser GGUF es compatible con el ecosistema habitual de llama.cpp.
+El modelo base es un transformer denso de 8.053.338.176 parametros (unos 8B), orientado a uso conversacional y publicado bajo licencia Apache 2.0. La relevancia de Apertus en el ecosistema open source radica en su enfoque de entrenamiento con datos completamente abiertos, un planteamiento poco habitual frente a modelos que no revelan la composicion de su corpus. Esta version GGUF permite ejecutar el modelo en CPU y en GPUs de consumo mediante llama.cpp y motores compatibles.
 
-Su relevancia actual es doble: por un lado, ofrece una alternativa con licencia Apache 2.0 y datos de entrenamiento abiertos frente a modelos de tamaño similar con licencias más restrictivas; por otro, publica cifras medidas de prefill y decodificación (1152 tok/s en pp512 y 39,7 tok/s en tg128) en lugar de estimaciones teóricas. No se dispone de información sobre la arquitectura interna, la longitud de contexto ni los idiomas soportados en la información proporcionada.
+El punto critico de esta ficha es la advertencia del propio autor: el fichero Q4_K_M incluido no alcanza su umbral de calidad declarado. La model card reporta un 84,6 % de coincidencia en top-1 (KLD media de 0,1673) frente al BF16 del modelo original, cuando su criterio para una cuantizacion publicitada es del 95 %. Para uso en produccion donde importe la fidelidad, el propio autor recomienda un GGUF Q8_0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: Apertus-8B-Instruct-2509 de Swiss AI) |
-| Parametros totales | 8.053.338.176 |
-| Parametros activos | no aplica (no se ha documentado como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (etiquetado con imatrix); otras cuantizaciones no disponibles en este repositorio |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (hereda la del modelo base swiss-ai/Apertus-8B-Instruct-2509; detalles internos de capas y atencion no disponibles en la informacion proporcionada) |
+| Parametros totales | 8.053.338.176 (~8B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M incluido en el repo; el autor recomienda Q8_0 o superior para calidad |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF (fichero Apertus-8B-Instruct-2509-Q4_K_M.gguf) |
+| Formato de pesos | GGUF (un unico fichero: `Apertus-8B-Instruct-2509-Q4_K_M.gguf`) |
+| Tamano del repositorio | 5,1 GB |
+| Cuantizacion de origen | Unsloth, revision `61c32783830424ac7a6d0fd80d4166e29dbaee06` |
+| Metodo de cuantizacion | imatrix (segun tags del repo) |
+| Compatibilidad de endpoints | endpoints_compatible (segun tags) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base. Lo único documentado es que Apertus es el modelo de Swiss AI con datos de entrenamiento totalmente abiertos, y que esta versión es una cuantización Q4_K_M preparada por Unsloth y rehospedada por 1bit-MONSTER. El repositorio incluye la etiqueta imatrix, lo que indica que la cuantización se ha calibrado con una matriz de importancia en lugar de un muestreo genérico, un procedimiento habitual para reducir la pérdida de calidad en cuantizaciones de 4 bits.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de que se trata de un transformer denso de aproximadamente 8B parametros. No se especifican el numero de capas, la dimension oculta, el tipo de atencion (completa, lineal o hibrida), ni el esquema de posiciones. Tampoco se documentan en esta ficha el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; la model card del espejo no los reproduce.
 
-No se especifican en el material proporcionado el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO u otro ajuste por preferencias. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. Cualquier afirmación sobre estos puntos requeriría consultar la model card del modelo base.
+Lo que si es caracteristico de la familia Apertus es el entrenamiento con datos totalmente abiertos, rasgo que Swiss AI destaca como diferenciador. El sufijo "Instruct" y "2509" indica una version afinada para instrucciones con fecha de septiembre de 2025. La cuantizacion aplicada por Unsloth emplea imatrix (matriz de importancia) para Q4_K_M, tecnica que busca preservar los pesos mas sensibles al reducir a 4 bits con escalas mixtas.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio está etiquetado como "conversational" y corresponde a una variante Instruct del modelo base.
-- Instrucciones y diálogo multi-turno: el nombre del modelo base (Instruct-2509) indica ajuste para seguir instrucciones, aunque no se detalla el método de alineamiento.
-- Ejecución local en formato GGUF: compatible con motores de inferencia orientados a CPU, iGPU y GPU de consumo.
-- Tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no documentadas en la información disponible.
+- Generacion de texto conversacional multi-turno, segun el tag `conversational` del repositorio.
+- Ajuste para instrucciones (variante Instruct), orientado a seguir directrices del usuario.
+- Ejecucion local en CPU y GPU mediante el formato GGUF y motores compatibles con llama.cpp.
+- Integracion con endpoints compatibles con la API de OpenAI, segun el tag `endpoints_compatible`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada (los idiomas no estan listados).
+- Vision, audio o modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: al ser un GGUF Q4_K_M de 8B (unos 5 GB de pesos), puede ejecutarse en un portátil con GPU de 8 GB o en una iGPU Strix Halo, ofreciendo un asistente privado sin enviar datos a servicios externos.
-- Procesamiento por lotes en CPU: en entornos sin GPU dedicada, llama.cpp permite generar resúmenes, clasificaciones o extracciones sobre grandes volúmenes de documentos aprovechando el formato GGUF y la cuantización de 4 bits.
-- Desarrollo y pruebas de pipelines de IA: sirve como modelo de referencia barato para validar prompts, plantillas de chat y flujos de agente antes de escalar a modelos mayores.
-- Despliegue en el motor 1bit: el repositorio incluye el comando exacto (`1bit serve -m Apertus-8B-Instruct-2509-Q4_K_M.gguf --device vulkan`) y cifras medidas en Strix Halo, lo que facilita reproducir el entorno en ese hardware.
-- Investigación sobre modelos con datos de entrenamiento abiertos: al derivar de Apertus, es un punto de partida para estudiar comportamiento, sesgos y capacidades de un modelo entrenado con corpus abiertos.
-- Aplicaciones de escritorio o edge con requisitos de licencia permisiva: la licencia Apache 2.0 del modelo base permite integrarlo en productos comerciales sin las restricciones de licencias tipo Llama Community.
-- Servicio de inferencia autoalojado para equipos pequeños: con 39,7 tok/s de decodificación medidos en Strix Halo, es viable para uso interactivo de pocos usuarios concurrentes.
+- Despliegue local en estaciones de trabajo con GPU integrada: el modelo Q4_K_M ocupa unos 5 GB y se ejecuta con llama.cpp o el 1bit engine sobre hardware tipo Strix Halo (AMD Ryzen AI Max+ 395), lo que permite tener un asistente conversacional sin conexion a servicios externos.
+- Prototipado rapido de aplicaciones conversacionales: al ser un modelo Instruct de 8B con licencia Apache 2.0, sirve para validar flujos de chat multi-turno antes de escalar a modelos mayores, sin coste de licencia.
+- Sustitucion de API en entornos con requisitos de soberania del dato: el tag `endpoints_compatible` permite apuntar clientes que esperan la API de OpenAI hacia una instancia local del modelo, manteniendo las conversaciones dentro de la infraestructura propia.
+- Evaluacion comparativa de motores de inferencia: el repositorio incluye mediciones reproducibles con `llama-bench`, util para comparar el rendimiento de distintos backends (CPU, Vulkan retirado, HRX) sobre el mismo fichero.
+- Fine-tuning y experimentacion academica: la licencia Apache 2.0 y el origen de datos abiertos del modelo base lo hacen apto para investigacion reproducible y para derivar variantes ajustadas.
+- Generacion de texto por lotes en CPU: con un throughput de generacion de unos 28 tok/s en el hardware medido, es viable para tareas de resumen o clasificacion no interactivas donde la latencia no sea critica.
+- Base para pipelines de retrieval-augmented generation ligeros: un modelo de 8B cuantizado a 4 bits encaja en equipos con VRAM limitada, aunque para produccion con requisitos de fidelidad el autor recomienda Q8_0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (ni MMLU, ni HumanEval, ni GSM8K, ni comparaciones con otros modelos).
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos numericos son mediciones de throughput y de fidelidad de la cuantizacion:
 
-Lo único aportado son mediciones de rendimiento del motor 1bit sobre Strix Halo con backend Vulkan, que miden velocidad, no calidad:
-
-| Metrica | Valor medido |
-|---|---|
-| pp512 (prefill, 512 tokens) | 1152 tok/s |
-| tg128 (generacion, 128 tokens) | 39,7 tok/s |
-| Hardware | Strix Halo (iGPU AMD) |
-| Backend | Vulkan |
-| Motor | 1bit engine |
+| Metrica | Valor | Entorno |
+|---|---|---|
+| Fidelidad top-1 vs BF16 | 84,6 % de coincidencia | 16 x 512 wikitext-2, CPU, 2026-11-29 |
+| KLD media vs BF16 | 0,1673 | 16 x 512 wikitext-2, CPU, 2026-11-29 |
+| Umbral de calidad declarado por el autor | 95 % | Criterio interno |
+| pp512 (prefill) | 888 ± 201 tok/s | AMD Ryzen AI Max+ 395 (Radeon 8060S), llama.cpp build `5776842df`, `--device HRX0 -ngl 99` |
+| tg128 (generacion) | 28 ± 0,4 tok/s | Mismo entorno, `llama-bench -p 512 -n 128 -r 3` |
+| pp512 (backend Vulkan, retirado) | 1152 tok/s | Medicion de 2026-09 |
+| tg128 (backend Vulkan, retirado) | 39,7 tok/s | Medicion de 2026-09 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5 GB solo para los pesos en Q4_K_M (el repositorio completo ocupa 5,1 GB). Añadiendo caché KV y overhead del runtime, se recomienda contar con 6-8 GB de memoria disponible; estas cifras son estimaciones a partir del tamaño del fichero, no datos publicados.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100, H100). Las GPU de datacenter no aportan ventaja significativa para un modelo de este tamaño.
-- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM; también en equipos con memoria unificada (Apple Silicon, AMD Strix Halo) y en CPU con RAM suficiente (se recomiendan 16 GB de RAM del sistema).
-- Opciones de despliegue: motor 1bit (comando documentado por el autor), llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF. El soporte de GGUF en vLLM y TGI es limitado en comparación con safetensors.
-- Latencia y throughput: medidos en Strix Halo con Vulkan, 1152 tok/s en prefill de 512 tokens y 39,7 tok/s en generación de 128 tokens. No hay datos publicados para otras GPU o para CPU.
+- VRAM estimada: el fichero Q4_K_M pesa aproximadamente 5 GB; con overhead de contexto y cache KV, un presupuesto de 6-8 GB de memoria es razonable para contextos moderados. Una variante Q8_0 se acercaria a los 8-9 GB.
+- GPU recomendadas: el autor mide sobre AMD Ryzen AI Max+ 395 con Radeon 8060S (memoria unificada). Cualquier GPU con 8 GB o mas de VRAM puede alojar el Q4_K_M; para Q8_0 conviene partir de 10-12 GB.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (gama RTX xx60/xx70 recientes y equivalentes AMD) para Q4_K_M. Tambien es viable en CPU pura, a menor velocidad.
+- Opciones de despliegue: llama.cpp (ruta usada en las mediciones), el 1bit engine del autor (`1bit serve -m ... --device hrx`), y por compatibilidad de formato cualquier runtime que consuma GGUF (Ollama, LM Studio, servidores basados en llama.cpp). vLLM y TGI no estan documentados para este fichero en la informacion disponible.
+- Latencia y throughput: 888 tok/s de prefill y 28 tok/s de generacion en el hardware medido con backend HRX; con el backend Vulkan retirado se alcanzaron 1152 tok/s y 39,7 tok/s. Las mediciones se tomaron en una maquina compartida, con una sola ventana.
 
 ## Comparativa con modelos similares
 
-Los datos de Apertus-8B-Instruct-2509 son los declarados en la información proporcionada. Las columnas de los modelos alternativos recogen información pública general y no se han verificado en esta búsqueda; se marcan como referencia.
-
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Datos de entrenamiento abiertos |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Apertus-8B-Instruct-2509 (GGUF Q4_K_M, 1bit-MONSTER) | 8,05 B | no disponible | Apache 2.0 | GGUF, 5,1 GB | Sí, según la model card del modelo base |
-| Llama-3.1-8B-Instruct | 8,03 B (referencia) | 128.000 tokens (referencia) | Llama 3.1 Community License | safetensors y GGUF | No |
-| Qwen2.5-7B-Instruct | 7,62 B (referencia) | 32.768 tokens nativos, ampliable (referencia) | Apache 2.0 | safetensors y GGUF | No |
-| Mistral-7B-Instruct-v0.3 | 7,25 B (referencia) | 32.768 tokens (referencia) | Apache 2.0 | safetensors y GGUF | No |
+| Apertus-8B-Instruct-2509 (este repo, Q4_K_M) | 8,05B | No disponible | GGUF | Apache 2.0 | Fidelidad top-1 del 84,6 % vs BF16; autor recomienda Q8_0 |
+| Apertus-8B-Instruct-2509 (BF16, swiss-ai) | 8,05B | No disponible | safetensors | Apache 2.0 | Referencia de calidad; requiere ~16 GB en BF16 |
+| Apertus-8B-Instruct-2509-GGUF (unsloth) | 8,05B | No disponible | GGUF | Apache 2.0 | Origen exacto de los bytes re-alojados en este repo |
+| Alternativas de 8B con licencia permisiva | ~7-9B | No disponible | GGUF/safetensors | Variable | No se dispone de datos comparativos verificados en la informacion proporcionada |
 
-No se dispone de datos de benchmarks que permitan comparar la calidad de estos modelos entre sí en la información proporcionada.
+No se dispone de resultados de benchmarks que permitan una comparacion de rendimiento con modelos de la misma categoria. La comparativa se limita a parametros, formato, licencia y trazabilidad del artefacto.
 
 ## Limitaciones y advertencias
 
-- No hay resultados de benchmarks publicados para esta cuantización, por lo que no se puede afirmar nada sobre su calidad relativa frente al modelo base en precisión completa ni frente a otras alternativas.
-- La cuantización Q4_K_M introduce pérdida de precisión respecto a los pesos originales en bf16 o fp16. El impacto concreto no está medido en la información disponible.
-- Riesgo de alucinación: inherente a los modelos de lenguaje generativos de este tamaño; no se documentan medidas de mitigación específicas.
-- Idiomas soportados: no disponibles. No se puede garantizar un rendimiento adecuado en castellano sin evaluación previa.
-- Longitud de contexto: no disponible, lo que impide planificar casos de uso con documentos largos.
-- La licencia Apache 2.0 es permisiva y permite uso comercial, pero se hereda del modelo base; conviene verificar la model card original por si existen condiciones adicionales.
-- Este repositorio es un rehost de terceros (1bit-MONSTER) con cero descargas y cero likes en el momento de la consulta, y su fecha de creación indicada es 2026-09-26. Para uso en producción se recomienda verificar la integridad de los pesos y preferir la fuente original de Unsloth o de Swiss AI.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no deberían asumirse en un diseño de sistema.
-- El rendimiento medido corresponde exclusivamente a Strix Halo con backend Vulkan; extrapolar esas cifras a otras GPU, a CPU o a otros motores no está respaldado por datos.
+- Calidad de cuantizacion por debajo del umbral del autor: el Q4_K_M logra un 84,6 % de coincidencia top-1 frente al BF16, lejos del 95 % que el publicador considera aceptable. Para produccion, usar Q8_0 o superior.
+- El repositorio no es una cuantizacion original: es un espejo de los bytes de Unsloth en una revision fija. Cualquier problema de la cuantizacion de origen se hereda sin cambios.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo entrenado con datos abiertos, cabe esperar los sesgos presentes en el corpus, pero no se cuantifican.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; es un riesgo inherente a modelos de 8B en tareas factuales.
+- Limitaciones de contexto e idioma: la longitud de contexto y la lista de idiomas no estan disponibles, lo que impide garantizar un comportamiento adecuado en castellano o en contextos largos sin verificacion previa.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican clausulas adicionales en la informacion disponible.
+- Mediciones de rendimiento en una maquina compartida y con una sola ventana: la varianza del prefill (±201 tok/s) es alta y los numeros no deben extrapolarse a otros entornos sin repetir la prueba.
+- Dependencia del 1bit engine para las cifras publicadas: el rendimiento con llama.cpp estandar u otros runtimes puede diferir.
+- Repositorio con muy poca traccion (112 descargas, 0 likes) y sin pipeline declarado: menor senal de validacion comunitaria frente al repositorio de Unsloth o al modelo original.
 
 ## Enlaces
 
-- Repositorio GGUF de 1bit-MONSTER: https://huggingface.co/1bit-MONSTER/Apertus-8B-Instruct-2509-GGUF
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Apertus-8B-Instruct-2509-GGUF
 - Modelo base: https://huggingface.co/swiss-ai/Apertus-8B-Instruct-2509
-- Cuantización original de Unsloth: https://huggingface.co/unsloth/Apertus-8B-Instruct-2509-GGUF
+- Cuantizacion de origen (Unsloth): https://huggingface.co/unsloth/Apertus-8B-Instruct-2509-GGUF
+- Revision concreta re-alojada: `61c32783830424ac7a6d0fd80d4166e29dbaee06`
 - Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Familias del publicador: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada del publicador: https://huggingface.co/1bit-MONSTER#start-here

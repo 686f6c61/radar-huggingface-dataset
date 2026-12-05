@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "erdeneetemp/ppocr-v5-rec-onnx",
+  "slug": "erdeneetemp-ppocr-v5-rec-onnx",
+  "author": "erdeneetemp",
+  "url": "https://huggingface.co/erdeneetemp/ppocr-v5-rec-onnx",
+  "created_at": "2026-12-05T14:58:15.000Z",
+  "updated_at": "2026-12-05T14:58:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnx",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "paddleocr",
+    "pp-ocrv5",
+    "text-recognition",
+    "image-to-text",
+    "ko",
+    "en",
+    "base_model:PaddlePaddle/en_PP-OCRv5_mobile_rec",
+    "base_model:quantized:PaddlePaddle/en_PP-OCRv5_mobile_rec",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 21312238,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": "PaddlePaddle/korean_PP-OCRv5_mobile_rec, PaddlePaddle/en_PP-OCRv5_mobile_rec",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

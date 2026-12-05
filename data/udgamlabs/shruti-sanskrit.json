@@ -55,16 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shruti | Udgam Labs",
-      "url": "https://udgamlabs.com/models/shruti",
-      "snippet": "Small offline speech-to-text models by Udgam Labs, one per language, each with English, built on Cactus Whistle. 11 languages. They run on a phone and in the browser. Open weights under Apache-2.0."
-    },
-    {
-      "title": "Udgam Labs · AI research from first principles",
-      "url": "https://udgamlabs.com/",
-      "snippet": "Udgam Labs · AI research from first principles We make small AI models you can try in your browser. Shruti Turns speech into text on your device, with no server. 11 languages, each with English. Try → Vemana Continues the Telugu text you start. A base model, trained live in public. Try → Gargi A small English language model that thinks step by step on maths problems. Try → Lilavati ..."
-    }
-  ]
+  "sources": []
 }

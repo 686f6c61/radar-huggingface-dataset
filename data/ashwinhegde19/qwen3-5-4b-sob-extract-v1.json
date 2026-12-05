@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "id": "ashwinhegde19/qwen3.5-4b-sob-extract-v1",
+  "slug": "ashwinhegde19-qwen3-5-4b-sob-extract-v1",
+  "author": "ashwinhegde19",
+  "url": "https://huggingface.co/ashwinhegde19/qwen3.5-4b-sob-extract-v1",
+  "created_at": "2026-12-05T13:09:35.000Z",
+  "updated_at": "2026-12-05T15:16:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "structured-output",
+    "json",
+    "information-extraction",
+    "long-context",
+    "lora",
+    "qwen3.5",
+    "conversational",
+    "en",
+    "dataset:interfaze-ai/sob",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 9990378277,
+  "storage_human": "10.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Overall (text only, weighted)",
+      "value": 0.899
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Value accuracy (weighted)",
+      "value": 0.855
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Faithfulness (weighted)",
+      "value": 0.901
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "JSON pass rate (weighted)",
+      "value": 0.998
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Path recall (weighted)",
+      "value": 0.991
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Structure coverage (weighted)",
+      "value": 0.991
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Type safety (weighted)",
+      "value": 0.998
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Perfect response rate (weighted)",
+      "value": 0.561
+    }
+  ],
+  "sources": []
+}

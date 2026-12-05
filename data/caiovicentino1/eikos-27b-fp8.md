@@ -2,118 +2,136 @@
 
 ## Resumen
 
-Eikos-27B-FP8 es una versión cuantizada a FP8 del modelo Eikos-27B, un modelo de aproximadamente 27,8 mil millones de parámetros desarrollado por el usuario caiovicentino1. A diferencia de los modelos generativos convencionales, Eikos no está pensado para producir texto libre, sino para emitir decisiones tipadas (respuestas de sí/no, elección entre N opciones y puntuaciones ordinales) sobre un estado descrito en el prompt, todo ello en una sola pasada hacia delante y con una probabilidad calibrada asociada a cada opción.
+Eikos-27B-FP8 es la versión cuantizada en FP8 de Eikos-27B, un modelo de 27.781 millones de parámetros desarrollado por el usuario caiovicentino1 y orientado a la toma de decisiones tipadas: respuestas sí/no, elección entre N opciones y puntuaciones ordinales sobre un estado dado, devolviendo una probabilidad calibrada para cada opción en un único forward pass. No es un modelo generativo de propósito general al uso, sino un modelo de clasificación y decisión con cabecera de lectura por letras, pensado para entornos de finanzas, trading y reglas de negocio.
 
-Esta build concreta sustituye los pesos en bf16 por pesos en FP8 por canal y activaciones FP8 dinámicas por token, empleando el esquema FP8_DYNAMIC del formato compressed-tensors generado con llm-compressor y sin datos de calibración. El resultado es una reducción del tamaño del repositorio de 55,6 GB a 31,2 GB, manteniendo la torre de visión, los pesos MTP (multi-token prediction), los embeddings y la LM head en mayor precisión.
+La arquitectura subyacente es híbrida, basada en Gated DeltaNet según la model card, con una torre de visión que permite procesar imágenes además de texto. La cuantización se realizó con llm-compressor en formato `FP8_DYNAMIC` (pesos FP8 por canal, activaciones FP8 dinámicas por token) bajo el ecosistema compressed-tensors, manteniendo en mayor precisión la torre de visión, los pesos MTP, los embeddings y el LM head. El resultado reduce el peso de 55,6 GB a 31,2 GB con una degradación mínima respecto al modelo bf16.
 
-El modelo resulta relevante para flujos de decisión automatizada en finanzas, trading y trade finance, donde interesa no solo la respuesta sino también la confianza declarada. Su licencia MIT para las contribuciones propias y su compatibilidad con vLLM lo hacen desplegable en infraestructura de servidor estándar, aunque exige vLLM >= 0.30.0 por su arquitectura híbrida.
+Su relevancia actual radica en que demuestra que una cuantización FP8 agresiva puede preservar la calibración probabilística (ECE de 0,042 frente a 0,043 en bf16) y el 98,8% de las respuestas idénticas, algo crítico cuando el modelo se usa para decisiones con umbrales de confianza. Está publicado con licencia MIT y requiere vLLM 0.30.0 o superior.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con Gated DeltaNet (atención lineal), torre de visión y pesos MTP, según la model card |
-| Parametros totales | 27.781.427.952 (~27,8 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8: pesos FP8 por canal y activaciones FP8 dinámicas por token (FP8_DYNAMIC, compressed-tensors, llm-compressor, sin datos de calibración); torre de visión, MTP, embeddings y LM head en mayor precisión |
+| Arquitectura | Híbrida con Gated DeltaNet (según model card), transformer con torre de visión |
+| Parámetros totales | 27.781.427.952 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (la model card menciona soporte de contexto largo y prefix cache híbrida, sin cifra concreta) |
+| Tipos de cuantización | FP8 dinámico (pesos por canal, activaciones por token); torre de visión, MTP, embeddings y LM head en mayor precisión |
 | Idiomas soportados | no disponible |
-| Licencia | MIT para las contribuciones propias; modelo base Qwen3.8-27B bajo Apache-2.0 |
-| Formato de pesos | safetensors en formato compressed-tensors (FP8) |
-| Modelo base | caiovicentino1/Eikos-27B (relación: quantized) |
-| Tamaño del repositorio | 31,2 GB |
-| Pipeline declarado | text-classification |
-| Librería | transformers |
-| Motor de inferencia requerido | vLLM >= 0.30.0 |
-| Descargas / likes | 0 / 0 |
+| Licencia | MIT |
+| Formato de pesos | safetensors (compressed-tensors, FP8) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe Eikos-27B como una arquitectura híbrida basada en Gated DeltaNet, lo que combina mecanismos de atención con estados recurrentes de atención lineal. Esta elección obliga a usar una versión reciente de vLLM: el propio autor advierte que builds anteriores devuelven respuestas incorrectas cuando se agrupan varias peticiones largas en un mismo lote (*batching*). El repositorio incluye además una torre de visión (el tag `image-text-to-text` lo confirma) y pesos MTP, lo que apunta a predicción multi-token. El tag del repositorio apunta a `qwen3_5`, mientras que la model card cita Qwen3.8-27B como modelo base bajo Apache-2.0; no se dispone de más detalle sobre esta discrepancia.
+El modelo parte de Eikos-27B, cuya arquitectura es híbrida e incorpora capas Gated DeltaNet junto con mecanismos de atención, además de pesos MTP (multi-token prediction) y una torre de visión en bf16. La model card de esta build no detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO; esa información se remite a la ficha del modelo base. La innovación técnica diferencial es el mecanismo de decisión tipada: el modelo no genera texto libre, sino que lee una letra asociada a cada opción y emite una distribución de probabilidad calibrada sobre las alternativas, con un fichero de calibración externo (`calib.json`, temperatura T = 1) compartido con la versión bf16.
 
-Respecto al proceso de cuantización, se aplicó `FP8_DYNAMIC` de compressed-tensors sobre los pesos del modelo bf16, con cuantización por canal en los pesos y dinámica por token en las activaciones, y sin conjunto de calibración. El formato de prompt, la lectura por letras (*letter readout*) y la calibración (`calib.json`, con temperatura T = 1) son idénticos a los del modelo bf16. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La cuantización se realizó con llm-compressor usando el esquema `FP8_DYNAMIC` sin datos de calibración, lo que simplifica la reproducibilidad. La validación se hizo sobre 7.371 ítems de 7 suites nunca vistas en entrenamiento, con vLLM 0.30, batching y prefix cache activados, y una puerta de release fijada de antemano: precisión dentro de 1 punto de bf16, ECE dentro de 0,01 y al menos 97% de respuestas sin cambios.
 
 ## Capacidades
 
-- Decisión tipada en una sola pasada: respuestas de sí/no, selección entre N opciones y puntuaciones ordinales sobre un estado dado.
-- Calibración explícita: cada opción va acompañada de una probabilidad calibrada (ECE de 0,042 en la build FP8).
-- Umbral de confianza: el modelo puede abstenerse, con un 44,2 % de decisiones tomadas y un 2,6 % de error cuando la confianza declarada es >= 0,90.
-- Comprensión de imagen y texto: el tag `image-text-to-text` y la presencia de torre de visión indican entrada multimodal.
-- Predicción multi-token (MTP) mediante pesos dedicados conservados en mayor precisión.
-- Sesiones de agente: la model card indica que la API HTTP y las sesiones de agente son las mismas que en Eikos-27B.
-- Reglas de negocio y composición: evaluado en reglas de trade finance y en reglas composicionales, incluyendo dominios y libros de reglas nuevos.
-- Tareas financieras específicas: CUAD, análisis de sentimiento y FinQA evaluados como juez.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Toma de decisiones tipadas: preguntas sí/no, elección entre N opciones y puntuaciones ordinales con probabilidad calibrada por opción.
+- Lectura de imágenes: la torre de visión en bf16 permite responder preguntas sobre capturas de pantalla, documentos e imágenes (MME, MMStar, SEED-Bench-2-Plus, ScreenSpot).
+- Razonamiento sobre reglas de negocio y reglas de trading, incluyendo reglas compuestas y libros de reglas nuevos.
+- Clasificación de texto y recuperación: tareas de clasificación y retrieval con corrección de azar.
+- Juicio de trayectorias de agentes web: evalúa si un agente completó su tarea (AgentRewardBench).
+- Capacidades de lenguaje: el modelo obtiene 63,3 en el área de Language del Decision Index, por delante de Jev.
+- Soporte de contexto largo con prefix cache híbrida en vLLM.
+- API HTTP y sesiones de agente mediante `serve.py`, con envío de imágenes en el campo `images`.
+- No se documenta soporte explícito de tool calling ni de modo thinking.
 
 ## Casos de uso
 
-- Decisión de trading asistida: el modelo recibe un estado de mercado descrito en texto y devuelve una decisión tipada con probabilidad calibrada, lo que permite fijar umbrales de confianza antes de ejecutar una operación.
-- Verificación de reglas de trade finance: evaluación de operaciones frente a libros de reglas (por ejemplo, condiciones documentales de créditos) devolviendo cumplimiento o incumplimiento con una probabilidad asociada, útil cuando los libros de reglas cambian y no se pueden reentrenar.
-- Triaje de documentación financiera: clasificación de contratos y cláusulas con el conjunto CUAD como referencia, sustituyendo revisiones manuales preliminares por una primera pasada automática.
-- Análisis de sentimiento financiero: etiquetado ordinal de tono de mercado sobre noticias e informes, con probabilidad por clase en lugar de una única etiqueta dura.
-- Respuesta a preguntas sobre informes (FinQA): extracción de la respuesta y evaluación mediante juez, integrable en asistentes de análisis de resultados trimestrales.
-- Enrutado de aprobaciones con abstención: en pipelines de back office, aceptar automáticamente solo las decisiones con confianza >= 0,90 y escalar el resto a revisión humana, dado el 2,6 % de error en ese tramo.
-- Extracción de estado desde capturas o documentos escaneados: gracias a la torre de visión, el modelo puede tomar la entrada como imagen-texto y emitir la decisión tipada correspondiente.
-- Agentes multi-paso: uso como componente de decisión dentro de una sesión de agente que gestiona varias preguntas encadenadas sobre el mismo contexto.
+- Evaluación de reglas de trading: dado un estado de mercado y un conjunto de reglas, el modelo decide qué regla aplica y con qué confianza, permitiendo umbrales de actuación automática o revisión humana según la probabilidad emitida.
+- Motor de decisión en backtesting financiero: integrado en pipelines que evalúan miles de estados históricos, su formato de respuesta tipada y su calibración facilitan la comparación con etiquetas reales y el cálculo de métricas de riesgo.
+- Clasificación documental financiera: sobre contratos o informes (CUAD, FinQA), el modelo responde preguntas tipadas extrayendo la opción correcta con probabilidad asociada, útil para triaje y extracción estructurada.
+- Juicio automático de agentes web: en pipelines de evaluación de agentes, el modelo actúa como juez que determina si una trayectoria completó la tarea, con precisión del 78,9% y F1 de 76,1 en AgentRewardBench.
+- Análisis de capturas de pantalla e interfaces: gracias a la torre de visión, puede localizar elementos y responder preguntas sí/no sobre pantallas (ScreenSpot-v2, ScreenSpot-Pro), útil en automatización de QA visual.
+- Sistemas de decisión con abstención: el 44,2% de los ítems reciben una decisión con confianza ≥0,90 y solo el 2,6% de esas son erróneas, lo que permite diseñar flujos que solo actúan cuando la confianza supera un umbral.
+- Moderación y cumplimiento normativo: clasificación de casos contra libros de reglas con alta exactitud en reglas vistas (85,6%) y no vistas (86,9%), adecuado para motores de compliance.
 
 ## Benchmarks y rendimiento
 
-La model card publica una validación cruzada entre la build bf16 y la build FP8 sobre los mismos 7.371 elementos (7 suites nunca usadas en entrenamiento), con vLLM 0.30, batching y caché de prefijo activados. El criterio de publicación se fijó antes de ver resultados: exactitud dentro de 1 punto respecto a bf16, ECE dentro de 0,01 y al menos un 97 % de respuestas sin cambios.
+Validación frente a bf16 sobre 7.371 ítems (7 suites no vistas en entrenamiento, vLLM 0.30 con batching y prefix cache):
 
-| Metrica | Eikos-27B (bf16) | Eikos-27B-FP8 |
+| Métrica | Eikos-27B (bf16) | Eikos-27B-FP8 |
 |---|---|---|
 | Tamaño | 55,6 GB | 31,2 GB |
-| JevBench public — original / hard | 100,0 / 82,0 | 100,0 / 83,8 |
+| JevBench público — original / hard | 100,0 / 82,0 | 100,0 / 83,8 |
 | DecisionBench — medium / hard | 89,1 / 78,2 | 88,7 / 78,8 |
 | Batería general (9 tareas) | 82,6 | 82,8 |
-| Finanzas (CUAD, sentimiento, FinQA-judge) | 85,4 | 85,3 |
-| Reglas de trade — vistas / no vistas | 85,4 / 87,4 | 85,6 / 86,9 |
-| Reglas composicionales — mismo tipo / dominio nuevo / libros de reglas | 95,6 / 94,3 / 95,3 | 95,6 / 94,7 / 95,0 |
+| Finanzas (CUAD, sentimiento, juez FinQA) | 85,4 | 85,3 |
+| Reglas de trading — vistas / no vistas | 85,4 / 87,4 | 85,6 / 86,9 |
+| Reglas composicionales — mismo tipo / nuevo dominio / libros | 95,6 / 94,3 / 95,3 | 95,6 / 94,7 / 95,0 |
 | ECE (menor es mejor) | 0,043 | 0,042 |
-| Confianza >= 0,90: decide / error | 44,1 % / 2,5 % | 44,2 % / 2,6 % |
-| Misma respuesta que bf16 (todas / confianza >= 0,9) | — | 98,8 % / 100,0 % |
+| Confianza ≥0,90: decide / error | 44,1% / 2,5% | 44,2% / 2,6% |
+| Misma respuesta que bf16 (todas / confiadas ≥0,9) | — | 98,8% / 100,0% |
 
-No se han publicado resultados de benchmarks de terceros (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Decision Index 0.2.1 (38 benchmarks, corregidos por azar, 0 = aleatorio, 100 = perfecto):
+
+| | Índice | Conocimiento y razonamiento | Lenguaje | Recuperación y clasificación | Herramientas y automatización | Artes y gusto humano |
+|---|---|---|---|---|---|---|
+| Jev | 57,89 | 51,3 | 62,0 | 55,4 | 75,1 | 37,7 |
+| Eikos-27B-FP8 | 55,46 | 39,9 | 63,3 | 55,9 | 74,4 | 39,8 |
+
+AgentRewardBench (split de test, 1.106 trayectorias, scorer oficial):
+
+| Juez | Precisión | Recall | F1 |
+|---|---|---|---|
+| Eikos-27B-FP8 | 78,9 | 73,6 | 76,1 |
+| Jev (mismos inputs vía API) | 75,7 | 65,4 | 70,2 |
+| GPT-4o, Axtree (mejor juez LLM publicado) | 69,8 | 83,1 | 75,9 |
+
+Resultados de visión (300 ítems por conjunto, zero-shot):
+
+| Conjunto | Eikos-27B (bf16) | Eikos-27B-FP8 |
+|---|---|---|
+| MME (sí/no) | 89,0% | 90,0% |
+| MMStar | 70,7% | 70,7% |
+| SEED-Bench-2-Plus | 74,0% | 74,3% |
+| ScreenSpot-v2, sin marcas | 70,7% | 71,3% |
+| ScreenSpot-v2, rejilla 4×4 | 61,0% | 60,0% |
+| ScreenSpot-Pro, sin marcas | 66,0% | 65,7% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: aproximadamente 31,2 GB en FP8, según el tamaño del repositorio.
-- VRAM total realista en inferencia: los 31,2 GB de pesos más caché KV y activaciones llevan el consumo por encima de los 32-35 GB, por lo que se recomienda un acelerador de 40 GB o más.
-- GPU recomendadas: A100 40 GB, A100 80 GB, H100 80 GB, L40S 48 GB o RTX A6000 48 GB.
-- GPU de consumo: no cabe en una RTX 4090 de 24 GB ni en tarjetas de 16-24 GB; no se documenta ninguna build GGUF o de menor precisión que sí lo permita.
-- Opciones de despliegue: vLLM >= 0.30.0 como único motor documentado, lanzado mediante el script `serve_vllm.sh` incluido, con `serve.py` exponiendo la API HTTP en el puerto 8000 sobre el motor vLLM en el 8001.
-- Compatibilidad: el repositorio incluye tensores en formato compressed-tensors; no se documenta soporte para llama.cpp, Ollama, TGI ni otras alternativas.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos FP8 ocupan 31,2 GB, por lo que se necesita al menos 32 GB de VRAM solo para pesos; con overhead de vLLM, KV cache y activaciones conviene contar con 40-48 GB para contexto largo.
+- GPU recomendadas: RTX PRO 6000 (usada en la validación, con mediana de 124 ms por petición), A100 80 GB, H100 80 GB, L40S 48 GB.
+- GPU de consumo: una RTX 4090 de 24 GB no cabe con los pesos completos en FP8; sería necesaria una cuantización adicional (no publicada) o descarga a CPU.
+- Despliegue: vLLM ≥ 0.30.0 es obligatorio; versiones anteriores devuelven respuestas incorrectas al batchear varias peticiones largas sobre esta arquitectura híbrida. Se proporciona `serve_vllm.sh` para el motor y `serve.py` para la API HTTP en el puerto 8000.
+- Throughput: en la ejecución del Decision Index, 151.476 peticiones en una RTX PRO 6000, una a una, con mediana de 124 ms por petición y ninguna rechazada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamaño de pesos | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Índice de decisión | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Eikos-27B-FP8 | ~27,8 B | 31,2 GB (FP8) | no disponible | MIT (propia) + Apache-2.0 (base) | Quantized del bf16; requiere vLLM >= 0.30.0 |
-| Eikos-27B | ~27,8 B | 55,6 GB (bf16) | no disponible | MIT (propia) + Apache-2.0 (base) | Modelo de referencia; misma calibración y formato de prompt |
-| Qwen3.8-27B | no disponible | no disponible | no disponible | Apache-2.0 | Modelo base citado en la model card; sin datos de benchmarks en la información disponible |
+| Eikos-27B-FP8 | 27,8B | no disponible | 55,46 | MIT | Hugging Face |
+| Eikos-27B (bf16) | 27,8B | no disponible | no disponible en esta ficha | MIT | Hugging Face |
+| Jev | no disponible | no disponible | 57,89 | no disponible | API |
+| Surogate Rune 26B-A4B v3 | 26B (MoE, 4B activos) | no disponible | 57,44 | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto de modelos alternativos de la misma categoría (modelos de decisión calibrada de ~27 B) en la información proporcionada, por lo que la comparación cuantitativa se limita al par bf16/FP8 del propio autor.
+Eikos-27B-FP8 se sitúa 2,43 puntos por debajo de Jev en el índice global, con ventaja en Lenguaje, Recuperación y Clasificación y Artes, y desventaja clara en Conocimiento y Razonamiento (39,9 frente a 51,3). En AgentRewardBench supera a Jev y a GPT-4o en F1. En el tablero del 27 de septiembre de 2026 ocuparía la quinta posición entre modelos abiertos.
 
 ## Limitaciones y advertencias
 
-- El modelo decide únicamente en el 44,2 % de los casos con confianza >= 0,90, con un 2,6 % de error en ese tramo; el 55,8 % restante queda por debajo del umbral y requiere política de abstención o revisión humana.
-- La calibración reportada (ECE 0,042) es agregada sobre 7.371 elementos; no se documenta su comportamiento por subgrupo ni por idioma.
-- Dependencia estricta de vLLM >= 0.30.0: con builds anteriores el autor advierte de respuestas incorrectas al agrupar varias peticiones largas, un riesgo real en entornos de producción que reutilicen imágenes antiguas.
-- No se indica qué idiomas soporta el modelo; el comportamiento multilingüe es desconocido.
-- No se especifica la longitud de contexto soportada, lo que impide planificar despliegues con documentos extensos.
-- Riesgo de alucinación: aunque la tarea es de decisión tipada, el modelo sigue siendo un LLM y puede emitir decisiones erróneas con alta confianza en dominios alejados de su distribución de entrenamiento.
-- Sesgos: no se documenta ningún análisis de sesgo demográfico, lingüístico o de dominio.
-- La cuantización FP8 se realizó sin datos de calibración, por lo que la validación se apoya en el conjunto de suites del autor y no en una cobertura exhaustiva de casos límite.
-- Licencia: MIT para las contribuciones propias, pero el modelo base Qwen3.8-27B es Apache-2.0, con atribuciones recogidas en `NOTICE`; conviene revisar ambas antes de uso comercial.
-- El propio autor declara que el modelo no constituye asesoramiento legal, fiscal ni de inversión.
-- Con 0 descargas y 0 likes, no existe validación independiente de la comunidad en el momento de redactar esta ficha.
+- El modelo es un clasificador de decisiones tipadas, no un generador de texto libre; no debe usarse para conversación abierta ni generación de código.
+- Brecha notable en conocimiento y razonamiento frente a Jev (GPQA Diamond, MMLU-Pro, BBH), lo que limita su uso en tareas que requieran conocimiento factual amplio.
+- Solo el 44,2% de los ítems recibe una decisión con confianza ≥0,90; el resto queda por debajo del umbral y requiere revisión humana o abstención.
+- En imágenes, el modelo bf16 solo alcanza confianza ≥0,90 en el 25% de los ítems evaluados; la fiabilidad visual es menor que la textual.
+- Dependencia estricta de vLLM ≥ 0.30.0: versiones anteriores producen respuestas erróneas con batching de peticiones largas en esta arquitectura híbrida.
+- La model card no documenta sesgos conocidos, composición del dataset de entrenamiento ni idiomas soportados; no hay información sobre evaluación de sesgos.
+- Riesgo de alucinación no cuantificado en la información disponible; la calibración mitiga pero no elimina decisiones erróneas con alta confianza.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte documentado.
+- El modelo base Eikos-27B y esta build comparten formato de prompt y calibración; cambiar la temperatura de calibración invalida las probabilidades emitidas.
+- No se documenta soporte de tool calling ni de modo thinking, lo que limita su integración en pipelines de agentes que dependan de function calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/caiovicentino1/Eikos-27B-FP8
-- Modelo base Eikos-27B: https://huggingface.co/caiovicentino1/Eikos-27B
-- Imagen de presentación de Eikos: https://huggingface.co/caiovicentino1/Eikos-27B/resolve/main/assets/eikos_launch.png
-- Perfil del autor en Hugging Face: https://huggingface.co/caiovicentino1/models
-- Spaces del autor: https://huggingface.co/caiovicentino1/spaces
-- Ficha de otro modelo del mismo autor en LLM Explorer: https://llm-explorer.com/model/caiovicentino1%2FQwopus3.5-27B-v3-HLWQ-Q5,71mywc3a0eP2YIzmh81jGB
+- Modelo base: https://huggingface.co/caiovicentino1/Eikos-27B
+- Dataset de resultados del Decision Index: https://huggingface.co/datasets/caiovicentino1/Eikos-27B-FP8-decision-index
+- Dataset de resultados de AgentRewardBench: https://huggingface.co/datasets/caiovicentino1/Eikos-27B-FP8-AgentRewardBench
+- Space del Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Pull request del Decision Index: https://github.com/apolinario/decision-index/pull/19
+- AgentRewardBench: https://huggingface.co/datasets/McGill-NLP/agent-reward-bench
+- Issue de AgentRewardBench: https://github.com/McGill-NLP/agent-reward-bench/issues/12
+- Jevals: https://jevals.com

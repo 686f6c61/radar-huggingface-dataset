@@ -2,102 +2,97 @@
 
 ## Resumen
 
-El modelo `az225/privacy-masker-ja-pii-ner-30m` es un detector de información personal identificable (PII) en japonés con arquitectura NER (reconocimiento de entidades nombradas) a nivel de carácter. Lo desarrolla el autor az225 como componente de inferencia de la librería `privacy-masker`, una herramienta de código abierto (MIT) escrita en Python para detectar, enmascarar y anonimizar datos personales en texto japonés. El problema que resuelve es concreto: localizar de forma automática nombres de persona, organizaciones, ubicaciones, instalaciones y direcciones dentro de texto libre antes de que ese texto se envíe a un LLM o se almacene.
+privacy-masker-ja-pii-ner-30m es un modelo de reconocimiento de entidades nombradas (NER) a nivel de carácter, entrenado por el usuario de Hugging Face az225 para detectar información de identificación personal (PII) en textos japoneses. Identifica cinco tipos de entidad —nombres de persona (PERSON), organizaciones (ORG), lugares (LOCATION), instalaciones (FACILITY) y direcciones (ADDRESS)— y devuelve los tramos (spans) con precisión de carácter, lo que resulta clave en japonés, donde la tokenización por subpalabras complica la delimitación exacta de las entidades.
 
-Técnicamente es un encoder `ModernBERT` de 10 capas y dimensión oculta 256 (el modelo base `cl-nagoya/ruri-v3-30m`) sometido a un ajuste fino completo, al que se añade una cabecera de carácter pequeña (87.947 parámetros) que expande los estados ocultos de subpalabra hasta caracteres individuales para emitir etiquetas BIO. El total asciende a 36.705.536 parámetros, un tamaño que permite ejecutarlo en CPU sin dificultad.
+El modelo está diseñado como detector NER de la librería Python privacy-masker (MIT), que se encarga de la seudonimización y anonimización de textos japoneses. Se carga mediante la clase `CharHeadNerDetector` de dicha librería y no funciona con el pipeline estándar de `transformers` para token-classification. Se basa en el encoder cl-nagoya/ruri-v3-30m (ModernBERT japonés de 30 millones de parámetros), afinado íntegramente, con una cabecera de carácter adicional. Su licencia es Apache-2.0, lo que permite uso comercial sin restricciones.
 
-Su relevancia actual radica en que aborda la de-identificación de texto japonés, un idioma con segmentación morfológica compleja donde los enfoques basados en palabras fallan con frecuencia, y lo hace con un modelo de 0,1 GB que encaja en cualquier equipo local. A diferencia de los clasificadores de tokens convencionales, no funciona con `pipeline("token-classification")` de `transformers`, sino a través de la abstracción `CharHeadNerDetector` de la librería `privacy-masker`.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) con cabecera de clasificación a nivel de carácter |
-| Parametros totales | 36.705.536 (encoder más 87.947 de la cabecera de carácter) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens de entrada; procesa fragmentos de 400 caracteres con solapamiento de 50 |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene pesos safetensors en fp32) |
+| Arquitectura | ModernBERT (encoder) + cabecera de clasificación a nivel de carácter (BIO) |
+| Parametros totales | 36.705.536 (encoder ~36,6 M + cabecera de carácter 87.947) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 400 caracteres por chunk (solapamiento de 50 caracteres, máximo 512 tokens) |
+| Tipos de cuantizacion | no disponible (solo pesos en precisión original) |
 | Idiomas soportados | japones (ja) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors` para el encoder, `char_head.safetensors` para la cabecera) |
+| Formato de pesos | safetensors (model.safetensors, char_head.safetensors, person_role_head.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La base es `cl-nagoya/ruri-v3-30m`, un encoder ModernBERT de 10 capas con dimensión oculta 256 y licencia Apache-2.0 (commit `24899e5de370b56d179604a007c0d727bf144504`), que a su vez deriva de `sbintuitions/modernbert-ja-30m` (MIT). Sobre ese encoder se aplica un ajuste fino de todas las capas y se añade una cabecera de carácter denominada `char_head`: toma los estados ocultos a nivel de subpalabra, los expande a caracteres, les concatena características de embedding de carácter, tipo de carácter y posición dentro del token, y produce una etiqueta BIO por carácter. Las etiquetas cubren cinco tipos de entidad (PERSON, ORG, LOCATION, FACILITY y ADDRESS) sobre un total de 11 etiquetas BIO. Los pesos publicados son la media simple de varias épocas de una misma ejecución de entrenamiento.
+El modelo emplea como encoder cl-nagoya/ruri-v3-30m, un ModernBERT japonés de 10 capas y hidden de 256, afinado en todas sus capas. Sobre los estados ocultos de los subtokens, una cabecera ligera (87.947 parámetros adicionales) expande las representaciones a nivel de carácter y les añade características de incrustación de carácter, tipo de carácter y posición dentro del token, para predecir etiquetas BIO por carácter (11 etiquetas en total). Los pesos finales son la media simple de varias épocas de un mismo entrenamiento.
 
-El corpus de entrenamiento combina cuatro fuentes: el dataset de entidades nombradas derivado de Wikipedia `stockmark/ner-wikipedia-dataset` (CC BY-SA 3.0), los splits de entrenamiento y desarrollo de `UD Japanese GSD` (CC BY-SA 4.0), documentos sintéticos generados con plantillas escritas por un LLM (`Qwen/Qwen3.8-27B-FP8`, Apache-2.0) en las que se insertaron nombres de `nvidia/Nemotron-Personas-Japan` (CC BY 4.0) y datos de códigos postales de Japan Post, y ejemplos negativos sin PII. Los documentos y las formas superficiales usados en evaluación se excluyeron del conjunto de entrenamiento. Los datos de entrenamiento no se distribuyen.
+Los datos de entrenamiento combinan: el dataset stockmark/ner-wikipedia-dataset (Wikipedia, CC BY-SA 3.0), las particiones de entrenamiento y desarrollo de UD Japanese GSD (CC BY-SA 4.0), y documentos sintéticos generados con plantillas escritas por un LLM (Qwen/Qwen3.8-27B-FP8) a las que se insertaron nombres de nvidia/Nemotron-Personas-Japan (CC BY 4.0) y valores sintéticos derivados de datos postales de Japón Post, además de ejemplos negativos sin PII. Los textos de evaluación se excluyeron del entrenamiento. Adicionalmente, incluye una cabecera opcional de rol de persona (person_role_head), entrenada con el encoder congelado, que determina si un nombre aparece como figura pública o privada en el contexto, usando datos sintéticos generados con un LLM y etiquetas débiles derivadas del propio corpus NER.
 
 ## Capacidades
 
-- Detección de PII a nivel de carácter en texto japonés, con spans exactos que no dependen de la segmentación en palabras.
-- Cinco tipos de entidad: PERSON (nombre de persona), ORG (organización), LOCATION (topónimo sin número de bloque), FACILITY (instalación) y ADDRESS (dirección con número de bloque).
-- Distinción explícita entre ADDRESS (con número) y LOCATION (sin número).
-- Exclusión de tratamientos y cargos fuera del span detectado.
-- Integración en un motor de anonimización (`PrivacyEngine`) que combina este detector NER con un detector por expresiones regulares (`RegexDetector.default_ja()` para teléfonos, correos y otros) y un detector de nombres de usuario (`HandleDetector`).
-- Salida sustituible por tokens del tipo `<PERSON_001>`, `<ORG_001>`, mediante las políticas predefinidas de la librería (`Policy.preset("llm_input")`).
-- Modo solo-detección mediante `engine.detect(text)` para obtener los spans sin transformar el texto.
-- No cubre teléfonos, correos, códigos postales ni fechas: esos se delegan a los detectores por expresiones regulares de la librería.
-- No dispone de tool calling, function calling, agentes ni capacidades multilingües; es exclusivamente japonés.
+- Detección de PII en japonés a nivel de carácter con tramos exactos para PERSON, ORG, LOCATION, FACILITY y ADDRESS.
+- Etiquetado BIO de 11 etiquetas, con distinción entre direcciones con número de calle (ADDRESS) y lugares sin número (LOCATION).
+- Procesado de textos largos mediante chunks de 400 caracteres con solapamiento de 50.
+- Cabecera opcional de rol de persona que clasifica menciones de nombres como públicas o privadas a partir del contexto (umbral por defecto 0,8).
+- Integración con la librería privacy-masker para seudonimización (sustitución por tokens tipo `<PERSON_001>`), sustitución por seudónimos y resolución de duplicados.
+- Complementariedad con detectores de expresiones regulares (teléfonos, correos, códigos postales, fechas) y de nombres de usuario (handles) de la propia librería.
+- Fijado de versión del modelo mediante revision de commit para despliegues reproducibles.
 
 ## Casos de uso
 
-- Preprocesado antes de enviar texto a un LLM: el motor enmascara nombres, organizaciones y direcciones y sustituye cada entidad por un token tipado, de forma que el prompt que sale del dispositivo no contiene PII en claro.
-- Anonimización de registros internos: procesar historiales de atención al cliente, correos o tickets para eliminar datos personales antes de archivarlos o analizarlos.
-- Cumplimiento de políticas de privacidad en pipelines ETL: se inserta como paso de enmascarado dentro de un flujo de ingestión de documentos japoneses, con la ventaja de que el modelo cabe en CPU y no requiere GPU.
-- Construcción de conjuntos de datos para publicación: al detectar personas, organizaciones y direcciones con spans a nivel de carácter, permite sustituir sistemáticamente esas entidades y publicar el corpus resultante.
-- Protección de datos en entornos clínicos o legales: al ejecutarse localmente, los textos sin filtrar no salen del equipo, lo que reduce la exposición de información sensible frente a servicios en la nube.
-- Enmascarado de datos de contacto parciales: combinado con el `RegexDetector.default_ja()` de la librería, cubre en una sola pasada nombres, organizaciones, direcciones, teléfonos y correos.
-- Verificación de cumplimiento en revisiones manuales: usar `engine.detect(text)` para generar candidatos y que un revisor humano confirme o descarte cada span antes del tratamiento definitivo.
-- Integración en sistemas de registro o chat en japonés: detección en tiempo real sobre cada mensaje entrante para evitar que la PII se persista en bases de datos.
+- Anonimización de textos antes de enviarlos a LLM: mediante la política `llm_input` de privacy-masker, las PII se sustituyen por tokens tipo `<TYPE_001>` antes de pasar el texto a un modelo de lenguaje externo, evitando fugas de datos personales.
+- Cumplimiento de privacidad en logs de aplicaciones: detección y enmascaramiento de nombres, organizaciones y direcciones en registros de conversaciones de chatbots o sistemas de atención al cliente en japonés.
+- Preparación de corpus para entrenamiento de modelos: limpieza de documentos japoneses (informes, transcripciones, artículos) para eliminar PII antes de publicar o reutilizar datos.
+- Redacción documental con revisión humana: el propio autor indica que el modelo no garantiza ausencia de omisiones, por lo que es adecuado como primer paso automático seguido de revisión manual en procesos de desidentificación.
+- Distinción de menciones públicas y privadas de nombres celebres: con la cabecera de rol, se puede conservar la mención de una persona pública en un texto periodístico mientras se oculta la misma persona mencionada en un contexto privado.
+- Pipeline de procesamiento de datos personales en empresas japonesas: combinación del NER con detectores de regex para cubrir teléfonos, correos y códigos postales en flujos de anonimización automatizados.
+- Investigación en NER japonés a nivel de carácter: el modelo y su cabecera sirven como referencia para arquitecturas de token classification sobre subpalabras con expansión a carácter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al README de la librería `privacy-masker` para los procedimientos de evaluación y las cifras orientativas de precisión, pero no incluye tablas numéricas en el repositorio del modelo.
+No se han publicado resultados de benchmarks estandarizados (F1 de NER sobre conjuntos públicos) en la información disponible. La model card únicamente ofrece cifras parciales de la cabecera de rol de persona, medidas de forma integrada con el detector y con muestras pequeñas, que el propio autor presenta como orientativas:
+
+| Escenario | Nombres | Solo reglas (conservados) | Con cabecera (conservados) |
+|---|---|---|---|
+| Nombres privados sustituidos por nombres comunes | 152 | 152 | 1 |
+| Nombres privados sustituidos por nombres de famosos | 152 | 152 | 3 |
+| Textos periodísticos (40 personas públicas conocidas) | 62 | 40 | 37 |
+
+En textos sintéticos no vistos durante el entrenamiento, con umbral 0,8: 0,75 % de menciones privadas clasificadas como públicas y 85,7 % de menciones públicas correctamente conservadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra explícita. Los pesos en fp32 ocupan aproximadamente 147 MB (`model.safetensors` 146.828.152 bytes más `char_head.safetensors` 353.028 bytes), por lo que la inferencia cabe holgadamente en memoria de sistema.
-- GPU recomendadas: cualquier GPU consumer es suficiente (por ejemplo, GTX 1050 Ti, RTX 3060, RTX 4090); el modelo no necesita aceleradores de datacenter como A100 o H100.
-- Inferencia en CPU: totalmente viable por el tamaño (36,7 M de parámetros) y por la ventana de 512 tokens.
-- Cabe en GPU consumer: sí, en cualquier modelo con al menos unos cientos de megabytes de memoria libre.
-- Opciones de despliegue: la vía soportada es la librería `privacy-masker` (`pip install 'privacy-masker[transformers]'`), que carga el encoder y la cabecera de carácter. No se soporta `pipeline("token-classification")` ni `AutoModelForTokenClassification` de `transformers` (con `AutoModel` solo se puede leer el encoder). No se documentan despliegues con vLLM, llama.cpp, Ollama o TGI, y no existen pesos GGUF publicados.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja; con ~36,7 M de parámetros en precisión original, el modelo ocupa menos de 200 MB en disco (model.safetensors de ~147 MB), por lo que es viable en CPU y en cualquier GPU con 1 GB o más de VRAM libre.
+- GPU recomendadas: no requiere GPU dedicada; cualquier GPU moderna (incluso integradas o portátiles) es suficiente. No se necesitan A100, H100 ni tarjetas de gama alta.
+- Consumer GPUs: cabe sobradamente en cualquier GPU de consumo; la inferencia en CPU es completamente práctica dado el tamaño.
+- Opciones de despliegue: exclusivamente mediante la librería privacy-masker (pip install 'privacy-masker[transformers]') con la clase `CharHeadNerDetector`. No es compatible con `pipeline("token-classification")` ni con `AutoModelForTokenClassification` de transformers; el widget de inferencia del Hub no aplica (inference: false). No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cobertura | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| az225/privacy-masker-ja-pii-ner-30m | ModernBERT + cabecera de carácter (NER char-level) | PERSON, ORG, LOCATION, FACILITY, ADDRESS | Japones | apache-2.0 | 36,7 M de parametros, integrado en la libreria privacy-masker |
-| divergentlabs/masker | Clasificador de tokens para PII | Nombres, direcciones, edades, fechas | 23 idiomas europeos | no disponible en la informacion proporcionada | No cubre japones; orientado a PII contextual europea |
-| openai/privacy-filter | Checkpoint autorregresivo con cabecera de clasificacion de tokens sobre etiquetas de privacidad | Etiquetas de privacidad (detalle no disponible) | no disponible | no disponible en la informacion proporcionada | Se posiciona como capa de preprocesado local; una fuente secundaria menciona un 96% de F1, dato no confirmado en la informacion disponible |
+| Modelo | Parametros | Tarea | Idioma | Licencia |
+|---|---|---|---|---|
+| az225/privacy-masker-ja-pii-ner-30m | 36,7 M | NER de PII a nivel de carácter | japonés | Apache-2.0 |
+| cl-nagoya/ruri-v3-30m (base) | 30 M (encoder) | embeddings de frase, sin detección de PII | japonés | Apache-2.0 |
+| stockmark/ner-wikipedia-bert-base-japanese | no disponible | NER general (dataset Wikipedia) | japonés | no disponible |
 
-No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparados mas alla de lo indicado, por lo que la comparacion cuantitativa directa no es posible con la informacion disponible.
+El modelo se distingue de los NER japoneses generales en que está especializado en PII para anonimización, opera a nivel de carácter (evitando errores de límite por subtokenización) y se integra en un pipeline completo de seudonimización (privacy-masker) en lugar de ser un modelo suelto de token classification.
 
 ## Limitaciones y advertencias
 
-- Puede producir falsos negativos (deteccion incompleta) y falsos positivos (sobredeteccion). La propia model card exige revision humana y evaluacion previa en los documentos propios antes de desplegarlo.
-- No garantiza el cumplimiento de la Ley de Proteccion de Informacion Personal japonesa ni de ninguna otra normativa; el cumplimiento legal es un proceso organizativo, no una propiedad del modelo.
-- Uso no previsto para identificar o rastrear personas.
-- Cubre unicamente japones: no procesa otros idiomas ni texto mixto de forma fiable.
-- No gestiona telefono, correo electronico, codigo postal ni fechas; esas categorias dependen de los detectores por expresiones regulares de la libreria.
-- Los tratamientos y cargos quedan fuera de los spans detectados; la incorporacion o eliminacion de estos la realiza el componente Refiner de la libreria, no el modelo.
-- No es compatible con la API estandar de `transformers` para clasificacion de tokens; usarlo fuera de `privacy-masker` requiere gestionar manualmente el encoder y la cabecera de caracter.
-- Si alguna parte del texto de entrada no queda cubierta o la salida contiene valores no finitos, la libreria lanza una excepcion en lugar de devolver un resultado vacio, lo que exige gestion de errores en produccion.
-- No hay versiones cuantizadas publicadas, lo que limita la optimizacion de latencia sin trabajo adicional de conversion.
-- El repositorio registra 0 descargas y 0 likes en el momento de redactar esta ficha, por lo que no existe aun validacion comunitaria amplia.
-- Las licencias de los datos de entrenamiento (CC BY-SA 3.0, CC BY-SA 4.0, CC BY 4.0) imponen obligaciones de atribucion; los pesos y la configuracion del repositorio se publican bajo apache-2.0.
+- Pueden producirse omisiones y detecciones en exceso; el autor recomienda explícitamente combinarlo con revisión humana y evaluarlo sobre los documentos propios antes de desplegarlo.
+- No garantiza el cumplimiento de la ley de protección de datos personales japonesa (APPI) ni de otras normativas; es una herramienta técnica, no un certificado de conformidad.
+- No está pensado para identificar ni rastrear personas; su finalidad es la desidentificación.
+- Teléfonos, correos, códigos postales y fechas quedan fuera del NER: deben cubrirse con los detectores de regex y de handles de privacy-masker.
+- La cabecera de rol es contextual y puede equivocarse: en frases cortas o con poco contexto tiende a clasificar como privada, lo que puede ocultar menciones de personas públicas. El autor recomienda usarla solo para rechazar conservaciones, no de forma predeterminada.
+- Las cifras de la cabecera de rol provienen de muestras pequeñas y de datos parcialmente usados en desarrollo; deben tomarse como orientativas.
+- Los datos de entrenamiento no se redistribuyen, y los documentos y nombres sintéticos tampoco.
+- Idioma único: japonés. No es utilizable en otros idiomas sin reentrenamiento.
+- Requiere la librería privacy-masker para su uso; no es cargable como modelo estándar de transformers (solo el encoder es legible con AutoModel).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/az225/privacy-masker-ja-pii-ner-30m
-- Libreria privacy-masker (GitHub): https://github.com/NishidaAzuharu/privacy-masker
-- Modelo base cl-nagoya/ruri-v3-30m: https://huggingface.co/cl-nagoya/ruri-v3-30m
+- Librería privacy-masker (GitHub): https://github.com/NishidaAzuharu/privacy-masker
+- Modelo base (encoder): https://huggingface.co/cl-nagoya/ruri-v3-30m
 - Dataset stockmark/ner-wikipedia-dataset: https://huggingface.co/datasets/stockmark/ner-wikipedia-dataset
 - Dataset nvidia/Nemotron-Personas-Japan: https://huggingface.co/datasets/nvidia/Nemotron-Personas-Japan
-- Corpus UD Japanese GSD: https://github.com/megagonlabs/UD_Japanese-GSD
-- Modelo de generacion de plantillas Qwen/Qwen3.8-27B-FP8: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
-- openai/privacy-filter (GitHub): https://github.com/openai/privacy-filter
-- openai/privacy-filter (Hugging Face): https://huggingface.co/openai/privacy-filter
-- Anuncio de OpenAI Privacy Filter: https://openai.com/index/introducing-openai-privacy-filter/
-- divergentlabs/masker: https://huggingface.co/divergentlabs/masker
-- Articulo sobre OpenAI Privacy Filter (menciona 96% F1): https://awesomeagents.ai/news/openai-privacy-filter-on-device-pii/
+- UD Japanese GSD: https://github.com/megagonlabs/UD_Japanese-GSD
+- LLM usado para datos sintéticos: https://huggingface.co/Qwen/Qwen3.8-27B-FP8

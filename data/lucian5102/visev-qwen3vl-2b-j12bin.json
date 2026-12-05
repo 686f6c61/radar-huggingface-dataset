@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "lucian5102/visev-qwen3vl-2b-j12bin",
+  "slug": "lucian5102-visev-qwen3vl-2b-j12bin",
+  "author": "lucian5102",
+  "url": "https://huggingface.co/lucian5102/visev-qwen3vl-2b-j12bin",
+  "created_at": "2026-11-20T19:44:56.000Z",
+  "updated_at": "2026-12-01T18:42:22.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "visualization",
+    "matplotlib",
+    "chart-design",
+    "lora",
+    "visdecode",
+    "en",
+    "base_model:Qwen/Qwen3-VL-2B-Instruct",
+    "base_model:adapter:Qwen/Qwen3-VL-2B-Instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 85399518,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-2B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

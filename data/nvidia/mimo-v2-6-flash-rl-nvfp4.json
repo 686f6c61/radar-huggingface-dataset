@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "nvidia/MiMo-V2.6-Flash-RL-NVFP4",
+  "slug": "nvidia-mimo-v2-6-flash-rl-nvfp4",
+  "author": "nvidia",
+  "url": "https://huggingface.co/nvidia/MiMo-V2.6-Flash-RL-NVFP4",
+  "created_at": "2026-11-17T02:05:18.000Z",
+  "updated_at": "2026-11-23T23:19:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "Model Optimizer",
+  "languages": [],
+  "tags": [
+    "Model Optimizer",
+    "safetensors",
+    "mimo_v2",
+    "nvidia",
+    "ModelOpt",
+    "MiMo",
+    "quantized",
+    "NVFP4",
+    "nvfp4",
+    "image-text-to-text",
+    "conversational",
+    "custom_code",
+    "base_model:XiaomiMiMo/MiMo-V2.6-Flash-RL",
+    "base_model:quantized:XiaomiMiMo/MiMo-V2.6-Flash-RL",
+    "license:mit",
+    "8-bit",
+    "modelopt_mixed",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 680,
+  "trending_score": 0,
+  "parameters": 157922700672,
+  "parameters_human": "157.92B",
+  "storage_bytes": 185980628553,
+  "storage_human": "186.0 GB",
+  "context_length": null,
+  "base_model": "XiaomiMiMo/MiMo-V2.6-Flash-RL",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
+      "url": "https://www.nvidia.com/fr-fr/drivers/",
+      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …Read more"
+    },
+    {
+      "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
+      "url": "https://www.nvidia.com/en-us/",
+      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …Read more"
+    },
+    {
+      "title": "Nvidia - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Nvidia",
+      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …Read more"
+    },
+    {
+      "title": "Nvidia — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Nvidia",
+      "snippet": "Nvidia Corporation est une société multinationale américaine de technologie basée à Santa Clara et immatriculée dans l'État du …Read more"
+    }
+  ]
+}

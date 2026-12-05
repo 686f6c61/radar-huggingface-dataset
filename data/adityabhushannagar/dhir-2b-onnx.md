@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Dhir-2B-ONNX es la exportación a formato ONNX del modelo Dhir-2B, desarrollado por ZenteiQ AiTech Innovations dentro de la familia BrahmAI y publicado bajo licencia Apache 2.0. El modelo base es un transformer decoder de 2.000 millones de parámetros orientado a generación de texto conversacional y tool calling, con especial énfasis en idiomas índicos. Esta versión ONNX, mantenida por adityabhushannagar, permite ejecutar el modelo sin PyTorch, sin `transformers` y sin `trust_remote_code`, únicamente con ONNX Runtime, lo que simplifica el despliegue en entornos de producción y en CPU.
+Dhir-2B-ONNX es la exportación a formato ONNX del modelo Dhir-2B, desarrollado originalmente por ZenteiQ AiTech Innovations dentro de la familia BrahmAI. Se trata de un modelo de lenguaje de 2.000 millones de parámetros orientado a generación de texto, conversación y llamada a herramientas, con especial énfasis en idiomas índicos. Esta versión concreta, publicada por el usuario adityabhushannagar, no modifica los pesos más allá de la cuantización declarada y elimina la dependencia de PyTorch y de `transformers` en tiempo de inferencia.
 
-El repositorio ofrece cuatro variantes de cuantización (q4, mixed, q8 y fp32) con distintos compromisos entre tamaño y fidelidad respecto al modelo original. La variante más pequeña, q4, ocupa 1,84 GB y alcanza 13,0 tokens por segundo en decodificación de un solo flujo sobre CPU de 4 vCPU, mientras que la variante fp32 (8,12 GB) reproduce el modelo original con una diferencia máxima de logits de 4e-4. La fidelidad se documenta de forma explícita mediante métricas de top-1 y divergencia KL sobre 49 pasos de decodificación con prompts en inglés e hindi.
+El interés de esta ficha radica en que ofrece cuatro variantes de precisión (int4, mixta int8/int4, int8 y fp32) empaquetadas como grafos ONNX estándar con caché KV, lo que permite ejecutar el modelo en CPU con ONNX Runtime en cualquier lenguaje con bindings, sin código remoto ni stack de Python pesado. La variante `q4` ocupa 1,84 GB y alcanza 13 tokens por segundo en un procesador de 4 vCPU, lo que la sitúa en el rango de despliegue en hardware modesto.
 
-La relevancia de esta ficha radica en que cubre un hueco poco habitual: un modelo de 2B con soporte nativo de tool calling y diez idiomas índicos, empaquetado para inferencia en CPU sin dependencias pesadas. El contexto de 131.072 tokens (deducido de la forma de los logits en el grafo) y el vocabulario de 131.072 entradas lo sitúan en un rango útil para aplicaciones de agentes y asistentes multilingües en infraestructura modesta.
+El modelo cubre once idiomas (inglés, hindi, guyaratí, bengalí, canarés, malabar, maratí, oriya, panyabí, tamil y telugu) y conserva la plantilla de chat y el formato nativo de tool calling del modelo original. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con KV cache (28 capas, 8 cabezas KV, dimensión de cabeza 128) |
-| Parametros totales | 2.000 millones (aproximado, según nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (dimensión de salida de logits `[batch, seq, 131072]`) |
-| Tipos de cuantizacion | int4 (q4), mixta int8/int4 (mixed), int8 (q8), float32 (fp32) |
+| Arquitectura | Transformer decoder con caché KV (28 capas, 8 cabezas de atención, dimensión de cabeza 128) |
+| Parámetros totales | 2.000 millones (aproximado, según el nombre del modelo) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | int4 (bloque 32, MatMulNBits asimétrico), mixta int8/int4, int8, fp32 |
 | Idiomas soportados | en, hi, gu, bn, kn, ml, mr, or, pa, ta, te |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (con `com.microsoft.MatMulNBits` para capas cuantizadas; fp32 usa operadores ONNX estándar) |
+| Formato de pesos | ONNX (con pesos externos; `com.microsoft.MatMulNBits` para capas lineales cuantizadas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder estándar con atención multi-cabeza y caché KV, exportado a ONNX con los mismos nombres de entrada y salida que los exports de Optimum y transformers.js: `input_ids`, `attention_mask`, `position_ids`, `past_key_values.{i}.key/value` y `present.{i}.key/value`, con logits de salida de forma `[batch, seq, 131072]`. La exportación consta de 28 capas con 8 cabezas KV de dimensión 128, lo que da una dimensión oculta de 1024 por cabeza y un total coherente con un modelo de 2B. El grafo usa `com.microsoft.MatMulNBits` para las capas lineales cuantizadas y operadores ONNX estándar en la variante fp32.
+La arquitectura es un transformer decoder estándar con caché KV, tal como se deduce de la firma del grafo ONNX: 28 capas (`past_key_values.0` a `past_key_values.27`), 8 cabezas de atención y dimensión de cabeza 128, con vocabulario de 131.072 tokens. El grafo usa los mismos nombres de entrada y salida que las exportaciones de Optimum y transformers.js, lo que facilita la integración con herramientas existentes. Las capas lineales cuantizadas emplean el operador `com.microsoft.MatMulNBits`; el modelo fp32 usa únicamente operadores ONNX estándar.
 
-La cuantización es round-to-nearest con tamaño de bloque 32 (MatMulNBits asimétrico). En todas las variantes cuantizadas la tabla de embeddings se almacena en fp16, mientras que las normas y la caché KV permanecen en fp32. La variante `mixed` aplica 8 bits a todas las proyecciones de atención, al `lm_head` y a la MLP de la primera y última capa, y 4 bits al resto de pesos MLP. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original; la model card remite a la ficha de Dhir-2B para esos detalles.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que la model card de esta exportación remite a la del modelo original y no detalla esos aspectos. La cuantización es round-to-nearest con bloque de tamaño 32; en todas las variantes cuantizadas la tabla de embeddings se almacena en fp16 y las normas y la caché KV permanecen en fp32. La variante mixta usa 8 bits para todas las proyecciones de atención, `lm_head` y el MLP de la primera y última capa, y 4 bits para el resto de pesos del MLP.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat propia (`<|user|>`, `<|assistant|>`, `<|end_of_turn|>`, `<|nothink|>`).
-- Tool calling y function calling nativo: el modelo emite llamadas en formato `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` y acepta respuestas de herramientas en el rol `tool`.
-- Soporte multilingüe en diez idiomas: inglés, hindi, guyaratí, bengalí, canarés, malabar, maratí, oriya, panyabí y tamil.
-- Modo de razonamiento controlable mediante el token `<|nothink|>` en la plantilla de chat.
-- Tokenización compatible con `PreTrainedTokenizerFast` de `transformers` sin necesidad de código remoto.
-- Inferencia sin PyTorch ni `transformers`: el grafo ONNX se ejecuta directamente con ONNX Runtime en CPU.
-- Renderizado de plantilla de chat token a token idéntico a `tokenizer.apply_chat_template` mediante el método `DhirONNX.render()`.
+- Generación de texto y conversación multi-turno en once idiomas, con especial cobertura de lenguas índicas.
+- Llamada a herramientas y funciones con formato nativo (`<tool_call>{"name": ..., "arguments": ...}</tool_call>`), conservado de la plantilla de chat original.
+- Razonamiento multi-paso y uso como agente en pipelines con herramientas externas.
+- Modo de razonamiento controlable mediante la etiqueta `nothink` en la plantilla de chat.
+- Tokenización compatible con `tokenizers` y, si está instalado, con `PreTrainedTokenizerFast` de `transformers` sin código remoto.
+- Reproducción exacta de la plantilla de chat mediante `DhirONNX.render()`, verificada token a token contra `transformers`.
+- Inferencia en CPU sin PyTorch ni `transformers`, con bindings de ONNX Runtime en cualquier lenguaje.
 
 ## Casos de uso
 
-- Asistentes conversacionales multilingües en CPU: el modelo puede gestionar diálogos multi-turno en hindi, tamil o bengalí con una ventana de 131.072 tokens, desplegado en servidores sin GPU gracias a la variante q4 (1,84 GB, 13 tok/s en 4 vCPU).
-- Agentes con tool calling en producción: la plantilla nativa de llamadas a funciones permite integrar el modelo en orquestadores de agentes que necesiten consultar APIs (meteorología, bases de datos, calendarios) sin post-procesado adicional.
-- Atención al cliente automatizada en India: la cobertura de diez idiomas índicos y el inglés permite atender consultas en la lengua del usuario con un único modelo de 2B, reduciendo costes frente a soluciones multilingües de mayor tamaño.
-- Generación de texto en dispositivos de borde: la variante q4 con embeddings en fp16 y caché KV en fp32 cabe en entornos con poca memoria y no requiere acelerador hardware, lo que facilita su despliegue en mini-PC o contenedores ligeros.
-- Procesamiento de documentos largos: el contexto de 131.072 tokens permite resumir o extraer información de contratos, informes o transcripciones extensas en una sola pasada, con la variante q8 si se requiere fidelidad casi sin pérdidas (KL 0,0018).
-- Prototipado rápido de pipelines de IA: la ausencia de dependencias de PyTorch y `trust_remote_code` simplifica la integración en entornos con restricciones de seguridad, permitiendo validar flujos de tool calling antes de escalar a modelos mayores.
-- Evaluación comparativa de cuantizaciones: las cuatro variantes con métricas de fidelidad documentadas (top-1 y KL) permiten medir el impacto de la cuantización en tareas concretas antes de elegir el compromiso tamaño/calidad adecuado.
+- Atención al cliente en lenguas índicas: el modelo puede gestionar conversaciones multi-turno en hindi, tamil, bengalí y otros idiomas del subcontinente, con la ventaja de que la variante `q4` (1,84 GB) se ejecuta en CPU sin GPU dedicada, lo que abarata el despliegue en regiones con infraestructura limitada.
+- Agentes con tool calling en producción: el formato nativo de llamada a funciones permite integrar el modelo en orquestadores de agentes que necesiten consultar APIs (meteorología, bases de datos, calendarios) y encadenar varios pasos de razonamiento.
+- Asistentes de código y documentación técnica en inglés e hindi: la ventana de contexto no está documentada, pero el modelo puede generar explicaciones, resúmenes y fragmentos de código en ambos idiomas, útil para equipos mixtos.
+- Despliegue en dispositivos de borde o servidores sin GPU: al ser ONNX puro con `CPUExecutionProvider`, cabe en contenedores ligeros y en máquinas virtuales de 4 vCPU, con 13 tok/s en la variante `q4`.
+- Procesamiento de documentos multilingües: traducción, resumen y extracción de información en los once idiomas soportados, con la variante `q8` (2,89 GB) si se prioriza fidelidad casi sin pérdida (top-1 97/98, KL 0,0018).
+- Integración en aplicaciones web o móviles mediante bindings de ONNX Runtime en JavaScript, C#, Java o C++, sin necesidad de un servidor Python intermedio.
+- Evaluación y prototipado rápido de pipelines de agentes: la variante `fp32` (8,12 GB) sirve como referencia exacta (diferencia máxima de logits ≤ 4e-4) para comparar el comportamiento de las variantes cuantizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card proporciona métricas de fidelidad de la cuantización respecto al modelo original en fp32, medidas con teacher forcing sobre un lote de dos prompts largos (inglés e hindi) durante 49 pasos de decodificación con caché KV:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí proporciona métricas de fidelidad frente al modelo original en PyTorch fp32 y velocidad de decodificación en CPU:
 
-| Variante | Tamano | Top-1 (pasos coincidentes) | KL medio | Velocidad CPU (tok/s) |
-|---|---|---|---|---|
-| q4 | 1,84 GB | 83/98 | 0,130 | 13,0 |
-| mixed | 2,21 GB | 87/98 | 0,068 | 11,4 |
-| q8 | 2,89 GB | 97/98 | 0,0018 | 10,5 |
-| fp32 | 8,12 GB | 50/50 (exacto, diff ≤ 4e-4) | 0 | 3,0 |
+| Variante | Tamaño | Pesos | Top-1 (pasos coincidentes) | KL medio | Velocidad CPU (tok/s) |
+|---|---|---|---|---|---|
+| q4 | 1,84 GB | int4 en todas las capas | 83/98 | 0,130 | 13,0 |
+| mixed | 2,21 GB | int8 atención + lm_head + MLP primera/última capa, int4 resto | 87/98 | 0,068 | 11,4 |
+| q8 | 2,89 GB | int8 en todas las capas | 97/98 | 0,0018 | 10,5 |
+| fp32 | 8,12 GB | float32 | 50/50 (exacto) | — | 3,0 |
 
-Las velocidades corresponden a decodificación de un solo flujo en CPU de 4 vCPU con onnxruntime 1.31.1 y 64 tokens nuevos.
+Las métricas de fidelidad se midieron con teacher forcing sobre un lote de dos prompts largos (inglés e hindi) a lo largo de 49 pasos de decodificación con caché KV. La velocidad corresponde a decodificación de un solo flujo en CPU con 4 vCPU, onnxruntime 1.31.1 y 64 tokens nuevos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en CPU; en GPU, la variante q4 requeriría aproximadamente 2 GB, mixed 2,5 GB, q8 3 GB y fp32 8,5 GB, sin contar la caché KV (fp32, 8 cabezas × 128 dimensiones × 28 capas).
-- GPU recomendadas: cualquier GPU con al menos 4 GB para q4/mixed (RTX 3050, GTX 1660, T4); para fp32 se recomienda al menos 12 GB (RTX 3060 12 GB, RTX 4070, A10).
-- Cabe en GPU de consumo: sí, las variantes q4, mixed y q8 caben en GPUs de gama media y baja; fp32 requiere una GPU de gama media-alta.
-- Opciones de despliegue: ONNX Runtime (CPU o CUDA), con el script `generate_onnx.py` incluido en el repositorio; compatible con tokenizadores de `transformers` y con el bucle crudo de ONNX Runtime en cualquier lenguaje.
-- Latencia y throughput: 13,0 tok/s (q4), 11,4 tok/s (mixed), 10,5 tok/s (q8) y 3,0 tok/s (fp32) en CPU de 4 vCPU con onnxruntime 1.31.1; no se han publicado cifras para GPU.
-- Nota de despliegue: las versiones recientes de onnxruntime (por ejemplo, 1.31) rechazan los pesos externos a los que se accede mediante enlaces simbólicos de la caché de Hugging Face; es necesario usar `--local-dir`/`local_dir` al descargar.
+- VRAM estimada: no aplica para CPU; en GPU, la variante `q4` requiere aproximadamente 2 GB, `mixed` unos 2,5 GB, `q8` unos 3 GB y `fp32` unos 8,5 GB, incluyendo overhead de runtime.
+- GPU recomendadas: cualquier GPU con al menos 4 GB para `q4` (GTX 1650, RTX 3050); para `fp32` se recomienda RTX 3060 12 GB o superior. En entornos de servidor, A100 o H100 no son necesarias para este tamaño, pero funcionan con `CUDAExecutionProvider`.
+- Cabe en GPU de consumo: sí, todas las variantes cuantizadas caben en GPUs de gama media y baja; `fp32` cabe en RTX 3060 12 GB, RTX 4070 o superiores.
+- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider`, `CUDAExecutionProvider`, `DirectMLExecutionProvider`), con bindings en Python, C++, C#, Java y JavaScript. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no consumen ONNX directamente.
+- Latencia y throughput: 13,0 tok/s (`q4`), 11,4 tok/s (`mixed`), 10,5 tok/s (`q8`) y 3,0 tok/s (`fp32`) en CPU de 4 vCPU con onnxruntime 1.31.1; no se proporcionan datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Dhir-2B-ONNX | 2B | 131.072 | 10 (índicos + inglés) | Apache 2.0 | ONNX (int4/int8/fp32) | Tool calling nativo, sin PyTorch |
-| Dhir-2B (original) | 2B | no disponible | 10 (índicos + inglés) | Apache 2.0 | safetensors (PyTorch) | Requiere `transformers` y `trust_remote_code` |
-| Qwen2.5-1.5B | 1,5B | 32.768 | multilingüe amplio | Apache 2.0 | safetensors, GGUF | Sin soporte específico de idiomas índicos |
-| Gemma-2-2B | 2B | 8.192 | multilingüe | Gemma license | safetensors, GGUF | Contexto menor, licencia restrictiva |
+No se dispone de datos de benchmarks del modelo original ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A modo orientativo, se puede comparar con otros modelos pequeños multilingües de la misma franja de parámetros, pero sin cifras de rendimiento verificadas:
 
-La comparativa se limita a modelos de tamaño similar ampliamente conocidos; no se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Dhir-2B-ONNX | ~2B | no disponible | Apache 2.0 | ONNX (int4/int8/fp32) |
+| Modelos comparables de ~2B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo, toxicidad o alucinación para este modelo; se desconoce su comportamiento en dominios especializados.
-- El riesgo de alucinación es inherente a los modelos de 2B y no está cuantificado en la model card; se recomienda validación humana en aplicaciones críticas.
-- La cobertura lingüística se limita a los diez idiomas declarados; el rendimiento en otros idiomas no está documentado.
-- La cuantización q4 degrada la fidelidad (top-1 83/98, KL 0,130); para tareas sensibles a la calidad se recomienda q8 o fp32.
-- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de atribución a los autores originales (ZenteiQ AiTech Innovations, familia BrahmAI).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- Las versiones recientes de onnxruntime requieren descarga con `local_dir` para evitar errores con pesos externos; esto complica despliegues automatizados basados en la caché de Hugging Face.
-- No se dispone de información sobre el proceso de entrenamiento, datos utilizados ni técnicas de alineación del modelo base.
+- No se han publicado evaluaciones de sesgo, toxicidad o alucinación en la información disponible; se recomienda auditar el modelo antes de usarlo en producción.
+- La longitud de contexto no está documentada, lo que impide planificar despliegues con prompts largos o conversaciones extensas.
+- La fidelidad de las variantes cuantizadas no es perfecta: `q4` coincide en 83 de 98 pasos de decodificación con el modelo original y presenta un KL de 0,130, lo que puede degradar tareas sensibles a matices.
+- La cobertura lingüística se limita a los once idiomas declarados; no se garantiza un rendimiento uniforme en todos ellos ni se documentan evaluaciones por idioma.
+- El uso comercial está permitido por la licencia Apache 2.0, pero se debe conservar el aviso de atribución a los autores originales (ZenteiQ AiTech Innovations, familia BrahmAI).
+- Las versiones recientes de onnxruntime (por ejemplo, 1.31) rechazan pesos externos alcanzados a través de enlaces simbólicos de la caché de Hugging Face; es necesario descargar con `--local-dir` o `local_dir` para evitar el error "External data path escapes model directory".
+- El modelo no incluye visión, audio ni otras modalidades; es exclusivamente texto.
+- No se dispone de información sobre el proceso de alineación (RLHF/DPO) ni sobre la composición del dataset de entrenamiento, lo que limita la evaluación de riesgos.
 
 ## Enlaces
 
 - [Modelo en Hugging Face](https://huggingface.co/adityabhushannagar/Dhir-2B-ONNX)
-- [Modelo base Dhir-2B](https://huggingface.co/adityabhushannagar/Dhir-2B)
+- [Modelo original Dhir-2B](https://huggingface.co/adityabhushannagar/Dhir-2B)
+- [Modelo base en ZenteiQ](https://huggingface.co/zenteiq-ai/Dhir-2B)
 - [ONNX Runtime](https://onnxruntime.ai)
-- [Script de generación `generate_onnx.py`](https://huggingface.co/adityabhushannagar/Dhir-2B-ONNX/blob/main/generate_onnx.py)
-- [Documentación de MatMulNBits en ONNX Runtime](https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html)

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "rasyosef/mBERT-base-16",
+  "slug": "rasyosef-mbert-base-16",
+  "author": "rasyosef",
+  "url": "https://huggingface.co/rasyosef/mBERT-base-16",
+  "created_at": "2026-12-05T01:02:46.000Z",
+  "updated_at": "2026-12-05T14:01:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "modernbert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 14,
+  "trending_score": 0,
+  "parameters": 130933888,
+  "parameters_human": "130.9M",
+  "storage_bytes": 5237464545,
+  "storage_human": "5.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

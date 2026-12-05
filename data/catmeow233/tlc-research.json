@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "Catmeow233/TLC-Research",
+  "slug": "catmeow233-tlc-research",
+  "author": "Catmeow233",
+  "url": "https://huggingface.co/Catmeow233/TLC-Research",
+  "created_at": "2026-12-05T14:13:57.000Z",
+  "updated_at": "2026-12-05T15:44:41.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "tlc",
+    "text-generation",
+    "causal-lm",
+    "custom_code",
+    "pretraining",
+    "mixture-of-experts",
+    "zh",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2026016902,
+  "parameters_human": "2.03B",
+  "storage_bytes": 4060917008,
+  "storage_human": "4.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Reddit power users balk at chance to participate in IPO as Wall Street ...",
+      "url": "https://redreefresearch.com/2024/03/20/reddit-power-users-balk-at-chance-to-participate-in-ipo-as-wall-street-debut-nears/",
+      "snippet": "Mar 20, 2024 · Reddit’s directed share program, or DSP, is intended for certain U.S.-based users with high site-wide reputations — …Read more"
+    }
+  ]
+}

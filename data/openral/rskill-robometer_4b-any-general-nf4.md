@@ -2,97 +2,91 @@
 
 ## Resumen
 
-`OpenRAL/rskill-robometer_4b-any-general-nf4` es un modelo de recompensa (reward model) para robótica empaquetado como *rSkill* del ecosistema OpenRAL. No es un modelo de lenguaje de propósito general ni una política de control: es un estimador de progreso y éxito que, a partir de fotogramas RGB de una ejecución robótica (*rollout*) y la instrucción de la tarea, emite por fotograma una probabilidad de éxito y un progreso normalizado entre 0 y 1. El modelo subyacente es Robometer-4B, un *finetune* de `Qwen/Qwen3-VL-4B-Instruct` con tres cabezas de predicción (`progress_head`, `success_head`, `preference_head`) sobre una lectura con atención de *pooling* de fotogramas (`frame_pool_attn`).
+rskill-robometer_4b-any-general-nf4 es un modelo de recompensa (reward model) para robótica empaquetado como rSkill de OpenRAL, una variante cuantizada en NF4 (4 bits) del checkpoint base Robometer-4B de robometer. El modelo original es un finetune de Qwen3-VL-4B-Instruct que, dada una instrucción de tarea y una secuencia de fotogramas RGB de una ejecución robótica, emite una estimación de progreso normalizado por fotograma (rango 0-1) y una probabilidad de éxito por fotograma. Resuelve un problema concreto en pipelines de robot learning: un modelo VLA (vision-language-action) emite acciones pero no sabe si está teniendo éxito, por lo que este reward model actúa como monitor de percepción paralelo.
 
-El paquete que nos ocupa es una conversión cuantizada a NF4 (4 bits, bitsandbytes) del checkpoint original, publicada por OpenRAL con licencia Apache-2.0. Su relevancia práctica es que reduce el peso en disco a unos 3,3 GB y permite ejecutar el modelo de recompensa en GPUs de consumo —la propia model card reporta un pico de 3,79 GB en una RTX 4070 Laptop de 8 GB—, lo que abarata mantener un monitor de progreso en paralelo a una política VLA durante el despliegue.
+El modelo se entrena sobre RBM-1M, un dataset de más de un millón de trayectorias de diversos cuerpos robóticos (embodiments), incluyendo fallos, con un doble objetivo: una pérdida de progreso a nivel de fotograma anclada en datos expertos y una pérdida de preferencia por comparación de trayectorias para el ordenamiento global. Es agnóstico al embodiment y opera como consumidor de percepción en la capa S2 (razonamiento lento, ~0,2-1 Hz), nunca como política rápida ni como controlador de actuadores.
 
-La utilidad del modelo se entiende en su contexto de uso: una política VLA emite acciones pero no sabe si está teniendo éxito. Robometer convierte el flujo de cámara en una señal escalar de progreso y éxito que el *Reasoner* consulta bajo demanda para decidir si continuar, escalar a un VLM de escena, avanzar de subobjetivo o entrar en la escalera de replanificación. Es, por tanto, un componente de percepción de solo lectura, sin acceso a actuadores.
+La relevancia actual radica en que permite cerrar el bucle de evaluación en despliegues reales: el Reasoner consulta al modelo bajo demanda para decidir si continuar, escalar a un VLM de escena, avanzar al siguiente subobjetivo o entrar en la escalera de replanificación. La variante publicada aquí es la cuantización NF4 del checkpoint, con licencia Apache-2.0 y un tamaño de repositorio de 3,3 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL-4B Instruct) con cabezas `progress_head`, `success_head` y `preference_head` sobre `frame_pool_attn`; `architectures: ["RFM"]` en el `config.json` |
-| Parámetros totales | 2.628.534.813 (según safetensors); el nombre comercial indica 4B |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana temporal de despliegue: `reward.frame_window_s` = 40 s) |
-| Tipos de cuantización | NF4 (4 bits, bitsandbytes); el repo declara también 8-bit entre sus tags |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (checkpoint NF4 pre-cuantizado, `dtype: int4`) |
+| Arquitectura | Qwen3-VL-4B-Instruct (model_type: qwen3_vl) con tres cabezas de predicción (progress_head, success_head, preference_head) sobre un readout de atención con pooling de fotogramas (frame_pool_attn); arquitectura en disco declarada como "RFM" |
+| Parametros totales | 2.628.534.813 (según safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NF4 (4 bits, bitsandbytes); el modelo base se distribuye en bf16 |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (checkpoint NF4 pre-cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-Robometer-4B parte de `Qwen/Qwen3-VL-4B-Instruct` (`model_type: qwen3_vl`) y añade tres cabezas de predicción sobre una lectura con atención de *pooling* de fotogramas. El objetivo de entrenamiento es doble: una pérdida de **progreso** a nivel de fotograma, anclada en datos de expertos, y una pérdida de **preferencia** por comparación de trayectorias que impone un ordenamiento global entre ejecuciones. Los datos provienen de RBM-1M, más de un millón de trayectorias de diversas *embodiments*, incluyendo ejecuciones fallidas, lo que es clave para que el modelo aprenda a distinguir éxito de fracaso y no solo a imitar al experto.
+El modelo parte de Qwen3-VL-4B-Instruct y añade tres cabezas de predicción sobre un mecanismo de lectura con atención y pooling de fotogramas (frame_pool_attn). La arquitectura declarada en el config.json de Hugging Face es "RFM", y OpenRAL la carga mediante la implementación `lerobot.rewards.robometer.RobometerRewardModel` del paquete lerobot 0.6.0, usando transformers estándar, sin el paquete git `robometer` original ni el pin `transformers==4.57.1`.
 
-Un detalle de implementación relevante: el `config.json` del checkpoint en disco anuncia `architectures: ["RFM"]`, y OpenRAL lo carga mediante la clase en árbol de lerobot `lerobot.rewards.robometer.RobometerRewardModel` con `transformers` estándar, sin ejecutar el paquete `robometer` original ni requerir el pin `transformers==4.57.1` de la receta upstream. La model card indica que esta ruta es más ligera que el *loader* vendorizado original. El modelo es agnóstico a la *embodiment* (`embodiment:any`), lo que significa que no asume una morfología de robot concreta.
+El entrenamiento se realiza sobre RBM-1M, con más de un millón de trayectorias de diversos embodiments e incluyendo fallos, mediante un doble objetivo: una pérdida de progreso a nivel de fotograma anclada en datos expertos y una pérdida de preferencia basada en comparación de trayectorias para el ordenamiento global. No se detalla en la información disponible el número exacto de tokens de entrenamiento, la composición pormenorizada del dataset ni si se empleó RLHF o DPO. La variante publicada aquí es la cuantización NF4 del checkpoint base, que según la model card alcanza un pico de 3,79 GB de memoria en una RTX 4070 Laptop de 8 GB.
 
 ## Capacidades
 
-- Estimación de **progreso por fotograma** en el rango normalizado 0–1 a lo largo de una ejecución.
-- Estimación de **probabilidad de éxito por fotograma** (`success_now` sobre el último fotograma de la ventana).
-- Detección de **estancamiento** (`stalled`) y de tendencias sobre una ventana temporal consultable.
-- Puntuación de la **ejecución completa** desde el inicio hasta el instante actual, con ventana configurable (`reward.frame_window_s` = 40 s por defecto).
-- Modelo de recompensa **agnóstico a la embodiment**: entrenado sobre trayectorias de múltiples robots.
-- Integración como herramienta de solo lectura (`QueryTaskProgressTool`) consultable por el *Reasoner* de OpenRAL.
-- Funcionamiento en paralelo a una política VLA, consumiendo el mismo tópico de cámara `sensor_msgs/Image`.
-- Soporte en simulación y en hardware real (tee de percepción GStreamer en real, publicador de cámara del HAL en `deploy-sim`).
-- Capacidad multimodal de visión heredada de Qwen3-VL, aunque el modelo está especializado en la tarea de recompensa y no en generación de texto libre.
-- **No** dispone de *tool calling* general, ni de modo de razonamiento extendido, ni de salidas de audio; no es un agente conversacional.
+- Estimación de progreso normalizado por fotograma (valores continuos en el rango 0-1) a partir de una instrucción de tarea y una secuencia de fotogramas RGB de una ejecución robótica.
+- Detección de éxito por fotograma: probabilidad de éxito asociada a cada fotograma del rollout.
+- Ordenamiento global de trayectorias mediante la cabeza de preferencia (preference_head), entrenada con pérdida de comparación.
+- Monitorización en ventana temporal deslizante: el nodo de recompensa mantiene un buffer de fotogramas indexado en el tiempo y responde consultas sobre ventanas (por ejemplo, "¿cómo va el éxito en los últimos X segundos?").
+- Agnóstico al embodiment: funciona con distintos cuerpos robóticos y entornos, tanto en simulación como en hardware real.
+- Operación como herramienta de solo lectura del Reasoner (`QueryTaskProgressTool`), sin capacidad de generar acciones ni de controlar actuadores.
+- Soporte de tool calling a nivel de integración del runtime (herramienta de consulta de progreso), aunque no se documenta function calling genérico del modelo.
+- Capacidades multilingües: únicamente inglés (en).
+- Modo de razonamiento lento (S2, ~0,2-1 Hz), no adecuado como política rápida.
 
 ## Casos de uso
 
-- **Monitorización de éxito en despliegue VLA**: el modelo se ejecuta en paralelo a la política y responde a consultas del *Reasoner* del tipo "¿cómo va el éxito ahora / en los últimos X segundos?", permitiendo detectar rollouts que se están estancando antes de agotar el tiempo límite.
-- **Disparo de replanificación ante fallo**: cuando `success_now` cae o `stalled` se activa, el sistema puede escalar a un VLM de escena (`query_scene`) o entrar en la escalera de replanificación en lugar de ejecutar hasta el *timeout*.
-- **Segmentación automática de subobjetivos**: la curva de progreso por fotograma permite decidir cuándo un subobjetivo está completado y avanzar al siguiente, útil en tareas de manipulación de varios pasos como "coger el cuenco negro y dejarlo en el plato".
-- **Evaluación offline de políticas**: dado un conjunto de trayectorias grabadas, el modelo puntúa progreso y éxito por fotograma, sirviendo como métrica automática de calidad de una política sin anotación humana.
-- **Filtrado y curación de datasets de robótica**: con más de un millón de trayectorias en RBM-1M como referencia, el modelo puede puntuar trayectorias propias y descartar episodios fallidos o mal etiquetados antes de reentrenar.
-- **Investigación en aprendizaje por refuerzo con recompensa aprendida**: la señal de progreso continua (0–1) es un candidato natural como recompensa densa en pipelines de RL, aunque la model card lo presenta como componente de solo lectura y no como recompensa de entrenamiento.
-- **Despliegue en robótica de bajo coste**: con un pico de 3,79 GB en una RTX 4070 Laptop de 8 GB, es viable montar el monitor de recompensa en estaciones de trabajo con GPU de consumo, sin necesidad de A100/H100.
+- Monitorización de éxito en despliegues VLA: el modelo corre en paralelo a una política VLA, consume los mismos fotogramas de cámara y emite progreso y probabilidad de éxito por fotograma, permitiendo detectar rollouts estancados o fallidos antes de que agoten el tiempo de espera.
+- Disparo de replanificación: cuando el progreso se estanca o la probabilidad de éxito cae, el Reasoner usa la señal para entrar en la escalera de replanificación en lugar de ejecutar hasta el timeout.
+- Evaluación automática de políticas en simulación: en `deploy-sim`, el nodo de recompensa consume la cámara publicada por el HAL de simulación y puntúa episodios completos, sirviendo como métrica de éxito automatizada sin anotación humana.
+- Segmentación de subobjetivos: la curva de progreso por fotograma permite identificar cuándo se completa un subobjetivo y avanzar al siguiente en tareas de manipulación de múltiples pasos.
+- Filtrado y curación de datasets de robot learning: la cabeza de preferencia y las puntuaciones de progreso permiten ordenar trayectorias y descartar episodios fallidos en la construcción de datasets de entrenamiento.
+- Escalado a un VLM de escena: cuando la señal de recompensa es ambigua, el Reasoner puede invocar `query_scene` sobre un VLM de escena para obtener contexto adicional, usando la recompensa como disparador.
+- Despliegue en hardware de consumo para prototipado: con un pico de 3,79 GB en NF4, cabe en GPUs de consumo como la RTX 4070 Laptop de 8 GB, lo que facilita pruebas locales de pipelines de recompensa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una comprobación cualitativa sobre un clip de `LIBERO libero_spatial` (tarea "pick up the black bowl and place it on the plate"), en la que el progreso asciende de 0,44 en el primer 20 % de fotogramas a 0,72 en el último 20 %, con un pico de memoria de 3,79 GB en una RTX 4070 Laptop de 8 GB. No hay cifras de MMLU, HumanEval, GSM8K ni de métricas específicas de éxito en robótica.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una demostración cualitativa sobre un clip de despliegue de LIBERO `libero_spatial` (tarea "pick up the black bowl and place it on the plate"), donde el progreso sube de 0,44 en el primer 20 % de fotogramas a 0,72 en el último 20 %, con un pico de memoria de 3,79 GB en una RTX 4070 Laptop de 8 GB.
 
 ## Requisitos de hardware
 
-- **VRAM mínima declarada**: 5,5 GB (`min_vram_gb` en los metadatos de OpenRAL).
-- **Pico medido**: 3,79 GB con el *backbone* Qwen3-VL-4B en NF4 sobre una RTX 4070 Laptop de 8 GB.
-- **GPU recomendadas**: cualquier GPU de consumo con 8 GB o más (RTX 4070, 4060 Ti 16 GB, 3080, 3090); en el extremo profesional, A100 o H100 si se comparte con otros componentes del *stack*.
-- **Cabe en GPU de consumo**: sí, según la medición del autor en una RTX 4070 Laptop.
-- **Latencia declarada**: 3.000 ms (`latency_ms`) por consulta, coherente con un rol S2 de razonamiento lento a 0,2–1 Hz.
-- **Runtime**: PyTorch con `dtype: int4`; requiere el paquete de cuantización de **OpenRAL Pro**, ya que la edición open source solo carga pesos fp32, fp16 y bf16 (ADR-0123).
-- **Opciones de despliegue**: nodo `openral_perception_ros.reward_monitor_node` en proceso, cargando `lerobot.rewards.robometer.RobometerRewardModel` con `transformers` estándar. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- **Throughput**: no disponible; el diseño es de consulta bajo demanda, no de streaming continuo.
+- VRAM estimada: 3,79 GB de pico en la variante NF4 según la model card; el metadato del rSkill declara `min_vram_gb: 9.0` para el paquete completo.
+- GPU recomendadas: RTX 4070 Laptop (8 GB) verificada en la demostración; GPUs de consumo con 8 GB o más son suficientes para la variante NF4. Para bf16 se requiere más memoria (no especificada).
+- Cabe en GPU de consumo: sí, la variante NF4 cabe en GPUs de 8 GB como la RTX 4070 Laptop.
+- Opciones de despliegue: runtime PyTorch con bitsandbytes para NF4, cargado mediante `lerobot.rewards.robometer.RobometerRewardModel` y transformers estándar; el nodo `openral_perception_ros.reward_monitor_node` lo arranca en proceso. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: el metadato declara `latency_ms: 3000.0` (3 s por consulta); la frecuencia de operación es S2 (~0,2-1 Hz).
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `OpenRAL/rskill-robometer_4b-any-general-nf4` | 2.628.534.813 (~4B nominales) | No disponible (ventana de 40 s) | NF4 (4 bits), también 8-bit | Apache-2.0 | Hugging Face; requiere OpenRAL Pro para cargar pesos cuantizados |
-| `robometer/Robometer-4B` (base) | ~4B | No disponible | fp16/bf16 presumiblemente | Apache-2.0 (heredada) | Hugging Face; runtime upstream `robometer` |
-| Política VLA genérica (p. ej. familia OpenVLA) | No disponible en esta búsqueda | No disponible | No disponible | No disponible | No disponible |
+| rskill-robometer_4b-any-general-nf4 | 2.628.534.813 | no disponible | Reward model robótico (progreso + éxito) | apache-2.0 | Hugging Face (OpenRAL) |
+| robometer/Robometer-4B (base) | no disponible | no disponible | Reward model robótico | no disponible | Hugging Face |
+| Qwen/Qwen3-VL-4B-Instruct (backbone) | no disponible | no disponible | VLM general | no disponible | Hugging Face |
 
-La comparación relevante es contra el checkpoint base `robometer/Robometer-4B`: misma arquitectura y licencia, pero el paquete NF4 reduce el peso en disco a 3,3 GB y elimina la dependencia del paquete `robometer` original y del pin `transformers==4.57.1`. No se dispone de datos de benchmarks para establecer una comparación cuantitativa de rendimiento entre ambos.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Requiere OpenRAL Pro**: la edición open source de OpenRAL solo carga pesos fp32, fp16 y bf16; los formatos cuantizados como NF4 necesitan el paquete de cuantización comercial (ADR-0123). Esto limita el uso del paquete en despliegues puramente open source.
-- **Solo inglés**: el modelo declara únicamente `en` como idioma soportado, lo que restringe las instrucciones de tarea a ese idioma.
-- **Advisory-only**: no acciona motores ni controla joints de `ros2_control`; su salida es informativa y el sistema de control debe implementar la lógica de decisión.
-- **Riesgo de alucinación en la señal de recompensa**: al ser un modelo aprendido, puede producir curvas de progreso plausibles pero incorrectas en escenarios fuera de la distribución de RBM-1M (nuevas *embodiments*, iluminación, tareas no vistas).
-- **Dependencia de la cámara**: en `deploy-sim` solo los robots que renderizan cámara exponen fotogramas; la ausencia de estos produce `ROSPerceptionStale`, lo que puede dejar el monitor sin señal.
-- **Latencia de 3 s**: adecuada para consultas a 0,2–1 Hz, pero insuficiente para control reactivo de alta frecuencia.
-- **Ventana temporal limitada**: la ventana por defecto de 40 s acota el horizonte de evaluación; tareas más largas requieren configuración adicional o consultas encadenadas.
-- **Sesgos**: no se documentan análisis de sesgo en la información disponible; al entrenarse sobre trayectorias de robots, puede heredar sesgos de las morfologías y entornos sobrerrepresentados en RBM-1M.
-- **Licencia Apache-2.0**: permite uso comercial, pero conviene verificar la licencia del checkpoint base `robometer/Robometer-4B` y de `Qwen3-VL-4B-Instruct` antes de un despliegue en producción.
+- El modelo es únicamente de percepción y evaluación: nunca controla articulaciones de `ros2_control` ni condiciona motores; es advisory-only. No debe usarse como política de control.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- La variante int4 (NF4) requiere OpenRAL Pro según la model card; la versión de código abierto de OpenRAL solo carga pesos fp32, fp16 y bf16, por lo que la cuantización NF4 queda restringida al paquete Pro.
+- Riesgo de alucinación en las estimaciones de progreso y éxito: al ser un modelo generativo adaptado con cabezas de regresión, puede producir señales erróneas en escenarios fuera de distribución o con embodiments no representados en RBM-1M.
+- En `deploy-sim` solo los robots que renderizan cámara exponen fotogramas; la ausencia de fotogramas se manifiesta como error del runtime.
+- No se documentan sesgos específicos ni la composición detallada del dataset de entrenamiento, lo que dificulta evaluar su cobertura y posibles sesgos de embodiment o de tarea.
+- La licencia Apache-2.0 permite uso comercial, pero las restricciones de la variante NF4 (OpenRAL Pro) condicionan su despliegue en producción con cuantización.
+- No se han publicado benchmarks cuantitativos; la única evidencia de rendimiento es una demostración cualitativa sobre un clip de LIBERO.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-robometer_4b-any-general-nf4
-- Repositorio del rSkill en GitHub: https://github.com/OpenRAL/openral/tree/master/rskills/robometer-4b/
+- Hugging Face: https://huggingface.co/OpenRAL/rskill-robometer_4b-any-general-nf4
 - Modelo base: https://huggingface.co/robometer/Robometer-4B
-- Modelo de visión subyacente: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Paper de Robometer: arXiv 2603.02115 (referenciado en la model card; no verificado en esta búsqueda)
-- Documentación de lerobot: https://github.com/huggingface/lerobot
-- Documentación de bitsandbytes: https://github.com/bitsandbytes-foundation/bitsandbytes
+- Backbone: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Paper de referencia citado en la model card: arXiv 2603.02115
+- Media de demostración: media/progress.png, media/frame_start.png, media/frame_mid.png, media/frame_end.png, media/progress.mp4 (en el repositorio de Hugging Face)

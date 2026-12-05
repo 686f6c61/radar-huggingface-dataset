@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-ru-stress-cf",
+  "slug": "mitroshenkov87-voxprint-mirror-qwen3-tts-12hz-1-7b-ru-stress-cf",
+  "author": "Mitroshenkov87",
+  "url": "https://huggingface.co/Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-ru-stress-cf",
+  "created_at": "2026-12-05T18:19:32.000Z",
+  "updated_at": "2026-12-05T18:19:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_tts",
+    "mirror",
+    "voxprint",
+    "text-to-speech",
+    "russian",
+    "stress",
+    "qwen3-tts",
+    "ru",
+    "base_model:shib79/qwen3-tts-12hz-1.7b-ru-stress-cf",
+    "base_model:finetune:shib79/qwen3-tts-12hz-1.7b-ru-stress-cf",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1928677440,
+  "parameters_human": "1.93B",
+  "storage_bytes": 4539706868,
+  "storage_human": "4.5 GB",
+  "context_length": null,
+  "base_model": "shib79/qwen3-tts-12hz-1.7b-ru-stress-cf",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,50 +2,50 @@
 
 ## Resumen
 
-GlowTTS-nl-rdh es un modelo de sintesis de voz (text-to-speech) en formato ONNX, publicado por el usuario Phoonnx como un subconjunto del repositorio agregador `Phoonnx/phoonnx-glowtts`. Se trata de una voz concreta identificada como `nl-rdh`, empaquetada para su uso con la libreria `phoonnx` (proyecto de TigreGotico orientado a inferencia TTS ligera sobre ONNX Runtime). El modelo no es un desarrollo original de arquitectura por parte del publicador, sino una conversion y empaquetado de un checkpoint GlowTTS previo, presumiblemente procedente del ecosistema Larynx.
+Glow-TTS en neerlandés (`nl`) empaquetado en formato ONNX por Phoonnx para su uso dentro de la biblioteca de síntesis de voz `phoonnx`. El modelo original procede de Rhasspy (proyecto Larynx), publicado en su release v1.0 como `nl_rdh-glow_tts.tar.gz`, y aquí se redistribuye convertido a ONNX junto con el vocoder HiFi-GAN `hifigan-multi-vctk-small`. El autor del empaquetado es Phoonnx, no el autor del modelo original.
 
-La relevancia de este artefacto es practica mas que cientifica: permite desplegar una voz TTS neerlandesa (el prefijo `nl` sugiere neerlandes, aunque la model card no lo confirma explicitamente) mediante ONNX Runtime, sin dependencias de frameworks de entrenamiento pesados. Esto lo hace atractivo para entornos embebidos, aplicaciones de escritorio o servicios con requisitos de latencia y footprint reducidos.
+Se trata de un sistema TTS de dos etapas: Glow-TTS genera un espectrograma mel a partir de fonemas IPA producidos por el fonemizador gruut, y el vocoder HiFi-GAN convierte ese espectrograma en audio. No es un modelo de lenguaje ni un transformer generativo de texto: es un modelo acústico de síntesis de voz, con un tamaño de repositorio de 0,1 GB, lo que refleja su naturaleza compacta.
 
-No obstante, la informacion publicada es extremadamente escasa: no se detallan parametros, contexto, composicion del dataset de entrenamiento ni resultados de evaluacion. El repositorio ocupa aproximadamente 0,1 GB, coherente con un modelo TTS de tamanio moderado en formato ONNX, y no registra descargas ni interacciones en el momento de la consulta.
+Su relevancia es práctica: permite añadir una voz neerlandesa de calidad razonable a asistentes de voz locales (OVOS/Mycroft) sin depender de servicios en la nube, con inferencia ONNX ligera. La licencia no está registrada en el repositorio, lo que condiciona su uso comercial hasta verificar el upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (text-to-speech basado en normalizing flows; segun tags del repo) |
+| Arquitectura | Glow-TTS (modelo acústico normalizing flow) + vocoder HiFi-GAN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica en el sentido de LLM; entrada de texto de longitud variable) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el identificador `nl` sugiere neerlandes, sin confirmacion en la model card) |
-| Licencia | other (sin licencia concreta especificada para esta carpeta) |
+| Longitud de contexto | no disponible (no aplica; entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el repo no documenta variantes) |
+| Idiomas soportados | neerlandés (`nl`) |
+| Licencia | other (sin licencia registrada; consultar upstream Rhasspy/Larynx) |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-GlowTTS es una arquitectura de sintesis de voz que combina un encoder de texto con un decoder generativo basado en normalizing flows, disenada para entrenamiento no autorregresivo y alineamiento monotono sin necesidad de atencion explicita. El modelo aqui publicado se distribuye como grafo ONNX, lo que implica que ha sido exportado desde un checkpoint de entrenamiento previo para su ejecucion en ONNX Runtime.
+Glow-TTS es un modelo de síntesis texto-a-voz basado en normalizing flows que aprende una correspondencia monotónica entre fonemas y frames de espectrograma mel, sin necesidad de alineamientos externos ni de un modelo autorregresivo. La entrada es una secuencia de fonemas IPA generada por gruut; la salida es un espectrograma mel que el vocoder HiFi-GAN `hifigan-multi-vctk-small` transforma en forma de onda de audio.
 
-No se dispone de informacion sobre el corpus de entrenamiento (horas de audio, hablantes, calidad de grabacion), el regimen de entrenamiento ni posibles fases de ajuste fino. La model card unicamente indica que los ficheros conservan las rutas del repositorio original `Phoonnx/phoonnx-glowtts`, carpeta `nl-rdh`, y que el identificador de voz para la libreria phoonnx es `larynx/nl-rdh-glow_tts`. No se documentan innovaciones tecnicas adicionales ni variantes de decodificacion.
+El modelo original fue entrenado por Rhasspy dentro del proyecto Larynx v1.0. No se dispone en la información proporcionada de detalles sobre el corpus de entrenamiento, número de horas de audio, composición del dataset ni si hubo ajuste fino con RLHF o DPO (no aplicable en TTS de este tipo). La innovación destacable es la inferencia en dos etapas desacopladas y el empaquetado ONNX para ejecución local sin GPU dedicada.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech) en formato ONNX.
-- Integracion con la libreria `phoonnx` mediante el identificador de voz `larynx/nl-rdh-glow_tts`.
-- Ejecucion sobre ONNX Runtime, lo que facilita despliegue en CPU y entornos sin GPU.
-- Voz unica (single speaker), segun la naturaleza del artefacto empaquetado.
-- Idioma: presumiblemente neerlandes por el prefijo `nl`; no confirmado en la documentacion.
-- No se documentan capacidades de clonacion de voz, control de emocion, multilingueismo ni SSML avanzado.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Síntesis de voz en neerlandés a partir de texto escrito.
+- Fonemización mediante gruut con alfabeto IPA, incluida en el extra `scriptconv[gruut]`.
+- Generación de espectrogramas mel y conversión a WAV mediante vocoder HiFi-GAN.
+- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución local en CPU vía ONNX Runtime (implícito en el formato ONNX).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No soporta visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Sintesis de voz en aplicaciones de escritorio: el modelo puede cargarse con `phoonnx` sobre ONNX Runtime y generar audio localmente sin conexion, adecuado para lectores de pantalla o asistentes offline.
-- Servicios de atencion al cliente con respuesta hablada: al ser un modelo ligero (repo de 0,1 GB), puede desplegarse en contenedores pequenos para convertir respuestas textuales en audio en tiempo casi real.
-- Sistemas embebidos y dispositivos de borde: el formato ONNX y el reducido footprint permiten ejecucion en Raspberry Pi o dispositivos similares con CPU, sin GPU dedicada.
-- Generacion de audiolibros o contenido narrado: la naturaleza no autorregresiva de GlowTTS favorece un throughput alto en la sintesis de lotes de texto largos.
-- Accesibilidad web: integracion en navegadores o aplicaciones que requieran lectura de contenido en neerlandes para usuarios con discapacidad visual.
-- Prototipado rapido de pipelines TTS: al estar empaquetado para `phoonnx`, sirve como voz de referencia para validar arquitecturas de sintesis antes de invertir en modelos comerciales.
-- Pruebas de regresion en CI: su formato ONNX estable permite incluirlo en tests automatizados de calidad de audio sin dependencias de entrenamiento.
+- Asistentes de voz locales en neerlandés: integrar la voz `larynx/nl-rdh-glow_tts` en OVOS/Mycroft mediante `mycroft.conf` para respuestas habladas sin conexión a internet.
+- Lectura de notificaciones y alertas en sistemas domóticos: el modelo sintetiza frases cortas con baja latencia al ejecutarse en ONNX sobre CPU.
+- Accesibilidad para personas con discapacidad visual: convertir texto de pantalla a voz neerlandesa en aplicaciones de escritorio.
+- Generación de audiolibros o contenido educativo en neerlandés: síntesis por lotes de párrafos mediante `voice.synthesize_wav` en un pipeline de scripts.
+- Pruebas de integración de pipelines TTS: servir como voz de referencia en tests automatizados de sistemas de diálogo en neerlandés.
+- Prototipado de interfaces conversacionales: validar flujos de voz en neerlandés antes de invertir en modelos TTS comerciales o de mayor tamaño.
+- Sistemas empotrados o de bajo consumo: el tamaño de 0,1 GB y el formato ONNX permiten despliegue en dispositivos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; por el tamanio del repositorio (0,1 GB) es plausible que requiera menos de 1 GB, pero no se confirma.
-- GPU recomendadas: no disponibles; el modelo esta en ONNX y puede ejecutarse en CPU.
-- Compatibilidad con GPU de consumo: probable en cualquier GPU moderna via ONNX Runtime, aunque no hay datos oficiales.
-- Opciones de despliegue: ONNX Runtime a traves de la libreria `phoonnx`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB) el modelo cabe holgadamente en memoria de cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU con soporte ONNX Runtime (RTX 4090, A100, H100) acelera la inferencia, pero no es necesaria.
+- Cabe en GPU consumer: sí, en cualquier modelo con al menos ~1 GB de memoria libre, incluidas GTX 1050 o superiores.
+- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, ONNX Runtime.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| GlowTTS-nl-rdh (este) | GlowTTS | no confirmado (nl probable) | ONNX | other | Hugging Face (Phoonnx) |
-| Piper (voces neerlandesas) | VITS | neerlandes y otros | ONNX | MIT / varias | Hugging Face, GitHub |
-| Coqui TTS (voces multilingues) | VITS, GlowTTS y otros | multiples | PyTorch, ONNX parcial | MPL-2.0 / otras | GitHub, Hugging Face |
-| Larynx (voces originales) | GlowTTS, VITS | multiples | PyTorch, ONNX | varias | GitHub, Hugging Face |
+| Phoonnx/glowtts-nl-rdh (este) | Glow-TTS + HiFi-GAN | nl | no aplica | other (sin registrar) | ONNX |
+| Rhasspy Larynx nl_rdh-glow_tts (upstream) | Glow-TTS + vocoder | nl | no aplica | ver upstream | tar.gz (modelo original) |
+| Otras voces Phoonnx Glow-TTS (p. ej. en, de) | Glow-TTS + HiFi-GAN | según voz | no aplica | other | ONNX |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) para este modelo concreto, por lo que la comparativa se limita a aspectos estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo (MOS, RTF) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Informacion documental minima: no se especifican parametros, dataset, idioma confirmado ni metricas de calidad.
-- Licencia `other` sin texto concreto: el uso comercial es incierto y requiere contactar con el publicador o consultar el repositorio original `Phoonnx/phoonnx-glowtts`.
-- Riesgo de pronosticacion incorrecta en palabras fuera del vocabulario de entrenamiento, comun en modelos GlowTTS sin un frontend fonetico robusto.
-- Sin datos sobre sesgos de voz (genero, acento, prosodia) ni sobre calidad en dominios especializados (medico, legal, nombres propios).
-- El identificador `nl` sugiere neerlandes, pero la model card no lo confirma; usar en otro idioma produciria resultados no validos.
-- Sin garantias de mantenimiento: creado y actualizado el mismo dia (2026-11-14), sin descargas ni likes, lo que sugiere un artefacto recien publicado y sin validacion comunitaria.
-- No apto para clonacion de voz ni control expresivo: es una voz unica sin parametros de estilo documentados.
-- Posible dependencia de la version de `phoonnx` y de ONNX Runtime; no se documentan versiones minimas compatibles.
+- Licencia no registrada: el repositorio indica "other" sin especificar términos; es imprescindible verificar la licencia del release original de Rhasspy/Larynx antes de cualquier uso comercial.
+- Solo neerlandés: no soporta otros idiomas, y la calidad fuera de ese idioma será nula.
+- Dependencia del fonemizador gruut: errores en la normalización de texto o en la fonemización degradan directamente la calidad del audio.
+- Modelo acústico antiguo (Larynx v1.0): la calidad natural y la expresividad son inferiores a las de modelos TTS neuronales recientes.
+- Sin control de prosodia, emoción ni estilo: la síntesis es plana y limitada a una única voz.
+- Riesgo de artefactos en el vocoder HiFi-GAN con espectrogramas fuera de distribución (frases muy largas o caracteres no soportados).
+- No apto para generación de texto, código, razonamiento ni tareas de lenguaje: es exclusivamente un modelo TTS.
+- Sin datos publicados de evaluación subjetiva (MOS) ni de robustez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-nl-rdh
-- Repositorio agregador: https://huggingface.co/Phoonnx/phoonnx-glowtts
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio Hugging Face: https://huggingface.co/Phoonnx/glowtts-nl-rdh
+- Modelo upstream (release Larynx v1.0): https://github.com/rhasspy/larynx/releases/download/v1.0/nl_rdh-glow_tts.tar.gz
+- Vocoder: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small
+- Biblioteca phoonnx: https://github.com/TigreGotico/phoonnx
+- Biblioteca scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3

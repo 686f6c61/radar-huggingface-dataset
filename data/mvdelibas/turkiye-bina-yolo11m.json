@@ -50,6 +50,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "Türkiye satellite and aerial tiles, validation (OSM and Microsoft footprint labels)",
+      "metric": "mAP@50",
+      "value": 0.5833
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Türkiye satellite and aerial tiles, validation (OSM and Microsoft footprint labels)",
+      "metric": "mAP@50-95",
+      "value": 0.2769
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Türkiye satellite and aerial tiles, validation (OSM and Microsoft footprint labels)",
+      "metric": "Precision",
+      "value": 0.768
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Türkiye satellite and aerial tiles, validation (OSM and Microsoft footprint labels)",
+      "metric": "Recall",
+      "value": 0.5373
+    }
+  ],
   "sources": []
 }

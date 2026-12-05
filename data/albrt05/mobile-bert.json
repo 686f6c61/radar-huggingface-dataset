@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Albrt05/mobile-bert",
+  "slug": "albrt05-mobile-bert",
+  "author": "Albrt05",
+  "url": "https://huggingface.co/Albrt05/mobile-bert",
+  "created_at": "2026-09-22T16:08:48.000Z",
+  "updated_at": "2026-12-05T20:29:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mobilebert",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 1163,
+  "trending_score": 0,
+  "parameters": 24582914,
+  "parameters_human": "24.6M",
+  "storage_bytes": 196940224,
+  "storage_human": "197 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

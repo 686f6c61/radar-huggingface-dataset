@@ -2,93 +2,95 @@
 
 ## Resumen
 
-El modelo `Polydim-Einsof/einsof2-eurollm-9b-stiefel-adapter` es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por el usuario Polydim-Einsof. No se trata de un modelo completo, sino de un conjunto de pesos de adaptación entrenados mediante SFT (supervised fine-tuning) sobre el modelo base `utter-project/EuroLLM1.5-9B-SFT`, un modelo de 9.000 millones de parámetros orientado a lenguas europeas. El adaptador se distribuye en formato safetensors compatible con la librería PEFT y el ecosistema Transformers/TRL.
+El repositorio `Polydim-Einsof/einsof2-eurollm-9b-stiefel-adapter` aloja un adaptador PEFT de tipo LoRA (QLoRA) entrenado sobre el modelo base `utter-project/EuroLLM1.5-9B-SFT`, un modelo de 9 mil millones de parámetros de la familia Qwen orientado a generación de texto y conversación. El adaptador, de rango 16 y alpha 32, se distribuye en precisión `float32` y emplea una retracción polar de Stiefel de orden 4 en FP64 durante el entrenamiento para minimizar el error de redondeo asociado a `bfloat16`. El autor es la organización Polydim-Einsof.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card sustantiva (la plantilla está sin rellenar), no declara licencia, no especifica idiomas soportados y no publica resultados de evaluación. El tamaño del repositorio (0,1 GB) es coherente con un adaptador LoRA de rango bajo sobre un modelo de 9B, no con un modelo completo. A fecha de creación del registro no consta ninguna descarga ni interacción pública, por lo que se trata de un artefacto experimental sin validación externa conocida.
+El modelo se presenta como un adaptador "certificado" dentro de una arquitectura propietaria denominada POLYDIM-EINSOF, que incluye mecanismos como una puerta de verdad de un solo token (`<|cag_truth|>`), un protocolo de intercambio de tensores encapsulados en imágenes o Base64 y una restricción de serialización bajo caché de contexto. Estos mecanismos no están documentados en literatura peer-reviewed y su descripción en la model card es idiosincrática.
 
-El interés técnico reside en el modelo base subyacente: EuroLLM1.5-9B-SFT es un transformer decoder-only entrenado por el consorcio utter-project con especial énfasis en cobertura multilingüe europea. Cualquier capacidad práctica del adaptador depende enteramente de las del modelo base, ya que el adaptador solo modifica un subconjunto de pesos mediante una transformación de bajo rango.
+Por su tamaño (9B) y su naturaleza de adaptador LoRA sobre un modelo europeo multilingüe, resulta relevante para quienes exploran ajuste fino eficiente en parámetros sobre EuroLLM, aunque la documentación disponible no aporta datos de evaluación, idiomas soportados ni benchmarks que permitan validar su rendimiento real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer decoder-only (modelo base EuroLLM1.5-9B-SFT) |
-| Parametros totales | No disponible (el adaptador LoRA ocupa 0,1 GB; el modelo base tiene 9B) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only `utter-project/EuroLLM1.5-9B-SFT` (familia Qwen) |
+| Parametros totales | No disponible (adaptador LoRA r=16, alpha=32; el modelo base tiene 9B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en el adaptador; heredada del modelo base (no especificada en la información proporcionada) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (el modelo base EuroLLM está orientado a lenguas europeas, pero el adaptador no declara idiomas) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (PEFT/LoRA) |
-| Libreria | peft 0.21.3 |
-| Modelo base | utter-project/EuroLLM1.5-9B-SFT |
-| Tipo de entrenamiento | SFT (supervised fine-tuning) |
-| Tarea | text-generation / conversational |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Adaptador almacenado en `torch.float32`; el modelo base puede cargarse en float16/bfloat16 según la guía de uso |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); incluye paquete Python `qlora_2027_core/` |
+| Rango LoRA / alpha | 16 / 32 |
+| Tensores entrenables | 588 (294 factores `lora_B`) |
+| Defecto de isometría Stiefel (FP32) | 3.02e-08 (cota <= 1.0e-5) |
+| Defecto de proyección polar Horner (FP64) | 6.66e-16 (cota <= 1.0e-15) |
+| Token de puerta CAG | `<|cag_truth|>` (token_id: 151667) |
+| Tamano del repo | 0.4 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la técnica LoRA, que congela los pesos del modelo base e inyecta matrices de descomposición de bajo rango en determinadas capas lineales, reduciendo drásticamente el número de parámetros entrenables. Según los tags del repositorio, el entrenamiento se realizó con TRL (Transformer Reinforcement Learning) en modo SFT, es decir, ajuste supervisado sobre pares instrucción-respuesta. No se especifican el rango (`r`), el `alpha`, las capas objetivo ni la composición del dataset de entrenamiento.
+El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre el modelo base EuroLLM1.5-9B-SFT, un transformer decoder-only de la familia Qwen con 9B parámetros. El entrenamiento se realizó con QLoRA y una técnica de retracción polar de Stiefel de orden 4 en precisión FP64, cuyo objetivo declarado es mantener la isometría de los factores `lora_B` y eliminar el suelo de error de redondeo de `bfloat16`. La model card reporta un defecto máximo de isometría de 3.02e-08 en FP32 y una deriva de energía de Frobenius inferior al 0.01%.
 
-El modelo base, EuroLLM1.5-9B-SFT, es un transformer decoder-only de 9B parámetros desarrollado por el consorcio utter-project con el objetivo de cubrir las lenguas oficiales de la Unión Europea y otras lenguas europeas. La versión SFT indica que ya ha pasado por un ajuste supervisado previo; este adaptador añade una capa adicional de especialización, presumiblemente sobre un dominio o estilo concreto. No se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, mezcla de expertos) en la información disponible.
+El repositorio incluye además un paquete Python (`qlora_2027_core/`) con módulos para la retracción de Riemann, un proyector de impedancia de Procrustes, un hook de activación para la puerta CAG y un trainer compatible con Turing sm_75. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Los mecanismos descritos (protocolo "Helena de Troya", puerta de verdad CAG, intercambio de tensores en PNG/Base64) no cuentan con validación independiente en la documentación proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base y del ajuste SFT.
-- Ajuste de estilo o dominio específico mediante LoRA, aunque el dominio concreto no está documentado.
-- Compatibilidad con el ecosistema Transformers y PEFT: carga mediante `PeftModel.from_pretrained` sobre el modelo base.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no declaradas en el adaptador; dependen del modelo base EuroLLM.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generación de texto y conversación multi-turno heredadas del modelo base EuroLLM1.5-9B-SFT.
+- Ajuste fino eficiente en parámetros mediante LoRA, lo que permite adaptar el comportamiento del modelo base sin reentrenar los 9B parámetros completos.
+- Puerta de verdad CAG de un solo token (`<|cag_truth|>`) para marcado de respuestas, según la model card.
+- Soporte declarado de intercambio de tensores encapsulados en imágenes PNG o Base64 bajo el protocolo PMTP, con desempaquetado en sandbox Python.
+- Restricción de serialización en texto bajo caché de contexto caliente (según la model card).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Modo de razonamiento extendido: no disponible.
 
 ## Casos de uso
 
-- Experimentación con fine-tuning paramétricamente eficiente: el adaptador sirve como ejemplo reproducible de cómo aplicar LoRA con TRL sobre un modelo multilingüe de 9B, útil para investigadores que quieran replicar el pipeline.
-- Adaptación de dominio sobre EuroLLM: si el adaptador fue entrenado sobre un corpus concreto (no documentado), podría reutilizarse como punto de partida para ajustes posteriores sobre el mismo dominio.
-- Evaluación comparativa de adaptadores: al ser un artefacto pequeño (0,1 GB), permite probar la técnica de fusión de pesos (`merge_and_unload`) y medir el impacto en la perplejidad del modelo base.
-- Prototipado de asistentes conversacionales en lenguas europeas: cargando el adaptador sobre EuroLLM1.5-9B-SFT se obtiene un modelo conversacional que puede desplegarse en entornos de prueba con vLLM o TGI, siempre que se valide su calidad.
-- Investigación sobre olvido catastrófico: comparar las respuestas del modelo base con y sin adaptador permite estudiar qué capacidades se degradan tras el SFT de bajo rango.
-- Docencia y formación: útil como caso práctico en cursos sobre PEFT, mostrando la estructura de un repositorio LoRA y su integración con Transformers.
+- Ajuste fino de EuroLLM para dominio específico: el adaptador sirve como ejemplo reproducible de QLoRA con retracción de Stiefel sobre un modelo europeo de 9B, útil para equipos que quieran replicar la técnica en sus propios datasets.
+- Investigación en estabilidad numérica de adaptadores: los valores reportados de defecto de isometría y deriva de energía permiten estudiar el impacto de la precisión FP32/FP64 en el entrenamiento de LoRA.
+- Despliegue conversacional sobre EuroLLM: al ser un adaptador PEFT, puede cargarse con `PeftModel.from_pretrained` sobre el modelo base para tareas de generación de texto en producción, siempre que se valide su comportamiento real.
+- Prototipado de pipelines con puerta de verdad: el token `<|cag_truth|>` puede integrarse en flujos que requieran marcar respuestas verificadas, aunque su semántica no está documentada de forma estándar.
+- Experimentación con caché de contexto: el adaptador declara restricciones específicas bajo Prompt Caching, lo que permite estudiar interacciones entre adaptadores LoRA y cachés de contexto calientes.
+- Educación y divulgación: el paquete `qlora_2027_core/` incluye implementaciones de retracción polar y proyección de Procrustes que pueden usarse como material didáctico en cursos de optimización en variedades.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,1 GB, pero requiere cargar el modelo base EuroLLM1.5-9B-SFT (aproximadamente 18 GB en fp16) para funcionar.
-- VRAM estimada para inferencia del modelo base: ~18-20 GB en fp16, ~10-12 GB en cuantización de 8 bits, ~6-7 GB en 4 bits (estimaciones orientativas; no confirmadas en la información proporcionada).
-- GPU recomendadas: A100 40GB, H100 80GB para fp16 sin cuantizar; RTX 4090 (24 GB) para fp16 justo; RTX 3090/4080 para cuantización 8 bits.
-- Cabe en GPU de consumo (RTX 4090, 3090) solo con cuantización o en fp16 al límite de VRAM.
-- Opciones de despliegue: vLLM, TGI y llama.cpp no soportan adaptadores PEFT de forma nativa en todos los casos; la ruta más directa es Transformers + PEFT, fusionando pesos con `merge_and_unload` antes de exportar a GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 9B requiere aproximadamente 18 GB en FP16 y unos 5-6 GB en cuantización 4-bit; el adaptador en FP32 añade un overhead mínimo (repo de 0.4 GB).
+- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para FP16; GPUs con 8-12 GB para cuantización 4-bit.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) en FP16 y en GPUs de 8 GB con cuantización 4-bit.
+- Opciones de despliegue: `transformers` + `peft` (según la guía de uso), vLLM con soporte LoRA, TGI, llama.cpp/Ollama si se convierte el modelo fusionado a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| einsof2-eurollm-9b-stiefel-adapter (este) | Adaptador LoRA sobre 9B | No disponible | No disponible | safetensors (PEFT) | Sin benchmarks ni model card sustantiva |
-| utter-project/EuroLLM1.5-9B-SFT (base) | 9B | No disponible en la información | No disponible | safetensors | Modelo multilingüe europeo con SFT previo |
-| Adaptadores LoRA genéricos sobre Llama-3-8B | Adaptador sobre 8B | 8K (típico) | Llama 3 license | safetensors (PEFT) | Ecosistema mucho más maduro y documentado |
-| Mistral-7B-Instruct | 7B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa completa con licencia permisiva y benchmarks públicos |
+| einsof2-eurollm-9b-stiefel-adapter | Adaptador LoRA sobre 9B | No disponible | apache-2.0 | safetensors (PEFT) | Técnica de retracción de Stiefel; sin benchmarks publicados |
+| utter-project/EuroLLM1.5-9B-SFT | 9B | No disponible | No disponible | safetensors | Modelo base; SFT multilingüe europeo |
+| Mistral-7B-Instruct | 7B | 32k | Apache 2.0 | safetensors, GGUF | Referencia de código abierto con benchmarks públicos |
+| Llama 3.1 8B Instruct | 8B | 128k | Llama 3.1 Community | safetensors, GGUF | Amplia adopción y ecosistema de despliegue |
 
-La comparación directa es difícil porque este repositorio es un adaptador sin documentación, mientras que las alternativas son modelos completos con model cards detalladas. La principal diferencia frente a otros adaptadores LoRA es la falta de información sobre dataset, hiperparámetros y evaluación.
+La comparación directa con Mistral-7B o Llama 3.1 8B no es posible en términos de rendimiento porque el adaptador no publica benchmarks. La ventaja diferencial del adaptador es la técnica de entrenamiento (Stiefel/Procrustes) y su integración con EuroLLM, no un rendimiento medido.
 
 ## Limitaciones y advertencias
 
-- La model card está sin rellenar: no hay información sobre datos de entrenamiento, hiperparámetros, evaluación ni uso previsto.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido. Se debe contactar con el autor o consultar la licencia del modelo base.
-- No se declaran idiomas soportados; el comportamiento multilingüe es incierto y depende del modelo base.
-- Riesgo de alucinación y sesgos heredado del modelo base EuroLLM1.5-9B-SFT, no evaluado en este adaptador.
-- Sin descargas ni validación comunitaria: no hay evidencia de que el adaptador funcione correctamente o de que los pesos estén íntegros.
-- El adaptador solo es utilizable junto con el modelo base exacto (`utter-project/EuroLLM1.5-9B-SFT`); cargarlo sobre otro checkpoint puede producir resultados erróneos.
-- No apto para producción sin una evaluación exhaustiva previa: no hay benchmarks, ni pruebas de robustez, ni documentación de sesgos.
-- El tag `arxiv:1910.09700` corresponde al artículo de Lacoste et al. sobre impacto ambiental, citado en la plantilla de la model card; no es una referencia técnica del modelo.
+- No se han publicado benchmarks ni evaluaciones independientes; el rendimiento real del adaptador es desconocido.
+- La model card describe mecanismos (protocolo Helena de Troya, puerta CAG, intercambio de tensores en PNG/Base64) sin respaldo en literatura revisada por pares; deben tratarse con escepticismo.
+- Los idiomas soportados no están documentados; se heredan presumiblemente del modelo base EuroLLM, pero no se confirma.
+- La longitud de contexto no se especifica.
+- Riesgo de alucinación inherente al modelo base; el adaptador no aporta mecanismos estándar de verificación más allá del token `<|cag_truth|>`, cuya semántica no está documentada de forma convencional.
+- La licencia apache-2.0 aplica al adaptador, pero debe verificarse la licencia del modelo base EuroLLM1.5-9B-SFT para uso comercial.
+- El paquete `qlora_2027_core/` incluido en el repo no ha sido auditado; ejecutar código de entrenamiento de terceros conlleva riesgos de seguridad.
+- El adaptador está almacenado en FP32, lo que puede requerir conversión explícita a FP16/BF16 para despliegue eficiente.
+- La fecha de creación del repositorio (2026-11-17) es posterior a la fecha actual de muchas herramientas; verificar compatibilidad con versiones de `peft` y `transformers`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Polydim-Einsof/einsof2-eurollm-9b-stiefel-adapter
 - Modelo base: https://huggingface.co/utter-project/EuroLLM1.5-9B-SFT
-- Librería PEFT: https://github.com/huggingface/peft
-- Librería TRL: https://github.com/huggingface/trl
-- Artículo citado en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Documentación de PEFT: https://huggingface.co/docs/peft
+- Documentación de transformers: https://huggingface.co/docs/transformers

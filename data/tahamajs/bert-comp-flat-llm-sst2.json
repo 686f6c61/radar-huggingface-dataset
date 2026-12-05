@@ -58,11 +58,5 @@
       "value": 78.1
     }
   ],
-  "sources": [
-    {
-      "title": "ChatGPT: Chat, Work, Create & Code with AI - OpenAI",
-      "url": "https://platform.openai.com/onboarding?app=chat",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or …"
-    }
-  ]
+  "sources": []
 }

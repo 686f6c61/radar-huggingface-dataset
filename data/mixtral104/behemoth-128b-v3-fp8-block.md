@@ -2,88 +2,105 @@
 
 ## Resumen
 
-Behemoth-128B-v3-FP8-BLOCK es una conversión a FP8 del modelo TheDrummer/Behemoth-128B-v3, publicada por el usuario Mixtral104 en Hugging Face. Se trata de un checkpoint de aproximadamente 125.000 millones de parámetros (125.025.988.608 según los safetensors) cuantizado mediante la técnica FP8_BLOCK con llm-compressor, empleando pesos FP8 E4M3 con escalas de bloque de 128x128 y activaciones FP8 dinámicas. El objetivo es reducir la huella de memoria y aumentar el rendimiento de inferencia respecto al modelo original en BF16, manteniendo una degradación de calidad mínima.
+Behemoth-128B-v3-FP8-BLOCK es una cuantizacion en FP8 del modelo TheDrummer/Behemoth-128B-v3, un ajuste fino orientado a roleplay sobre mistralai/Mistral-Medium-3.5-128B. Lo publica el usuario Mixtral104 en Hugging Face y su proposito es reducir el peso del modelo original en BF16 (250 GB) a aproximadamente 128 GB, manteniendo la calidad de generacion dentro de los margenes esperados para FP8 E4M3. Con 125.025.988.608 parametros reales (segun los safetensors), es un modelo denso de gran tamano pensado para despliegues en hardware de datacenter.
 
-La relevancia de esta publicación radica en que permite desplegar un modelo de gran tamaño en hardware con soporte FP8 (como GPUs Hopper o Ada Lovelace) usando vLLM de forma directa, ya que el formato compressed-tensors es compatible con dicho motor de inferencia. La cuantización es data-free, es decir, no requirió un conjunto de calibración, lo que simplifica la reproducibilidad del proceso.
+La relevancia de esta version es practica: permite servir un modelo de 128B en una sola GPU Blackwell (B200 o B300) con vLLM, algo inviable con los pesos en BF16. La cuantizacion se ha realizado con llm-compressor y el formato compressed-tensors, con escalas de bloque de 128x128 en pesos y cuantizacion dinamica de activaciones en grupos de 128. El contexto maximo configurable es de 262.144 tokens, aunque en una B200 solo caben aproximadamente 110.000 tokens de contexto real por limitaciones de memoria para el KV-cache.
 
-No obstante, la información pública disponible es muy limitada: la model card solo documenta el esquema de cuantización y el modelo base, sin detallar arquitectura interna, datos de entrenamiento, idiomas soportados ni resultados de evaluación. El repositorio no registra descargas ni interacciones en el momento de redactar esta ficha.
+El modelo hereda la licencia Modified MIT del modelo base de Mistral AI, lo que impone restricciones comerciales a empresas con mas de 20 millones de dolares de ingresos mensuales globales. Es un modelo especializado en roleplay y conversacion creativa, no un modelo de proposito general, y su ecosistema de herramientas (function calling, agentes) no esta documentado en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: TheDrummer/Behemoth-128B-v3) |
-| Parámetros totales | 125.025.988.608 (~125 B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | FP8 E4M3 con escalas de bloque 128x128 (esquema FP8_BLOCK); capas lm_head, embed_tokens y norms en BF16 |
+| Arquitectura | Transformer denso (derivado de Mistral-Medium-3.5-128B) |
+| Parametros totales | 125.025.988.608 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens (maximo configurable); ~110.000 tokens en 1x B200, completo en 1x B300 |
+| Tipos de cuantizacion | FP8 E4M3 con escalas de bloque 128x128 en pesos; activaciones FP8 dinamicas en grupos de 128; lm_head, embed_tokens y normas en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Modified MIT (herencia del modelo base Mistral AI) |
 | Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base TheDrummer/Behemoth-128B-v3 (si es un transformer denso, un MoE o una arquitectura híbrida), ni los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). La model card del checkpoint cuantizado solo indica que se trata de una conversión del modelo base en la revisión `07130ec2d26cbf6542641f10fb06f53cffd423a3`.
+La arquitectura subyacente es un transformer denso de Mistral AI (Mistral-Medium-3.5-128B), sobre el que TheDrummer aplico un ajuste fino orientado a roleplay. La cuantizacion a FP8 se realizo con llm-compressor 0.15.0 (funcion `model_free_ptq`) y compressed-tensors 0.20.1, con esquema FP8_BLOCK. El proceso es data-free (round-to-nearest), sin conjunto de calibracion, y mantiene en BF16 el `lm_head`, los embeddings y todas las capas de normalizacion para preservar la estabilidad numerica.
 
-La innovación técnica documentada es el proceso de cuantización: se aplicó `model_free_ptq` de llm-compressor con el esquema FP8_BLOCK, que asigna pesos en FP8 E4M3 con escalas por bloque de 128x128 y activaciones FP8 dinámicas. El proceso es data-free (sin conjunto de calibración), lo que evita la necesidad de ejecutar inferencia sobre datos representativos durante la conversión. Se mantuvieron en BF16 la cabeza de salida (`lm_head`), los embeddings de tokens (`model.embed_tokens`) y todas las capas de normalización, una práctica habitual para preservar la estabilidad numérica en los extremos de la red.
+El error relativo de pesos frente al BF16 original, medido en 9 matrices muestreadas (capas 0, 43 y 87; q_proj, o_proj, down_proj), se situa entre el 2,55% y el 2,71%, el nivel esperado para redondeo FP8 E4M3. No se dispone de informacion sobre el numero de tokens de entrenamiento del ajuste fino, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El template de chat proviene de Mistral Medium 3.5 (formato Mistral v7 Tekken) y el modo de razonamiento esta desactivado por defecto.
 
 ## Capacidades
 
-- Generación de texto: capacidad heredada del modelo base, aunque no se documentan detalles específicos.
-- Razonamiento y matemáticas: no disponible en la información proporcionada.
-- Generación de código: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
-- Despliegue optimizado: compatible con vLLM gracias al formato compressed-tensors, con pesos FP8 que reducen el uso de VRAM frente al modelo en BF16.
+- Generacion de texto conversacional y creativo, con enfasis en roleplay y personificacion de personajes.
+- Conversaciones multi-turno con contexto muy largo (hasta 262.144 tokens en hardware suficiente).
+- Generacion en formato de chat compatible con la API OpenAI de vLLM (`/v1/chat/completions` y `/v1/completions`).
+- Soporte de prefix caching en vLLM, que acelera las respuestas sucesivas sobre un mismo contexto.
+- Capacidades multilingues: no documentadas en la informacion disponible.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas; el autor del ajuste fino probo el modelo sin modo de razonamiento.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue de un modelo de ~125 B en infraestructura con soporte FP8: al usar pesos FP8 E4M3, el checkpoint ocupa aproximadamente la mitad que su equivalente en BF16, lo que permite servirlo en configuraciones de GPU con menos memoria por dispositivo y usar vLLM como motor de inferencia de forma nativa.
-- Servicio de generación de texto a gran escala: el formato compressed-tensors permite cargar el modelo directamente en vLLM, lo que facilita su integración en pipelines de serving con batching continuo y gestión de KV cache.
-- Investigación sobre cuantización FP8: el checkpoint sirve como referencia para estudiar el impacto de la cuantización FP8_BLOCK data-free en un modelo de gran tamaño, comparando su comportamiento con el modelo base en BF16.
-- Evaluación comparativa de esquemas de cuantización: al mantener `lm_head`, embeddings y norms en BF16, es útil para analizar qué capas conviene preservar en precisión alta en modelos de ~125 B.
-- Reproducción de pipelines de cuantización con llm-compressor: el esquema documentado (`model_free_ptq`, FP8_BLOCK, escalas 128x128) sirve como plantilla para cuantizar otros modelos de tamaño similar sin necesidad de calibración.
-- Fine-tuning o adaptación posterior sobre el checkpoint cuantizado: siempre que el framework de entrenamiento soporte pesos FP8 y compressed-tensors, puede usarse como punto de partida para tareas específicas del dominio, aunque esta ruta requiere verificación previa.
+- Roleplay y narrativa interactiva: el modelo esta ajustado especificamente para mantener personajes coherentes en conversaciones largas, y su contexto extendido permite conservar el historial completo de una partida o historia sin truncar.
+- Chat de personajes con memoria a largo plazo: con 262.144 tokens de contexto en una B300, se puede mantener una sesion de roleplay de cientos de miles de tokens sin perder el hilo.
+- Generacion creativa de ficcion: redaccion de relatos, dialogos y escenas con estilo consistente, aprovechando el ajuste fino sobre datos de escritura creativa.
+- Prototipado de asistentes conversacionales especializados: desplegado con vLLM en una sola GPU Blackwell, sirve como backend de un asistente con personalidad definida mediante system prompt.
+- Investigacion sobre cuantizacion: el repositorio documenta el error de pesos y las condiciones de despliegue, lo que lo convierte en un caso de estudio util para evaluar el impacto de FP8_BLOCK en modelos de 128B.
+- Servicio de inferencia de bajo volumen: con `--max-num-seqs 4` esta pensado para uno o pocos usuarios simultaneos, adecuado para demos internas o entornos de investigacion.
+- Evaluacion comparativa de ajustes finos: al ser una cuantizacion fiel del original, permite comparar el comportamiento del modelo BF16 frente a FP8 sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos de rendimiento medidos son los del despliegue con vLLM 0.32.0 (CUDA 13):
+
+| Metrica | 1x B200 (183 GB) | 1x B300 (275 GB) |
+|---|---|---|
+| Pesos en memoria GPU | 120,5 GiB | 120,5 GiB |
+| Espacio para KV-cache (BF16) | ~115.000 tokens | ~360.000 tokens |
+| Contexto maximo que cabe | ~110.000 tokens | 262.144 tokens |
+| Velocidad de generacion (un usuario) | ~43 tokens/s | ~43 tokens/s |
+| Time to first token (chat corto) | ~0,5-1 s | ~0,5-1 s |
+| Time to first token (chat nuevo de 28k tokens) | ~5 s | ~5 s |
+| Time to first token (mismo chat con prefix caching) | ~1 s | ~1 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en FP8 ocupan aproximadamente 125 GB (125.025.988.608 parámetros a 1 byte por parámetro), más la memoria adicional para el KV cache, activaciones y overhead del runtime. El tamaño del repositorio es de 128,3 GB.
-- GPU recomendadas: GPUs con soporte nativo FP8, como NVIDIA H100 (80 GB), H200 o B200; también GPUs Ada Lovelace como L40S o RTX 4090, aunque estas últimas no permiten alojar el modelo completo en una sola unidad.
-- ¿Cabe en consumer GPU? No en una sola GPU de consumo: se requiere un despliegue multi-GPU (por ejemplo, 2x H100 de 80 GB o 4x RTX 4090 de 24 GB con tensor parallelism) o el uso de offloading.
-- Opciones de despliegue: vLLM es el motor recomendado explícitamente por el autor (formato compressed-tensors). No se documenta soporte para llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada: ~120,5 GiB solo para los pesos, mas el espacio necesario para el KV-cache.
+- GPU recomendadas: una NVIDIA B200 (183 GB) o B300 (275 GB). Tambien deberia funcionar con 2x H100/H200 en tensor parallelism, aunque no fue probado por el autor.
+- Una sola H200 (141 GB) deja muy poco margen para el KV-cache y no es recomendable para contextos largos.
+- El computo FP8 requiere GPUs Ada, Hopper o Blackwell; GPUs anteriores no han sido probadas.
+- Despliegue: vLLM 0.32.0 o superior (lee `quantization_config` de `config.json` automaticamente, sin flag `--quantization`). No se documentan opciones para llama.cpp u Ollama, dado el formato compressed-tensors.
+- Comando de referencia: `vllm serve Mixtral104/Behemoth-128B-v3-FP8-BLOCK --served-model-name behemoth-128b-v3 --dtype bfloat16 --tokenizer-mode hf --max-model-len 262144 --max-num-seqs 4 --gpu-memory-utilization 0.92 --enable-prefix-caching`.
+- Throughput: ~43 tokens/s por usuario en B200 y B300; `--max-num-seqs 4` esta pensado para pocos usuarios y reduce el tiempo de arranque (menos grafos CUDA). Aumentar el valor para servir a mas usuarios simultaneos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Behemoth-128B-v3-FP8-BLOCK | ~125 B | no disponible | FP8_BLOCK (E4M3, bloques 128x128) | apache-2.0 | safetensors (compressed-tensors) |
-| TheDrummer/Behemoth-128B-v3 (base) | ~125 B (según checkpoint derivado) | no disponible | BF16 | no disponible | safetensors |
-| Alternativas de ~120-130 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Behemoth-128B-v3-FP8-BLOCK | 125B (denso) | 262.144 | FP8_BLOCK | Modified MIT | Hugging Face (68 descargas) |
+| TheDrummer/Behemoth-128B-v3 (BF16) | 128B (denso) | no disponible | BF16 | Apache-2.0 segun su card (el derivado sigue Modified MIT) | Hugging Face |
+| mistralai/Mistral-Medium-3.5-128B | 128B (denso) | no disponible | BF16 | Modified MIT | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo entre estos modelos. La diferencia principal entre las tres versiones es el formato de pesos y el ajuste fino: el original de Mistral es de proposito general, el de TheDrummer esta especializado en roleplay y este repositorio es la version cuantizada a FP8 de este ultimo.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no documenta arquitectura, datos de entrenamiento, idiomas ni evaluación, lo que dificulta valorar su calidad antes de desplegarlo.
-- Riesgo de degradación por cuantización: aunque el esquema FP8_BLOCK es agresivo en ahorro de memoria, no se han publicado evaluaciones que cuantifiquen la pérdida de calidad frente al modelo base en BF16.
-- Proceso data-free: al no usar conjunto de calibración, las escalas de cuantización se derivan sin datos representativos, lo que puede afectar de forma desigual a distintas capas o dominios.
-- Sesgos y alucinaciones: no disponible en la información proporcionada; deben evaluarse empíricamente antes de usarlo en producción.
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar que el modelo base TheDrummer/Behemoth-128B-v3 tenga una licencia compatible, ya que la model card no lo detalla.
-- Soporte limitado de motores: el formato compressed-tensors está pensado para vLLM; no se documenta compatibilidad con llama.cpp, Ollama u otros runtimes.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validación comunitaria del checkpoint.
-- Requisitos de hardware elevados: no cabe en una GPU de consumo individual y exige despliegue multi-GPU con soporte FP8.
+- Es un modelo especializado en roleplay; su rendimiento en tareas de codigo, matematicas o razonamiento formal no esta documentado y probablemente sea inferior al de modelos de proposito general del mismo tamano.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad factual.
+- La cuantizacion FP8 introduce un error relativo de pesos del 2,55-2,71%; puede degradar ligeramente la calidad frente al BF16 original, especialmente en tareas sensibles a la precision numerica.
+- Licencia Modified MIT: las empresas con mas de 20 millones de dolares de ingresos mensuales globales necesitan una licencia comercial de Mistral AI. La atribucion "2026 - Mistral AI" y el texto de la licencia deben conservarse en toda copia.
+- Existe una discrepancia de licencias: la card del ajuste fino original indica Apache-2.0, pero este repositorio adopta la Modified MIT del modelo base porque sus condiciones se heredan a los derivados.
+- El template de chat inserta el system prompt "Le Chat" de Mistral si la peticion no incluye uno; conviene enviar siempre un system message propio.
+- El modo de razonamiento esta desactivado por defecto; no se documenta su comportamiento si se activa.
+- `config.json` no declara dtype, por lo que es obligatorio pasar `--dtype bfloat16` a vLLM.
+- vLLM emite un aviso inofensivo sobre la clave rope desconocida `llama_4_scaling_beta` heredada del modelo base.
+- El repositorio tiene muy poca traccion (68 descargas, 1 like) y fue creado en noviembre de 2026; no hay validacion comunitaria extensa.
+- No se documentan idiomas soportados ni capacidades de tool calling, lo que limita su uso en pipelines de agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Mixtral104/Behemoth-128B-v3-FP8-BLOCK
-- Modelo base: https://huggingface.co/TheDrummer/Behemoth-128B-v3
-- Revisión del modelo base: `07130ec2d26cbf6542641f10fb06f53cffd423a3`
-- llm-compressor (herramienta de cuantización): no se proporciona enlace en la información disponible
-- vLLM (motor de inferencia): no se proporciona enlace en la información disponible
+- Repositorio Hugging Face: https://huggingface.co/Mixtral104/Behemoth-128B-v3-FP8-BLOCK
+- Modelo base del ajuste fino: https://huggingface.co/TheDrummer/Behemoth-128B-v3
+- Modelo original de Mistral AI: https://huggingface.co/mistralai/Mistral-Medium-3.5-128B
+- Licencia del repositorio: https://huggingface.co/Mixtral104/Behemoth-128B-v3-FP8-BLOCK/blob/main/LICENSE

@@ -1,0 +1,141 @@
+{
+  "schema": 2,
+  "id": "pgodlews/uk-road-signs-lights-yolo11",
+  "slug": "pgodlews-uk-road-signs-lights-yolo11",
+  "author": "pgodlews",
+  "url": "https://huggingface.co/pgodlews/uk-road-signs-lights-yolo11",
+  "created_at": "2026-12-05T12:42:34.000Z",
+  "updated_at": "2026-12-05T12:43:48.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "onnx",
+    "object-detection",
+    "yolo",
+    "yolo11",
+    "road-signs",
+    "traffic-signs",
+    "traffic-lights",
+    "traffic-signals",
+    "uk",
+    "dashcam",
+    "tensorrt",
+    "jetson",
+    "base_model:Ultralytics/YOLO11",
+    "base_model:finetune:Ultralytics/YOLO11",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 301042377,
+  "storage_human": "301 MB",
+  "context_length": null,
+  "base_model": "Ultralytics/YOLO11",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "unified11-v2-m mAP50 (8 sign classes)",
+      "value": 0.86
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "unified11-v2-m mAP50-95 (8 sign classes)",
+      "value": 0.678
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "unified11-v2-s mAP50 (8 sign classes)",
+      "value": 0.852
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "unified11-v2-s mAP50-95 (8 sign classes)",
+      "value": 0.668
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "unified11-v3-m mAP50 (8 sign classes)",
+      "value": 0.853
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "unified11-v3-m mAP50-95 (8 sign classes)",
+      "value": 0.673
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam traffic-light test (570 frames, 1,990 boxes, machine-labelled, not published)",
+      "metric": "unified11-v2-m mAP50 (3 traffic-light classes)",
+      "value": 0.73
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam traffic-light test (570 frames, 1,990 boxes, machine-labelled, not published)",
+      "metric": "unified11-v2-m mAP50-95 (3 traffic-light classes)",
+      "value": 0.579
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam traffic-light test (570 frames, 1,990 boxes, machine-labelled, not published)",
+      "metric": "unified11-v2-s mAP50 (3 traffic-light classes)",
+      "value": 0.68
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam traffic-light test (570 frames, 1,990 boxes, machine-labelled, not published)",
+      "metric": "unified11-v2-s mAP50-95 (3 traffic-light classes)",
+      "value": 0.529
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam traffic-light test (570 frames, 1,990 boxes, machine-labelled, not published)",
+      "metric": "unified11-v3-m mAP50 (3 traffic-light classes)",
+      "value": 0.671
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam traffic-light test (570 frames, 1,990 boxes, machine-labelled, not published)",
+      "metric": "unified11-v3-m mAP50-95 (3 traffic-light classes)",
+      "value": 0.534
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam traffic-light crops checked by a person (143 facing heads)",
+      "metric": "unified11-v2-m facing heads found with the right class (135 of 143)",
+      "value": 0.944
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam traffic-light crops checked by a person (143 facing heads)",
+      "metric": "unified11-v3-m facing heads found with the right class (135 of 143)",
+      "value": 0.944
+    }
+  ],
+  "sources": []
+}

@@ -2,103 +2,92 @@
 
 ## Resumen
 
-Decision 3.0 Core ML es la conversión a Core ML del modelo Decision 3.0 del equipo vLLM Semantic Router, empaquetada por FluidInference para ejecución en dispositivos con Apple silicon. No se trata de un modelo generativo: es un modelo de decisión que realiza una única pasada forward por pregunta y devuelve una lectura FP32 de 255 vías en el último token del prompt, con una probabilidad para cada opción y sin generar texto. Puede procesar entradas de texto, imagen y vídeo.
+Decision 3.0 es una familia de modelos de decisión desarrollada por el equipo de vLLM Semantic Router, orientada a clasificación zero-shot sobre peticiones multimodales (texto, imagen y vídeo). A diferencia de un LLM generativo convencional, el modelo no produce texto: ejecuta un único forward pass por consulta y emite una distribución de probabilidad sobre 255 opciones en el último token del prompt. Esta conversión concreta, publicada por FluidInference, empaqueta los pesos en formato Core ML para su ejecución en Apple Silicon, con variantes adicionales en MLX para el modelo edge.
 
-El repositorio incluye tres variantes completas con sus propias grafos de texto, torre de visión, tablas de host y host de Python: lite (0,8B, basada en vllm-sr/d3-lite), nano (2B, basada en vllm-sr/d3-nano) y mini (4B, basada en vllm-sr/d3-mini). El pipeline declarado es zero-shot-classification y la licencia es Apache-2.0, la misma que la de los modelos upstream.
+El repositorio agrupa cuatro variantes de distinto tamaño —lite (0,8B), nano (2B), mini (4B) y edge (0,6B)—, cada una derivada de su correspondiente modelo upstream de la colección vLLM-SR. La relevancia actual reside en que permite desplegar un enrutador semántico y clasificador de intenciones completamente en local sobre hardware Apple, sin dependencia de API externas ni de GPUs dedicadas, lo que encaja en arquitecturas de enrutamiento de peticiones (semantic routing) previas a un LLM mayor.
 
-Su relevancia radica en que traslada un modelo de enrutamiento y clasificación a inferencia local en Mac, iPhone o iPad mediante Core ML y el Apple Neural Engine, evitando el coste y la latencia de un servicio remoto. El repositorio ocupa 27,8 GB y está pensado para cargarse desde Swift a través de `D3VisionManager` en el framework FluidUse.
+La licencia es Apache-2.0, heredada del modelo upstream, lo que facilita su integración en productos comerciales. El repositorio ocupa 30,8 GB e incluye grafos de texto, torre de visión, tablas de host y un host en Python por cada variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con torre de vision, convertido a Core ML (grafos de texto + torre de vision + tablas de host) |
-| Parametros totales | 0,8B (lite), 2B (nano), 4B (mini) |
-| Parametros activos | no aplica / no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal con cabeza de clasificación de 255 vías (readout FP32); no generativa |
+| Parametros totales | 0,6B (edge), 0,8B (lite), 2B (nano), 4B (mini) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el tag de Hugging Face referencia base_model:quantized:vllm-sr/d3-lite, sin detalle de esquema) |
+| Tipos de cuantizacion | Pesos Core ML (FP32 en el readout); variante MLX para edge; no se detallan otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (paquete Core ML, no safetensors ni GGUF) |
-| Salida | Lectura FP32 de 255 vias en el ultimo token del prompt, con probabilidad por opcion |
-| Modalidades de entrada | Texto, imagen y video |
-| Tamano del repositorio | 27,8 GB |
-| Libreria | coreml |
+| Formato de pesos | Core ML (mlpackage/mlmodel) y safetensors; MLX para la variante edge |
 
 ## Arquitectura y entrenamiento
 
-La model card describe cada carpeta (lite, nano y mini) como una release completa compuesta por los grafos de texto, la torre de visión, las tablas de host y un host en Python. La arquitectura subyacente es un transformer con componente de visión, convertido desde los modelos upstream de la familia Decision 3.0, que a su vez proceden de los modelos vllm-sr/d3-lite, vllm-sr/d3-nano y vllm-sr/d3-mini. El contrato de inferencia es idéntico al de los modelos originales: una única pasada forward por cuestión.
+La familia Decision 3.0 se compone de transformers multimodales con una torre de visión acoplada a un codificador de texto, rematados por una cabeza de clasificación lineal de 255 clases que se evalúa en el último token del prompt en FP32. El contrato de inferencia es estrictamente de un solo paso: cada pregunta produce un vector de probabilidades sobre las 255 opciones, sin decodificación autoregresiva ni generación de tokens. Esta conversión a Core ML preserva ese contrato y añade grafos específicos para Apple Silicon, además de tablas de host y un host en Python para orquestar la inferencia.
 
-El modelo no genera texto, sino que produce una readout de 255 vías en FP32 en la última posición del prompt, devolviendo una distribución de probabilidad sobre las opciones candidatas. La conversión a Core ML busca aprovechar el hardware de Apple silicon para ejecutar tareas de clasificación, etiquetado y enrutamiento de forma local. No se proporcionan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas de RLHF o DPO. La model card tampoco documenta innovaciones técnicas adicionales como decodificación especulativa o atención lineal, más allá de la propia conversión a Core ML.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en los modelos upstream. La model card tampoco detalla innovaciones de atención o decodificación más allá del diseño de clasificación en un único forward pass. Para la variante edge se incluyen pesos MLX y un host MLX que, según el autor, resulta aproximadamente 4 veces más rápido que Core ML en tareas de vídeo.
 
 ## Capacidades
 
-- Clasificacion zero-shot: asignacion de probabilidades a 255 opciones candidatas para una pregunta dada.
-- Procesamiento de texto: enrutamiento y decision sobre peticiones en lenguaje natural.
-- Procesamiento de imagen: clasificacion y etiquetado de entradas visuales mediante la torre de vision.
-- Procesamiento de video: manejo de peticiones sobre secuencias de video.
-- Modelo de decision sin generacion: no produce texto, solo una distribucion de probabilidad por opcion.
-- Inferencia en dispositivo: ejecucion local en Apple silicon a traves de Core ML.
-- Integracion con Swift: carga mediante `D3VisionManager` del framework FluidUse.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Modo thinking / vision / audio: se documenta vision y video; modo thinking y audio no disponibles.
+- Clasificación zero-shot de peticiones de texto, imagen y vídeo en 255 categorías configurables.
+- Salida de probabilidad por opción, apta para umbrales y enrutamiento condicional.
+- Procesamiento multimodal: torre de visión integrada para imágenes y fotogramas de vídeo.
+- Ejecución en dispositivo sobre Apple Silicon mediante Core ML y MLX.
+- Integración con Swift a través de `D3VisionManager` en FluidUse.
+- Sin generación de texto: no produce respuestas libres, solo etiquetas y probabilidades.
+- No se documenta soporte de tool calling, agentes ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutamiento semantico de peticiones a modelos de lenguaje: el modelo puede actuar como router local que, dado un prompt, decida a que modelo o experto derivarlo usando las 255 opciones de salida, reduciendo la latencia frente a un servicio de clasificación remoto.
-- Clasificacion zero-shot de imagenes en aplicaciones iOS y macOS: al incluir torre de visión, permite etiquetar imágenes del carrete o de una cámara sin necesidad de definir clases a priori ni salir del dispositivo.
-- Moderacion de contenido visual y de video en local: con entrada de video, puede asignar probabilidades a categorías de contenido para filtrar material antes de subirlo a un servicio, preservando la privacidad del usuario.
-- Organizacion automatica de fototeca: la app puede clasificar fotos y videos por escena o temática usando el modelo en el dispositivo, evitando costes de cómputo en la nube.
-- Gateway de decisión para pipelines multimodales: en una arquitectura con varios modelos especializados, este modelo decide qué rama activar para cada petición de texto, imagen o video.
-- Preprocesado de agentes en el borde: antes de invocar un LLM grande, el modelo filtra o clasifica la intención del usuario y descarta peticiones fuera de alcance, reduciendo llamadas innecesarias.
-- Enrutamiento de peticiones en asistentes de voz sobre Apple silicon: combinado con un motor de reconocimiento de voz, permite decidir la categoría de la consulta y desviarla al backend adecuado.
+- Enrutamiento semántico previo a un LLM: el modelo clasifica la intención de la consulta en una de 255 categorías y deriva la petición al modelo o pipeline adecuado, reduciendo coste frente a invocar un LLM grande para cada consulta.
+- Moderación y filtrado de contenido en local: clasificación de texto e imágenes en categorías de riesgo antes de que la petición llegue al backend, sin enviar datos a servicios externos.
+- Clasificación de fotogramas de vídeo en tiempo casi real: la variante edge con MLX procesa vídeo aproximadamente 4 veces más rápido que Core ML, útil para etiquetado en directo en un Mac.
+- Automatización de flujos de trabajo en macOS/iOS: integración vía Swift con `D3VisionManager` para decidir acciones dentro de una app a partir de texto o imagen del usuario.
+- Investigación en clasificación zero-shot multimodal: banco de pruebas con cuatro tamaños (0,6B a 4B) para estudiar el equilibrio entre precisión y latencia en hardware Apple.
+- Preetiquetado de datasets de imagen y vídeo: generación de etiquetas probabilísticas sobre grandes lotes de medios sin GPU dedicada, usando el modelo mini o nano en un Mac con memoria unificada.
+- Detección de intención en asistentes de voz o chat: clasificación de la consulta del usuario en una taxonomía cerrada antes de invocar herramientas o respuestas predefinidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona la paridad frente a los modelos upstream y una ventaja de velocidad aproximada de 4× de MLX sobre Core ML en vídeo para la variante edge, sin cifras absolutas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: Apple silicon (Mac, iPhone, iPad) mediante Core ML y el Apple Neural Engine; los modelos no están pensados para GPU de servidor con CUDA.
-- Huella de memoria estimada a FP16 según número de parámetros: aproximadamente 1,6 GB para lite (0,8B), 4 GB para nano (2B) y 8 GB para mini (4B), sin contar la torre de visión, las tablas de host y el resto de artefactos del paquete Core ML.
-- El repositorio completo suma 27,8 GB, pero solo es necesario descargar la carpeta de la variante que se vaya a usar.
-- GPU A100, H100 o RTX 4090: no aplicable, al ser un formato Core ML orientado a Apple silicon.
-- Despliegue: Core ML y el framework Swift FluidUse, que carga cualquiera de las tres variantes mediante `D3VisionManager`.
-- Servidores de inferencia como vLLM, llama.cpp, Ollama o TGI: no aplicables al formato Core ML; los modelos upstream de la familia Decision 3.0 sí están pensados para ejecutarse en vLLM según el nombre del equipo que los publica.
-- Latencia y throughput: no disponibles.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y sucesores) con Core ML; la variante edge admite además MLX.
+- VRAM/memoria unificada estimada: el repo completo ocupa 30,8 GB, pero cada variante se carga por separado; edge (0,6B) y lite (0,8B) deberían caber en equipos con 8-16 GB de memoria unificada, mientras que mini (4B) requiere previsiblemente 16 GB o más. No se publican cifras oficiales.
+- GPU dedicadas (A100, H100, RTX 4090): no es el objetivo de esta conversión; para esos entornos conviene usar los modelos upstream vllm-sr/d3-*.
+- Despliegue: Core ML en macOS/iOS, MLX para la variante edge, host en Python incluido en cada carpeta y host Swift vía FluidUse.
+- Latencia y throughput: no disponibles; solo la referencia cualitativa de MLX ~4× más rápido que Core ML en vídeo para edge.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables de terceros en la información proporcionada. La única comparación posible es entre las tres variantes incluidas en el propio repositorio:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Decision 3.0 Core ML (esta ficha) | 0,6B-4B | no disponible | Clasificación zero-shot multimodal, 255 vías | Apache-2.0 | Hugging Face, Core ML/MLX |
+| vllm-sr/d3-edge (upstream) | 0,6B | no disponible | Igual contrato, pesos originales | Apache-2.0 | Hugging Face |
+| vllm-sr/d3-mini (upstream) | 4B | no disponible | Igual contrato, pesos originales | Apache-2.0 | Hugging Face |
+| Modelos de clasificación de imagen tipo CLIP | ~0,1B-0,4B | no aplica | Clasificación zero-shot texto-imagen | Varía (MIT, Apache-2.0) | Hugging Face, múltiples runtimes |
 
-| Variante | Parametros | Modelo upstream | Carpeta |
-|---|---|---|---|
-| lite | 0,8B | vllm-sr/d3-lite | lite/ |
-| nano | 2B | vllm-sr/d3-nano | nano/ |
-| mini | 4B | vllm-sr/d3-mini | mini/ |
-
-Las tres comparten formato Core ML, licencia Apache-2.0, contrato de inferencia (una pasada forward, readout de 255 vías) y soporte de texto, imagen y video. Los datos de rendimiento comparativo entre ellas no están disponibles en la información consultada.
+La comparación con CLIP es aproximada: Decision 3.0 añade vídeo y una taxonomía fija de 255 opciones, mientras que CLIP opera con prompts de texto libres. No se dispone de datos de rendimiento comparativo entre estas opciones.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, solo una distribución de probabilidad sobre 255 opciones.
-- La longitud de contexto no está documentada, por lo que no puede asumirse una ventana larga para prompts extensos.
-- No se declaran idiomas soportados, lo que impide garantizar cobertura multilingüe.
-- No hay resultados de benchmarks publicados, de modo que el rendimiento real frente a alternativas no puede validarse con datos.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Al ser un clasificador, existe riesgo de asignar probabilidad alta a opciones incorrectas cuando la entrada queda fuera de la distribución de entrenamiento.
-- El formato Core ML limita el despliegue a Apple silicon; no es portable directamente a GPUs NVIDIA ni a servidores Linux convencionales.
-- La licencia Apache-2.0 permite uso comercial, pero se hereda la condición de los modelos upstream, que debería verificarse de forma independiente.
-- El repositorio ocupa 27,8 GB, lo que implica un coste de descarga y almacenamiento relevante si se quieren probar las tres variantes.
-- No se documentan requisitos mínimos de versión de Core ML ni de sistema operativo, lo que puede afectar a la compatibilidad en dispositivos antiguos.
+- No es un modelo generativo: no puede producir texto libre ni mantener conversaciones; solo devuelve probabilidades sobre 255 opciones predefinidas.
+- La taxonomía de 255 clases es fija; cambiar las categorías requiere reentrenamiento o adaptación del upstream, no solo reconfiguración.
+- No se documentan sesgos, pero al ser una conversión de modelos upstream sin información sobre su dataset de entrenamiento, el riesgo de sesgo en las categorías es desconocido.
+- Riesgo de clasificación errónea en consultas ambiguas o fuera de la taxonomía; conviene usar umbrales de confianza y una clase de rechazo.
+- Idiomas soportados no disponibles: no se puede garantizar un comportamiento multilingüe correcto.
+- Longitud de contexto no disponible, lo que limita la planificación de prompts largos.
+- Dependencia de hardware Apple: Core ML no se ejecuta en GPUs NVIDIA ni en servidores Linux convencionales; para esos entornos hay que usar los modelos upstream.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos base vllm-sr/d3-* por si hubiera restricciones adicionales no reflejadas en la model card.
+- El rendimiento en vídeo depende de la variante: solo edge incluye pesos MLX, que el autor declara más rápidos que Core ML.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FluidInference/d3-coreml
-- Coleccion Decision 3.0: https://huggingface.co/collections/vllm-sr/decision-30
-- Modelo upstream d3-lite: https://huggingface.co/vllm-sr/d3-lite
-- Modelo upstream d3-nano: https://huggingface.co/vllm-sr/d3-nano
-- Modelo upstream d3-mini: https://huggingface.co/vllm-sr/d3-mini
-- Framework Swift FluidUse: https://github.com/FluidInference/FluidUse
+- Repositorio Hugging Face: https://huggingface.co/FluidInference/d3-coreml
+- Colección Decision 3.0 upstream: https://huggingface.co/collections/vllm-sr/decision-30
+- Modelo base vllm-sr/d3-lite: https://huggingface.co/vllm-sr/d3-lite
+- Modelo base vllm-sr/d3-nano: https://huggingface.co/vllm-sr/d3-nano
+- Modelo base vllm-sr/d3-mini: https://huggingface.co/vllm-sr/d3-mini
+- Modelo base vllm-sr/d3-edge: https://huggingface.co/vllm-sr/d3-edge
+- Repositorio FluidUse (host Swift): https://github.com/FluidInference/FluidUse

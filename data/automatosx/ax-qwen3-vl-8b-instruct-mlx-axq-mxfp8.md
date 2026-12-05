@@ -2,114 +2,102 @@
 
 ## Resumen
 
-AX-Qwen3-VL-8B-Instruct-MLX-AXQ-MXFP8 es un checkpoint cuantizado con el formato propietario AXQuant (AXQ) de AutomatosX, obtenido por conversión directa del modelo BF16 Qwen/Qwen3-VL-8B-Instruct de Alibaba Qwen. Se distribuye en safetensors para MLX, el framework de Apple, y está diseñado para ejecución local en equipos Apple Silicon. La torre de visión se conserva en BF16 y sólo se cuantiza la ruta de lenguaje.
+AX-Qwen3-VL-8B-Instruct-MLX-AXQ-MXFP8 es una cuantizacion mixta del modelo Qwen3-VL-8B-Instruct de Alibaba Qwen, empaquetada en formato MLX Safetensors para su ejecucion en Apple Silicon. La desarrolla AutomatosX mediante su toolkit propietario AXQuant (version 1.9.0), que aplica precision mixta sobre el modelo original en BF16: la ruta de lenguaje se cuantiza a 8 bits con metodos afines y tamano de grupo 32, mientras que la torre de vision se preserva en BF16. El checkpoint resultante ocupa 10,20 GB y presenta un BPW medido de 9,31 sobre 8,77 mil millones de parametros logicos.
 
-El modelo es un VLM (image-text-to-text) de arquitectura transformer densa, con 8.770 millones de parámetros lógicos y una ventana de contexto máxima configurada de 262.144 tokens. El repositorio ocupa 10,2 GB y aplica precisión mixta con un BPW medido de 9,31, sin MTP y sin ruta de audio.
+El modelo base es un transformer denso multimodal de la familia Qwen3-VL, capaz de procesar entradas de imagen y texto y generar texto, con una longitud de contexto configurada de 262.144 tokens. Esta version cuantizada hereda esas capacidades pero las restringe al ecosistema MLX, es decir, a equipos Mac con chips de la serie M. No incluye pesos PyTorch ni GGUF, por lo que no es desplegable en GPUs NVIDIA ni en servidores x86 convencionales.
 
-Su relevancia es práctica: permite ejecutar un VLM de 8B en un Mac con memoria unificada mediante MLX-VLM. Ahora bien, el propio autor lo etiqueta como "evidencia de desarrollo, no una release certificada de AXQuant": no publica métricas de calidad, de retención frente a BF16, de contexto largo ni de velocidad de kernels.
+La relevancia de este pack es acotada y debe interpretarse con cautela: el propio autor lo etiqueta como evidencia de desarrollo, no como una release certificada de AXQuant. No publica mediciones de calidad, de rendimiento en contexto largo ni de velocidad de kernels, y anuncia una reconstruccion futura del paquete con un toolkit mejorado. Resulta util para quienes experimentan con cuantizacion MLX en Mac, pero no como base para produccion sin validacion adicional.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (`Qwen3VLForConditionalGeneration`) |
-| Parámetros totales | 8.767.123.696 (8,77B lógicos) |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens configurados; el límite práctico depende de la memoria unificada |
-| Tipos de cuantización | AXQuant 1.9.0 en precisión mixta: 8bit (7,57B, 86,32%) y bf16 (1,20B, 13,68%); group size 32; BPW medido 9,31 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | MLX safetensors (no incluye pesos PyTorch ni GGUF) |
+| Arquitectura | Transformer denso multimodal (Qwen3VLForConditionalGeneration), ruta de texto optimizada |
+| Parametros totales | 8.767.123.696 (8,77B logicos) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens configurados; el limite practico depende de la memoria unificada |
+| Tipos de cuantizacion | Mixta: 8 bits afines (86,32% de los pesos, 7,57B) y BF16 (13,68%, 1,20B); grupo 32; BPW medido 9,31 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX Safetensors (no incluye PyTorch ni GGUF) |
+| Tamano del repo | 10,2 GB (descarga completa aproximada 10,22 GB) |
+| Cuantizador | AXQuant 1.9.0, clase de presupuesto MXFP8 |
+| Vision | Presente, torre preservada en BF16 dentro de los shards principales |
+| Audio | No presente |
+| MTP | No presente |
+| Runtime principal | MLX-VLM (MLX 0.32.1 registrado) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer denso multimodal de la familia Qwen3-VL. La ruta de lenguaje está cuantizada con AXQuant 1.9.0, mientras que la torre de visión se preserva en BF16 dentro de los shards principales (no se incluye sidecar de visión). El alcance de la optimización declarado es `text-path`. No hay MTP (`MTP present: False`) ni capacidad de audio (`Audio present: False`).
+El modelo base Qwen3-VL-8B-Instruct es un transformer denso de la familia Qwen3-VL con arquitectura Qwen3VLForConditionalGeneration, que combina una torre de vision con un decodificador de lenguaje para tareas de imagen-a-texto. Esta version no reentrena el modelo: AutomatosX parte del checkpoint BF16 oficial (revision 0c351dd01ed87e9c1b53cbc748cba10e6187ff3b) y aplica cuantizacion post-entrenamiento con AXQuant 1.9.0. La innovacion tecnica del pack es el esquema de precision mixta: el 86,32% de los pesos (7,57B parametros) se cuantiza a 8 bits con metodos afines y grupo 32, mientras que el 13,68% restante (1,20B) se mantiene en BF16, presumiblemente tensores protegidos por sensibilidad. La torre de vision queda integrada en BF16 en los shards principales, sin sidecar separado.
 
-No existe entrenamiento propio: es una cuantización del modelo base, no un reentrenamiento ni un ajuste fino. El proceso se realizó sin calibración, basándose en "architecture priors", y registró 253/253 conversiones de módulos correctas con 0 fallbacks. El artefacto registra MLX `0.32.1` y AX Engine `7.5.7`, pero no incluye un `model-manifest.json` nativo validado, por lo que la ejecución mediante AX Engine no está establecida. Tampoco consta el uso de RLHF, DPO ni fases de alineamiento posteriores dentro de esta conversión.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo original en la informacion proporcionada. El autor tampoco publica detalles sobre decodificacion especulativa ni tecnicas de atencion lineal. El paquete no incluye un manifiesto nativo validado para AX Engine, por lo que la ejecucion nativa en ese motor no esta establecida; el contrato de compatibilidad descrito en axquant_runtime.json es intencional, no evidencia observada de runtime.
 
 ## Capacidades
 
-- Generación de texto e interacción conversacional multi-turno.
-- Comprensión de imagen y texto (pipeline `image-text-to-text`): descripción y análisis de imágenes.
-- Ventana de contexto nominal de 262.144 tokens.
-- Sin soporte de audio.
-- Sin decodificación especulativa: MTP no presente.
-- Soporte de tool calling / function calling: no documentado en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo "thinking" u otras capacidades especiales: no documentado en la información proporcionada.
+- Generacion de texto y razonamiento multimodal: procesa imagenes junto con texto y genera descripciones, respuestas y analisis.
+- Comprension de imagen-a-texto: pipeline image-text-to-text, con la torre de vision intacta en BF16 para preservar fidelidad visual.
+- Conversacion multi-turno: etiquetado como conversational, admite dialogos con historial.
+- Contexto largo: ventana configurada de 262.144 tokens, sujeta a la memoria unificada disponible en el Mac.
+- Capacidades de codigo y matematicas: heredadas del modelo base Qwen3-VL-8B-Instruct, aunque no se documentan mediciones especificas en este pack.
+- Multilingue: no se especifican los idiomas soportados en la informacion disponible.
+- Tool calling y function calling: no documentado en la model card de esta cuantizacion.
+- Modo thinking: no documentado en esta ficha.
+- Audio: no soportado.
+- MTP (multi-token prediction): no presente.
 
 ## Casos de uso
 
-- Desarrollo y evaluación local de VLMs en Apple Silicon: el paquete está pensado para probar un Qwen3-VL de 8B en Mac mediante MLX-VLM, sin depender de GPU NVIDIA ni de servicios en la nube.
-- Descripción automática de imágenes en local: el pipeline `image-text-to-text` permite generar pies de foto o descripciones detalladas de imágenes pasadas directamente al runtime, útil para prototipos de catalogación.
-- Asistentes conversacionales multimodales on-device: la combinación de contexto largo (262.144 tokens nominales) y entrada de imagen permite mantener conversaciones extensas con referencias visuales en un equipo de escritorio.
-- Prototipado de pipelines RAG multimodales: puede integrarse como generador local que recibe imágenes recuperadas y texto de contexto, antes de escalar a un despliegue en servidor.
-- Evaluación comparativa de cuantizaciones: al existir hermanos `4bit` y `6bit` del mismo modelo base, sirve para medir empíricamente el compromiso entre tamaño, memoria y calidad en MLX.
-- Investigación sobre cuantización en Apple Silicon: el layout documentado (86,32% en 8bit, 13,68% en bf16, group size 32, BPW 9,31) permite reproducir y auditar el efecto de AXQuant sobre un VLM.
-- Procesamiento de documentos extensos con componente visual: para tareas donde el contexto textual es muy largo y se acompaña de imágenes, siempre que se validen antes los límites reales de memoria y de contexto.
+- Descripcion y analisis de imagenes en local: el modelo recibe una imagen y un prompt de texto y genera una descripcion o respuesta, con la torre de vision en BF16 para evitar degradacion. Adecuado para prototipos en Mac sin conexion.
+- Procesamiento de documentos escaneados: extraccion de texto y estructura a partir de capturas o digitalizaciones, aprovechando la ventana de 262.144 tokens para documentos extensos si la memoria lo permite.
+- Asistentes conversacionales multimodales: dialogos multi-turno donde el usuario adjunta imagenes, con contexto largo para mantener el hilo de la conversacion.
+- Automatizacion de tareas de vision por lotes en estaciones Mac: clasificacion y anotacion de imagenes en pipelines locales mediante MLX-VLM, sin depender de servicios en la nube.
+- Evaluacion y experimentacion con cuantizacion: banco de pruebas para estudiar el impacto de la precision mixta 8 bits/BF16 en tareas de vision-lenguaje sobre Apple Silicon.
+- Investigacion en eficiencia de inferencia: comparacion del BPW medido (9,31) frente a los hermanos de 4 y 6 bits del mismo autor para analizar el equilibrio precision-almacenamiento.
+- Desarrollo de aplicaciones macOS nativas: integracion del checkpoint en herramientas que usan MLX como backend de inferencia local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no publica retención de calidad frente a BF16 ni frente a baselines uniformes, que la velocidad de kernels AX Engine está `unmeasured` y que no hay ninguna afirmación de mejora por MTP.
-
-| Comprobación | Estado |
-|---|---|
-| Evidencia de planificación | `architecture_prior` |
-| Calibración | ninguna; asignación basada en priors de arquitectura |
-| Ejecución del cuantizador | 253/253 conversiones registradas correctas; 0 fallbacks |
-| Manifiesto nativo de AX Engine | no incluido |
-| Calidad frente a BF16 o baselines uniformes | no publicada; sin afirmación de retención |
-| Aceptación y velocidad de MTP | no medido; sin afirmación de aceleración |
-| Evidencia de kernels de AX Engine | `unmeasured` |
-| Calidad visión-lenguaje | no evaluada ni afirmada |
-| Calidad en contexto largo | la capacidad de 262.144 tokens es metadato de configuración, no una afirmación validada |
-| Certificación de release | **no certificada**; las puertas formales M0-M8 de AXQuant no están cerradas |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el paquete no publica mediciones de calidad, de contexto largo, de velocidad de kernels ni de velocidad MTP, y que la etiqueta AXQ no debe interpretarse como una afirmacion de benchmark.
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: Apple Silicon con runtime compatible con MLX (el propio autor cita MLX-VLM como runtime principal).
-- Almacenamiento: al menos 10,22 GB libres para la descarga completa; los pesos safetensors suman 10,20 GB.
-- VRAM / memoria unificada: el autor no declara una cifra mínima de memoria unificada y advierte que la cargabilidad depende del tamaño del modelo. Como referencia orientativa, el artefacto pesa unos 10,2 GB, por lo que la memoria disponible debe superar esa cifra con margen para caché KV y activaciones; esta estimación no está publicada por el autor.
-- GPU: no aplica CUDA. Este formato no está pensado para A100, H100 ni RTX 4090.
-- Consumer: sí, es un caso de uso de equipo de consumo Apple Silicon, siempre que la memoria unificada sea suficiente.
-- Opciones de despliegue: MLX-VLM (vía `python -m mlx_vlm.generate`). No hay pesos GGUF, por lo que no es desplegable directamente con llama.cpp ni Ollama; tampoco incluye pesos PyTorch para vLLM o TGI.
-- Latencia y throughput: no disponible. No se han medido velocidad de kernels ni velocidad de MTP.
+- VRAM/memoria unificada estimada: el checkpoint pesa 10,20 GB; para inferencia con contexto largo hay que sumar la cache KV, que puede crecer de forma significativa con 262.144 tokens. Se recomienda un minimo de 16 GB de memoria unificada y, para contexto extendido, 32 GB o mas.
+- GPU recomendadas: exclusivamente Apple Silicon (chips de la serie M). No es compatible con GPUs NVIDIA ni AMD por el formato MLX.
+- Cabe en consumer GPU: no aplica; el equivalente consumer es un Mac con chip M1/M2/M3/M4 con memoria unificada suficiente. En un Mac de 16 GB cabe con contexto moderado; en 8 GB no es viable.
+- Opciones de despliegue: MLX-VLM como runtime principal (MLX 0.32.1 registrado). No incluye pesos GGUF, por lo que llama.cpp y Ollama no son aplicables directamente. AX Engine no esta establecido por falta de manifiesto nativo validado.
+- Latencia y throughput: no disponibles. El autor no publica mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Formato | Tamaño |
-|---|---|---|---|---|---|---|
-| AX-Qwen3-VL-8B-Instruct-MLX-AXQ-MXFP8 | 8,77B | 262.144 tokens | Mixta 8bit/bf16, BPW medido 9,31 | apache-2.0 | MLX safetensors | 10,2 GB |
-| Qwen/Qwen3-VL-8B-Instruct (base) | 8,77B | 262.144 tokens (según base) | BF16 | apache-2.0 | safetensors (PyTorch) | no disponible |
-| AX-Qwen3-VL-8B-Instruct-MLX-AXQ-6bit | 8,77B | 262.144 tokens | AXQ, presupuesto cercano a 6 BPW | apache-2.0 | MLX safetensors | no disponible |
-| AX-Qwen3-VL-8B-Instruct-MLX-AXQ-4bit | 8,77B | 262.144 tokens | AXQ, presupuesto de menor almacenamiento | apache-2.0 | MLX safetensors | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+|---|---|---|---|---|---|
+| AX-Qwen3-VL-8B-Instruct-MLX-AXQ-MXFP8 | 8,77B | 262.144 | Mixta 8 bits/BF16, BPW 9,31 | Apache 2.0 | Apple Silicon (MLX) |
+| AX-Qwen3-VL-8B-Instruct-MLX-AXQ-6bit (mismo autor) | 8,77B | 262.144 | Mixta con presupuesto cercano a 6 BPW | Apache 2.0 | Apple Silicon (MLX) |
+| AX-Qwen3-VL-8B-Instruct-MLX-AXQ-4bit (mismo autor) | 8,77B | 262.144 | Mixta con presupuesto de 4 bits | Apache 2.0 | Apple Silicon (MLX) |
+| Qwen/Qwen3-VL-8B-Instruct (original) | 8,77B | 262.144 | BF16 sin cuantizar | Apache 2.0 | Multiples (PyTorch, etc.) |
 
-No se dispone de resultados de rendimiento comparativos entre estas variantes en la información proporcionada; el autor remite a comprobar el BPW exacto de cada hermano.
+Los tres hermanos AXQ comparten modelo base y licencia; la diferencia esta en el presupuesto de almacenamiento y la precision resultante. El original en BF16 ofrece la referencia sin perdida de cuantizacion pero ocupa aproximadamente el doble de espacio y no esta empaquetado para MLX. No se dispone de datos de rendimiento comparado entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- No es una release certificada: el autor la describe como evidencia de desarrollo y las puertas formales M0-M8 de AXQuant no están cerradas.
-- Sin calibración: la asignación de precisión se basa en priors de arquitectura, no en datos de calibración, por lo que no hay garantía de retención de calidad.
-- Sin benchmarks ni afirmaciones de calidad visión-lenguaje; no se ha evaluado la calidad de la ruta multimodal.
-- El contexto de 262.144 tokens es metadato de configuración, no una capacidad validada experimentalmente.
-- La torre de visión en BF16 eleva el consumo de memoria respecto a una cuantización completa.
-- Riesgo de alucinación: inherente a los modelos generativos; no se ha medido ni cuantificado en esta ficha.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponible; conviene verificar el comportamiento real en castellano antes de producción.
-- Restricciones de licencia: el paquete es apache-2.0, lo que permite uso comercial, pero conviene revisar también los términos del modelo base Qwen.
-- Portabilidad limitada: sólo MLX safetensors; no hay GGUF ni PyTorch, lo que restringe el despliegue a Apple Silicon y a runtimes MLX.
-- AX Engine no está operativo: no se incluye manifiesto nativo validado, pese a registrar la versión 7.5.7.
-- El repositorio registra fecha de creación el 2026-10-04 y un volumen muy bajo de descargas (17), con 0 likes: madurez y adopción aún reducidas.
+- Evidencia de desarrollo: el autor califica el pack como evidencia de desarrollo, no como release certificada de AXQuant; no hay mediciones de calidad ni de velocidad.
+- Reconstruccion anunciada: el paquete sera reconstruido con un toolkit AXQuant mejorado y reemplazado como nueva revision; los archivos actuales quedan en el historial, por lo que conviene fijar un commit concreto.
+- Plataforma restringida: solo funciona en Apple Silicon con MLX; no hay pesos PyTorch ni GGUF, lo que impide su uso en GPUs NVIDIA o servidores convencionales.
+- AX Engine no establecido: no incluye model-manifest.json validado; la ejecucion nativa en AX Engine no esta demostrada.
+- Contexto practico incierto: aunque se configuran 262.144 tokens, el limite real depende de la memoria unificada y no se han publicado pruebas de contexto largo.
+- Idiomas no especificados: la model card no detalla los idiomas soportados.
+- Tool calling y agentes no documentados: no hay evidencia en esta ficha de soporte de function calling o razonamiento multi-paso.
+- Riesgo de alucinacion y sesgos: inherentes al modelo base Qwen3-VL-8B-Instruct; no se han publicado evaluaciones especificas para esta cuantizacion.
+- Licencia Apache 2.0: permite uso comercial, pero al ser una cuantizacion de un modelo de terceros conviene verificar las condiciones del modelo base y citar adecuadamente.
+- Sin sidecars de vision ni MTP: la torre de vision va integrada en BF16 en los shards principales; no hay archivos sidecar separados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-Qwen3-VL-8B-Instruct-MLX-AXQ-MXFP8
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Revisión del modelo base usada: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct/tree/0c351dd01ed87e9c1b53cbc748cba10e6187ff3b
-- Hermano 4bit: https://huggingface.co/AutomatosX/AX-Qwen3-VL-8B-Instruct-MLX-AXQ-4bit
-- Hermano 6bit: https://huggingface.co/AutomatosX/AX-Qwen3-VL-8B-Instruct-MLX-AXQ-6bit
+- Modelo base Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct/tree/0c351dd01ed87e9c1b53cbc748cba10e6187ff3b
+- Hermano 4 bits: https://huggingface.co/AutomatosX/AX-Qwen3-VL-8B-Instruct-MLX-AXQ-4bit
+- Hermano 6 bits: https://huggingface.co/AutomatosX/AX-Qwen3-VL-8B-Instruct-MLX-AXQ-6bit
 - Colecciones de AutomatosX: https://huggingface.co/AutomatosX/collections
-- Índice completo del catálogo MLX: https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog
-
-La búsqueda web realizada no devolvió resultados relevantes sobre este modelo; los enlaces anteriores proceden de la model card del autor.
+- Indice completo del catalogo MLX: https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog
+- Runtime MLX-VLM: https://github.com/Blaizzy/mlx-vlm

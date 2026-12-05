@@ -2,82 +2,93 @@
 
 ## Resumen
 
-`glowtts-de-de-eva_k` es un modelo de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face, empaquetado en formato ONNX para su uso con la librería phoonnx. Se trata de una extracción de una única voz (identificador `de-de-eva_k`) del repositorio agregado `Phoonnx/phoonnx-glowtts`, que a su vez recopila voces compatibles con el motor GlowTTS. El modelo está etiquetado para el idioma alemán (`de-de`) y la voz corresponde a la variante `eva_k` del proyecto Larynx.
+Glow-TTS es un modelo de síntesis de voz (text-to-speech) basado en arquitectura Glow-TTS, originalmente desarrollado por Rhasspy como parte del proyecto Larynx. Esta variante concreta, `glowtts-de-de-eva_k`, corresponde a la voz alemana `de-de_eva_k` y ha sido reempaquetada por Phoonnx en formato ONNX para su uso con la librería `phoonnx`, una biblioteca de TTS en Python orientada a entornos OVOS (Open Voice OS). El modelo genera un espectrograma a partir de fonemas IPA y delega la síntesis de audio final en el vocoder HiFi-GAN `hifigan-multi-vctk-small`.
 
-La relevancia de este artefacto es acotada: no es un modelo fundacional ni introduce innovaciones arquitectónicas, sino un peso de inferencia listo para desplegar en pipelines de TTS dentro del ecosistema phoonnx. Su utilidad principal es la de permitir síntesis de voz en alemán en entornos donde se prefiere ONNX Runtime por su portabilidad y su capacidad de ejecución en CPU, sin dependencias de frameworks de deep learning pesados.
+El modelo resuelve el problema de la síntesis de voz offline para alemán estándar (`de-DE`) en asistentes de voz y sistemas embebidos, sin dependencia de servicios en la nube. Su relevancia actual radica en que permite integrar TTS local de baja latencia en pipelines de asistentes domésticos y aplicaciones de accesibilidad, aunque se trata de un modelo heredado de la familia Larynx v1.0, con un tamaño de repositorio de 0,1 GB y una adopción muy limitada (120 descargas, 0 likes en Hugging Face).
 
-La información publicada por el autor es mínima: la model card no detalla arquitectura interna, número de parámetros, datos de entrenamiento ni métricas de calidad. El repositorio ocupa aproximadamente 0,1 GB y no registra descargas ni interacciones en el momento de la consulta.
+No se dispone de información sobre el número de parámetros, la longitud de contexto o los datos de entrenamiento en la documentación proporcionada. La licencia figura como "other" sin especificarse, y el autor advierte explícitamente que no hay licencia registrada, por lo que debe consultarse el repositorio upstream antes de cualquier uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (normalizing flow, segun la etiqueta `glowtts` del repositorio) |
+| Arquitectura | Glow-TTS (modelo acústico generador de espectrogramas) + vocoder HiFi-GAN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | aleman (inferido del sufijo `de-de` del identificador) |
-| Licencia | other (sin licencia especificada para esta carpeta) |
-| Formato de pesos | ONNX (tag `onnx`; libreria `phoonnx`) |
+| Longitud de contexto | no disponible (entrada por frase, no por contexto largo) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX; el autor no documenta variantes cuantizadas) |
+| Idiomas soportados | aleman (`de-DE`) |
+| Licencia | `other` (sin licencia registrada; consultar upstream) |
+| Formato de pesos | ONNX |
+| Vocoder asociado | `hifigan-multi-vctk-small` (Phoonnx) |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se distribuye como un artefacto ONNX etiquetado con `glowtts`, lo que indica que el grafo exportado corresponde a una implementación de GlowTTS, una arquitectura de síntesis de voz basada en normalizing flows que transforma una representación latente en mel-espectrograma mediante una secuencia invertible de capas. GlowTTS se caracteriza por un entrenamiento no autorregresivo y una inferencia paralela, lo que reduce la latencia frente a modelos autoregresivos tipo Tacotron.
+Glow-TTS es un modelo de síntesis de voz de tipo flow-based que aprende una correspondencia monotónica entre fonemas y frames de espectrograma mediante normalizing flows y alineamiento monotónico (MAS, Monotonic Alignment Search). A diferencia de los modelos autorregresivos tipo Tacotron, Glow-TTS permite síntesis paralela, lo que reduce la latencia de generación del espectrograma. La salida del modelo es un espectrograma mel que posteriormente es convertido a forma de onda por el vocoder HiFi-GAN `hifigan-multi-vctk-small`, descargado automáticamente por `phoonnx` junto con la voz.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el corpus de voz utilizado para la variante `eva_k`, ni sobre si se aplicaron técnicas de alineamiento monotónico, ajuste fino o post-procesado. La model card se limita a indicar que los ficheros conservan las rutas del repositorio agregado `Phoonnx/phoonnx-glowtts` y que el identificador de voz es `larynx/de-de-eva_k-glow_tts`, lo que sugiere un origen vinculado al proyecto Larynx.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino adicional. El modelo procede del release v1.0 de Larynx (`github.com/rhasspy/larynx`), un proyecto de TTS offline de Rhasspy, y ha sido únicamente reempaquetado en ONNX por Phoonnx; no se documenta ningún reentrenamiento ni modificación de pesos. La entrada de texto se procesa mediante `scriptconv` con el fonemizador `GruutPhonemizer` del paquete `scriptconv.phonemizers.mul`, que normaliza el texto y lo convierte a fonemas IPA antes de la inferencia.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en alemán, con salida en forma de mel-espectrograma procesable por un vocoder compatible con el pipeline phoonnx.
-- Ejecución mediante ONNX Runtime, lo que permite inferencia en CPU y en GPU sin depender de PyTorch en tiempo de ejecución.
-- Integración con la librería phoonnx a través del identificador de voz `larynx/de-de-eva_k-glow_tts`.
-- No se documentan capacidades de clonación de voz, control de emociones, multilingüismo, tool calling ni razonamiento multi-paso, por tratarse de un modelo específico de TTS.
-- No se documenta soporte de streaming, control de prosodia explícito ni marcas SSML.
+- Síntesis de voz en alemán estándar (`de-DE`) a partir de texto plano.
+- Generación de espectrogramas mel y conversión a audio WAV mediante vocoder HiFi-GAN.
+- Fonemización automática de texto alemán mediante gruut e IPA.
+- Integración con OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución offline en Python mediante la librería `phoonnx`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de modo thinking, visión ni audio de entrada.
+- Capacidad multilingüe limitada exclusivamente al alemán en esta variante.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos en alemán: el modelo puede convertir texto plano en audio para aplicaciones de accesibilidad o lectura por voz, aprovechando el formato ONNX para ejecutarse en servidores sin GPU dedicada.
-- Asistentes de voz embebidos en dispositivos de bajo consumo: al ser un grafo ONNX de tamaño reducido (repositorio de 0,1 GB), es viable desplegarlo en entornos con recursos limitados mediante ONNX Runtime.
-- Generación de avisos y notificaciones habladas en alemán: integrable en sistemas de megafonía, domótica o alertas industriales donde se requiere una voz concreta y predecible.
-- Doblaje automatizado de contenido corto: útil para producir pistas de audio en alemán en pipelines de vídeo, siempre que se combine con un vocoder compatible y se valide la calidad percibida.
-- Pruebas de integración en el ecosistema phoonnx: sirve como voz de referencia para validar el correcto funcionamiento del motor y de la carga de modelos ONNX en entornos de desarrollo.
-- Prototipado de interfaces conversacionales en alemán: permite construir demos de asistentes por voz sin depender de servicios en la nube, manteniendo el procesamiento en local.
+- Asistentes de voz domésticos offline: el modelo puede sintetizar respuestas en alemán dentro de OVOS sin conexión a internet, integrándose mediante `mycroft.conf` con el plugin `ovos-tts-plugin-phoonnx` y la voz `larynx/de-de-eva_k-glow_tts`.
+- Sistemas de accesibilidad para lectura de texto: conversión de documentos o notificaciones a voz en alemán en aplicaciones de escritorio o móviles que requieran privacidad y funcionamiento local.
+- Generación de avisos y locuciones en dispositivos embebidos: por su reducido tamaño (0,1 GB) y su formato ONNX, es adecuado para Raspberry Pi u otros dispositivos de recursos limitados que necesiten TTS en alemán.
+- Prototipado rápido de interfaces conversacionales: la instalación vía `pip install --pre phoonnx "scriptconv[gruut]"` permite tener un pipeline TTS funcional en minutos para pruebas de concepto en alemán.
+- Síntesis por lotes de contenido educativo o audiolibros cortos: la generación paralela de Glow-TTS permite procesar frases de forma eficiente sin dependencia de API externas.
+- Integración en pipelines de investigación en TTS: como referencia reproducible de la familia Larynx v1.0 para comparativas con modelos más modernos (VITS, FastSpeech 2, etc.) en alemán.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere un modelo ligero que probablemente cabe en memoria de CPU, pero no se confirma el consumo real.
-- GPU recomendadas: no disponibles; al ser un artefacto ONNX, puede ejecutarse en GPU compatibles con ONNX Runtime (por ejemplo, CUDA) o en CPU.
-- Compatibilidad con GPU de consumo: no confirmada, aunque el reducido tamaño del repositorio hace plausible su ejecución en GPUs de gama media y baja.
-- Opciones de despliegue: ONNX Runtime a través de la librería phoonnx; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a modelos TTS de este tipo.
+- VRAM estimada para inferencia: no disponible en la documentación; por el tamaño del repositorio (0,1 GB) se estima un consumo bajo, inferior a 1 GB, aunque no se confirma.
+- GPU recomendadas: no especificadas por el autor; el modelo está empaquetado en ONNX, por lo que puede ejecutarse en CPU o en GPU con runtime ONNX.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio, aunque no hay confirmación oficial.
+- Opciones de despliegue: `phoonnx` (Python) y el plugin `ovos-tts-plugin-phoonnx` para OVOS; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|---|
-| glowtts-de-de-eva_k | GlowTTS (ONNX) | Aleman | ONNX | other (sin especificar) | no disponible | Hugging Face (Phoonnx) |
-| Otras voces de `Phoonnx/phoonnx-glowtts` | GlowTTS (ONNX) | Multiples idiomas | ONNX | other | no disponible | Hugging Face (Phoonnx) |
-| Voces originales de Larynx | GlowTTS | Multiples idiomas | TensorFlow / ONNX | segun proyecto Larynx | no disponible | Repositorio Larynx |
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Phoonnx/glowtts-de-de-eva_k` | Glow-TTS + HiFi-GAN | de-DE | 0,1 GB (repo) | other (sin registrar) | Hugging Face (Phoonnx) |
+| Otras voces Larynx v1.0 (Rhasspy) | Glow-TTS + HiFi-GAN | varios | similar | otras licencias upstream | GitHub Rhasspy |
+| Modelos VITS multilingües | VITS | multilingüe | mayor | variable | Hugging Face |
+| Piper (Rhasspy) | VITS | multilingüe | variable | MIT (mayoría) | GitHub Rhasspy |
 
-No se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La licencia figura como `other` y la model card indica que no se nombra una licencia concreta para esta carpeta, por lo que el uso comercial no está claramente autorizado sin consultar el repositorio de origen.
-- No se documentan sesgos de voz, pero al tratarse de una voz única y concreta, la diversidad de hablantes es nula por diseño.
-- Riesgo de alucinación no aplica en el sentido habitual de generación de texto, pero sí existe riesgo de errores de pronunciación y prosodia en palabras poco frecuentes o extranjeras.
-- La cobertura lingüística se limita al alemán según el identificador; no se confirma el soporte de otras lenguas ni de variantes dialectales.
-- No se especifican requisitos de vocoder ni de post-procesado, lo que puede dificultar la reproducción exacta del audio si no se dispone del pipeline phoonnx completo.
-- El repositorio no registra descargas ni validación comunitaria, por lo que la calidad y la estabilidad del modelo no están contrastadas.
-- La fecha de creación indicada (2026) resulta anómala y no se puede verificar; conviene tratar los metadatos con cautela.
+- Licencia no registrada: el autor indica explícitamente que no hay licencia documentada y recomienda consultar el release upstream antes de usar el modelo; esto supone un riesgo para uso comercial.
+- Modelo heredado: procede del release v1.0 de Larynx, sin reentrenamiento ni actualizaciones documentadas; puede quedar por detrás de modelos TTS más recientes en naturalidad.
+- Idioma restringido: solo alemán (`de-DE`); no soporta otros idiomas ni cambio de voz.
+- Entrada dependiente de fonemización: requiere el fonemizador gruut y el paquete `scriptconv[gruut]`; errores en la normalización del texto pueden degradar la síntesis.
+- Sin datos de sesgos: no se documentan sesgos conocidos, pero al ser una voz única (`eva_k`) no hay diversidad de hablantes.
+- Riesgo de alucinación no aplica en el sentido de LLM, pero sí puede producir prosodia incorrecta o artefactos en frases fuera del dominio de entrenamiento.
+- Adopción muy limitada (120 descargas, 0 likes): escasa validación comunitaria y soporte.
+- No apto para tareas de lenguaje: no genera texto, no razona ni soporta tool calling.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/glowtts-de-de-eva_k
-- Repositorio agregado de origen: https://huggingface.co/Phoonnx/phoonnx-glowtts
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Upstream (Rhasspy Larynx v1.0): https://github.com/rhasspy/larynx/releases/download/v1.0/de-de_eva_k-glow_tts.tar.gz
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Vocoder HiFi-GAN: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small
+- Colección Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3

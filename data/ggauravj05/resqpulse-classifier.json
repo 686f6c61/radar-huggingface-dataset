@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "GgauravJ05/resqpulse-classifier",
+  "slug": "ggauravj05-resqpulse-classifier",
+  "author": "GgauravJ05",
+  "url": "https://huggingface.co/GgauravJ05/resqpulse-classifier",
+  "created_at": "2026-12-05T15:09:41.000Z",
+  "updated_at": "2026-12-05T15:11:10.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "distilbert",
+    "feature-extraction",
+    "emergency",
+    "disaster-response",
+    "crisis-informatics",
+    "multi-task",
+    "india",
+    "text-classification",
+    "en",
+    "dataset:GgauravJ05/resqpulse-data",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66362880,
+  "parameters_human": "66.4M",
+  "storage_bytes": 265492633,
+  "storage_human": "265 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Incident type (8 classes)",
+      "dataset": "ResQPulse gold set (144 real reports, human-audited labels)",
+      "metric": "Macro F1",
+      "value": 0.77
+    },
+    {
+      "task": "Incident type (8 classes)",
+      "dataset": "ResQPulse gold set (144 real reports, human-audited labels)",
+      "metric": "Macro precision",
+      "value": 0.76
+    },
+    {
+      "task": "Incident type (8 classes)",
+      "dataset": "ResQPulse gold set (144 real reports, human-audited labels)",
+      "metric": "Macro recall",
+      "value": 0.79
+    }
+  ],
+  "sources": []
+}

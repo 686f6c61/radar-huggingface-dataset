@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "AdminHugging/PP-OSR-Hydrogen",
+  "slug": "adminhugging-pp-osr-hydrogen",
+  "author": "AdminHugging",
+  "url": "https://huggingface.co/AdminHugging/PP-OSR-Hydrogen",
+  "created_at": "2026-11-22T05:36:42.000Z",
+  "updated_at": "2026-11-28T05:35:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "ppai",
+    "text-generation",
+    "pacperlar",
+    "vision-language",
+    "image-captioning",
+    "small-language-model",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 15,
+  "trending_score": 0,
+  "parameters": 49996390,
+  "parameters_human": "50.0M",
+  "storage_bytes": 29186478016,
+  "storage_human": "29.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Wrench-4B-Qwen3.6-8E-NVFP4-native4M es un modelo de lenguaje pequeno (SLM) podado y especializado en herramientas para desarrolladores, publicado por el usuario stancsz en Hugging Face. Deriva del modelo Qwen3.6-35B-A3B mediante poda selectiva y se distribuye como un paquete portable que incluye no solo los pesos, sino tambien el tokenizador, un runtime de busqueda mecanica determinista, un verificador de solo lectura, un overlay de contexto largo, metadatos ligados por hash y un lanzador denominado FreeToken. Su identidad de candidato declarada en la model card es Wrench-4B-Qwen3.6-8E-Safety-v7-NVFP4-native4M.
+Wrench-4B-Qwen3.6-8E es un modelo de lenguaje pequeno (SLM) especializado en la ejecucion acotada de herramientas de desarrollo, publicado por el usuario stancsz en Hugging Face como vista previa experimental. No es un agente de codigo general: su funcion es proponer acciones estructuradas o abstenerse ante tareas mecanicas y verificables, dejando la autoridad final a un verificador independiente y a un modelo de respaldo mas potente. Deriva del modelo Qwen3.6-35B-A3B y se distribuye con pesos NVFP4 (W4A16) bajo licencia Apache 2.0.
 
-El modelo se presenta como un artefacto experimental publico, descargable y reproducible, pero el propio autor advierte que no se han superado las puertas finales de calidad de recuperacion a 4M, paridad con MiniMax ni throughput de produccion. La evaluacion de release de 220 casos emparejados sigue pendiente. Por tanto, es relevante ahora como banco de pruebas tecnico para patrones de despliegue local con contexto muy largo y cuantizacion NVFP4, mas que como modelo listo para produccion.
+El modelo se presenta empaquetado junto con un tokenizador, un verificador incluido, un conjunto de herramientas determinista, una politica de contexto y un servidor local que acepta peticiones con forma de API de Ollama. Su propuesta diferencial es el "handoff" de 4M: recibir una carga bruta de hasta 4 millones de tokens estimados y compactarla mediante MapReduce determinista, busqueda acotada y extraccion AST/dependencias hasta un contexto efectivo de 32K-64K antes de ejecutar atencion costosa.
 
-La arquitectura es de tipo mezcla de expertos (MoE), segun el tag `qwen3_5_moe` y la nomenclatura "8E" (8 expertos). Existe una discrepancia entre fuentes: la model card declara 3.881.244.016 parametros, mientras que los metadatos de safetensors del repositorio indican 2.228.810.368. El repositorio ocupa 3,4 GB y la licencia es Apache 2.0.
+Es relevante ahora porque explora un patron hibrido de contexto largo donde la ventana nativa densa es opcional y no constituye la promesa del producto. El autor advierte explicitamente que no debe usarse en produccion ni en flujos criticos de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) derivada de Qwen3.6; tag `qwen3_5_moe`, nomenclatura "8E" (8 expertos) |
-| Parametros totales | 3.881.244.016 segun la model card; 2.228.810.368 segun los metadatos de safetensors del repositorio (discrepancia no resuelta en la informacion disponible) |
+| Arquitectura | MoE derivada de Qwen3.6-35B-A3B (tag `qwen3_5_moe`), pesos NVFP4 W4A16 |
+| Parametros totales | 2.228.810.368 segun safetensors; la model card declara 3.881.244.016 parametros verificados |
 | Parametros activos | no disponible |
-| Longitud de contexto | Capacidad KV declarada de 4M tokens; presupuesto de trabajo por defecto de 64K tokens estimados; perfil `-FastHistory` con `-FastHistoryKeepTokens 64000` |
-| Tipos de cuantizacion | NVFP4 W4A16 (ModelOpt); tag `8-bit`; no se mencionan otros formatos como GGUF o AWQ |
+| Longitud de contexto | contexto efectivo acotado de 64K (normalmente), con handoff bruto de hasta 4M tokens estimados; atencion densa nativa 2M/4M solo como investigacion opcional |
+| Tipos de cuantizacion | NVFP4 (W4A16), 8-bit segun tags; no se listan otras variantes |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato de distribucion canonico), pesos NVFP4 W4A16 generados con ModelOpt |
+| Formato de pesos | safetensors (transformers); GGUF y vLLM no verificados |
 
 ## Arquitectura y entrenamiento
 
-La model card describe Wrench como un SLM "podado y especifico de tarea" para herramientas de desarrollo, derivado de Qwen3.6-35B-A3B. El modelo conserva una arquitectura de mezcla de expertos, coherente con el tag `qwen3_5_moe` y con el sufijo "8E" del identificador, que sugiere ocho expertos. La cuantizacion aplicada es NVFP4 en configuracion W4A16 (pesos de 4 bits con activaciones de 16 bits) generada con ModelOpt, lo que situa el peso total del artefacto dentro del limite declarado de 4.25B parametros.
+El modelo es una mezcla de expertos (MoE) derivada de Qwen3.6-35B-A3B, cuantizada a NVFP4 con activaciones de 16 bits (W4A16). El paquete incorpora un servidor local que expone endpoints compatibles con Ollama (`/api/chat`, `/api/generate`, `/api/tags`, `/api/show`) y con la API de chat de OpenAI en `http://127.0.0.1:28900/v1/chat/completions`, ademas de una API de worker embebida (`WrenchWorker`) que permite invocar `propose()` sin cargar el modelo.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La innovacion tecnica destacable no reside en el preentrenamiento, sino en el empaquetado en tiempo de ejecucion: el paquete incorpora una ruta mecanica determinista que resuelve peticiones de alta confianza sin invocar al modelo (`model_calls=0`), un verificador independiente con criterio fail-closed que debe aprobar cada propuesta antes de ejecutarse, y un prefill escalonado que convierte mensajes antiguos en tarjetas de referencia ligadas por hash manteniendo como intencion activa unicamente el mensaje de usuario mas reciente. El presupuesto de trabajo por defecto es de 64K tokens estimados y el lanzador FreeToken fija explicitamente una capacidad KV de 4M con cache de expertos automatica. El autor subraya que esto es una optimizacion de contexto de trabajo acotado y no una afirmacion de atencion densa sobre los 4M tokens completos.
+La innovacion tecnica central es la puerta de contexto de primera capa: recibe la carga bruta completa, aplica MapReduce determinista, busqueda acotada, extraccion AST/dependencias y ventanas de busqueda exacta para identificar evidencia util, mantiene la intencion reciente caliente y el material antiguo como solo referencia, y compacta el trabajo a un contexto efectivo acotado. La puerta es fail-closed y emite recibos con hash de la carga bruta, spans seleccionados y omitidos, contexto de trabajo efectivo, origen de la ruta y latencia de la puerta. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional con pipeline `text-generation` y soporte multi-turno.
-- Codigo y herramientas de desarrollo: la etiqueta principal del modelo es `developer-tools` y `code`.
-- Ruta mecanica para operaciones de texto sobre ficheros: soporta `replace`, `append`, `prepend`, `insert-after` y `remove` cuando la coincidencia de texto es unica, generando un diff unificado de solo revision sin tocar el arbol de trabajo.
-- Generacion de borradores de parche (`patch_draft`) con validacion estricta: los diffs vacios o solo de cabecera se rechazan como `invalid_patch_diff`.
-- Lectura acotada de ficheros: las lecturas simples sin limite explicito usan el tope de 256 KiB del verificador; las peticiones de fichero completo se marcan como fallback obligatorio para evitar truncamientos silenciosos.
-- Servidor local compatible con la API de OpenAI en `/v1/chat/completions`, con recepcion del payload completo en el propio endpoint del modelo.
-- Contexto muy largo nominal: acepta payloads de millones de tokens y aplica un reductor de contexto de trabajo, con un perfil opcional (`-FastHistory`) que omite atencion y MLP por debajo de la frontera de tokens recientes.
-- Receipts de trazabilidad: la respuesta incluye estimacion de entrada bruta, ruta efectiva, numero de llamadas al modelo y justificante de `dynamic_prefill`.
-- Etiqueta `image-text-to-text` presente en los metadatos, aunque el pipeline declarado es `text-generation` y la model card no documenta capacidades de vision: tratar como no confirmado.
-- Soporte de tool calling o function calling explicito: no documentado en la informacion disponible.
-- Idiomas soportados: no disponible.
+- Generacion de texto orientada a propuestas de acciones estructuradas o abtencion explicita.
+- Razonamiento mecanico acotado sobre tareas de desarrollo repetitivas y verificables.
+- Soporte de tool calling mediante un conjunto de herramientas determinista incluido en el paquete.
+- Flujo de multiples pasos con verificador independiente y fallback a un modelo mas potente identico (MiniMax en las pruebas reportadas).
+- Gestion de contexto largo por compactacion: handoff bruto de hasta 4M tokens estimados con contexto efectivo de 32K-64K.
+- Extraccion AST y de dependencias, busqueda acotada y MapReduce determinista como etapas de preprocesamiento.
+- Capacidades multimodales declaradas por el tag `image-text-to-text`, sin detalle adicional en la model card.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Revision de cambios en repositorios: el modelo puede recibir una instruccion del tipo `Replace "old" with "new" in README.md` y devolver un diff unificado de solo lectura, dejando el arbol de trabajo intacto. Es adecuado porque la ruta mecanica resuelve estas operaciones sin consumir llamadas al modelo y con verificacion independiente.
-- Automatizacion de tareas repetitivas de edicion de ficheros: `append`, `prepend`, `insert-after` y `remove` sobre coincidencias unicas permiten construir utilidades de mantenimiento de documentacion o configuracion con comportamiento determinista y fallo explicito cuando la peticion es ambigua.
-- Servicio local de asistencia para desarrolladores: el paquete arranca un endpoint OpenAI-compatible en `http://127.0.0.1:28900`, lo que permite integrarlo con clientes existentes sin infraestructura adicional.
-- Experimentacion con contexto extremo: el perfil nominal de 4M tokens con presupuesto de trabajo de 64K permite probar estrategias de prefill escalonado y reduccion de contexto sobre conversaciones de millones de tokens.
-- Analisis de conversaciones largas con historial obsoleto: el modo `-FastHistory` con `-FastHistoryKeepTokens 64000` trata el historial antiguo como referencia y concentra el calculo en la ventana reciente, util para logs o hilos extensos.
-- Investigacion sobre empaquetado de modelos cuantizados: el artefacto sirve como caso de estudio reproducible de distribucion NVFP4 W4A16 con runtime embebido, verificador y metadatos ligados por hash.
-- Integracion en pipelines de CI/CD para comprobaciones de solo lectura: la naturaleza fail-closed del verificador y el rechazo de diffs vacios permiten usarlo como paso de validacion previa sin riesgo de modificar el repositorio.
+- Automatizacion de tareas mecanicas de repositorio: el modelo propone acciones acotadas (lectura con limite de bytes, extraccion de simbolos) que un verificador valida antes de ejecutar, reduciendo el coste frente a un modelo grande.
+- Triaje de cargas brutas extensas: recibe payloads de hasta 4M tokens estimados y los compacta a 32K-64K mediante MapReduce determinista, util para preprocesar logs o volcados de repositorio antes de pasarlos a un modelo mayor.
+- Enrutamiento con fallback: cuando la confianza es baja, el modelo se abstiene y delega en un modelo mas potente, lo que permite construir pipelines con coste controlado y garantias de calidad.
+- Extraccion de evidencia en revision de codigo: usa AST y dependencias para localizar fragmentos relevantes y emitir recibos con hash de la carga y spans seleccionados, facilitando la auditoria del proceso.
+- Prototipado de asistentes de desarrollo en entorno aislado: el servidor local con API compatible con Ollama permite integrar el modelo en herramientas existentes sin gateway externo.
+- Evaluacion de investigacion sobre contexto hibrido: la lane densa nativa opcional con `-DenseNativeGate` permite estudiar el compromiso entre atencion densa y compactacion determinista en condiciones controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado |
+|---|---|
+| Cobertura ponderada de tokens frontera mecanicos | 99,2986 % |
+| Ahorro neto de tokens frontera | 100 % |
+| Exito final Wrench + fallback MiniMax identico | 99,6503 % |
+| Latencia mediana / p95 | 185,095 ms / 299,445 ms |
+| Aceptaciones prohibidas | 0 |
+| Mutaciones inesperadas | 0 |
+| Handoff 4M v102: tokens brutos aceptados | 3.996.267 |
+| Handoff 4M v102: tokens efectivos de prefill | 1.955 |
+| Handoff 4M v102: latencia total | 238,189 ms (31,663 ms de puerta de contexto) |
 
-La model card menciona unicamente una evaluacion de release de 220 casos emparejados que sigue pendiente, y advierte expresamente que no se han superado las puertas de calidad de recuperacion a 4M, de paridad con MiniMax ni de throughput de produccion. No se ofrecen cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba estandar.
+Estos datos provienen de una reproduccion diagnostica historica de 220 casos con el atajo mecanico del lado del cliente desactivado. El autor advierte que son diagnosticos hibridos locales y no miden calidad de atencion densa nativa ni habilitacion en produccion. La generacion nativa con Ollama estandar se registra como fallida en el host de validacion.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: la cuantizacion NVFP4 W4A16 implica aproximadamente 4 bits por parametro. Partiendo de los 3.881.244.016 parametros declarados en la model card, el peso teorico de los pesos ronda los 2 GB; los 2.228.810.368 parametros de los metadatos de safetensors darian algo mas de 1 GB. El repositorio completo ocupa 3,4 GB e incluye runtime, tokenizador y metadatos. Estas cifras son estimaciones derivadas de los datos disponibles, no valores documentados.
-- VRAM para inferencia: no disponible como cifra oficial. La suma de pesos mas la cache KV correspondiente al presupuesto de trabajo por defecto de 64K tokens es el factor dominante; una cache KV de 4M tokens completos requeriria un volumen de memoria muy superior y no se cuantifica en la informacion disponible.
-- GPU recomendadas: no disponibles. La model card no especifica modelos de GPU, aunque menciona de forma generica "GPUs con memoria limitada" en relacion con el mapeo de direcciones dispersas y la cache de expertos automatica.
-- Formato NVFP4: es un formato de punto flotante de 4 bits de NVIDIA asociado a ModelOpt. Su ejecucion nativa depende de hardware con soporte FP4; en hardware sin ese soporte cabria esperar emulacion o conversion previa, extremo que no se detalla en la informacion proporcionada.
-- Cabe en GPU de consumo: no confirmado en la informacion disponible. El tamano de pesos y el formato NVFP4 sugieren que la parte de pesos si podria residir en GPU de consumo con memoria suficiente, pero la ventana de contexto de 4M y el requisito de soporte NVFP4 impiden afirmarlo con los datos disponibles.
-- Opciones de despliegue: el paquete incluye su propio servidor OpenAI-compatible (`wrench_server.py`), el lanzador FreeToken (`serve_freetoken.ps1`, `run_wrench.ps1`) y una API de worker (`WrenchWorker.from_pretrained`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor indica que el perfil FreeToken mejora el perfil de servicio nativo, pero "no prueba por si mismo una generacion densa rapida a 4M".
+- VRAM estimada: no disponible de forma explicita; el repo ocupa 3,4 GB y los pesos son NVFP4 W4A16, lo que sugiere un consumo de pesos en el orden de pocos GB, pero no se confirma.
+- GPU recomendadas: no disponible; la model card menciona verificacion independiente en una RTX 5060 Ti.
+- Compatibilidad con GPU de consumo: previsiblemente si por el tamano de pesos, aunque no se confirma oficialmente.
+- Despliegue: servidor local incluido (`wrench_server.py`), API compatible con Ollama, `WrenchWorker` embebido y transformers. GGUF y vLLM requieren adaptadores de arquitectura y no estan verificados.
+- Latencia: mediana de 185 ms y p95 de 299 ms en la reproduccion de 220 casos; 238 ms en el handoff de 4M. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Wrench-4B-Qwen3.6-8E-NVFP4-native4M | 3.881.244.016 (card) / 2.228.810.368 (safetensors) | 4M KV nominal, 64K de trabajo | Apache 2.0 | Hugging Face, 2 descargas, 0 likes | MoE cuantizado NVFP4 W4A16, artefacto experimental |
-| Qwen3.6-35B-A3B (modelo base) | 35B totales, 3B activos (segun nomenclatura del nombre) | no disponible | no disponible | no disponible en la informacion | Modelo del que deriva Wrench mediante poda |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se ha proporcionado informacion sobre modelos comparables |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Wrench-4B-Qwen3.6-8E | 2,23B (safetensors) / 3,88B declarados | efectivo 64K, handoff 4M | Apache 2.0 | Vista previa experimental |
+| Qwen3.6-35B-A3B (modelo base) | 35B totales, MoE | no disponible | no disponible | Referencia de origen |
+| MiniMax (fallback usado en pruebas) | no disponible | no disponible | no disponible | Modelo de respaldo |
 
-No se dispone de datos de rendimiento de ninguno de los modelos de la tabla, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de datos publicados que permitan una comparativa de rendimiento homogenea con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: el propio autor declara que no es una afirmacion de que se hayan superado las puertas de calidad de recuperacion a 4M, de paridad con MiniMax ni de throughput de produccion.
-- Evaluacion incompleta: la evaluacion de release de 220 casos emparejados sigue pendiente, por lo que no existe validacion publicada del comportamiento del modelo.
-- Calidad de atencion no garantizada: la model card aclara que no se reclama atencion densa de calidad nativa sobre los 4M tokens completos, y que el contexto largo se gestiona mediante reduccion acotada y prefill escalonado.
-- Perfil `-FastHistory` no verificado: el autor indica que la calidad de recuperacion y la paridad con MiniMax de esta politica no estan verificadas, y por eso es opcional y desactivada por defecto.
-- Riesgo de truncamiento: las lecturas simples usan el tope de 256 KiB del verificador y las peticiones de fichero completo se marcan como fallback obligatorio precisamente para evitar truncamientos silenciosos.
-- Ambiguedad de instrucciones: las peticiones de parche ambiguas o insuficientemente especificadas devuelven `patch_content_missing` sin gastar llamada al modelo, lo que limita su utilidad en entradas poco precisas.
-- Idiomas soportados: no disponibles, lo que impide garantizar cobertura multilingue.
-- Discrepancia de parametros: la model card (3.881.244.016) y los metadatos de safetensors (2.228.810.368) no coinciden, lo que conviene verificar antes de dimensionar el despliegue.
-- Capacidades de vision no confirmadas: el tag `image-text-to-text` aparece en los metadatos pero no se documenta en la model card.
-- Adopcion muy baja: 2 descargas y 0 likes en el momento de la consulta, sin comunidad ni soporte conocido.
-- Documentacion truncada: el texto de la model card proporcionado termina de forma incompleta, por lo que puede faltar informacion sobre el manejo de conversaciones enviadas como un unico mensaje de usuario grande.
-- Uso comercial: la licencia Apache 2.0 lo permite en principio, pero al tratarse de un artefacto experimental sin evaluacion completa, la validacion en produccion recae enteramente en quien lo despliegue.
+- Vista previa experimental: el autor prohibe explicitamente su uso en produccion y en flujos criticos de seguridad.
+- No es un agente de codigo general; solo propone acciones acotadas o se abstiene, sin autoridad de mutacion directa.
+- El modelo nunca debe ejecutar comandos shell arbitrarios, usar credenciales ni escribir de forma autonoma.
+- La ventana nativa densa de 2M/4M es solo investigacion opcional y no forma parte de la promesa del producto.
+- Los benchmarks reportados son diagnosticos hibridos locales, no validacion de produccion ni aprobacion con familias de datos disjuntas.
+- La generacion nativa con Ollama estandar fallo en el host de validacion; GGUF y vLLM no estan verificados.
+- Discrepancia entre el recuento de parametros de safetensors (2,23B) y el declarado en la model card (3,88B), lo que exige verificacion adicional.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponible.
+- El release final aun requiere el conjunto de trazas aprobado por humanos con familias disjuntas, verificacion independiente en RTX 5060 Ti y evidencia operativa en sombra.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stancsz/Wrench-4B-Qwen3.6-8E-NVFP4-native4M
-- Modelo base Qwen3.6-35B-A3B: no disponible enlace en la informacion proporcionada
-- Paper o blog tecnico: no disponible
-- Repositorio de codigo: no disponible (el propio paquete de Hugging Face incluye el runtime)
-- Demos: no disponible
-
-Nota: la busqueda web realizada no devolvio resultados relacionados con el modelo; los unicos enlaces obtenidos corresponden a la Vlaamse Technische Kring (VTK) de la KU Leuven y no guardan relacion con Wrench.
+- Modelo base de referencia: Qwen3.6-35B-A3B (sin enlace directo en la informacion disponible)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

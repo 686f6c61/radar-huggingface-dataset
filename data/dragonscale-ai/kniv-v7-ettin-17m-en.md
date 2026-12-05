@@ -2,103 +2,115 @@
 
 ## Resumen
 
-kniv-v7-ettin-17m-en es un codificador transformer multi-tarea desarrollado por Dragonscale (dragonscale-ai) que combina una capa de análisis lingüístico completo con una capa de extracción de conocimiento guiada por esquema en tiempo de inferencia. Se construye sobre el modelo base jhu-clsp/ettin-encoder-17m (ModernBERT de 17M de parámetros) y añade cabezas de tarea hasta alcanzar 55M de parámetros totales. Es la variante más pequeña de la familia kniv v7, que incluye también kniv-v7-ultrabert-380m-en y kniv-v7-deberta-v3-large-en.
+kniv-v7-tiny-en es un codificador transformer multitarea en inglés desarrollado por Dragonscale (dragonscale-ai). Se presenta como el estudiante destilado más pequeño de la familia kniv v7, construido sobre el codificador jhu-clsp/ettin-encoder-17m y ampliado con cabeceras de tareas hasta los 55M de parámetros. Resuelve dos capas de análisis en una sola pasada: una capa lingüística (etiquetado gramatical, morfología, lemas, entidades, árboles de dependencias, roles semánticos, acto de diálogo, sentimiento y correferencia) y una capa de conocimiento (extracción de entidades y hechos según un esquema definido en tiempo de inferencia, incluyendo polaridad, modalidad, portador y tiempo de cada hecho).
 
-El modelo resuelve dos problemas en un único encoder: por un lado, produce análisis lingüístico denso (etiquetado POS, morfología, lemas, entidades nombradas, árboles de dependencias, roles semánticos, acto de diálogo y sentimiento por frase, y correferencia); por otro, extrae entidades y hechos según un esquema que el usuario define en inferencia, incluyendo polaridad, modalidad, portador y tiempo de cada hecho. En conversaciones, cada hablante se trata como una entidad, lo que permite obtener hechos como `(user, lives in, Lisbon)` a partir de "I moved to Lisbon".
+Su relevancia radica en la relación entre tamaño y funcionalidad: con solo 55M de parámetros ofrece la misma interfaz, grafos de salida y runtime que sus hermanos mayores de 485M y 538M, lo que permite ejecutarlo en CPU o en GPUs de consumo con cuantización int8. Está pensado para memoria de agentes, grafos de conocimiento, búsqueda y analítica documental en inglés, sin necesidad de ajuste fino para cada esquema.
 
-Se distribuye en formato ONNX (fp16 e int8) con licencia Apache-2.0, únicamente para inglés y con una ventana de hasta 512 palabras (1.024 subvocablos). El autor lo publica explícitamente como *preview*: iguala a los modelos mayores en etiquetado y parsing, pero queda por debajo de sus objetivos de calidad en NER, roles semánticos, correferencia, relaciones y tipos de entidad.
+La versión documentada es kniv v7.1.2 (ettin-17m-s-s30-coref, 2026-11-13). El autor ya ha publicado kniv-v8-tiny-en, que añade un verificador de hechos, veredictos de negación y matización, y hechos sin esquema, manteniendo la misma interfaz.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder multi-tarea (ModernBERT) con cabezas de tarea |
-| Parámetros totales | 55M (17M del encoder base + cabezas) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 512 palabras por ventana (1.024 subvocablos) |
-| Tipos de cuantización | fp16, int8 |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer encoder multitarea (base ModernBERT/Ettin, ettin-encoder-17m) |
+| Parametros totales | 55M (17M del encoder base + cabeceras) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 512 palabras por ventana (1024 subtokens) |
+| Tipos de cuantizacion | fp16, int8 (modelo cuantizado publicado) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (con tokenizer y paquete Python `kniv_v7` incluidos en el repo) |
+| Formato de pesos | ONNX (librería onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador transformer multi-tarea basado en jhu-clsp/ettin-encoder-17m, un encoder de la familia ModernBERT de 17M de parámetros. Sobre ese tronco se añaden cabezas de token-classification y text-classification que comparten representaciones y producen simultáneamente las salidas de la capa lingüística (POS, morfología, lemas, NER, dependencias, roles semánticos, acto de diálogo, sentimiento, correferencia) y de la capa de conocimiento (entidades y hechos según esquema, con polaridad, modalidad, portador y tiempo).
+Se trata de un codificador transformer de tipo ModernBERT (familia Ettin) con cabeceras multitarea añadidas sobre el encoder base jhu-clsp/ettin-encoder-17m. El modelo procesa ventanas de hasta 512 palabras (1024 subtokens) y produce en una sola pasada salidas para etiquetado gramatical, morfología, lemas, reconocimiento de entidades, parsing de dependencias, etiquetado de roles semánticos, clasificación de acto de diálogo y sentimiento por oración, y resolución de correferencia, además de la capa de extracción de conocimiento contra un esquema proporcionado en inferencia.
 
-El identificador interno de la versión es `ettin-17m-s-s30-coref` (2026-11-01). El autor lo describe como el estudiante destilado más pequeño de los dos modelos kniv v7 mayores (ultrabert-380m y deberta-v3-large), con las mismas salidas, grafos y runtime que estos. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La extracción de conocimiento es zero-shot respecto al esquema: las relaciones y tipos de entidad se especifican en inferencia mediante nombre y descripción opcional, sin fine-tuning.
+El modelo es un estudiante destilado de los dos profesores de la familia: kniv-v7-xlarge-u-en (UltraBERT-380M, 485M parámetros) y kniv-v7-xlarge-d-en (deberta-v3-large, 538M parámetros). La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, ni si se aplicaron etapas de RLHF o DPO. La innovación técnica principal es la unificación de múltiples tareas de PNL en una única arquitectura con salidas estructuradas (grafos y hechos con metadatos de polaridad, modalidad, portador y tiempo), manteniendo la misma interfaz que los modelos mayores.
 
 ## Capacidades
 
-- Análisis lingüístico completo en inglés: part-of-speech tagging, morfología, lematización, entidades nombradas, árboles de dependencias, roles semánticos, correferencia, acto de diálogo y sentimiento por frase.
-- Extracción de entidades y hechos guiada por esquema definido en tiempo de inferencia (zero-shot), con polaridad, modalidad, portador y tiempo por hecho.
-- Extracción de relaciones a nivel de documento y clasificación de relaciones zero-shot.
-- Tratamiento de hablantes como entidades en conversaciones, lo que habilita memoria de agente y de conversación.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad generativa; el modelo es un encoder de extracción, no un generador.
-- Capacidades multilingües: limitadas a inglés.
-- Capacidades especiales: modo de extracción zero-shot contra esquema, orientado a grafos de conocimiento y memoria conversacional.
+- Etiquetado gramatical (POS) y morfología.
+- Lematización.
+- Reconocimiento de entidades nombradas (NER).
+- Parsing de dependencias (árboles de dependencias).
+- Etiquetado de roles semánticos (SRL).
+- Resolución de correferencia.
+- Clasificación de acto de diálogo y sentimiento por oración.
+- Extracción de entidades y relaciones de tipo cero-disparo (zero-shot) contra un esquema definido en inferencia.
+- Extracción de hechos con polaridad, modalidad, portador y tiempo; en conversaciones, cada hablante se trata como entidad (por ejemplo, "I live in Berlin" produce `(user, lives in, Berlin)`).
+- Soporte para memoria conversacional y de agentes, y construcción de grafos de conocimiento.
+- Capacidades multilingües: no disponibles (solo inglés).
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agéntico en la información disponible.
 
 ## Casos de uso
 
-- Memoria de agente conversacional: el modelo procesa los turnos (`turns`) y extrae hechos por hablante, de modo que un agente puede persistir y recuperar información como `(user, lives in, Lisbon)` sin definir un esquema cerrado de antemano.
-- Construcción de grafos de conocimiento: a partir de documentos en inglés, extrae entidades y relaciones con polaridad, modalidad, portador y tiempo, lo que permite poblar un KG con hechos matizados (por ejemplo, distinguir una afirmación de una hipótesis).
-- Búsqueda y analítica documental: el análisis lingüístico denso (POS, lemas, dependencias, NER) alimenta índices y pipelines de búsqueda semántica o sintáctica sobre corpus en inglés.
-- Anonimización y preprocesado de PII: la detección de entidades nombradas y correferencia permite localizar y resolver menciones a personas u organizaciones antes de almacenar o compartir texto.
-- Enriquecimiento de transcripciones y actas: la clasificación de acto de diálogo y sentimiento por frase, junto con la extracción de hechos, permite resumir reuniones y conversaciones en forma estructurada.
-- Etiquetado lingüístico a gran escala: al ser un modelo de 55M de parámetros en ONNX fp16/int8, puede ejecutarse en CPU para anotar corpus masivos con POS, lemas y dependencias sin coste de GPU.
-- Extracción de relaciones en dominios con esquema variable: la clasificación zero-shot de relaciones (FewRel con 15 relaciones no vistas) permite adaptar el pipeline a nuevos dominios sin reentrenar.
+- Memoria de agentes conversacionales: el modelo extrae hechos estructurados de cada turno de diálogo (por ejemplo, `(user, lives in, Berlin)`) con polaridad y tiempo, lo que permite mantener una memoria persistente y consultable del usuario sin ajuste fino.
+- Construcción de grafos de conocimiento: a partir de documentos en inglés, genera entidades y relaciones según un esquema proporcionado en inferencia, adecuado para poblar bases de datos de grafos con datos de dominio específico.
+- Analítica documental: el análisis lingüístico completo (POS, dependencias, roles semánticos, correferencia) permite indexar y buscar documentos con consultas sintácticas o semánticas avanzadas.
+- Procesamiento de reseñas y opiniones: la clasificación de sentimiento por oración y el etiquetado de acto de diálogo facilitan el análisis de opiniones a nivel de oración en inglés.
+- Extracción de información para búsqueda empresarial: la capa de conocimiento permite convertir texto no estructurado en hechos consultables para motores de búsqueda internos o sistemas de preguntas y respuestas.
+- Preprocesamiento ligero en pipelines de PNL: al ser un modelo de 55M de parámetros con ONNX e int8, puede ejecutarse en CPU o en GPUs de consumo para tareas de anotación lingüística a gran escala sin coste elevado de infraestructura.
+- Análisis de conversaciones multi-turno: la combinación de correferencia, acto de diálogo y extracción de hechos con portador permite resumir y estructurar reuniones o chats en inglés.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor en la model card (no verificados):
 
-| Tarea | Dataset | Métrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Part-of-speech tagging | UD English EWT (test) | UPOS accuracy | 0,968 |
-| Dependency parsing | UD English EWT (test) | LAS | 0,904 |
-| Named entity recognition | OntoNotes 5.0 (test) | span F1 | 0,818 |
-| Semantic role labeling | PropBank EWT (test) | end-to-end argument F1 | 0,754 |
-| Coreference resolution | LitBank (test) | CoNLL F1 | 0,601 |
-| Document-level relation extraction | Re-DocRED (test) | F1 (entidades gold) | 0,644 |
-| Document-level relation extraction | Re-DocRED (test) | F1 (end-to-end) | 0,543 |
-| Zero-shot relation classification | FewRel (15 no vistas, train+validation) | macro F1, m=5 | 0,773 |
-| Zero-shot named entity recognition | CrossNER (test) | span F1, media de 4 dominios | 0,434 |
+| Part-of-speech tagging | UD English EWT (test) | UPOS accuracy | 0.968 |
+| Dependency parsing | UD English EWT (test) | LAS | 0.904 |
+| Named entity recognition | OntoNotes 5.0 (test) | span F1 | 0.818 |
+| Semantic role labeling | PropBank EWT (test) | end-to-end argument F1 | 0.754 |
+| Coreference resolution | LitBank (test) | CoNLL F1 | 0.608 |
+| Document-level relation extraction | Re-DocRED (test) | F1 (gold entities) | 0.644 |
+| Document-level relation extraction | Re-DocRED (test) | F1 (end to end) | 0.543 |
+| Zero-shot relation classification | FewRel (15 unseen, train+validation) | macro F1, m=5 | 0.773 |
+| Zero-shot named entity recognition | CrossNER (test) | span F1, media de 4 dominios | 0.434 |
+
+El autor señala que el modelo está cerca de los profesores en etiquetado y parsing (POS 0.968, LAS 0.904), pero claramente por debajo en NER, roles semánticos, correferencia, relaciones y tipos de entidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 55M de parámetros, el modelo en fp16 ocupa del orden de 110 MB de pesos y en int8 alrededor de 55 MB, más el overhead de activaciones y del runtime ONNX.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 4090 o incluso GPUs de gama baja lo ejecutan con holgura.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual e incluso en iGPU.
-- Opciones de despliegue: ONNX Runtime (dependencia declarada), con el paquete `kniv_v7` incluido en el repositorio; también `huggingface_hub` para descarga. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de este tipo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; con 55M de parámetros, en fp16 ocupa aproximadamente 110 MB de pesos, y en int8 alrededor de 55 MB, más el overhead de activaciones y cabeceras.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; no se requiere A100 ni H100. Funciona en GPUs de consumo como RTX 3060, RTX 4060 o superiores, e incluso en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo actual y en la mayoría de iGPU.
+- Opciones de despliegue: ONNX Runtime (formato nativo del modelo); también puede exportarse a otros runtimes compatibles con ONNX. No se documenta soporte nativo de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Notas |
+| Modelo | Parametros | Contexto | Base | Licencia | Notas |
 |---|---|---|---|---|---|
-| kniv-v7-ettin-17m-en | 55M (17M encoder) | 512 palabras / 1.024 subvocablos | Encoder multi-tarea + extracción zero-shot | Apache-2.0 | Preview; más débil en NER, SRL, correferencia y relaciones |
-| kniv-v7-modernbert-base-en | No disponible | No disponible | Misma familia kniv v7 | No disponible | Recomendado por el autor para mejor calidad a tamaño moderado |
-| kniv-v7-ultrabert-380m-en | No disponible (380M según nombre) | No disponible | Misma familia kniv v7 | No disponible | Modelo mayor del que este es estudiante destilado |
-| kniv-v7-deberta-v3-large-en | No disponible | No disponible | Misma familia kniv v7 | No disponible | Modelo mayor del que este es estudiante destilado |
+| kniv-v7-tiny-en (este) | 55M | 512 palabras / 1024 subtokens | ettin-encoder-17m | Apache-2.0 | Estudiante destilado, multitarea, ONNX |
+| kniv-v7-small-en | 76M | no disponible | ettin-encoder-32m | Apache-2.0 (presumible, misma familia) | Estudiante destilado |
+| kniv-v7-medium-en | 122M | no disponible | ettin-encoder-68m | Apache-2.0 (presumible, misma familia) | Estudiante destilado |
+| kniv-v7-large-en | 221M | no disponible | ModernBERT-base | Apache-2.0 (presumible, misma familia) | Estudiante destilado, mejor calidad a tamaño moderado |
+| kniv-v7-xlarge-d-en | 538M | no disponible | deberta-v3-large | Apache-2.0 (presumible, misma familia) | Profesor |
+| kniv-v7-xlarge-u-en | 485M | no disponible | UltraBERT-380M | Apache-2.0 (presumible, misma familia) | Profesor |
+
+La model card recomienda kniv-v7-large-en para mejor calidad a tamaño moderado y kniv-v8-tiny-en como sucesor con verificación de hechos. No se dispone de comparativas con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor lo publica como *preview*: no alcanza los objetivos de calidad de la familia en NER, roles semánticos, correferencia, relaciones y tipos de entidad para su tamaño.
-- Solo admite inglés; queda fuera de alcance cualquier otro idioma.
-- Ventana limitada a 512 palabras (1.024 subvocablos); documentos más largos requieren ventaneo y pueden perder contexto entre ventanas.
-- Riesgo de alucinación y errores en la extracción de hechos: el autor desaconseja actuar sobre hechos extraídos sin revisión en contextos médicos, legales, financieros o de decisiones laborales sobre personas.
-- No debe usarse para perfilado de individuos sin su consentimiento.
-- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false`).
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar los términos del modelo base jhu-clsp/ettin-encoder-17m.
-- El modelo es un encoder de extracción, no un generador de texto; no debe esperarse generación libre ni razonamiento multi-paso conversacional.
-- Existe una guía (GUIDE.md) con los modos de fallo conocidos de la familia kniv v7 y cómo sortearlos en código propio.
+- Solo soporta inglés; no está diseñado para otros idiomas.
+- El autor advierte que es claramente más débil que los profesores en NER, roles semánticos, correferencia, relaciones y tipos de entidad (por ejemplo, span F1 de 0.434 en NER zero-shot sobre CrossNER).
+- Riesgo de alucinación en la extracción de hechos y relaciones, especialmente con esquemas poco representados en los datos de entrenamiento.
+- La model card incluye un GUIDE.md con los modos de fallo conocidos de la familia kniv v7 y cómo mitigarlos; se recomienda consultarlo antes de producción.
+- Fuera de alcance: idiomas distintos del inglés y actuación sobre hechos extraídos (el modelo extrae, no razona ni ejecuta acciones sobre ellos).
+- Licencia Apache-2.0, que permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- Los benchmarks son declarados por el autor y no están verificados; no deben tomarse como resultados independientes.
+- El modelo ha sido superado por kniv-v8-tiny-en, que añade verificación de hechos y hechos sin esquema; para nuevos desarrollos conviene evaluar la versión v8.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dragonscale-ai/kniv-v7-ettin-17m-en
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-17m
-- Modelo mayor de la familia (ultrabert-380m): https://huggingface.co/dragonscale-ai/kniv-v7-ultrabert-380m-en
-- Modelo mayor de la familia (deberta-v3-large): https://huggingface.co/dragonscale-ai/kniv-v7-deberta-v3-large-en
-- Modelo recomendado a tamaño moderado: https://huggingface.co/dragonscale-ai/kniv-v7-modernbert-base-en
-- Guía de modos de fallo: GUIDE.md (incluido en el repositorio del modelo)
-- Organización: https://huggingface.co/dragonscale-ai
+- Sucesor kniv-v8-tiny-en: https://huggingface.co/dragonscale-ai/kniv-v8-tiny-en
+- kniv-v7-small-en: https://huggingface.co/dragonscale-ai/kniv-v7-small-en
+- kniv-v7-medium-en: https://huggingface.co/dragonscale-ai/kniv-v7-medium-en
+- kniv-v7-large-en: https://huggingface.co/dragonscale-ai/kniv-v7-large-en
+- kniv-v7-xlarge-d-en: https://huggingface.co/dragonscale-ai/kniv-v7-xlarge-d-en
+- kniv-v7-xlarge-u-en: https://huggingface.co/dragonscale-ai/kniv-v7-xlarge-u-en
+- Guía de modos de fallo (GUIDE.md): https://huggingface.co/dragonscale-ai/kniv-v7-ettin-17m-en/blob/main/GUIDE.md
+- Organización en Hugging Face: https://huggingface.co/dragonscale-ai

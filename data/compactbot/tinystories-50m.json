@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "StoryGPT - LLaMA-Style Language Model Pre-Trained from Scratch",
-      "url": "https://github.com/ZiadXI/StoryGPT",
-      "snippet": "A 50M parameter decoder-only transformer pre-trained from scratch on the TinyStories dataset. Built to demonstrate a complete, production-grade LLM pipeline — from BPE tokenizer training to multi-G..."
-    },
-    {
-      "title": "hayder86al/tinystories-50m-instruct · Hugging Face",
-      "url": "https://huggingface.co/hayder86al/tinystories-50m-instruct",
-      "snippet": "Instructions to use hayder86al/tinystories-50m-instruct with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Fathi7ma/tiny-stories-gpt2 · Hugging Face",
-      "url": "https://huggingface.co/Fathi7ma/tiny-stories-gpt2",
-      "snippet": "🧠 Model Overview This model is a fine-tuned version of GPT-2 (small) trained on the TinyStories dataset — a large collection of short, simple stories for children. The goal of this project is to create a lightweight, fun, and creative story generator that can produce short, imaginative stories from user prompts."
-    },
-    {
-      "title": "Tiny Stories - Personalised gifts & storybooks from photos",
-      "url": "https://tinystories.ai/",
-      "snippet": "Turn photos into illustrated characters for personalised storybooks, mugs, posters, puzzles, cushions, T-shirts and phone cases. Preview free before ordering."
-    },
-    {
-      "title": "GitHub - ClawLabsAI/free-ai-models: Daily-updated list of free AI ...",
-      "url": "https://github.com/ClawLabsAI/free-ai-models",
-      "snippet": "Daily-updated list of free AI models (free LLM APIs), ranked by quality with live status. Plus one OpenAI-compatible endpoint that routes to the best one. - ClawLabsAI/free-ai-models"
-    }
-  ]
+  "sources": []
 }

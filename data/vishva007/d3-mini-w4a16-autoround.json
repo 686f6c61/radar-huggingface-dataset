@@ -55,16 +55,5 @@
   "renamed_to": "OpenTensorLab/d3-mini-W4A16-AutoRound",
   "renamed_at": "2026-12-05T05:49:09.871Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vishva007/d3-mini-W4A16-AutoRound - Hugging Face",
-      "url": "https://huggingface.co/Vishva007/d3-mini-W4A16-AutoRound",
-      "snippet": "Vishva007 / d3-mini-W4A16-AutoRound Like 0 Zero-Shot Classification Transformers Safetensors qwen3_5 feature-extraction auto-round intel quantization 4bit decision-model multimodal vision video vllm-semantic-router custom_code 4-bit precision License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this ..."
-    },
-    {
-      "title": "Vishva007/d3-mini-W4A16-AutoRound at main - Hugging Face",
-      "url": "https://huggingface.co/Vishva007/d3-mini-W4A16-AutoRound/tree/main",
-      "snippet": "Vishva007 / d3-mini-W4A16-AutoRound Like 0 Zero-Shot Classification Transformers Safetensors qwen3_5 feature-extraction auto-round intel quantization 4bit decision-model multimodal vision video vllm-semantic-router custom_code 4-bit precision License:apache-2.0 Model card FilesFiles and versions xet Community 1 Deploy Copy to bucket Use this model"
-    }
-  ]
+  "sources": []
 }

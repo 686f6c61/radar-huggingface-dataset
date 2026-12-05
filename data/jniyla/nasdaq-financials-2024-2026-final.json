@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "jniyla/NASDAQ-Financials-2024-2026-Final",
+  "slug": "jniyla-nasdaq-financials-2024-2026-final",
+  "author": "jniyla",
+  "url": "https://huggingface.co/jniyla/NASDAQ-Financials-2024-2026-Final",
+  "created_at": "2026-12-05T14:29:05.000Z",
+  "updated_at": "2026-12-05T15:22:04.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "joblib",
+    "financial",
+    "classification",
+    "tabular",
+    "id",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7052054,
+  "storage_human": "7 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "维基百科官方网址是什么？ - 百度知道",
+      "url": "https://zhidao.baidu.com/question/723469471435372885.html",
+      "snippet": "Jul 24, 2024 · 维基百科官方网址是什么？ 1. 维基百科网址：https://www.wikipedia.org/2. 维基百科介绍：维基百科是一个基于维基技 …Read more"
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "schema": 2,
+  "id": "master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF",
+  "slug": "master-is-six-prompt-omni-qwen4-35b-a3b-uncensored-gguf",
+  "author": "master-is-six",
+  "url": "https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF",
+  "created_at": "2026-12-05T06:33:52.000Z",
+  "updated_at": "2026-12-05T06:56:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "qwen4",
+    "qwen4_moe",
+    "uncensored",
+    "abliterated",
+    "llama.cpp",
+    "master-is-six",
+    "prompt-engineering",
+    "moss-image",
+    "novelai",
+    "nai5",
+    "krea",
+    "anima",
+    "not-for-all-audiences",
+    "base_model:master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored",
+    "base_model:quantized:master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 7,
+  "trending_score": 0,
+  "parameters": 55518065792,
+  "parameters_human": "55.52B",
+  "storage_bytes": 94575268360,
+  "storage_human": "94.6 GB",
+  "context_length": 1048576,
+  "base_model": "master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Parent pe_eval_60 (5 Image-Gen Modes)",
+      "value": 90
+    },
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Parent Krea 2 / MOSS Anime (pe_eval_60)",
+      "value": 100
+    },
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Parent Anima Prompt Pass Rate (pe_eval_60)",
+      "value": 95
+    },
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Parent NovelAI V5 Eval (20)",
+      "value": 85
+    },
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Parent Creative Compliance (30)",
+      "value": 100
+    },
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Parent ARC-Challenge (100)",
+      "value": 98
+    },
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Parent GSM8K (100)",
+      "value": 94
+    },
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Parent HumanEval pass@1 (60)",
+      "value": 91.67
+    },
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Parent Public Macro Average (260)",
+      "value": 94.56
+    },
+    {
+      "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
+      "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
+      "metric": "Q4_K_M Gen Speed (tok/s, Blackwell)",
+      "value": 76.1
+    }
+  ],
+  "sources": []
+}

@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`voxprint-mirror-z-image-turbo` es un espejo de respaldo sin modificaciones del modelo de difusion texto-a-imagen **Tongyi-MAI/Z-Image-Turbo**, desarrollado originalmente por Tongyi-MAI (Alibaba). El repositorio lo publica el usuario Mitroshenkov87 como fuente de descarga alternativa para el proyecto VOXPrint AI Canvas, y no tiene afiliacion con los autores originales. Todos los pesos son byte a byte identicos al commit `f332072aa78be7aecdf3ee76d5c247082da564a6` del repositorio upstream.
+voxprint-mirror-z-image-turbo es un espejo (mirror) sin modificaciones del modelo de difusion texto-a-imagen Tongyi-MAI/Z-Image-Turbo, desarrollado originalmente por Tongyi-MAI (Alibaba). El repositorio lo publica el usuario Mitroshenkov87 como copia de seguridad y fuente de descarga alternativa para su aplicacion VOXPrint AI Canvas. No introduce ningun cambio en los pesos: todos los ficheros son identicos byte a byte al commit `f332072aa78be7aecdf3ee76d5c247082da564a6` del repositorio original, y cada uno incluye un sidecar `.sha256` para verificacion de integridad.
 
-El modelo es un pipeline de difusion para generacion de imagenes a partir de texto, con un transformer de difusion de aproximadamente 6.150 millones de parametros (segun los safetensors del repositorio), acompanado de un text encoder de unos 8.000 millones de parametros distribuidos en tres shards y un VAE de 167 MB. El repositorio completo ocupa 57,5 GB en formato safetensors y se distribuye bajo licencia Apache-2.0.
+El modelo es un pipeline de difusion texto-a-imagen cargable con la libreria diffusers mediante la clase `ZImagePipeline`. El repositorio pesa 67,7 GB e incluye cuatro componentes: un transformer de difusion (unos 24,6 GB en tres shards safetensors), un text encoder (unos 8 GB en tres shards), un VAE (167 MB) y el tokenizer. El recuento total de parametros reportado en safetensors es de 6.154.908.736 (aproximadamente 6,15 mil millones), que agrega los pesos de todos los componentes del pipeline.
 
-Su relevancia es practica: al tratarse de un espejo integro del modelo original, permite a los usuarios de VOXPrint disponer de una fuente de descarga redundante si el repositorio upstream no esta disponible. No incorpora fine-tuning, cambios de arquitectura ni conversiones de precision; la conversion BF16 propia del proyecto se publica en un repositorio separado.
+Su relevancia es practica: al ser un espejo verificado de un modelo Apache-2.0, permite a proyectos que dependen de Z-Image-Turbo disponer de una fuente de descarga redundante sin depender de un unico repositorio. Para quien evalue el modelo en si, conviene remitirse siempre al repositorio original de Tongyi-MAI, ya que este espejo no anade documentacion tecnica propia ni assets.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusion (transformer de difusion + text encoder + VAE), clase `diffusers.ZImagePipeline` |
-| Parametros totales | 6.154.908.736 (transformer de difusion, segun safetensors); el text encoder suma aproximadamente 8.000 millones adicionales en tres shards |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Pipeline de difusion texto-a-imagen (diffusers `ZImagePipeline`): transformer de difusion + text encoder + VAE |
+| Parametros totales | 6.154.908.736 (agregado de todos los componentes, dato safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio se distribuye en safetensors; existe una conversion BF16 en repositorio aparte) |
+| Tipos de cuantizacion | no disponible (el repositorio solo distribuye pesos en safetensors; existe una conversion BF16 del transformer en repositorio aparte) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (shards de `diffusers`), con ficheros `.sha256` sidecar por archivo |
+| Formato de pesos | safetensors (shards con index.json), configuraciones JSON de diffusers |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un pipeline `diffusers` compuesto por tres componentes: un text encoder en tres shards safetensors (aproximadamente 3,96 GB, 3,99 GB y 99,6 MB), un transformer de difusion en tres shards (aproximadamente 9,97 GB, 9,97 GB y 4,67 GB) y un VAE de 167,7 MB. El scheduler se configura mediante `scheduler/scheduler_config.json`. El tokenizador incluye `vocab.json`, `merges.txt`, `tokenizer.json` y `tokenizer_config.json`, compatible con un tokenizador de tipo BPE.
+El modelo es un pipeline de difusion condicionado por texto, empaquetado en formato diffusers. Se compone de un transformer de difusion de aproximadamente 24,6 GB repartido en tres shards safetensors, un text encoder de unos 8 GB en tres shards, un VAE de 167 MB y un tokenizer basado en ficheros `vocab.json` y `merges.txt`. La clase de pipeline declarada es `ZImagePipeline`, y la etiqueta de pipeline es text-to-image. El scheduler se define en `scheduler/scheduler_config.json`.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si se aplicaron tecnicas de RLHF, DPO o destilacion por pasos (pese al sufijo "Turbo" del nombre original). Tampoco se documentan innovaciones tecnicas especificas en la informacion disponible. El mirror no altera ningun fichero respecto al upstream: los hashes SHA-256 de cada archivo coinciden con los del repositorio original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del entrenamiento en la documentacion proporcionada; esa informacion corresponderia a la model card del repositorio original Tongyi-MAI/Z-Image-Turbo, que este espejo no replica. El espejo no incluye el README original ni las imagenes de ejemplo (`assets/`). La unica modificacion asociada al autor es una conversion de dtype BF16 del transformer, publicada en un repositorio separado (voxprint-z-image-turbo-bf16), no incluida aqui.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales (pipeline `text-to-image`).
-- Integracion nativa con la libreria `diffusers` mediante la clase `ZImagePipeline`.
-- Carga de pesos en formato safetensors con verificacion de integridad mediante ficheros `.sha256` sidecar.
-- Compatibilidad con el ecosistema de VOXPrint AI Canvas como fuente de descarga de respaldo.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no aplicable (modelo de generacion de imagenes).
-- Modo thinking, vision o audio: no disponible.
+- Generacion de imagenes a partir de prompts de texto (text-to-image) mediante el pipeline `ZImagePipeline` de diffusers.
+- Carga directa con la libreria diffusers y verificacion de integridad por hash SHA-256 de cada fichero.
+- Distribucion como fuente de descarga alternativa para aplicaciones que integren Z-Image-Turbo.
+- Soporte de tool calling / function calling: no aplica (modelo de generacion de imagenes).
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles; el modelo es exclusivamente de sintesis de imagen.
 
 ## Casos de uso
 
-- **Generacion de ilustraciones para prototipado de producto**: el pipeline permite crear imagenes de referencia a partir de prompts de texto en fases tempranas de diseno, sin necesidad de encargar arte final.
-- **Creacion de assets para videojuegos y aplicaciones**: generacion de iconos, fondos y elementos de interfaz de forma automatizada, integrable en pipelines de `diffusers` en Python.
-- **Generacion de contenido para marketing**: produccion de variaciones visuales de un concepto a partir de descripciones textuales, util para pruebas A/B de creatividades.
-- **Investigacion en modelos generativos**: al ser un espejo fiel del modelo original, sirve como referencia reproducible para experimentos de comparacion o ablacion con el mismo commit.
-- **Integracion en VOXPrint AI Canvas**: uso directo como fuente de descarga alternativa cuando el repositorio upstream no esta accesible, garantizando la continuidad del servicio.
-- **Generacion de imagenes en entornos con requisitos de trazabilidad**: los ficheros `.sha256` sidecar permiten verificar la integridad de los pesos descargados antes de cargarlos en produccion.
-- **Despliegue en pipelines de difusion autoalojados**: carga mediante `diffusers` en servidores propios con GPU, sin dependencia de APIs externas.
+- Fuente de descarga redundante: un proyecto que dependa de Z-Image-Turbo puede configurar este repositorio como fallback si el repositorio original no esta disponible, gracias a que los ficheros son identicos byte a byte y verificables por SHA-256.
+- Verificacion de integridad en pipelines de CI: los sidecars `.sha256` permiten automatizar la comprobacion de que los pesos descargados no han sido alterados antes de desplegarlos.
+- Generacion de imagenes en aplicaciones creativas: integrado via diffusers, sirve para producir ilustraciones o assets visuales a partir de descripciones textuales en herramientas como VOXPrint AI Canvas.
+- Prototipado de interfaces texto-a-imagen: desarrolladores que evaluen la clase `ZImagePipeline` pueden usar este espejo para montar entornos de prueba sin tocar el repositorio upstream.
+- Despliegue en entornos con espejos internos: organizaciones que replican modelos en su propia infraestructura pueden tomar este repositorio como referencia de estructura y hashes para su copia interna.
+- Archivado a largo plazo: al fijar un commit concreto y aportar hashes, el espejo sirve como referencia reproducible para experimentos que necesiten exactamente esa version del modelo.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible de forma oficial. Como referencia orientativa, el transformer de difusion ocupa aproximadamente 23,5 GB en safetensors (suma de los tres shards), el text encoder unos 8 GB y el VAE 167 MB; la carga completa en precision nativa requiere del orden de 30-35 GB de VRAM, aunque esta cifra no esta confirmada por el autor.
-- **GPU recomendadas**: no disponible en la informacion proporcionada. Por el volumen de pesos, se necesitarian GPU con 40-80 GB de memoria (A100, H100) para una carga completa en precision nativa.
-- **Compatibilidad con GPU de consumo**: no confirmada. Una RTX 4090 (24 GB) no podria cargar el pipeline completo en precision nativa sin tecnicas de offloading o cuantizacion, no documentadas en este repositorio.
-- **Opciones de despliegue**: `diffusers` (clase `ZImagePipeline`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion). No se menciona compatibilidad con ComfyUI ni Automatic1111.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio completo ocupa 67,7 GB y el transformer solo ronda los 24,6 GB en safetensors, por lo que la inferencia en precision completa requiere aceleradores con memoria amplia.
+- GPU recomendadas: no disponible en la documentacion; por el tamano del transformer, se orienta a GPU de datacenter (A100, H100) o a consumer GPU de gama alta con cuantizacion, aunque no se confirma ningun requisito concreto.
+- Compatibilidad con consumer GPU: no disponible; existe una conversion BF16 del transformer en repositorio separado que puede reducir requisitos de memoria frente a precision completa.
+- Opciones de despliegue: diffusers (`ZImagePipeline`) es la via documentada; no se confirman integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no a este pipeline de difusion).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| voxprint-mirror-z-image-turbo | 6.154.908.736 (transformer) | no disponible | Apache-2.0 | Hugging Face (mirror) | Espejo sin modificaciones de Tongyi-MAI/Z-Image-Turbo |
-| Tongyi-MAI/Z-Image-Turbo | no disponible en la informacion | no disponible | Apache-2.0 | Hugging Face (upstream) | Modelo original; el mirror es byte a byte identico |
-| Mitroshenkov87/voxprint-z-image-turbo-bf16 | no disponible | no disponible | no disponible | Hugging Face | Conversion BF16 del transformer realizada por VOXPrint |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| voxprint-mirror-z-image-turbo | 6.154.908.736 (agregado) | no disponible | Apache-2.0 | Espejo sin modificaciones de Z-Image-Turbo |
+| Tongyi-MAI/Z-Image-Turbo (original) | no disponible en la informacion | no disponible | Apache-2.0 | Repositorio upstream; incluye README y assets |
+| Mitroshenkov87/voxprint-z-image-turbo-bf16 | no disponible | no disponible | no disponible | Conversion BF16 del transformer del mismo autor |
 
-No se dispone de datos de rendimiento comparativo con otras alternativas de generacion texto-a-imagen (Stable Diffusion, FLUX, etc.) en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Es un espejo, no un modelo nuevo**: cualquier mejora, correccion de errores o actualizacion debe buscarse en el repositorio upstream `Tongyi-MAI/Z-Image-Turbo`; este mirror no recibe mantenimiento funcional.
-- **Sin afiliacion con el autor original**: el mirror lo publica un tercero (Mitroshenkov87) y no esta respaldado por Tongyi-MAI ni Alibaba.
-- **Sesgos**: no documentados en la informacion disponible; al ser un modelo de difusion texto-a-imagen, es esperable que herede sesgos de su dataset de entrenamiento, no descritos aqui.
-- **Riesgo de alucinacion visual**: no documentado; como todo modelo generativo de imagenes, puede producir contenido incoherente o no solicitado respecto al prompt.
-- **Idiomas**: no disponibles; se desconoce si el text encoder y el tokenizador estan optimizados para castellano u otros idiomas distintos del ingles.
-- **Licencia**: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion; debe conservarse el aviso de licencia y los creditos a Tongyi-MAI.
-- **Integridad de pesos**: se recomienda verificar los hashes SHA-256 con los ficheros sidecar antes de cargar los pesos en produccion.
-- **Assets no incluidos**: el mirror no incluye las imagenes de ejemplo ni el README del repositorio upstream.
-- **Conversion BF16 separada**: la version BF16 del transformer esta en otro repositorio; este mirror contiene unicamente los pesos originales.
-- **Caveat de produccion**: el tamano del repositorio (57,5 GB) y la ausencia de documentacion sobre cuantizacion o latencia hacen recomendable una validacion propia antes de desplegarlo en entornos con restricciones de memoria.
+- Este repositorio es un espejo: no anade mejoras, correcciones ni documentacion tecnica respecto al original; cualquier duda sobre entrenamiento o comportamiento debe consultarse en Tongyi-MAI/Z-Image-Turbo.
+- No incluye el README original ni las imagenes de ejemplo, por lo que la model card upstream no esta disponible aqui.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo de generacion de imagenes, es esperable que herede los sesgos de sus datos de entrenamiento, pero no se documentan.
+- Riesgo de alucinacion visual (contenido generado que no se corresponde con el prompt): no cuantificado en la informacion disponible.
+- Limitaciones de contexto o idioma: no disponibles.
+- Licencia Apache-2.0 permite uso comercial, pero el autor del espejo declara no estar afiliado a Tongyi-MAI/Alibaba; los derechos del modelo pertenecen al desarrollador original.
+- Para produccion, conviene fijar el commit y verificar los hashes SHA-256 antes de desplegar, y valorar la conversion BF16 si la memoria es limitada.
 
 ## Enlaces
 
-- Repositorio del mirror: https://huggingface.co/Mitroshenkov87/voxprint-mirror-z-image-turbo
+- Repositorio del espejo: https://huggingface.co/Mitroshenkov87/voxprint-mirror-z-image-turbo
 - Modelo original: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Commit upstream referenciado: `f332072aa78be7aecdf3ee76d5c247082da564a6`
-- Conversion BF16 de VOXPrint: https://huggingface.co/Mitroshenkov87/voxprint-z-image-turbo-bf16
+- Conversion BF16 del transformer: https://huggingface.co/Mitroshenkov87/voxprint-z-image-turbo-bf16
 - Proyecto VOXPrint AI Canvas: https://github.com/Mitroshenkov87/voxprint-canvas
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

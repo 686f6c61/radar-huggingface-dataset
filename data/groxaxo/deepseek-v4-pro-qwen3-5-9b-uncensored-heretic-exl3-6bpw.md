@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Esta ficha documenta una cuantización EXL3 a 6 bits por peso del modelo `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic`, publicada por el usuario groxaxo. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos orientada a inferencia eficiente con ExLlamaV3. El nombre comercial mezcla referencias a DeepSeek-V4-Pro y Qwen3.5, pero el autor de la cuantización no aporta evidencia de que el modelo base sea un lanzamiento oficial de DeepSeek ni de Alibaba; la cadena de ascendencia declarada pasa por `Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B` y luego por `xtools-at/...-heretic`.
+DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-EXL3-6bpw es una cuantizacion EXL3 de 6 bits por peso del modelo xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic, publicada por el usuario groxaxo. No se trata de un modelo entrenado desde cero, sino de una conversion de pesos orientada a inferencia eficiente con ExLlamaV3, pensada para desplegar el modelo base en GPUs de consumo con una perdida de fidelidad respecto al original muy reducida. El nombre comercial del modelo base agrega referencias a DeepSeek y Qwen, pero la ficha tecnica del repositorio no documenta la procedencia real de los pesos originales ni su proceso de entrenamiento.
 
-El repositorio contiene 4.344.958.336 parámetros según los safetensors (aproximadamente 4,34 mil millones, pese al "9B" del nombre) y ocupa 8,7 GB. La cuantización aplica 6 bits a los pesos lineales principales, 6 bits a la cabeza de salida y a la torre de visión, 4 bits a las capas MTP (multi-token prediction) y mantiene los embeddings en BF16. La licencia declarada es Apache-2.0, heredada del modelo base.
+El artefacto incluye componentes adicionales al cuerpo transformer: cabecera de salida, torre de vision y capas MTP (multi-token prediction), lo que sugiere que el modelo base incorpora capacidades multimodales y decodificacion especulativa. Los embeddings se conservan en BF16 y el resto de pesos lineales principales se cuantizan a 6 bits, con las capas MTP a 4 bits. El repositorio ocupa 8,7 GB y declara 4.344.958.336 parametros reales en safetensors, aunque el nombre del modelo base indica 9B, lo que apunta a una discrepancia entre el etiquetado comercial y el conteo efectivo de tensores.
 
-Es relevante para quienes ya trabajan con el ecosistema ExLlamaV3/TabbyAPI y quieren ejecutar una variante "uncensored" con huella de memoria reducida. No hay descargas ni valoraciones, no se publican benchmarks y la model card se limita a describir el proceso de conversión, no las capacidades del modelo.
+La relevancia de esta publicacion es practica: ofrece una variante lista para ExLlamaV3 y TabbyAPI con evaluaciones de divergencia KL y velocidad de generacion publicadas por el autor, lo que permite estimar el coste de cuantizar a 6 bpw frente a 5 bpw y 8 bpw. La licencia Apache 2.0 facilita su uso comercial, aunque las advertencias sobre sesgos y alucinacion del modelo base no desaparecen con la cuantizacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5 según tags; detalles no disponibles) |
-| Parámetros totales | 4.344.958.336 (~4,34 mil millones) |
-| Parámetros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | no disponible (la model card indica que la cuantización no altera el límite configurado, pero no lo especifica) |
-| Tipos de cuantización | EXL3 6 bpw (lineales principales, cabeza y visión a 6 bits; MTP a 4 bits; embeddings en BF16) |
+| Arquitectura | Transformer (base Qwen3.5, segun etiqueta del modelo base); incluye torre de vision y capas MTP |
+| Parametros totales | 4.344.958.336 (conteo real en safetensors) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131.072 tokens (limite configurado en las pruebas del autor; no se valido el contexto completo) |
+| Tipos de cuantizacion | EXL3 6 bpw en pesos lineales principales, cabecera y torre de vision; 4 bits en capas MTP; embeddings en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (ExLlamaV3 / EXL3) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (EXL3, libreria exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no permite reconstruir la arquitectura interna del modelo base. Los tags (`qwen3_5`) y el nombre sugieren una base de la familia Qwen3.5, con componentes adicionales: la propia cuantización menciona una "vision tower" y capas MTP (multi-token prediction), lo que indica que el modelo base incorpora capacidades multimodales y decodificación especulativa mediante predicción multi-token. No se especifican número de capas, dimensión oculta, número de cabezas de atención ni tipo de atención (full, sliding window, lineal).
+La informacion disponible no documenta el entrenamiento del modelo base: no se especifican tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. Lo que si describe el repositorio es el proceso de cuantizacion: conversion con ExLlamaV3 converter 1.6.6, codebook mul1, calibracion con un corpus empaquetado de 250 filas de 2048 tokens, escalas de salida en modo automatico y preservacion del tokenizer y la plantilla de chat originales. Los pesos de origen corresponden a la revision e4bfa83c72896cbb4990c909967d6f27bb97bac4 del modelo base, sin adaptador LoRA.
 
-Respecto al entrenamiento, no hay datos verificables. La model card de esta cuantización remite a la del modelo base (`xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic`) y advierte explícitamente que las afirmaciones sobre entrenamiento, destilación y rendimiento son "claims" del autor upstream y no han sido verificadas por quien realizó la conversión. No se dispone de número de tokens de entrenamiento, composición del dataset, ni confirmación de etapas de RLHF, DPO o fine-tuning de alineación. El sufijo "heretic" en el nombre sugiere un ajuste orientado a reducir rechazos o censura, pero no hay documentación técnica que lo respalde.
-
-La innovación técnica documentada de esta ficha es la propia cuantización: EXL3 con codebook `mul1`, calibración sobre un corpus empaquetado de 250 filas × 2048 tokens, escalas automáticas y conversor ExLlamaV3 1.6.6. El repositorio incluye `conversion.json` con el pin de origen, checksums de tensores y argumentos reproducibles del conversor.
+El artefacto conserva la torre de vision y las capas MTP del modelo original, lo que implica que la arquitectura subyacente soporta entrada multimodal y decodificacion multi-token. La cuantizacion no altera el limite de contexto configurado por la arquitectura, pero el consumo de memoria depende de la longitud de contexto y de que componentes se carguen. El autor advierte que las pruebas de humo registradas no constituyen un benchmark de codigo ni validan la ventana de contexto completa, la torre de vision ni las capas MTP.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, según el pipeline declarado (`text-generation`, `conversational`).
-- Capacidad de visión: la cuantización reserva 6 bits para una "vision tower", lo que implica que el modelo base es multimodal, aunque no se detalla el tipo de entradas admitidas.
-- Predicción multi-token (MTP): la presencia de capas MTP a 4 bits sugiere soporte de decodificación especulativa interna, si bien no se documenta su uso en runtime.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Modo "thinking" explícito: no disponible.
-- Ajuste "uncensored/heretic": el nombre indica una orientación a reducir rechazos, pero no hay evaluación publicada que lo cuantifique.
+- Generacion de texto y conversacion multi-turno, con plantilla de chat original preservada.
+- Razonamiento con modo thinking habilitado en la plantilla original, mediante etiquetas think.
+- Generacion de codigo, segun las pruebas de replay con ejercicios de HumanEval y TerminalBench realizadas por el autor.
+- Soporte de tool calling y uso de agentes: las pruebas se ejecutaron con OpenCode en modo auto/YOLO con permisos de herramientas.
+- Capacidades multimodales potenciales por la presencia de torre de vision, aunque no se validaron en las pruebas publicadas.
+- Decodificacion multi-token potencial por las capas MTP, no evaluada en los resultados publicados.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo con ExLlamaV3: el formato EXL3 a 6 bpw y los ~8,7 GB de pesos permiten cargar el modelo en tarjetas con 12-16 GB de VRAM ajustando la longitud de contexto y la precisión de la caché KV (la model card menciona Q8 para pruebas locales).
-- Despliegue como servicio de chat con TabbyAPI: al ser un backend compatible con ExLlamaV3, encaja en un endpoint OpenAI-compatible para prototipos de asistentes conversacionales.
-- Experimentación con modelos "sin censura" en investigación de alineación: útil para estudiar comportamientos de rechazo y sesgos en entornos controlados, dado el ajuste "heretic" declarado.
-- Pruebas de pipelines multimodales: la torre de visión cuantizada permite validar flujos de imagen+texto, aunque el autor advierte que el smoke test no valida la torre de visión.
-- Evaluación de decodificación especulativa: las capas MTP a 4 bits permiten experimentar con predicción multi-token, siempre que el backend lo soporte.
-- Reproducibilidad de cuantizaciones: `conversion.json` con checksums y argumentos del conversor sirve como referencia para replicar el proceso EXL3 sobre otros modelos.
+- Asistente de codigo en local: el modelo puede integrarse en editores o CLIs tipo OpenCode para resolver ejercicios de programacion y tareas de refactorizacion, aprovechando su soporte de tool calling y su contexto configurado de 131.072 tokens. Las pruebas del autor muestran 5/10 ejercicios estrictos superados, lo que orienta su uso hacia tareas asistidas con supervision humana.
+- Despliegue en GPU de consumo: con 8,7 GB de pesos en formato EXL3, cabe en GPUs de 12 GB como la RTX 3060 usada en las mediciones, lo que permite montar un servidor de inferencia personal con TabbyAPI o ExLlamaV3.
+- Prototipado de agentes multi-paso: la combinacion de tool calling, modo thinking y ventana de contexto amplia permite construir pipelines de agentes que encadenen busquedas, ejecucion de codigo y verificacion, con la advertencia de validar cada paso.
+- Generacion de texto conversacional: la plantilla de chat original y la licencia Apache 2.0 facilitan su uso en chatbots internos o demos de producto sin restricciones comerciales.
+- Evaluacion de tecnicas de cuantizacion: el repositorio incluye metricas de divergencia KL y throughput comparando 5, 6 y 8 bpw, lo que lo convierte en un caso de estudio util para equipos que calibren el equilibrio entre fidelidad y velocidad.
+- Experimentacion con vision y MTP: aunque no validadas, la presencia de torre de vision y capas MTP permite a investigadores probar flujos multimodales o de decodificacion especulativa, asumiendo el riesgo de comportamiento no verificado.
+- Fine-tuning ligero sobre la variante cuantizada no es posible directamente en EXL3; para adaptaciones conviene partir del modelo base en BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye, si existe, un `smoke-test.json` con comprobaciones cortas y deterministas de generación de texto, que el propio autor aclara que no constituyen un benchmark de código ni validan la ventana de contexto completa, la torre de visión ni las capas MTP.
+| EXL3 | KL media (nats, menor es mejor) | Acuerdo top-1 con referencia | Aprobados estrictos | Tokens/s de generacion | Minutos tarea principal |
+|---|---:|---:|---:|---:|---:|
+| 8 bpw | 0,000132 | 99,54% | 5/10 | 34,9 | 45,4 |
+| 6 bpw | 0,001128 | 98,38% | 5/10 | 42,4 | 47,7 |
+| 5 bpw | 0,003654 | 97,74% | 5/10 | 44,7 | 42,1 |
+
+Las metricas de KL se midieron sobre 8.192 posiciones de siguiente token, con 4.096 de prosa (WikiText-2) y 4.096 de codigo Python (HumanEval), con vocabulario completo de 248.077 tokens y cache Q8 simulado. Las pruebas de correccion usaron diez ejercicios duros de HumanEval y TerminalBench con OpenCode v2.2.7, temperatura 0,6, top-p 0,95, top-k 20, semilla 3407 y 8.192 tokens de salida por respuesta. El autor advierte que los totales de aprobados ocultan fallos distintos y no establecen correccion general equivalente, y que las mediciones son ejecuciones unicas en una RTX 3060 de 12 GB compartida. No se publicaron resultados de MMLU, GSM8K ni otros benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan aproximadamente 8,7 GB; con caché KV a Q8 y contexto moderado, un presupuesto realista de 10-14 GB de VRAM es orientativo, aunque el consumo exacto depende de la longitud de contexto y de qué componentes (visión, MTP) se carguen.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080/4070 Ti Super (16 GB) para contextos cortos, y GPUs de datacenter (A100, H100) si se requiere contexto largo o concurrencia.
-- Cabe en GPU de consumo: sí, en tarjetas de 12-16 GB con contexto reducido; en 8 GB probablemente no con holgura.
-- Opciones de despliegue: ExLlamaV3 1.6.6 o backends compatibles como TabbyAPI. No es compatible con llama.cpp, Ollama ni vLLM en este formato EXL3.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada: los pesos ocupan aproximadamente 8,7 GB; con cache KV Q8 y contexto moderado, el consumo total se situa en torno a 10-12 GB. Contextos largos incrementan la memoria de forma proporcional.
+- GPU recomendadas: RTX 3060 12 GB (usada en las mediciones del autor), RTX 4070 Ti, RTX 4080, RTX 4090, A100 y H100 para mayor throughput y contextos largos.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 12 GB de VRAM para contextos moderados; 16 GB o mas dan margen para contexto extendido.
+- Opciones de despliegue: ExLlamaV3 1.6.6 o superior, TabbyAPI como backend compatible. No es compatible con llama.cpp, Ollama ni vLLM en este formato EXL3.
+- Latencia y throughput: 42,4 tokens/s de generacion a 6 bpw en una RTX 3060 12 GB, frente a 34,9 tokens/s a 8 bpw y 44,7 tokens/s a 5 bpw, segun las mediciones del autor con lote de tamano 1 y chunk de 512.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (EXL3 6 bpw) | ~4,34 B | no disponible | EXL3/safetensors | Apache-2.0 | Cuantización de terceros, sin benchmarks |
-| Modelo base `xtools-at/...-heretic` | no disponible | no disponible | safetensors (BF16 presumiblemente) | Apache-2.0 | Origen de esta conversión |
-| `Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B` | no disponible | no disponible | no disponible | no disponible | Ascendencia declarada |
+| Este modelo (EXL3 6 bpw) | 4,34B reales | 131.072 configurado | EXL3 6 bpw | Apache 2.0 | 42,4 tok/s en RTX 3060; 5/10 ejercicios estrictos |
+| Mismo modelo en EXL3 5 bpw | 4,34B reales | 131.072 configurado | EXL3 5 bpw | Apache 2.0 | Mayor throughput (44,7 tok/s) y mayor divergencia KL (0,003654) |
+| Mismo modelo en EXL3 8 bpw | 4,34B reales | 131.072 configurado | EXL3 8 bpw | Apache 2.0 | Menor divergencia KL (0,000132) y menor throughput (34,9 tok/s) |
+| Modelo base en BF16 | no disponible | 131.072 configurado | BF16 | Apache 2.0 | Referencia de fidelidad; requiere mas VRAM |
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoría. Cualquier comparación numérica sería especulativa.
+No se dispone de datos publicados para comparar con otras familias de modelos de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El nombre del modelo ("DeepSeek-V4-Pro", "9B") no coincide con los parámetros reales (~4,34 B) ni está respaldado por documentación oficial de DeepSeek; tratar la denominación con cautela.
-- No hay benchmarks ni evaluaciones independientes: el rendimiento real es desconocido.
-- La model card advierte que las afirmaciones de entrenamiento y rendimiento del modelo base son del autor upstream y no han sido verificadas.
-- El ajuste "uncensored/heretic" implica un riesgo elevado de generar contenido inapropiado, sesgado o dañino; no es apto para producción orientada al usuario final sin filtros adicionales.
-- Riesgo de alucinación no cuantificado; sin datos de evaluación de fidelidad.
-- Idiomas soportados no declarados; el comportamiento multilingüe es incierto.
-- Longitud de contexto no especificada; el autor solo indica que la cuantización no la altera.
-- El smoke test no valida la torre de visión ni las capas MTP, por lo que su funcionamiento no está garantizado.
-- Licencia Apache-2.0 declarada, pero heredada de una cadena de modelos de terceros cuya procedencia y cumplimiento no se verifican aquí; revisar `LICENSE` y `UPSTREAM_README.md` antes de uso comercial.
-- Formato EXL3 restringe el despliegue a ExLlamaV3/TabbyAPI; no usable en stacks estándar como vLLM o llama.cpp sin reconversión.
-- Repositorio sin descargas ni valoraciones: no hay señal de validación por parte de la comunidad.
+- El modelo base se presenta como "UNCENSORED" y "heretic", lo que implica ausencia o reduccion de filtros de seguridad; puede generar contenido inapropiado, ofensivo o danino sin rechazo.
+- Riesgo de alucinacion inherente al modelo base; la cuantizacion a 6 bpw introduce ademas una divergencia KL media de 0,001128 nats respecto al original, que puede afectar a tareas sensibles.
+- Solo se superaron 5 de 10 ejercicios estrictos de codigo en las pruebas del autor, con fallos en casos limite; no debe asumirse correccion general.
+- La ventana de contexto de 131.072 tokens es el limite configurado, no una capacidad validada: las pruebas usaron un presupuesto de 80.000 tokens en OpenCode y no se ejercio el contexto completo.
+- La torre de vision y las capas MTP no fueron evaluadas; su comportamiento en produccion es desconocido.
+- No se documentan idiomas soportados ni sesgos conocidos del modelo base.
+- El formato EXL3 limita el despliegue a ExLlamaV3 y TabbyAPI; no es portable a otros runtimes sin reconversion.
+- El nombre del modelo base sugiere 9B, pero el conteo real de parametros es de 4,34B; conviene verificar la procedencia y las capacidades reales antes de usarlo en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre la legalidad del contenido generado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/groxaxo/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-EXL3-6bpw
 - Modelo base: https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic
-- Ascendencia declarada: https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B
-- ExLlamaV3 (librería): no disponible en la información proporcionada
-- TabbyAPI (backend compatible): no disponible en la información proporcionada
+- Revision del modelo base: https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic/tree/e4bfa83c72896cbb4990c909967d6f27bb97bac4
+- Manifiesto KL: evaluation/kl-manifest.json (dentro del repositorio)
+- Configuracion de conversion: conversion.json (dentro del repositorio)
+- Pruebas de humo: smoke-test.json (dentro del repositorio, si esta presente)

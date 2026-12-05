@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "Geraldine/dewey-classifier-lfm2-5-encoder-230m",
+  "slug": "geraldine-dewey-classifier-lfm2-5-encoder-230m",
+  "author": "Geraldine",
+  "url": "https://huggingface.co/Geraldine/dewey-classifier-lfm2-5-encoder-230m",
+  "created_at": "2026-12-05T16:14:51.000Z",
+  "updated_at": "2026-12-05T16:14:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "text-classification",
+    "multilingual",
+    "french",
+    "dewey",
+    "lfm2-5",
+    "bidirectional",
+    "base_model:LiquidAI/LFM2.5-Encoder-230M",
+    "base_model:finetune:LiquidAI/LFM2.5-Encoder-230M",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 403533,
+  "storage_human": "403533 B",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM2.5-Encoder-230M",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Prénom Géraldine (fille) : signification, origine, caractère, sainte, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/geraldine/prenom-4313",
+      "snippet": "SVP : ne mettez plus d'accent sur les Geraldine GB il n'y en a un qu'en français idem pour moi, toujours la seule de la classe, du …"
+    },
+    {
+      "title": "Géraldine — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/G%C3%A9raldine",
+      "snippet": "Geraldine Branagan, chanteuse irlandaise connue sous le nom de Géraldine. Géraldine Gogly, chanteuse française connue sous …"
+    },
+    {
+      "title": "Prénom Géraldine : Origine - Caractère - Signification - Etymologie",
+      "url": "https://www.parents.fr/prenoms/geraldine-41477",
+      "snippet": "Prénoms similaires à Géraldine Prénoms dérivés Guerline Grace-divine Geraldina Gratienne Prénoms composés Marie-geraldine"
+    },
+    {
+      "title": "Recettes françaises faciles et modernes | La Cuisine de Géraldine",
+      "url": "https://lacuisinedegeraldine.fr/",
+      "snippet": "C'est Géraldine ! Je te montre les classiques de la cuisine française pas à pas et des recettes faciles et de saison pour tous les jours."
+    },
+    {
+      "title": "Géraldine Maillet — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/G%C3%A9raldine_Maillet",
+      "snippet": "« \"Il est a gerber\" : Geraldine Maillet dezingue Jean-Luc Melenchon suite à ses propos sur les attaques en Israël [archive] », sur …"
+    }
+  ]
+}

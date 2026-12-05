@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "nightmedia/LAR-9B-mxfp8-mlx",
+  "slug": "nightmedia-lar-9b-mxfp8-mlx",
+  "author": "nightmedia",
+  "url": "https://huggingface.co/nightmedia/LAR-9B-mxfp8-mlx",
+  "created_at": "2026-12-04T23:00:52.000Z",
+  "updated_at": "2026-12-05T00:21:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "conversational",
+    "en",
+    "dataset:nebius/SWE-rebench",
+    "base_model:amazon/LAR-9B",
+    "base_model:quantized:amazon/LAR-9B",
+    "license:apache-2.0",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": 8953803264,
+  "parameters_human": "8.95B",
+  "storage_bytes": 9247535295,
+  "storage_human": "9.2 GB",
+  "context_length": null,
+  "base_model": "amazon/LAR-9B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

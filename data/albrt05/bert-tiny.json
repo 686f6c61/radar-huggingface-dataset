@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Albrt05/bert-tiny",
+  "slug": "albrt05-bert-tiny",
+  "author": "Albrt05",
+  "url": "https://huggingface.co/Albrt05/bert-tiny",
+  "created_at": "2026-09-22T16:16:15.000Z",
+  "updated_at": "2026-12-05T20:27:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 868,
+  "trending_score": 0,
+  "parameters": 4386178,
+  "parameters_human": "4.4M",
+  "storage_bytes": 35098624,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

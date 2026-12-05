@@ -2,105 +2,96 @@
 
 ## Resumen
 
-Hy4-flash EXL3-INT8-3.5bpw es un checkpoint cuantizado del modelo Tencent Hy4-flash, desarrollado por kusuriya-labs. Se trata de una derivación que cuantiza la parte textual del modelo original mediante EXL3-INT8 con mul24, aplicando una mezcla de 3 y 4 bits en las capas de expertos y convirtiendo los embeddings Engram a FP8 E4M3 con escalas BF16. El modelo base cuenta con 98.679.893.285 parámetros totales según los datos reales de safetensors, lo que lo sitúa en la categoría de modelos de gran escala.
+Hy4-flash EXL3-INT8-3.5bpw es una cuantizacion derivada del modelo Tencent Hy4-flash, publicada por el usuario kusuriya-labs. Se trata de un checkpoint de comparacion que, segun el propio autor, no alcanzo los criterios de aceptacion y queda por detras de la variante de 4 bpw, que es la version adoptada. El modelo conserva aproximadamente 98.691 millones de parametros en pesos cuantizados y ocupa 134,7 GB en el repositorio.
 
-La relevancia de esta ficha es doble: por un lado, documenta un proceso de cuantización agresiva (3,5 bits por peso) sobre un modelo de casi 100.000 millones de parámetros, lo que permite reducir el peso del repositorio a 134,2 GB; por otro, el propio autor lo declara explícitamente como un checkpoint de comparación que no alcanzó los criterios de aceptación. La versión adoptada es la de 4 bpw, disponible en un repositorio separado.
+La relevancia de esta ficha es doble. Por un lado, documenta una tecnica de cuantizacion mixta EXL3-INT8 con mezcla de 3 y 4 bits en las capas expertas, lm_head a 6 bits y embeddings Engram en FP8 E4M3. Por otro, sirve como ejemplo de cuantizacion experimental que no cumple los objetivos de velocidad ni de fidelidad de logits, lo que resulta util para quien evalue pipelines de cuantizacion sobre modelos de gran tamano.
 
-Es importante señalar que este checkpoint no es un modelo listo para producción: requiere una implementación específica (el fork de shelf con soporte para Hy4-flash, cuyo PR está sin fusionar) y no puede cargarse con Transformers de forma aislada. Además, no se han realizado evaluaciones de perplejidad ni de calidad, y los objetivos de rendimiento en decodificación (40 tok/s) no se cumplieron.
+El modelo no es cargable con Transformers de forma nativa: requiere una implementacion especifica del runtime shelf, cuya pull request de soporte para Hy4 seguia sin fusionar en la fecha indicada. No se han publicado resultados de perplejidad ni de benchmarks de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y embeddings Engram (según el modelo base; no se detalla la arquitectura completa en la información disponible) |
-| Parametros totales | 98.679.893.285 |
+| Arquitectura | Transformer derivado de Tencent Hy4-flash (detalles de la arquitectura base no disponibles) |
+| Parametros totales | 98.691.493.157 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3-INT8 mul24; mezcla de 3 y 4 bits en expertos (10.931 expertos a 3 bits, 10.061 a 4 bits); resto de lineales cuantizadas a 4 bits; lm_head a 6 bits; Engram en FP8 E4M3 con escalas BF16; router y norm en precisión original |
+| Tipos de cuantizacion | EXL3-INT8 mul24; decoder mixto 3/4 bits; lm_head 6 bits; Engram embeddings FP8 E4M3 con escalas BF16; embed_tokens Int8W32 (grupo 32, escalas FP16); routers y norms en precision original |
 | Idiomas soportados | no disponible |
 | Licencia | Tencent Hy License 1.0 (license_name: tencent-hy-license) |
-| Formato de pesos | safetensors (EXL3) |
+| Formato de pesos | safetensors (EXL3); 134.017.854.504 bytes de tensores, unos 124,82 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Tencent Hy4-flash es un transformer de gran escala con mezcla de expertos y un componente de embeddings denominado Engram, según se desprende de la model card del checkpoint. La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original.
+El checkpoint es una derivacion cuantizada del modelo base tencent/Hy4-flash, sobre la revision `d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959`. La cuantizacion se realizo con la herramienta `tools/hy4_flash` del proyecto `rocm_exl3_forme`. El esquema es una mezcla de precisiones: de las capas expertas, 10.931 quedan a 3 bits y 10.061 a 4 bits; el resto de lineales del decoder se cuantiza a 4 bits; el lm_head se mantiene a 6 bits. La media de bits por peso del decoder es de 3,499996 bpw en codigo y de 3,520701 bpw en almacenamiento real de los lineales cuantizados. Los routers, las normas y otros tensores no cuantizados conservan su precision original. Los cuatro embeddings Engram se convierten a FP8 E4M3 con escalas BF16.
 
-En cuanto al proceso de cuantización, se utilizó la herramienta `rocm_exl3_forme` (directorio `tools/hy4_flash`) para producir un checkpoint EXL3-INT8 con mul24. La calibración se realizó con 128 filas de 1024 tokens, empleando el corpus mixto estándar incluido en EXL3 (c4, code, multilingual, technical, wiki, tiny y tokens aleatorios) procesado con el tokenizador de Hy4. El decoder presenta una media de 3,499996 bpw en código y un almacenamiento real de 3,520701 bpw en las lineales cuantizadas. Los cuatro embeddings Engram se convirtieron a FP8 E4M3 con escalas BF16. No se incluyen visión ni DFly en este checkpoint. El total de datos de tensores es de 134.017.854.504 bytes (aproximadamente 124,82 GiB).
+La calibracion empleo 128 filas de 1024 tokens, procesadas con el tokenizador de Hy4 sobre el corpus mixto estandar incluido en EXL3 (c4, code, multilingual, technical, wiki, tiny y tokens aleatorios). El modelo no incluye las partes de vision ni el modulo DFly. El autor indica que el checkpoint no supero los criterios de aceptacion: la decodificacion especulativa con el drafter DFly2 de 4 bpw alcanzo 25,06 tok/s frente al objetivo de 40 tok/s, y la fidelidad de logits finales quedo ligeramente por debajo del control de orden de acumulacion en CPU (L2 relativa de 0,153211 frente a 0,151771, diferencia de 0,00144).
 
 ## Capacidades
 
-- Generación de texto: el checkpoint conserva la parte textual del modelo base, por lo que hereda sus capacidades de generación, aunque no se detallan en la información disponible.
-- Razonamiento y código: no se especifican capacidades concretas en la model card; se remite al modelo base Tencent Hy4-flash.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: el corpus de calibración incluye datos multilingües, pero no se especifican los idiomas soportados por el modelo.
-- Capacidades especiales: no se incluye visión ni DFly en este checkpoint; el modelo base podría tenerlas, pero no se confirma.
-- Decodificación especulativa: compatible con un drafter DFly2, aunque el drafter disponible está cuantizado para 4 bpw y no existe una versión re-cuantizada para 3,5 bpw.
+- Generacion de texto y decodificacion autorregresiva, heredadas del modelo base Hy4-flash.
+- Decodificacion especulativa compatible con un drafter DFly2, aunque en esta variante el drafter disponible corresponde a 4 bpw y no se ha reentrenado para 3,5 bpw.
+- Capacidades del modelo base (razonamiento, codigo, matematicas, tool calling, multilingue) no documentadas en la informacion proporcionada para esta derivacion cuantizada.
+- Sin soporte de vision: el checkpoint excluye explicitamente la parte de vision del modelo base.
+- Sin modulo DFly incluido en los pesos publicados.
 
 ## Casos de uso
 
-- Evaluación comparativa de cuantizaciones: este checkpoint sirve para comparar el impacto de una cuantización a 3,5 bpw frente a la versión adoptada de 4 bpw en términos de velocidad, uso de memoria y fidelidad de logits. Es su propósito declarado como "checkpoint de comparación".
-- Investigación sobre cuantización mixta de MoE: permite estudiar cómo afecta una asignación heterogénea de bits (3 bits para unos expertos, 4 para otros) al rendimiento de un modelo de casi 100.000 millones de parámetros.
-- Despliegue en hardware con memoria limitada: con un peso de repositorio de 134,2 GB, puede ejecutarse en configuraciones multi-GPU (por ejemplo, EP=3 con R9700 + V620 × 2) donde una versión de mayor precisión no cabría.
-- Pruebas de integración con el stack shelf: útil para validar el soporte de Hy4-flash en el fork de shelf (PR #30), incluyendo la reserva de memoria de 2Mi y la coincidencia entre generación normal y greedy con DFly.
-- Benchmarking de decodificación especulativa: permite medir la tasa de aceptación del drafter DFly2 (1,37 candidatos aceptados por verificación en esta configuración) frente a la versión de 4 bpw (2,85).
-- Estudio de degradación de logits: con una L2 relativa de 0,153211 en CPU, sirve para analizar la fidelidad numérica de la cuantización EXL3-INT8 en modelos de gran escala.
-- Docencia y experimentación: al ser un checkpoint abierto con licencia Tencent Hy, puede usarse en entornos académicos para ilustrar técnicas de cuantización post-entrenamiento, siempre respetando los términos de la licencia.
+- Evaluacion de pipelines de cuantizacion: sirve como referencia para medir el impacto de una mezcla 3/4 bits sobre un modelo de unos 98.700 millones de parametros, comparando contra la variante de 4 bpw del mismo autor.
+- Investigacion sobre decodificacion especulativa: permite estudiar la tasa de aceptacion de candidatos del drafter DFly2 (1,37 candidatos por verificacion frente a 2,85 de la variante de 4 bpw) en un escenario de cuantizacion agresiva.
+- Pruebas de infraestructura en GPUs AMD: el autor reporta mediciones con EP=3 sobre una R9700 y dos V620, por lo que el checkpoint es util para validar despliegues ROCm con paralelismo de expertos.
+- Analisis de fidelidad numerica: la comparacion de logits finales contra la acumulacion en CPU (L2 relativa de 0,153211) permite calibrar tolerancias en procesos de validacion de modelos cuantizados.
+- Prototipado interno con requisitos de memoria reducidos: los 134,7 GB del repositorio, frente a un modelo sin cuantizar de mayor huella, permiten desplegar el modelo en entornos con VRAM limitada, siempre que se use el runtime shelf.
+- Verificacion de equivalencia de salida: el autor confirma que la generacion greedy normal y con DFly coincide durante 256 tokens, lo que permite usar el checkpoint en pruebas de regresion de inferencia.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Throughput prefill (pp2048) | 641,54 tok/s |
-| Throughput decode (con drafter DFly2 de 4 bpw) | 25,06 tok/s |
-| Throughput decode (versión adoptada 4 bpw, referencia) | 50,65 tok/s |
-| Candidatos aceptados por verificación (DFly2) | 1,37 (frente a 2,85 en 4 bpw) |
-| L2 relativa de logits finales (CPU) | 0,153211 |
-| Diferencia frente a control de orden de suma CPU | +0,00144 (0,151771 de referencia) |
-| Coincidencia de generación normal vs. DFly greedy | Sí, para 256 tokens |
-| Reserva de memoria 2Mi | Exitosa |
-| Objetivo de decode (40 tok/s) | No alcanzado |
-| Criterio de logits | No alcanzado |
-| PPL y benchmarks de calidad | No realizados |
+| Metrica | Este checkpoint (3,5 bpw) | Variante 4 bpw (referencia) |
+|---|---|---|
+| Throughput prefill (pp2048) | 641,54 tok/s | no disponible |
+| Throughput decode con DFly2 | 25,06 tok/s | 50,65 tok/s |
+| Candidatos aceptados por verificacion | 1,37 | 2,85 |
+| L2 relativa de logits finales frente a CPU | 0,153211 | no disponible |
+| Control de orden de acumulacion en CPU | 0,151771 | no disponible |
+| Perplejidad / benchmarks de calidad | no realizados | no realizados |
 
-Las mediciones se obtuvieron con el fork de shelf, en una configuración EP=3 (R9700 + V620 × 2). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Las mediciones se obtuvieron con una compilacion de desarrollo no fusionada de shelf, en configuracion EP=3 (una R9700 y dos V620). El objetivo de 40 tok/s en decode no se alcanzo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 134,2 GB en disco; en memoria, el checkpoint EXL3-INT8 requiere espacio para los tensores cuantizados más las escalas y los componentes en FP8/BF16. No se proporciona una cifra exacta de VRAM.
-- GPU recomendadas: la medición de referencia se realizó con una configuración EP=3 compuesta por una R9700 y dos V620. No se especifican otras GPU compatibles.
-- ¿Cabe en GPU de consumo? No se dispone de datos que lo confirmen; el tamaño del checkpoint (más de 124 GiB de tensores) hace improbable que quepa en una única GPU de consumo.
-- Opciones de despliegue: requiere el fork de shelf con soporte para Hy4-flash (PR #30, sin fusionar). Transformers de forma aislada no puede cargar el modelo. No se mencionan vLLM, llama.cpp, Ollama ni TGI como compatibles.
-- Latencia y throughput: prefill de 641,54 tok/s y decode de 25,06 tok/s con el drafter DFly2 de 4 bpw en la configuración EP=3 descrita. El objetivo de 40 tok/s no se alcanzó.
+- VRAM estimada: el conjunto de tensores ocupa unos 124,82 GiB, por lo que la inferencia requiere un entorno con al menos esa capacidad, distribuida entre varias GPU.
+- GPU recomendadas: el autor valida el checkpoint con AMD Radeon R9700 y Radeon V620 en configuracion EP=3. No hay datos publicados para A100, H100 ni RTX 4090.
+- GPU de consumo: no cabe en una unica GPU de consumo; la huella de 124,82 GiB exige agregacion de memoria entre varios dispositivos.
+- Opciones de despliegue: exclusivamente el runtime kusuriya-labs/shelf (a partir del commit `255e8dfc`), con soporte Hy4 disponible en la pull request #39, sin fusionar a fecha de 25 de noviembre de 2026. Transformers no puede cargar estos pesos por si solo.
+- Latencia y throughput: 641,54 tok/s en prefill con pp2048 y 25,06 tok/s en decode con el drafter DFly2 de 4 bpw. El rendimiento depende de la carga y de la configuracion de ejecucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
+| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Estado |
 |---|---|---|---|---|---|
-| Hy4-flash EXL3-INT8-3.5bpw (este) | 98.679.893.285 | no disponible | EXL3-INT8 mixta 3/4 bits | Tencent Hy License 1.0 | Checkpoint de comparación, no aceptado |
-| Hy4-flash EXL3-INT8-4bpw | no disponible en la información | no disponible | EXL3-INT8 4 bits | Tencent Hy License 1.0 | Versión adoptada |
-| Tencent Hy4-flash (base) | no disponible en la información | no disponible | Sin cuantizar | Tencent Hy License 1.0 | Modelo original |
+| kusuriya-labs/Hy4-flash-EXL3-INT8-3.5bpw | 98.691.493.157 | EXL3 mixta 3/4 bits | no disponible | Tencent Hy License 1.0 | Checkpoint de comparacion, no aceptado |
+| kusuriya-labs/Hy4-flash-EXL3-INT8-4bpw | no disponible | EXL3 4 bits | no disponible | Tencent Hy License 1.0 | Version adoptada, 50,65 tok/s en decode |
+| tencent/Hy4-flash | no disponible | BF16 original (presumiblemente) | no disponible | Tencent Hy License 1.0 | Modelo base sin cuantizar |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en los datos proporcionados.
+No se dispone de datos de benchmarks de calidad para ninguno de los tres, por lo que la comparativa se limita a parametros, esquema de cuantizacion, licencia y estado de publicacion.
 
 ## Limitaciones y advertencias
 
-- Checkpoint no aceptado: el propio autor lo declara como un checkpoint de comparación que no cumplió los criterios de aceptación; la versión recomendada es la de 4 bpw.
-- Objetivos de rendimiento no alcanzados: no se logró el objetivo de 40 tok/s en decodificación ni el criterio de logits (L2 relativa de 0,153211).
-- Sin evaluación de calidad: no se han realizado pruebas de perplejidad ni benchmarks de calidad, por lo que se desconoce la degradación real frente al modelo base.
-- Dependencia de software no fusionado: requiere el fork de shelf con el PR #30, que no está fusionado; Transformers no puede cargarlo de forma aislada.
-- Drafter no optimizado: el drafter DFly2 utilizado está cuantizado para 4 bpw y no existe una versión re-cuantizada para 3,5 bpw, lo que explica la baja tasa de aceptación (1,37 frente a 2,85).
-- Componentes ausentes: no incluye visión ni DFly.
-- Licencia restrictiva: Tencent Hy License 1.0 no es Apache 2.0. La sección 10 impone condiciones comerciales adicionales a negocios de MaaS con ingresos anuales superiores a 50 millones de USD o más de 100 millones de usuarios activos mensuales, salvo la excepción de uso interno de la sección 10.3. Es necesario revisar el texto completo de la licencia.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible, pero son inherentes a los modelos de lenguaje de gran escala.
-- Idiomas: no se especifican los idiomas soportados.
-- Reproducibilidad: el rendimiento depende de las condiciones de ejecución; las cifras de throughput son específicas de la configuración EP=3 empleada.
+- Checkpoint no aceptado: el autor lo describe como una version de comparacion que no cumplio los criterios de velocidad (25,06 frente a 40 tok/s) ni de fidelidad de logits.
+- Sin benchmarks de calidad: no se ha medido perplejidad ni ningun benchmark estandar, por lo que se desconoce la degradacion real frente al modelo base.
+- Carga no estandar: requiere el runtime shelf con la pull request #39, sin fusionar; Transformers no puede cargarlo de forma nativa.
+- Drafter desalineado: no existe un drafter DFly2 cuantizado especificamente a 3,5 bpw, lo que penaliza la decodificacion especulativa.
+- Sin vision ni DFly: el checkpoint excluye estas partes del modelo base.
+- Licencia restrictiva: Tencent Hy License 1.0 no equivale a Apache 2.0. La seccion 10 exige licencia escrita adicional para negocios MaaS con ingresos anuales superiores a 50 millones de dolares o mas de 100 millones de usuarios activos mensuales, con excepcion para uso interno segun la seccion 10.3. La redistribucion exige incluir la licencia, indicar los cambios y mantener los avisos correspondientes.
+- Idiomas soportados no documentados en esta derivacion.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; se heredan los del modelo base, sin cuantificar.
 
 ## Enlaces
 
-- [Hugging Face: kusuriya-labs/Hy4-flash-EXL3-INT8-3.5bpw](https://huggingface.co/kusuriya-labs/Hy4-flash-EXL3-INT8-3.5bpw)
-- [Versión adoptada: Hy4-flash-EXL3-INT8-4bpw](https://huggingface.co/kusuriya-labs/Hy4-flash-EXL3-INT8-4bpw)
-- [Drafter DFly2 para 4 bpw](https://huggingface.co/kusuriya-labs/Hy4-flash-DFly-EXL3-INT8-4bpw)
-- [Modelo base: tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash)
-- [Licencia Tencent Hy 1.0](https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE)
-- [PR de soporte Hy4-flash en shelf (sin fusionar)](https://github.com/kusuriya-labs/shelf/pull/30)
+- Modelo en Hugging Face: https://huggingface.co/kusuriya-labs/Hy4-flash-EXL3-INT8-3.5bpw
+- Variante aceptada de 4 bpw: https://huggingface.co/kusuriya-labs/Hy4-flash-EXL3-INT8-4bpw
+- Drafter DFly2 de 4 bpw: https://huggingface.co/kusuriya-labs/Hy4-flash-DFly-EXL3-INT8-4bpw
+- Modelo base: https://huggingface.co/tencent/Hy4-flash
+- Licencia Tencent Hy: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
+- Runtime shelf: https://github.com/kusuriya-labs/shelf
+- Pull request de soporte Hy4: https://github.com/kusuriya-labs/shelf/pull/39

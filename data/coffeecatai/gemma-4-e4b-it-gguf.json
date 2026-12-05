@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "coffeecatai/gemma-4-e4b-it-gguf",
+  "slug": "coffeecatai-gemma-4-e4b-it-gguf",
+  "author": "coffeecatai",
+  "url": "https://huggingface.co/coffeecatai/gemma-4-e4b-it-gguf",
+  "created_at": "2026-11-10T00:11:27.000Z",
+  "updated_at": "2026-11-10T11:34:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "base_model:google/gemma-4-E4B-it",
+    "base_model:finetune:google/gemma-4-E4B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4929492511,
+  "storage_human": "4.9 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E4B-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

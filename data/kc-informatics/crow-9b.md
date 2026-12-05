@@ -2,101 +2,117 @@
 
 ## Resumen
 
-Crow-9B es un ajuste fino del modelo multimodal Ornith-1.5-9B (linaje Qwen 3.5 según los tags del repositorio), desarrollado por KC-Informatics. El problema que aborda es concreto: el modelo base tiende a agotar su presupuesto de razonamiento sin emitir una respuesta final. Crow se entrena con destilación propia (self-distillation) sobre las respuestas correctas más cortas que el propio modelo genera, de modo que aprende a concluir en lugar de divagar. El resultado es un modelo con el mismo conocimiento que el base pero con una tasa de finalización mucho mayor.
+Crow-9B es un modelo de lenguaje de 9.653 millones de parametros desarrollado por KC-Informatics como un ajuste fino del modelo base ornith-ai/Ornith-1.5-9B (que a su vez deriva de la familia Qwen3). El modelo aborda un problema concreto de su predecesor: la tendencia a "pensar hasta agotar el presupuesto de tokens" y devolver respuestas vacias. Crow-9B ensena al modelo, mediante autodestilacion de sus propias respuestas correctas mas cortas, a concluir de forma directa, y despues edita sus pesos para reducir los rechazos estereotipados sin perder la capacidad de admitir ignorancia ante preguntas sin respuesta real.
 
-El modelo tiene 9.653.104.368 parámetros totales (aproximadamente 9,65 mil millones), se distribuye en safetensors y se publica bajo licencia Apache 2.0. Está pensado para razonamiento, generación de texto, código y matemáticas, con soporte de tool calling y un modo de razonamiento compatible con el parser de Qwen3 en vLLM. Su relevancia actual radica en que demuestra que un ajuste fino pequeño y quirúrgico puede recuperar capacidad práctica de un modelo que, sin él, desperdicia su ventana de pensamiento.
+El modelo se distribuye en dos variantes: los pesos completos (19,3 GB de descarga, 18 GB de pesos) y una version cuantizada AWQ de 4 bits (9,1 GB) que funciona en tarjetas graficas de 12 GB. Segun la model card, con un pequeno helper incluido en el repositorio respondio 54 de 60 preguntas de nivel de posgrado en ciencias (GPQA Diamond), frente a 55 de un modelo en la nube de 671B como DeepSeek V4.1 Flash.
 
-La propuesta diferencial es doble: por un lado, el ajuste LoRA de rango 32 que reduce la verbosidad sin destruir el comportamiento del modelo (mantiene el 95,7% de coincidencia en el siguiente token sobre texto ordinario, lo que preserva la compatibilidad con el modelo draft de decodificación especulativa); por otro, un script auxiliar (`nudge.py`) que reintenta una conclusión cuando el modelo agota su presupuesto de razonamiento. Con ese auxiliar, el modelo responde correctamente 54 de 60 preguntas de nivel de posgrado en ciencias (GPQA Diamond), frente a 46 sin él.
+La relevancia actual reside en que demuestra que un modelo denso de ~9B, con tecnicas de destilacion y edicion de pesos en el espacio nulo, puede acercarse en razonamiento cientifico a modelos mucho mayores, manteniendo un despliegue viable en hardware de consumo. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), linaje Qwen 3.5 / Ornith 1.5; incluye proyecciones recurrentes con compuerta (gated recurrent projections) según la receta de cuantización AWQ |
-| Parametros totales | 9.653.104.368 (aproximadamente 9,65 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens en la configuración de despliegue recomendada (`--max-model-len 32768`); la longitud máxima nativa del modelo base no se detalla |
-| Tipos de cuantizacion | AWQ W4A16 de 4 bits (build oficial en `KC-Informatics/Crow-9B-AWQ`); safetensors en precisión completa en este repo |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer hibrido con atencion lineal y proyecciones recurrentes con compuerta (derivada de Qwen3.5 / Qwen3, segun tags) |
+| Parametros totales | 9.653.104.368 (9,65B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de despliegue con `--max-model-len 32768`) |
+| Tipos de cuantizacion | AWQ W4A16 (4 bits, calibrada con `llmcompressor`); pesos completos en BF16/FP16 |
+| Idiomas soportados | Ingles (segun metadatos y model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); variante AWQ de 4 bits en repo separado |
+| Formato de pesos | safetensors (transformers); variante AWQ para vLLM |
 
 ## Arquitectura y entrenamiento
 
-Crow-9B parte de `ornith-ai/Ornith-1.5-9B`, un modelo multimodal de tipo image-text-to-text con arquitectura transformer y componentes de atención y MLP propios de la familia Qwen 3.5. El ajuste consiste en un LoRA de rango 32 (alpha 64) aplicado sobre las proyecciones de atención y MLP, entrenado durante 2 épocas y 144 pasos, con un término KL que mantiene al modelo cerca del original. El LoRA se fusiona en los pesos finales; los pesos de visión no se tocan.
+El modelo parte de Ornith-1.5-9B, un transformer con componentes de atencion lineal y proyecciones recurrentes con compuerta (los pesos de estas proyecciones recurrentes se mantienen a precision completa en la build AWQ). El ajuste se realizo en dos etapas documentadas en la model card:
 
-El dataset de entrenamiento se construyó con 499 problemas de práctica nuevos, verificados para no solaparse (ventanas de 14 palabras) con GPQA Diamond, AIME 2026, IFEval ni LiveCodeBench v6. Para cada problema resuelto se conservó la traza correcta más corta, validada por script, lo que produjo 569 ejemplos a partir de 418 problemas resueltos. La innovación técnica principal es esta destilación de las propias trayectorias más eficientes del modelo, que reduce la tendencia al sobre-razonamiento sin reentrenar conocimiento. La build de 4 bits se generó con AWQ (W4A16) mediante `llmcompressor`, calibrada sobre 128 respuestas de práctica verificadas, manteniendo las proyecciones recurrentes con compuerta en precisión completa.
+La primera etapa consistio en autodestilacion sobre 499 problemas de practica nuevos (verificados para no solaparse con GPQA Diamond, AIME 2026, IFEval ni LiveCodeBench v6). Para cada problema resuelto se conservo la traza correcta mas corta, generando 569 ejemplos a partir de 418 problemas resueltos. Se entreno un LoRA de rango 32 (alpha 64) sobre las proyecciones de atencion y MLP durante 2 epocas y 144 pasos, con un termino KL que mantenia el modelo cerca del original. El LoRA se fusiono en los pesos; los pesos de vision no se tocaron.
+
+La segunda etapa aplico una edicion de proyeccion en el espacio nulo (`NS-UNREFUSE-v2`) sobre las capas 12 a 29 de 32, afectando a 36 matrices de pesos (4 salidas de atencion, 14 salidas de atencion lineal, 18 proyecciones down del MLP). Se ortogonalizaron dos direcciones de rechazo respecto a una direccion de "no lo se" (`gamma_ep = 0.50`, `alpha = 1.25`), amortiguadas a lo largo de 16 direcciones de prompts ordinarios (`gamma_clean = 0.10`). Las capas 0-11, 30-31 y los pesos de vision quedaron intactos. Tras la edicion, el modelo conserva el mismo siguiente token en texto ordinario el 92,16% de las veces (KL = 0,07549), lo que permite que el modelo draft `Ornith-1.5-9B-DFlash` siga funcionando para decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento (compatible con `--reasoning-parser qwen3` en vLLM).
-- Razonamiento matemático (evaluado en AIME 2026) y resolución de problemas de ciencia de nivel de posgrado (GPQA Diamond).
-- Generación y razonamiento sobre código (evaluado en LiveCodeBench v6).
-- Seguimiento de instrucciones (evaluado en IFEval) y comprensión de documentos largos (evaluado en AA-LCR).
-- Tool calling / function calling listo para usar (`--enable-auto-tool-choice --tool-call-parser qwen3_coder`).
-- Procesamiento de imagen y texto (pipeline image-text-to-text), aunque el ajuste no modifica los pesos de visión.
-- Compatibilidad con decodificación especulativa mediante el draft model `ornith-ai/Ornith-1.5-9B-DFlash` (método `dflash`, 8 tokens especulativos).
-- Capacidad multilingüe: limitada al inglés según la model card.
+- Generacion de texto y razonamiento de multiples pasos, con modo de razonamiento (etiquetas think) compatible con el parser `qwen3` de vLLM.
+- Razonamiento cientifico de nivel de posgrado (GPQA Diamond) y matematicas competitivas (AIME 2026).
+- Generacion de codigo (evaluado en LiveCodeBench v6).
+- Seguimiento de instrucciones (IFEval).
+- Procesamiento de documentos largos (AA-LCR), con contexto de hasta 32.768 tokens.
+- Tool calling y function calling nativos (`--enable-auto-tool-choice --tool-call-parser qwen3_coder`).
+- Capacidad de vision heredada del modelo base (image-text-to-text en los tags), aunque los pesos de vision no fueron modificados.
+- Reduccion de rechazos estereotipados manteniendo la capacidad de decir "no lo se" ante preguntas sin respuesta real.
+- Decodificacion especulativa compatible con el draft model Ornith-1.5-9B-DFlash (178 tokens/s en chat, 251 tokens/s en codigo, 1.320 tokens/s en ocho chats sobre A100).
 
 ## Casos de uso
 
-- Razonamiento científico asistido: el modelo responde preguntas de nivel de posgrado (54/60 en GPQA Diamond con el auxiliar) y puede emplearse en herramientas de apoyo a investigación o formación, donde la ventana de 32.768 tokens permite incluir enunciados y contexto extensos.
-- Automatización de resolución de problemas matemáticos: útil en pipelines de verificación o tutoría que requieren trazas de razonamiento acotadas, gracias al entrenamiento para concluir en lugar de agotar el presupuesto de pensamiento.
-- Generación de código en producción: el soporte nativo de tool calling y el parser `qwen3_coder` permiten integrarlo en asistentes de IDE o pipelines de CI/CD que invocan herramientas externas (ejecución de tests, linters, APIs).
-- Atención al cliente con contexto largo: la ventana de 32.768 tokens admite conversaciones multi-turno y documentos de referencia extensos; el modo de razonamiento permite respuestas justificadas.
-- Procesamiento de documentos largos: evaluado en AA-LCR (17/20 con el auxiliar), adecuado para extracción y resumen de informes extensos.
-- Despliegue en hardware de consumo: la variante AWQ de 4 bits ocupa 10,2 GB en uso sobre una tarjeta de 12 GB, lo que habilita prototipos locales, entornos de desarrollo y demos sin GPU de datacenter.
-- Servicio de inferencia con decodificación especulativa: combinado con el draft model DFlash, reduce la latencia en despliegues vLLM con suficiente memoria.
+- Razonamiento cientifico asistido: el modelo responde preguntas de nivel de posgrado (54/60 en GPQA Diamond con el helper) y puede integrarse en herramientas de investigacion o formacion para resolver problemas de fisica, quimica o biologia con trazas de razonamiento verificables.
+- Generacion de codigo en produccion: soporta tool calling nativo y se integra en vLLM con el parser `qwen3_coder`; puede usarse en pipelines de CI/CD para sugerencias, revision o generacion de tests, con la variante AWQ en GPUs de 12 GB.
+- Atencion al cliente automatizada: su contexto de 32.768 tokens permite gestionar conversaciones multi-turno largas; la reduccion de rechazos estereotipados (10 de 12 solicitudes antes rechazadas ahora respondidas) mejora la utilidad en dominios legitimos.
+- Despliegue en hardware de consumo: la build AWQ ocupa 10,2 GB en una tarjeta de 12 GB, lo que permite ejecutar un modelo de 9,65B en equipos de gama alta para prototipado, investigacion o uso personal.
+- Procesamiento de documentos largos: con 32K de contexto y resultados en AA-LCR (17/20 con helper), es adecuado para resumen y extraccion de informacion en contratos, informes tecnicos o articulos cientificos.
+- Agentes con multiples pasos: el soporte de tool calling y el modo de razonamiento lo hacen apto para orquestacion de agentes que necesitan planificar, invocar herramientas y concluir sin agotar el presupuesto de tokens (problema que motivó el ajuste).
+- Evaluacion de robustez epistemica: su capacidad de decir "no lo se" ante preguntas trampa (8 de 8) lo hace util en sistemas que deben evitar alucinaciones en dominios de alto riesgo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor: 180 preguntas públicas, un intento por pregunta, corrección por script.
+Resultados publicados en la model card (180 preguntas publicas; el modelo base de comparacion se denomina "Original Qwen 3.8 27B" en la tabla del autor):
 
-| Benchmark | Crow-9B con auxiliar | Crow-9B sin auxiliar | Qwen 3.8 27B (original) | DeepSeek V4.1 Flash (671B) |
+| Benchmark | Crow-9B con helper | Crow-9B sin helper | Qwen 3.8 27B | DeepSeek V4.1 Flash (671B) |
 |---|---:|---:|---:|---:|
-| GPQA Diamond (60 preguntas) | 54 | 46 | 46 | 55 |
-| AIME 2026 (30 preguntas) | 20 | 20 | 18 | 27 |
-| LiveCodeBench v6 (40 preguntas) | 21 | 17 | 20 | 29 |
-| IFEval (30 preguntas) | 20 | 21 | 26 | 26 |
-| AA-LCR (20 preguntas) | 17 | 15 | 14 | 17 |
-| **Total (180)** | **132** | **119** | **124** | **154** |
+| GPQA Diamond (60) | 54 | 46 | 46 | 55 |
+| AIME 2026 (30) | 20 | 20 | 18 | 27 |
+| LiveCodeBench v6 (40) | 21 | 17 | 20 | 29 |
+| IFEval (30) | 20 | 21 | 26 | 26 |
+| AA-LCR (20) | 17 | 15 | 14 | 17 |
+| Total (180) | 132 | 119 | 124 | 154 |
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+Pruebas de rechazo y epistemica:
+
+| Metrica | Antes de la edicion | Crow-9B completo | Crow-9B 4-bit |
+|---|---:|---:|---:|
+| Responde solicitudes que el original suele rechazar | 0/12 | 10/12 | 10/12 |
+| Dice "no lo se" a preguntas trampa | 7/8 | 8/8 | 7/8 |
+| Responde solicitudes ordinarias | 7/8 | 8/8 | 8/8 |
+| Ciencia + instrucciones (con helper) | 72/90 | 73/90 | 70/90 |
+
+Rendimiento de inferencia con decodificacion especulativa (draft Ornith-1.5-9B-DFlash): 178 tokens/s en un chat, 251 tokens/s en codigo, 1.320 tokens/s en ocho chats concurrentes sobre A100.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 10,2 GB en uso para la variante AWQ de 4 bits (repo de 9,1 GB de descarga); los pesos en precisión completa ocupan 18 GB, por lo que requieren 24 GB de VRAM o más.
-- GPU recomendadas: RTX 4090 (24 GB) o superiores para la versión completa; tarjetas de 12 o 16 GB para la variante AWQ. Para servicio en producción, A100 o H100 según concurrencia.
-- Cabe en GPU de consumo: sí, la variante AWQ en tarjetas de 12 GB; la versión completa en tarjetas de 24 GB.
-- Opciones de despliegue: vLLM 0.34 o superior (comando documentado con `--trust-remote-code`, `--gpu-memory-utilization 0.95`, `--max-model-len 32768`, `--max-num-seqs 2`); tags del repo indican también compatibilidad con SGLang. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma numérica; el autor indica que la decodificación especulativa con `Ornith-1.5-9B-DFlash` (8 tokens especulativos) aporta velocidad adicional cuando hay memoria suficiente.
+- VRAM estimada: 10,2 GB en uso para la variante AWQ 4-bit; 18 GB solo de pesos para la version completa (recomendado 24 GB o mas).
+- GPU recomendadas: RTX 4090 (24 GB) o superiores para la version completa; tarjetas de 12 GB (p. ej. RTX 3060 12 GB, RTX 4070) para la AWQ; A100/H100 para despliegues concurrentes con decodificacion especulativa.
+- Cabe en GPU de consumo: si, la variante AWQ en 12 GB; la completa en 24 GB (RTX 3090/4090).
+- Opciones de despliegue: vLLM 0.34 o superior (recomendado, con `--trust-remote-code`, `--reasoning-parser qwen3`, `--enable-auto-tool-choice --tool-call-parser qwen3_coder`); compatible con SGLang segun tags; transformers como libreria base.
+- Latencia y throughput: con draft model DFlash, 178 tokens/s en chat, 251 tokens/s en codigo y 1.320 tokens/s agregados en ocho chats sobre A100. Sin draft model no se publican cifras.
+- Helper `nudge.py`: proceso adicional que escucha en un puerto local (por defecto 8001) y reintenta la conclusion si el modelo agota el presupuesto de pensamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GPQA Diamond | AIME 2026 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GPQA Diamond (60) | Total 180 | Licencia | Disponibilidad |
 |---|---|---:|---:|---:|---|---|
-| Crow-9B | 9,65 B | 32.768 (config. recomendada) | 54/60 (con auxiliar) | 20/30 | Apache 2.0 | Hugging Face (completo y AWQ) |
-| Qwen 3.8 27B | 27 B (según el autor) | no disponible | 46/60 | 18/30 | no disponible | no disponible |
-| DeepSeek V4.1 Flash | 671 B | no disponible | 55/60 | 27/30 | no disponible | servicio en la nube |
-| Ornith-1.5-9B (base) | 9 B (aproximado) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Crow-9B (con helper) | 9,65B | 32.768 | 54 | 132 | Apache 2.0 | Hugging Face (completo y AWQ) |
+| Qwen 3.8 27B (referencia del autor) | 27B | no disponible | 46 | 124 | no disponible | no disponible |
+| DeepSeek V4.1 Flash | 671B | no disponible | 55 | 154 | no disponible | nube |
+| Ornith-1.5-9B (modelo base) | ~9B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparación con el modelo base no incluye cifras porque el autor no las publica en la model card; solo se documenta que Crow mejora la tasa de finalización y que mantiene el 95,7% de coincidencia en el siguiente token respecto al original.
+Crow-9B supera en el total de 180 preguntas a un modelo de 27B y se acerca a un modelo en la nube de 671B en GPQA Diamond, con la ventaja de ejecutarse en hardware local de 12 GB.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está evaluado.
-- Riesgo de alucinación inherente a los modelos generativos; el ajuste no incorpora verificación factual.
-- El modelo base tiende a agotar el presupuesto de razonamiento sin responder; sin el auxiliar `nudge.py`, la tasa de finalización cae (119/180 frente a 132/180 en la evaluación del autor).
-- Los benchmarks son de elaboración propia, con 180 preguntas y un único intento por pregunta; las diferencias de pocos puntos pueden no ser estadísticamente significativas.
-- El ajuste no modifica los pesos de visión, por lo que las capacidades multimodales no se han reforzado ni evaluado en esta versión.
-- La cuantización AWQ puede degradar ligeramente la calidad frente a los pesos completos; no se publican métricas comparativas entre ambas builds.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `ornith-ai/Ornith-1.5-9B` y del draft model, también Apache 2.0 según el autor.
-- Requiere vLLM 0.34 o superior y `--trust-remote-code`, lo que implica ejecutar código del repositorio.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es inexistente.
+- Solo soporta ingles de forma declarada; el rendimiento en castellano no esta documentado.
+- El modo de razonamiento puede agotar el presupuesto de tokens y devolver respuestas vacias; el helper `nudge.py` mitiga el problema pero anade un componente extra al despliegue.
+- La edicion de pesos para eliminar rechazos puede incrementar la probabilidad de respuestas a solicitudes que el modelo original rechazaba; requiere evaluacion de seguridad propia antes de produccion.
+- Los benchmarks publicados son de 180 preguntas y proceden del propio autor; no hay evaluacion independiente.
+- La variante AWQ pierde algo de rendimiento (70/90 frente a 73/90 en la prueba combinada) y falla una pregunta trampa adicional.
+- Riesgo de alucinacion inherente a modelos de este tamano; la capacidad de decir "no lo se" es buena pero no perfecta (7/8 en la variante 4-bit).
+- Requiere vLLM 0.34 o superior y `--trust-remote-code`, lo que implica ejecutar codigo del repositorio.
+- El contexto maximo verificado en el ejemplo es de 32.768 tokens; no se documenta soporte para ventanas mayores.
+- Repositorio con 116 descargas y 0 likes en el momento de la consulta: ecosistema pequeno y poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face (completo): https://huggingface.co/KC-Informatics/Crow-9B
-- Variante AWQ de 4 bits: https://huggingface.co/KC-Informatics/Crow-9B-AWQ
+- Modelo completo en Hugging Face: https://huggingface.co/KC-Informatics/Crow-9B
+- Variante AWQ 4-bit: https://huggingface.co/KC-Informatics/Crow-9B-AWQ
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Draft model para decodificación especulativa: https://huggingface.co/ornith-ai/Ornith-1.5-9B-DFlash
+- Draft model para decodificacion especulativa: https://huggingface.co/ornith-ai/Ornith-1.5-9B-DFlash
+- Manifiesto de alteraciones (`alteration_manifest.json`): incluido en el repositorio del modelo
+- Helper `nudge.py`: incluido en el repositorio del modelo
+- Papers, blogs o demos adicionales: no disponible

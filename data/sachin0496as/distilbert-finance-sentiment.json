@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "Sachin0496as/distilbert-finance-sentiment",
+  "slug": "sachin0496as-distilbert-finance-sentiment",
+  "author": "Sachin0496as",
+  "url": "https://huggingface.co/Sachin0496as/distilbert-finance-sentiment",
+  "created_at": "2026-12-05T09:22:59.000Z",
+  "updated_at": "2026-12-05T09:41:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "sentiment-analysis",
+    "finance",
+    "concept-drift",
+    "synthetic-data",
+    "transformers.js",
+    "dataset:Sachin0496as/synthetic-finance-sentiment-drift",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:quantized:distilbert/distilbert-base-uncased",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66955779,
+  "parameters_human": "67.0M",
+  "storage_bytes": 335223563,
+  "storage_human": "335 MB",
+  "context_length": null,
+  "base_model": "distilbert-base-uncased",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sentiment Analysis",
+      "dataset": "synthetic-finance-sentiment-drift (test_pre_drift)",
+      "metric": "accuracy (pre-drift)",
+      "value": 1
+    },
+    {
+      "task": "Sentiment Analysis",
+      "dataset": "synthetic-finance-sentiment-drift (test_post_drift)",
+      "metric": "accuracy (post-drift)",
+      "value": 0.503
+    }
+  ],
+  "sources": []
+}

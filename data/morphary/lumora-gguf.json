@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Morphary/lumora-gguf",
+  "slug": "morphary-lumora-gguf",
+  "author": "Morphary",
+  "url": "https://huggingface.co/Morphary/lumora-gguf",
+  "created_at": "2026-11-20T12:56:37.000Z",
+  "updated_at": "2026-11-20T13:25:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 76,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 4683072160,
+  "storage_human": "4.7 GB",
+  "context_length": 128000,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

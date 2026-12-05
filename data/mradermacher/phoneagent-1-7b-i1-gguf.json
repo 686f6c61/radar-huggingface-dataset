@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/PhoneAgent-1.7B-i1-GGUF",
+  "slug": "mradermacher-phoneagent-1-7b-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/PhoneAgent-1.7B-i1-GGUF",
+  "created_at": "2026-12-05T14:23:49.000Z",
+  "updated_at": "2026-12-05T14:23:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 899013,
+  "parameters_human": "899013",
+  "storage_bytes": 3641024,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

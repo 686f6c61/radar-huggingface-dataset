@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/ViGoRL-3b-Spatial-GGUF",
+  "slug": "mradermacher-vigorl-3b-spatial-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/ViGoRL-3b-Spatial-GGUF",
+  "created_at": "2025-06-20T20:12:08.000Z",
+  "updated_at": "2026-12-05T18:34:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:gsarch/ViGoRL-3b-Spatial",
+    "base_model:quantized:gsarch/ViGoRL-3b-Spatial",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 183,
+  "trending_score": 0,
+  "parameters": 3397103616,
+  "parameters_human": "3.40B",
+  "storage_bytes": 32778680960,
+  "storage_human": "32.8 GB",
+  "context_length": 128000,
+  "base_model": "gsarch/ViGoRL-3b-Spatial",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

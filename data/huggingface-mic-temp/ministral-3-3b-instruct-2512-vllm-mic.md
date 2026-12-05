@@ -2,17 +2,17 @@
 
 ## Resumen
 
-`Ministral-3-3B-Instruct-2512-vllm-mic` es un artefacto de prueba (fixture) publicado por la cuenta `huggingface-mic-temp`, no un modelo utilizable. Se construye a partir de `mistralai/Ministral-3-3B-Instruct-2512` mediante un proceso de reduccion ("shrinking") que conserva la arquitectura `Mistral3ForConditionalGeneration` pero recorta el numero de capas tanto en el codificador de vision como en el decodificador de texto, dejando un total de 8.607.168 parametros. Los pesos son aleatorios (semilla 17), no entrenados.
+Ministral-3-3B-Instruct-2512-vllm-mic es un artefacto de prueba publicado por la cuenta huggingface-mic-temp, no un modelo utilizable. Se trata de un "fixture" reducido del modelo mistralai/Ministral-3-3B-Instruct-2512, generado para validar contratos de integracion con vLLM dentro del proyecto transformers-mic. El repositorio contiene pesos con la misma arquitectura y los mismos nombres de tensor que el checkpoint original, pero con una configuracion drasticamente reducida (2 capas de texto y 2 capas de vision) y pesos inicializados aleatoriamente con semilla 17.
 
-Su proposito es servir como contrato ejecutable para validar integraciones con frameworks (en este caso, vLLM) sin necesidad de descargar el checkpoint completo de 3B. Los ficheros de procesador (tokenizer, chat template, generation config, etc.) se copian byte a byte del modelo original, de modo que las expectativas de comportamiento del pipeline coinciden con las del modelo real.
+El dato de parametros totales que reporta el repositorio es de 8.607.168 parametros, muy lejos de los aproximadamente 3.000 millones que sugiere el nombre del modelo base. Esta discrepancia es coherente con su naturaleza de fixture: se ha "encogido" el modelo para que ocupe 0,1 GB y pueda ejecutarse en tests automatizados sin necesidad de entrenamiento. Los ficheros de procesador (tokenizer, chat template, generation config, tekken.json) se copian byte a byte del modelo original.
 
-Es relevante unicamente en el contexto de desarrollo y pruebas de infraestructura (CI de transformers-mic, vLLM, etc.). No debe emplearse para inferencia real, generacion de texto ni ninguna tarea de produccion. La model card lo etiqueta explicitamente como `test-artifact` para excluirlo de busquedas de modelos candidatos.
+Su relevancia es puramente de ingenieria: sirve para comprobar que el codigo de integracion de vLLM y del backend de Transformers se comporta correctamente frente a la arquitectura Mistral3ForConditionalGeneration. La propia model card lo etiqueta como `test-artifact` para excluirlo de busquedas de modelos candidatos. No debe emplearse para inferencia real, evaluacion de calidad ni despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mistral3ForConditionalGeneration (transformer multimodal imagen-texto) |
+| Arquitectura | Mistral3ForConditionalGeneration (multimodal, vision + texto), configuracion reducida |
 | Parametros totales | 8.607.168 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
@@ -23,69 +23,65 @@ Es relevante unicamente en el contexto de desarrollo y pruebas de infraestructur
 
 ## Arquitectura y entrenamiento
 
-El fixture replica la arquitectura del modelo base `Mistral3ForConditionalGeneration`, un transformer multimodal disenado para tareas imagen-texto. La configuracion se ha reducido mediante la regla generica de `sweep.py`: 2 capas ocultas en la torre de vision y 2 capas ocultas en el decodificador de texto. Los nombres de tensores coinciden con los del checkpoint real, lo que permite validar codigo de carga y ejecucion sin cambios estructurales.
+El fixture replica la arquitectura Mistral3ForConditionalGeneration del modelo base, pero con una configuracion encogida mediante la regla generica de sweep.py del proyecto transformers-mic: 2 capas ocultas en la torre de vision y 2 capas ocultas en la torre de texto. Conserva exactamente los mismos nombres de tensor que el checkpoint real, lo que permite validar la carga de pesos y el flujo forward sin necesidad de disponer del modelo completo.
 
-No hay entrenamiento. Los pesos son aleatorios con semilla 17 y superaron un test de sensibilidad a la entrada: cada perturbacion de las entradas del contrato desplaza los logits al menos 0,001 (la mas debil, `pixel_values:reverse`, con 0,127). El modelo es finito en float32, bfloat16 y float16 tanto en forward como en perdida y gradientes. Los ficheros de procesador (`SYSTEM_PROMPT.txt`, `chat_template.jinja`, `generation_config.json`, `params.json`, `processor_config.json`, `tekken.json`, `tokenizer.json`, `tokenizer_config.json`) se copian byte a byte del modelo original.
+No ha habido entrenamiento. Los pesos son aleatorios (semilla 17) y se aceptaron porque superaron la puerta de sensibilidad a la entrada: cada perturbacion de las entradas del contrato movio los logits al menos 0,001 (el caso mas debil, `pixel_values:reverse`, registro 0,127). Los ficheros de procesador (SYSTEM_PROMPT.txt, chat_template.jinja, generation_config.json, params.json, processor_config.json, tekken.json, tokenizer.json, tokenizer_config.json) se copiaron byte a byte desde mistralai/Ministral-3-3B-Instruct-2512. El modelo es finito en float32, bfloat16 y float16 (forward, loss y gradientes). El build queda registrado en build.json con fuentes fijadas, resultados de las puertas y hashes de ficheros.
 
 ## Capacidades
 
-- No tiene capacidades reales de generacion: los pesos son aleatorios y el modelo no ha sido entrenado.
-- Sirve como contrato de integracion: valida que vLLM y transformers cargan y ejecutan correctamente la arquitectura Mistral3 con los mismos nombres de tensores y ficheros de procesador que el modelo real.
-- Permite verificar el pipeline multimodal imagen-texto (procesado de `pixel_values`, tokenizer Tekken, chat template) sin descargar el checkpoint de 3B.
-- Util para pruebas de CI/CD de frameworks que integran modelos Mistral3.
-- No soporta tool calling, agentes, razonamiento ni capacidades multilingues en sentido funcional.
+- No es un modelo funcional: los pesos son aleatorios y no producen texto coherente.
+- Sirve como fixture de integracion para validar la carga de la arquitectura Mistral3ForConditionalGeneration en vLLM (backend Transformers y codigo propio de vLLM).
+- Permite comprobar contratos de entrada/salida y expectativas de framework definidas en integration.json y en los directorios integrations/vllm/transformers y integrations/vllm/vllm.
+- Reproduce fielmente el pipeline de procesamiento del modelo base (tokenizer Tekken, chat template, processor config) al copiar esos ficheros sin modificacion.
+- No soporta tool calling, agentes, razonamiento ni capacidades multilingues reales, al carecer de pesos entrenados.
+- No dispone de modo thinking, vision real ni audio: la torre de vision existe estructuralmente pero con pesos aleatorios.
 
 ## Casos de uso
 
-- Pruebas de integracion en vLLM: el fixture permite ejecutar el pipeline de carga, tokenizacion y forward de Mistral3 en vLLM sin descargar el modelo de 3B, reduciendo tiempo y ancho de banda en CI.
-- Validacion de transformers-mic: se usa para comprobar que las expectativas de framework (directorio `integrations/transformers/expectations`) se cumplen tras cambios en la libreria.
-- Regresion de contratos de procesador: al copiar los ficheros de procesador byte a byte, cualquier cambio en el tokenizer, chat template o generation config del modelo base se detecta comparando hashes.
-- Desarrollo de codigo de carga de safetensors: al compartir nombres de tensores con el checkpoint real, sirve para depurar rutinas de `from_pretrained` y mapeo de pesos.
-- Pruebas de dtype: permite verificar comportamiento en float32, bfloat16 y float16 sin coste de memoria del modelo completo.
-- Validacion de pipelines multimodales: util para comprobar el flujo de `pixel_values` y su sensibilidad en el grafo de computo.
-- Generacion de fixtures derivados: el script `build_fixtures.py` puede reconstruir este y otros fixtures a partir de las fuentes fijadas en `build.json`.
+- Tests de integracion en CI: ejecutar el fixture en pipelines de integracion continua para verificar que una version nueva de vLLM o de Transformers carga correctamente la arquitectura Mistral3ForConditionalGeneration sin descargar el checkpoint completo de 3B.
+- Validacion de contratos de API: usar integration.json y los directorios de expectativas para comprobar que las entradas y salidas del framework coinciden con lo esperado antes de desplegar el modelo real.
+- Desarrollo de codigo de integracion: probar cambios en el codigo de carga de pesos, tokenizer y processor contra un repositorio ligero de 0,1 GB en lugar de contra el modelo original.
+- Reproduccion de bugs: al fijar semilla y hashes en build.json, permite reproducir fallos de carga o de forward de forma determinista en maquinas de desarrollo.
+- Verificacion de dtypes: comprobar que el codigo soporta forward, loss y gradientes finitos en float32, bfloat16 y float16 sin necesidad de GPU de gran capacidad.
+- Formacion y documentacion: ilustrar como se estructura un repositorio de fixture para pruebas de integracion de modelos, siguiendo el ejemplo de build_fixtures.py.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo es un artefacto de prueba con pesos aleatorios, por lo que cualquier metrica de calidad (MMLU, HumanEval, GSM8K) carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El modelo es un artefacto de prueba con pesos aleatorios, por lo que cualquier metrica de calidad (MMLU, HumanEval, GSM8K u otras) carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con 8,6M parametros en bfloat16 (aproximadamente 17 MB de pesos) mas overhead de activaciones y KV cache, que es despreciable.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU es suficiente.
-- Cabe en cualquier GPU consumer y en la mayoria de entornos CPU.
-- Opciones de despliegue: vLLM (objetivo principal del fixture), transformers, y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no es el proposito.
-- Latencia y throughput: no disponibles; al ser un fixture, no se han medido.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16, dado el tamano del repositorio (0,1 GB) y los 8,6 millones de parametros.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; tambien puede ejecutarse en CPU.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
+- Opciones de despliegue: vLLM (backend Transformers y codigo propio de vLLM, segun los directorios de integracion) y el stack de Transformers. No se documentan integraciones con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; al ser un fixture de test, no se han publicado mediciones de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia |
-|---|---|---|---|---|
-| Ministral-3-3B-Instruct-2512-vllm-mic (este) | 8,6M | no disponible | Fixture de test | no disponible |
-| mistralai/Ministral-3-3B-Instruct-2512 | ~3B (segun nombre) | no disponible | Modelo instruct multimodal real | no disponible en la informacion |
-| Otros fixtures de transformers-mic | variable | no disponible | Pruebas de integracion | no disponible |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ministral-3-3B-Instruct-2512-vllm-mic (este) | 8,6 M (fixture) | no disponible | Test de integracion | no disponible | Hugging Face |
+| mistralai/Ministral-3-3B-Instruct-2512 | ~3 B | no disponible | Modelo instruct multimodal real | no disponible | Hugging Face |
+| Otros fixtures de transformers-mic | variable (reducidos) | no disponible | Test de integracion | no disponible | Hugging Face |
 
-La comparativa con modelos reales no es significativa: este artefacto no compite en calidad ni rendimiento, solo en fidelidad estructural con el modelo base.
+La comparativa directa con modelos de produccion no es significativa: el fixture no compite en capacidad, sino que se usa para validar el mismo contrato que el modelo base. Frente a mistralai/Ministral-3-3B-Instruct-2512, la diferencia clave es que el original tiene pesos entrenados y el fixture no; la ventaja del fixture es su tamano (0,1 GB frente a varios GB) y su reproducibilidad determinista para tests.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: cualquier salida generada es ruido; no usar para inferencia, evaluacion ni produccion.
-- Etiquetado como `test-artifact`: excluido intencionadamente de busquedas de modelos candidatos.
-- Licencia no disponible: no se puede asumir uso comercial; ademas, al derivar de `mistralai/Ministral-3-3B-Instruct-2512`, habria que consultar la licencia del modelo base.
-- Contexto, idiomas y cuantizaciones no disponibles en la informacion proporcionada.
-- El fixture solo cubre checkpoints con ficheros de procesador byte-identicos y config coincidente tras el shrink (clave `0ecff5a6afc5`); no representa variantes con otro procesador.
-- No apto para benchmarks de calidad, alucinacion o sesgos: no hay comportamiento aprendido que medir.
-- Repositorio de 0,1 GB y 0 descargas/likes: sin comunidad ni soporte.
+- No es un modelo utilizable: los pesos son aleatorios y la salida no tiene significado. No debe usarse para inferencia, evaluacion ni produccion.
+- La model card lo etiqueta explicitamente como `test-artifact` para excluirlo de busquedas de modelos candidatos.
+- El numero de parametros (8,6 M) no corresponde al del modelo base (~3 B); no debe confundirse el fixture con el checkpoint real.
+- No se dispone de informacion sobre licencia, idiomas soportados ni contexto, por lo que no puede evaluarse su uso comercial.
+- Los ficheros de procesador se copian del modelo base, pero al no haber entrenamiento no se garantiza ningun comportamiento linguistico.
+- Cualquier metrica de calidad, sesgo o alucinacion es inaplicable; el fixture solo valida contratos tecnicos.
+- Para reconstruir el resto de ficheros es necesario ejecutar `python example/build_fixtures.py --fixture Ministral-3-3B-Instruct-2512-vllm-mic`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/huggingface-mic-temp/Ministral-3-3B-Instruct-2512-vllm-mic
+- Repositorio en Hugging Face: https://huggingface.co/huggingface-mic-temp/Ministral-3-3B-Instruct-2512-vllm-mic
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
-- Contrato de integracion (`integration.json`): https://huggingface.co/huggingface-mic-temp/Ministral-3-3B-Instruct-2512-vllm-mic/blob/main/integration.json
-- Uso con transformers: https://huggingface.co/huggingface-mic-temp/Ministral-3-3B-Instruct-2512-vllm-mic/blob/main/integrations/transformers/usage.md
-- Expectativas de transformers: https://huggingface.co/huggingface-mic-temp/Ministral-3-3B-Instruct-2512-vllm-mic/tree/main/integrations/transformers/expectations
-- Procedencia del fixture (`build.json`): https://huggingface.co/huggingface-mic-temp/Ministral-3-3B-Instruct-2512-vllm-mic/blob/main/build.json
-- Explicacion del shrink: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Ministral-3-3B-Instruct-2512-vllm-mic.html
-- Repositorio transformers-mic: https://github.com/huggingface/transformers-mic
-- Script `sweep.py`: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
-- Script `build_fixtures.py`: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Proyecto transformers-mic: https://github.com/huggingface/transformers-mic
+- Script de construccion de fixtures: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Regla de encogimiento (sweep.py): https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Explicacion del encogimiento del fixture: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Ministral-3-3B-Instruct-2512-vllm-mic.html

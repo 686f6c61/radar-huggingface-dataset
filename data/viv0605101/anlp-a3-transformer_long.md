@@ -2,76 +2,85 @@
 
 ## Resumen
 
-`Viv0605101/anlp-a3-transformer_long` es un modelo de transformer de tamano muy reducido publicado en Hugging Face por el usuario Viv0605101. Con 818.816 parametros totales (segun los pesos en formato safetensors), se trata de un artefacto de caracter experimental o academico, presumiblemente vinculado a una asignatura de procesamiento de lenguaje natural (el prefijo "anlp" sugiere "Advanced Natural Language Processing") y a una tarea de tipo "cipher" (cifrado) segun las etiquetas del repositorio.
+Este modelo es un decodificador de cifrados basado en un transformer pequeño, desarrollado por Viv0605101 como entrega de la práctica 3 (Parte A) de una asignatura de NLP avanzado del IIIT (Indian Institute of Information Technology). No es un modelo de lenguaje general: su función es descifrar texto cifado (cipher) recuperando el texto en claro a partir de un ciphertext, usando un mecanismo híbrido que combina una recurrencia que elimina el flujo de clave (keystream) con tablas por posición calculadas sobre el conjunto de entrenamiento.
 
-El modelo se ha subido mediante la integracion `PyTorchModelHubMixin` de `huggingface_hub`, lo que indica que el autor ha empaquetado un modulo de PyTorch propio con sus pesos. No dispone de model card descriptiva: los campos Code, Paper y Docs aparecen como "More Information Needed". No se declara licencia, idiomas, pipeline ni conjunto de datos de entrenamiento.
+La relevancia del modelo es principalmente académica y didáctica: demuestra cómo una arquitectura transformer puede resolver una tarea de descifrado por sustitución/polialfabética sin aprender la clave, copiando los tokens conocidos de las tablas y rellenando las posiciones desconocidas a partir del contexto decodificado. Con solo unos 3 millones de parámetros (2.952.998 según safetensors; la model card cita 802.304 para una etapa concreta) y 20.000 pasos de entrenamiento, alcanza un 99,47 % de exact match en el split de test.
 
-Por su escala (menos de un millon de parametros) y la ausencia de documentacion, no debe considerarse un modelo de proposito general ni un candidato para despliegues en produccion. Su interes es fundamentalmente didactico o de reproduccion de experimentos concretos de investigacion.
+No es un modelo pensado para producción ni para tareas generales de NLP; su interés está en la investigación sobre criptoanálisis con redes neuronales y como material de referencia para la asignatura. El reporte completo (`2024122002_a3.pdf`) y el código están disponibles en el repositorio Git interno de la institución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle no disponible; inferido de la etiqueta del repositorio y del nombre) |
-| Parametros totales | 818.816 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decodificador para descifrado, con front end de recurrencia (eliminación de keystream) y tablas de símbolos por posición |
+| Parametros totales | 2.952.998 (safetensors); la model card cita 802.304 para la etapa descrita |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | etiqueta "8-bit" en el repositorio; no se especifica cuantización aplicada |
+| Idiomas soportados | no disponible (tarea de descifrado sobre símbolos/letras, no un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (pesos); codigo PyTorch via `PyTorchModelHubMixin` |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta `cipher` y del nombre del repositorio, que apunta a un transformer. El reducido numero de parametros (818.816) sugiere una configuracion con pocas capas, dimensiones de embedding pequenas y probablemente una cabeza de clasificacion o generacion adaptada a una tarea especifica de cifrado o descifrado de texto.
+La arquitectura es un transformer decoder al que se antepone un front end fijo (no aprendido) con dos componentes: una recurrencia que elimina el keystream del ciphertext, y tablas por posición (`sym_table`, almacenada como buffer) construidas por conteo sobre el split de entrenamiento, que mapean cada símbolo del texto cifado a un token de letra o a un token de "desconocido". El transformer opera sobre esta representación: copia los tokens conocidos y genera el contenido de las posiciones marcadas como desconocidas a partir del contexto ya decodificado. Un detalle notable es que la red no aprende la clave de cifrado, lo que sugiere que el front end se encarga de la parte criptográfica y el modelo se centra en la reconstrucción del texto.
 
-No se han publicado datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o mezcla de expertos. Toda esta informacion debe considerarse no disponible.
+El entrenamiento constó de 20.000 pasos (según la model card). No se ha publicado información sobre el número de tokens, la composición del dataset más allá de la mención a un split de entrenamiento, ni sobre el uso de técnicas de alineación por preferencias (RLHF, DPO), que no serían aplicables a esta tarea. No se documentan innovaciones como decodificación especulativa o attention lineal; la contribución técnica principal es el front end determinista de eliminación de keystream combinado con tablas de símbolos por posición.
 
 ## Capacidades
 
-- Generacion o transformacion de texto en el dominio especifico para el que fue entrenado (presumiblemente tareas de cifrado/descifrado, segun la etiqueta `cipher`).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No se declaran modos especiales (thinking, vision, audio) ni capacidades multimodales.
-- Al estar empaquetado con `PyTorchModelHubMixin`, el modelo se carga como un modulo de PyTorch personalizado, lo que limita su uso a quienes dispongan del codigo del autor.
+- Descifrado de texto cifado (cipher decoding): recupera el texto en claro a partir del ciphertext con una exactitud de coincidencia exacta del 99,47 % en el split de test.
+- Copia de tokens conocidos: reproduce fielmente las posiciones que las tablas de símbolos identifican como letras conocidas.
+- Rellenado contextual de posiciones desconocidas: para los símbolos mapeados al token de "desconocido", genera la letra a partir del contexto decodificado.
+- No es un modelo de lenguaje general: no genera texto libre, no razona sobre dominios abiertos, no hace tool calling, no soporta agentes ni capacidades multimodales (visión, audio).
+- No hay soporte documentado de capacidades multilingües ni de instrucciones.
 
 ## Casos de uso
 
-- Reproduccion de experimentos academicos: util para estudiantes o investigadores que quieran replicar el entrenamiento y evaluacion de un transformer pequeno en una tarea de cifrado, cargando los pesos con `PyTorchModelHubMixin`.
-- Docencia sobre empaquetado de modelos: sirve como ejemplo practico de como publicar un modulo de PyTorch en el Hub con `huggingface_hub`.
-- Pruebas de pipelines de integracion continua: al ser un modelo de 818.816 parametros, se puede usar como caso de prueba ligero para validar flujos de carga, serializacion y serving sin coste computacional.
-- Investigacion sobre privacidad y cifrado: si el modelo realiza tareas de cifrado/descifrado, puede emplearse como banco de pruebas para estudiar ataques o evaluar robustez de esquemas simples.
-- Experimentos de destilacion o poda: su tamano minimo lo hace adecuado como punto de partida para estudiar tecnicas de compresion sobre arquitecturas transformer.
-- Evaluacion de herramientas de inferencia: permite comprobar el comportamiento de frameworks ligeros (por ejemplo, carga en CPU con PyTorch) sin necesidad de GPU.
+- Criptoanálisis académico: sirve como línea base reproducible para investigar descifrado de sustitución polialfabética con transformers, dado que el pipeline de evaluación (`bash scripts/part1/test_assn.sh`) está documentado.
+- Docencia en NLP avanzado: material de referencia para estudiantes que estudien cómo descomponer una tarea criptográfica en un front end determinista más un modelo neuronal.
+- Investigación en arquitecturas híbridas simbólico-neuronales: el uso de tablas de símbolos como buffers y de recurrencias para eliminar el keystream es un ejemplo de integración de componentes simbólicos con redes neuronales.
+- Benchmarking de modelos de descifrado: sus métricas (exact match, character accuracy, word accuracy, Levenshtein medio) permiten comparar enfoques alternativos sobre el mismo split.
+- Prototipado de decodificadores ligeros: con menos de 3 millones de parámetros, es adecuado para experimentos en hardware muy modesto, incluidas CPU.
+- Verificación de hipótesis sobre aprendizaje de claves: como la red no aprende la clave, es útil para estudiar qué parte de la tarea puede resolverse sin modelar el keystream.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor en la model card:
+
+| Split | Exact match (%) | Character accuracy (%) | Word accuracy (%) | Mean Levenshtein |
+|---|---|---|---|---|
+| validation | 99,57 | 99,999 | 99,98 | 0,010 |
+| test | 99,47 | 99,989 | 99,51 | 0,096 |
+
+No hay comparaciones con modelos de terceros en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cualquier cuantizacion; los pesos en safetensors ocupan menos de 1 MB (818.816 parametros en precision estandar).
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU sin problemas.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en dispositivos de bajos recursos.
-- Opciones de despliegue: al usar `PyTorchModelHubMixin` y no seguir el formato estandar de `transformers`, no es compatible directamente con vLLM, TGI, llama.cpp u Ollama. El despliegue requiere cargar el modulo de PyTorch del autor mediante `huggingface_hub`.
-- Latencia y throughput estimados: no disponibles; por el tamano, la latencia sera muy baja en CPU.
+- VRAM estimada para inferencia: con 2.952.998 parámetros en precisión completa (float32), el modelo ocupa unos 12 MB de memoria; en cualquier GPU, incluso de gama baja, la inferencia es trivial.
+- GPU recomendadas: no se requiere GPU dedicada; cualquier GPU con 1 GB de VRAM o más es suficiente. La inferencia en CPU es perfectamente viable.
+- Consumer GPUs: cabe con holgura en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: PyTorch nativo (librería pytorch, model_hub_mixin). No hay soporte documentado de vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo. La forma prevista de uso es el script del repositorio del curso (`bash scripts/part1/test_assn.sh`), que descarga el modelo y decodifica el split de test.
+- Latencia y throughput: no disponibles; dado el tamaño del modelo, se esperan latencias bajas incluso en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la informacion proporcionada, y la ausencia de documentacion sobre la tarea concreta impide establecer una comparacion rigurosa con alternativas de la misma categoria.
+No se han publicado modelos comparables en la información disponible. Como referencia contextual, este tipo de modelo (decodificador de cifrados académico de menos de 3 M de parámetros) no compite con LLM generales; alternativas en la literatura de criptoanálisis neuronal no están documentadas en la model card. Comparativa no disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan datos de entrenamiento, licencia, idiomas ni limitaciones, lo que impide evaluar su idoneidad para cualquier uso.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribucion.
-- Riesgo elevado de alucinacion y de comportamiento impredecible fuera del dominio de entrenamiento, dado el tamano minimo y la falta de evaluacion.
-- Sesgos desconocidos: al no documentarse el corpus, no es posible evaluar sesgos de genero, raza, idioma u otros.
-- Compatibilidad limitada: al no seguir el formato estandar de `transformers`, no funciona con las herramientas habituales de inferencia y serving.
-- No apto para produccion: su escala (818.816 parametros) y la falta de benchmarks lo desaconsejan para cualquier aplicacion real.
-- Fecha de creacion futura (2026-11-13) en los metadatos, lo que sugiere posibles inconsistencias en el registro del repositorio.
+- Ámbito de tarea muy restringido: solo descifra el tipo de cifrado para el que fue entrenado; no es útil como modelo de lenguaje ni para tareas generales.
+- Dependencia del front end fijo: las tablas de símbolos (`sym_table`) se calcularon sobre el split de entrenamiento; ciphertexts con distribuciones de símbolos fuera de ese dominio degradarán el rendimiento, ya que las posiciones desconocidas dependen del contexto decodificado.
+- No aprende la clave: si el mecanismo de cifrado cambia (otro keystream u otra longitud de clave), el front end recurrente fijo puede no generalizar.
+- Sesgos: no aplicable en el sentido habitual de LLM; posible sesgo hacia las frecuencias y patrones del split de entrenamiento.
+- Alucinación: no aplicable como riesgo de LLM, pero las posiciones desconocidas se rellenan por contexto y pueden equivocarse (el 0,53 % de fallos en test lo refleja).
+- Contexto e idiomas: longitud de contexto e idiomas no documentados.
+- Licencia: no especificada en la model card; antes de cualquier reutilización, conviene verificar los términos con el autor. Es además una entrega académica, con lo que su uso fuera del contexto del curso puede tener restricciones institucionales.
+- Procedencia: modelo de un repositorio educativo con 110 descargas y 0 likes; no ha pasado revisión comunitaria ni pruebas de robustez para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Viv0605101/anlp-a3-transformer_long
-- Documentacion de `PyTorchModelHubMixin`: https://huggingface.co/docs/huggingface_hub/package_reference/mixins#huggingface_hub.PyTorchModelHubMixin
+- Model card en Hugging Face: https://huggingface.co/Viv0605101/anlp-a3-transformer_long
+- Repositorio de código y comandos (IIIT, commit a5ab590): https://code.iiit.ac.in/advanced-nlp/m26-assignment3-vidvathama.babu
+- Reporte de la práctica: `2024122002_a3.pdf`, incluido en el repositorio de Hugging Face.
+- Branches con etapas previas del modelo: `rule-inputs` y `step-inputs` en el repositorio de Hugging Face.

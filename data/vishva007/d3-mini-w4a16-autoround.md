@@ -2,91 +2,90 @@
 
 ## Resumen
 
-`Vishva007/d3-mini-W4A16-AutoRound` es una versión cuantizada a 4 bits (W4A16) del modelo multimodal `vllm-sr/d3-mini`, generada por el usuario Vishva007 mediante Intel AutoRound. El modelo base es un "decision model" de 4B parámetros desarrollado en el contexto de Decision 3.0 (vLLM Semantic Router), diseñado no para generar texto token a token, sino para evaluar una entrada (texto, JSON, imágenes o fragmentos de vídeo) contra una serie de preguntas de decisión y devolver probabilidades directamente en un único forward pass.
+d3-mini-W4A16-AutoRound es una versión cuantizada a 4 bits (pesos) con activaciones en 16 bits del modelo multimodal vllm-sr/d3-mini, un modelo de decisión de aproximadamente 1.540 millones de parámetros (según los safetensors del repo) que forma parte de Decision 3.0, el enrutador semántico de vLLM. A diferencia de un modelo generativo convencional, d3-mini no produce tokens: evalúa un estado de entrada (texto, JSON, imágenes o fragmentos de vídeo) contra una serie de preguntas de decisión y devuelve probabilidades directas en un único forward pass.
 
-La relevancia de esta ficha concreta reside en la cuantización: se reduce la huella de pesos del backbone lingüístico aproximadamente 3–3,5 veces respecto a BF16, manteniendo el codificador visual sin cuantizar para preservar la fidelidad en tareas de visión y vídeo. Esto lo hace apto para despliegue en GPUs de gama media, aceleradores de borde y entornos con VRAM limitada, sin degradación reportada en benchmarks visuales como CV-Bench y Perception Test.
+La cuantización la ha realizado el usuario Vishva007 (el repo se titula internamente OpenTensorLab/d3-mini-W4A16-AutoRound) usando Intel AutoRound con una configuración orientada a producción: W4A16, grupo de 32, simétrico, 1.200 iteraciones y 512 muestras de calibración. El detalle técnico más relevante es que el codificador visual se mantiene sin cuantizar (quant_nontext_module=False), de modo que la torre de visión conserva precisión FP16/BF16 y evita la deriva en tareas de grounding visual.
 
-El modelo está pensado para routing semántico y clasificación zero-shot en pipelines de agentes y sistemas de enrutamiento (vLLM Semantic Router), donde la latencia de generación es un cuello de botella. Al emitir probabilidades en un solo paso, elimina la latencia de decodificación autoregresiva.
+El interés actual de esta ficha es doble: por un lado, documenta una técnica de cuantización (AutoRound) aplicada a un modelo de decisión multimodal poco habitual; por otro, permite desplegar el enrutador en GPUs de consumo o aceleradores de borde con una huella de pesos del backbone lingüístico reducida entre 3 y 3,5 veces respecto a BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (tag `qwen3_5`), con codificador visual y atención lineal opcional (flash-linear-attention); `custom_code` con API `system_one` |
-| Parametros totales | 1.541.787.136 (≈1,54B según safetensors) |
+| Arquitectura | Transformer multimodal (backbone de lenguaje con atención lineal opcional + torre de visión), etiquetada como qwen3_5 en los tags; modelo de decisión con API `system_one` |
+| Parametros totales | 1.541.787.136 (según safetensors) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada; la calibración usó `seqlen=4096` |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), group size 32, simétrica; codificador visual en FP16/BF16 |
+| Longitud de contexto | no disponible (la calibración usó seqlen 4096, no necesariamente el contexto máximo) |
+| Tipos de cuantizacion | W4A16: pesos 4 bits, activaciones 16 bits; grupo 32, simétrico; visión sin cuantizar (FP16/BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `transformers`), requiere `trust_remote_code=True` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 4,0 GB), compatible con transformers y con código remoto (`trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `vllm-sr/d3-mini` es un modelo fundacional de decisión multimodal de 4B parámetros. Su particularidad arquitectónica es que no genera tokens: recibe un `state` (texto, JSON, imágenes o vídeo) y un diccionario de preguntas tipadas (`choice`, `noul` —yes/no—, `score`) con criterios, y devuelve directamente las probabilidades de cada opción en un único forward pass. Esto lo diferencia de los LLM generativos y lo orienta a tareas de clasificación y enrutamiento. Incluye un codificador visual para imágenes y vídeo, y soporta atención lineal mediante `flash-linear-attention` como optimización opcional.
+El modelo base vllm-sr/d3-mini es un modelo de decisión multimodal de la familia Decision 3.0 (vLLM Semantic Router). Su diseño no es el de un LLM generativo: recibe un estado y un conjunto de preguntas tipadas (choice, noul —sí/no— y score) y devuelve, en un solo forward pass, probabilidades para cada opción. Los tags del repo lo etiquetan como qwen3_5, lo que sugiere un backbone derivado de la familia Qwen 3.5, con soporte opcional de flash-linear-attention para acelerar la atención lineal. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-Sobre el entrenamiento del modelo base no se proporcionan datos en la información disponible (número de tokens, composición del dataset, uso de RLHF/DPO). Lo que sí está documentado es el proceso de cuantización: AutoRound con 1200 iteraciones, 512 muestras de calibración, batch size 4, `seqlen` 4096, cuantización simétrica de grupo 32 y `quant_nontext_module=False` para mantener el encoder visual en precisión completa. Se habilitó `torch_compile` durante la calibración.
+Esta variante concreta es una cuantización post-entrenamiento con Intel AutoRound: W4A16, group size 32, simétrico, 1.200 iteraciones, 512 muestras de calibración, batch 4 y seqlen 4096, con torch.compile habilitado durante la calibración. La decisión de no cuantizar el módulo no textual (la torre de visión) es la innovación práctica clave: preserva la fidelidad del grounding visual y de vídeo a costa de no reducir esa parte de los pesos. El resultado es una reducción aproximada de 3 a 3,5 veces en la huella de pesos del backbone lingüístico frente a BF16.
 
 ## Capacidades
 
-- Clasificación zero-shot multimodal: evalúa texto, JSON, imágenes y clips de vídeo contra preguntas de decisión definidas por el usuario.
-- Preguntas de tipo `choice` (selección entre criterios), `noul` (sí/no) y `score` (puntuación ordinal sobre una lista de criterios).
-- Salida de probabilidades directas en un solo forward pass, sin generación autoregresiva de tokens.
-- Routing semántico: pensado para el vLLM Semantic Router (Decision 3.0).
-- Procesamiento de imágenes en múltiples formatos de entrada (rutas, URLs, objetos PIL, cadenas base64).
-- Procesamiento de vídeo (tag `video`), aunque los detalles de resolución y longitud no están disponibles.
-- Soporte de atención lineal opcional vía `flash-linear-attention`.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en el sentido de agentes generativos; su rol es el de componente de decisión dentro de un pipeline mayor.
+- Clasificación zero-shot y enrutamiento semántico: evalúa un estado contra criterios definidos en tiempo de inferencia sin reentrenamiento.
+- Preguntas de tipo choice (selección entre criterios), noul (sí/no) y score (puntuación ordinal sobre una lista de criterios).
+- Salida de probabilidades directas en un único forward pass, sin generación de tokens, lo que reduce latencia frente a esquemas de prompting generativo.
+- Procesamiento multimodal: acepta texto, JSON, imágenes (rutas, URLs, PIL o base64) y fragmentos de vídeo.
+- Grounding visual preservado por mantener el codificador de visión sin cuantizar.
+- API `system_one` con soporte de múltiples preguntas simultáneas en una misma llamada.
+- Integración con vLLM Semantic Router (vllm-semantic-router) como modelo de decisión.
+- Compatible con endpoints (`endpoints_compatible`) y con `device_map="auto"` para reparto automático.
+- Tool calling / function calling: no disponible (no es un modelo generativo de agentes).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y un conjunto de preguntas (`route`, `receipt`, `urgency`) y devuelve directamente a qué equipo asignarlo y con qué prioridad, sin coste de generación. Adecuado por su API `system_one` y su salida probabilística.
-- Triaje multimodal con adjuntos: un cliente envía una foto de un producto dañado y un recibo; el modelo evalúa la imagen junto con el texto y responde si el recibo lista el artículo y a qué equipo derivar. El encoder visual sin cuantizar preserva la fidelidad en esta tarea.
-- Moderación y clasificación de contenido: uso de preguntas `noul` para determinar si un texto o imagen cumple políticas, aprovechando la salida de probabilidad como señal de confianza.
-- Enrutamiento en pipelines de agentes: actuar como "router" que decide qué herramienta, modelo o subagente debe atender una consulta, reduciendo latencia frente a un LLM generativo que tendría que emitir tokens.
-- Análisis de vídeo para clasificación: evaluar clips contra criterios definidos (por ejemplo, presencia de un objeto o acción) en flujos de inspección o vigilancia, siempre que se respete la ventana de contexto del encoder visual.
-- Despliegue en borde o estaciones de trabajo con VRAM limitada: al reducir la huella de pesos 3–3,5× respecto a BF16, permite ejecutar clasificación multimodal en GPUs de consumo o aceleradores embebidos.
-- Scoring de calidad o urgencia: uso de preguntas `score` para asignar niveles ordinales (por ejemplo, "Routine / Soon / Today") sobre entradas de texto o imagen.
+- Enrutamiento de tickets de soporte: clasificar cada solicitud entrante en equipos (devoluciones, facturación, técnico) con preguntas de tipo choice, usando probabilidades para establecer umbrales de derivación y escalado.
+- Verificación documental con imágenes: comprobar si un recibo adjunto lista un producto concreto (pregunta noul) combinando el estado textual y la imagen, gracias a la torre de visión sin cuantizar.
+- Priorización por urgencia: asignar una puntuación ordinal (rutina, pronto, hoy) a cada petición para ordenar colas de trabajo en atención al cliente.
+- Moderación y filtrado previo: decidir sí/no si un contenido cumple políticas antes de enviarlo a un modelo generativo mayor, actuando como primera etapa barata del pipeline.
+- Clasificación de clips de vídeo: evaluar fragmentos de vídeo contra preguntas de decisión para etiquetado automático o triaje de contenido multimedia.
+- Despliegue en borde: ejecutar el enrutador en GPUs de consumo o aceleradores de baja memoria gracias a la reducción de pesos del backbone lingüístico, manteniendo la calidad visual.
+- Evaluación de JSON estructurado: validar si un payload cumple condiciones de negocio (campos presentes, rangos, categorías) mediante preguntas tipadas en lugar de reglas frágiles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. La model card afirma "zero degradation in visual QA benchmarks (CV-Bench, Perception Test)" respecto al modelo base, pero no se aportan cifras concretas, por lo que no se incluyen tablas comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma cero degradación en benchmarks de QA visual (CV-Bench, Perception Test) atribuida a la torre de visión sin cuantizar, pero no aporta cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 4,0 GB; con pesos W4A16 y encoder visual en FP16/BF16, la inferencia requiere aproximadamente 4–6 GB de VRAM para el backbone cuantizado más el codificador visual, según resolución de imagen y longitud de contexto (estimación, no dato oficial).
-- GPU recomendadas: no especificadas por el autor; por tamaño, cabría en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 y H100. El autor menciona "low-memory edge accelerators, discrete workstation GPUs, or embedded hardware".
-- Cabe en GPU de consumo: sí, previsiblemente en modelos con 8 GB o más, aunque no se confirma oficialmente.
-- Opciones de despliegue: `transformers` (requiere `transformers==5.17.0`, `trust_remote_code=True`), `auto-round`, `accelerate`, `device_map="auto"`; opcionalmente `flash-linear-attention`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para esta variante cuantizada.
-- Latencia y throughput: no disponibles. La ventaja declarada es la ausencia de decodificación autoregresiva, que reduce la latencia frente a modelos generativos.
+- VRAM estimada: el repo pesa 4,0 GB; con W4A16 y visión en FP16/BF16, la inferencia completa requiere aproximadamente 4-6 GB de VRAM, dependiendo de la resolución de imagen y del tamaño de lote.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; RTX 3060/4060, RTX 4090, A100 y H100 son válidas, aunque el modelo está pensado para aceleradores de borde y GPUs de estación de trabajo.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas de 6-8 GB o superiores.
+- Opciones de despliegue: transformers con `trust_remote_code=True` y `device_map="auto"`; AutoRound para recuantizar; flash-linear-attention opcional para acelerar la atención lineal. Compatibilidad con vLLM, llama.cpp u Ollama: no disponible.
+- Latencia y throughput: no disponibles; al no generar tokens, la latencia debería ser sustancialmente menor que la de un LLM generativo del mismo tamaño, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Notas |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vishva007/d3-mini-W4A16-AutoRound | ≈1,54B (repo base 4B) | no disponible | W4A16 (AutoRound) | Apache 2.0 | Variante cuantizada, encoder visual FP16 |
-| vllm-sr/d3-mini (base) | 4B (según model card) | no disponible | BF16 | Apache 2.0 (presumible) | Modelo original sin cuantizar |
-| Alternativas de clasificación zero-shot | no disponible | no disponible | no disponible | no disponible | No se identifican comparables directos en la información |
+| d3-mini-W4A16-AutoRound (esta ficha) | ~1,54 B | no disponible | Decisión multimodal cuantizado W4A16 | apache-2.0 | Hugging Face |
+| vllm-sr/d3-mini (base) | ~1,54 B (estimado) | no disponible | Decisión multimodal BF16 | no disponible | Hugging Face |
+| Modelos de clasificación zero-shot tipo BART-large-MNLI | ~0,4 B | 1024 tokens | Clasificación NLI solo texto | MIT | Hugging Face |
 
-No se dispone de información sobre modelos comparables de la misma categoría (decision models multimodales con salida probabilística) en las fuentes consultadas.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas; la comparativa anterior es estructural.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: solo emite probabilidades sobre preguntas predefinidas; no es adecuado para tareas generativas.
-- No se documentan sesgos conocidos ni evaluación de robustez del modelo base ni de la versión cuantizada.
-- Riesgo de alucinación: inherente a la clasificación probabilística; las probabilidades pueden ser altas en entradas ambiguas o fuera de distribución, sin mecanismo de abstención documentado.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
-- Longitud de contexto no especificada; la calibración usó 4096 tokens, lo que sugiere un límite práctico cercano, pero no confirmado.
-- La cuantización W4A16 puede introducir degradación en tareas de texto no evaluadas; el autor solo reporta preservación en benchmarks visuales.
-- Requiere `transformers==5.17.0` y `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; revisar antes de usar en producción.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `vllm-sr/d3-mini`.
-- La model card incluye enlaces de afiliado a RunPod; no afectan al modelo pero deben considerarse al evaluar la documentación.
-- Repositorio con 133 descargas y 0 likes: ecosistema muy pequeño, sin validación comunitaria amplia.
+- No es un modelo generativo: no produce texto libre ni admite conversación multi-turno; solo responde a preguntas de decisión predefinidas.
+- La model card no documenta sesgos, composición del dataset ni evaluación de alucinación; el riesgo de calibración deficiente en las probabilidades no está cuantificado.
+- Idiomas soportados no disponibles: no se puede asumir cobertura multilingüe sin validación.
+- El contexto máximo no está documentado; la calibración se hizo con seqlen 4096, lo que no garantiza ese límite en inferencia.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base vllm-sr/d3-mini, que no se indica.
+- Requiere `trust_remote_code=True` y transformers 5.17.0 según la model card; versiones distintas pueden romper la carga.
+- El repo incluye enlaces de afiliado a RunPod en la model card; no afectan al modelo pero conviene tenerlo en cuenta al leer la documentación.
+- El autor del repo (Vishva007) no coincide con el título interno de la model card (OpenTensorLab); verificar la procedencia antes de usarlo en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Vishva007/d3-mini-W4A16-AutoRound
-- Árbol de archivos: https://huggingface.co/Vishva007/d3-mini-W4A16-AutoRound/tree/main
+- Repositorio Hugging Face: https://huggingface.co/Vishva007/d3-mini-W4A16-AutoRound
 - Modelo base: https://huggingface.co/vllm-sr/d3-mini
-- AutoRound (Intel): https://github.com/intel/auto-round
-- RunPod (enlace de afiliado presente en la model card): https://runpod.io?ref=iabrlp7z
+- Intel AutoRound: https://github.com/intel/auto-round
+- vLLM Semantic Router: no disponible en la información proporcionada

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Aditya2302/yolov8x-speed-breaker",
+  "slug": "aditya2302-yolov8x-speed-breaker",
+  "author": "Aditya2302",
+  "url": "https://huggingface.co/Aditya2302/yolov8x-speed-breaker",
+  "created_at": "2026-11-15T10:01:20.000Z",
+  "updated_at": "2026-12-03T12:15:11.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "object-detection",
+    "yolov8",
+    "speed-breaker",
+    "rumbler",
+    "dataset:Aditya2302/speed-breaker-rumbler-dataset",
+    "license:agpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 136709690,
+  "storage_human": "137 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Simplify Global Multibanking in Treasury Operations",
+      "url": "https://trovata.io/blog/global-multibanking-in-treasury-operations",
+      "snippet": "Jan 12, 2024 · Tangible Benefits of Embracing Global Multibanking Speed and Real-Time Data With multibank platforms, companies …Read more"
+    }
+  ]
+}

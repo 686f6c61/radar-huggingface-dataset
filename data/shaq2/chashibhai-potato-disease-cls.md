@@ -2,74 +2,87 @@
 
 ## Resumen
 
-ChashiBhAI Potato Disease Classifier (v2) es un modelo de clasificación de imágenes diseñado para detectar enfermedades en hojas de patata, desarrollado por el usuario Shaq2 dentro de la colección ChashiBhAI de clasificadores on-device para agricultura. El modelo está construido sobre la arquitectura YOLO26-cls de Ultralytics y se distribuye convertido a TensorFlow Lite en precisión FP16, lo que permite su ejecución en dispositivos con recursos limitados, como teléfonos móviles o sistemas embebidos. Clasifica las hojas en tres categorías: tizón temprano, hoja sana y tizón tardío.
+ChashiBhAI Potato Disease Classifier (v2) es un modelo de clasificación de imágenes desarrollado por el usuario Shaq2 en Hugging Face, orientado a la detección de enfermedades en hojas de patata. El modelo parte de una arquitectura YOLO26-cls de Ultralytics y se distribuye convertido a TFLite en precisión FP16, lo que lo hace apto para inferencia en dispositivos con recursos limitados. Resuelve un problema concreto del ámbito agrícola: distinguir entre hoja sana, tizón temprano (Early Blight) y tizón tardío (Late Blight) en cultivos de patata, un caso de uso relevante en regiones como Bangladés, según indica el etiquetado del autor.
 
-La relevancia actual de este modelo radica en su enfoque práctico para la agricultura de precisión en Bangladesh, donde las enfermedades de la patata causan pérdidas significativas. Al ofrecer un modelo ligero y optimizado para inferencia en el dispositivo, facilita el diagnóstico rápido en campo sin necesidad de conexión a internet. El repositorio contiene los artefactos de la versión 2 en el subdirectorio `v2/`, mientras que los archivos de la raíz corresponden a la generación anterior. La licencia MIT permite su uso comercial y modificación sin restricciones.
+El modelo es deliberadamente compacto y especializado: clasifica la imagen completa en una de tres clases, sin detección de objetos ni localización de lesiones. Su entrada es un tensor NHWC de `[1, 640, 640, 3]` y su salida es un vector de `[1, 3]` con probabilidades softmax. No se trata de un modelo de lenguaje ni de un modelo multimodal general, sino de un clasificador visual de dominio estrecho pensado para despliegue en el borde (on-device).
+
+La relevancia actual del modelo reside en su formato de distribución: TFLite FP16 con pipeline de clasificación de Ultralytics permite integrarlo en aplicaciones móviles o sistemas embebidos de asistencia al agricultor sin depender de infraestructura de servidor. La información publicada es, sin embargo, muy escasa: no hay datos de entrenamiento, métricas de validación ni detalles sobre el dataset utilizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26-cls (Ultralytics) |
+| Arquitectura | YOLO26-cls (Ultralytics), clasificación de imágenes |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | FP16 (TFLite) |
-| Idiomas soportados | no disponible (etiquetas en ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | TFLite FP16 (única variante publicada) |
+| Idiomas soportados | no disponible (no aplica; las clases están en inglés) |
 | Licencia | MIT |
-| Formato de pesos | TFLite (FP16), tambien disponibles artefactos raiz (posiblemente formato Ultralytics) |
+| Formato de pesos | TFLite (entrada NHWC `[1, 640, 640, 3]`, salida `[1, 3]` softmax) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en YOLO26-cls, la variante de clasificacion de la familia YOLO26 de Ultralytics, que emplea una arquitectura de red neuronal convolucional optimizada para eficiencia computacional. La entrada es una imagen de 640x640 píxeles en formato NHWC (batch, height, width, channels) y la salida es un vector de 3 valores con softmax, indicando la probabilidad de cada clase: `Potato__Early_Blight`, `Potato__Healthy_Leaf` y `Potato__Late_Blight`. El preprocesado recomendado es un centre-crop de variante C, segun la convencion de Ultralytics.
+El modelo se basa en YOLO26-cls, la variante de clasificación de la familia YOLO26 de Ultralytics. Se trata de una red convolucional de clasificación de imagen completa, no de un detector: la salida es un vector de tres probabilidades correspondiente a las clases `Potato__Early_Blight`, `Potato__Healthy_Leaf` y `Potato__Late_Blight`. El autor distribuye únicamente el artefacto convertido a TFLite en FP16, con `nms: false`, lo que confirma que no hay etapa de detección ni supresión de no máximos.
 
-No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de epocas, el tamaño del lote ni si se aplicaron tecnicas de aumento de datos. Tampoco se mencionan procesos de RLHF o DPO, ya que es un modelo de vision supervisado. La conversion a TFLite FP16 sugiere un proceso de post-entrenamiento para reducir el tamaño del modelo y acelerar la inferencia en dispositivos moviles, aunque no se especifican los pasos exactos de cuantizacion ni el tamaño final del archivo.
+El preprocesado declarado es "variant C centre-crop", es decir, un recorte central de la imagen antes de redimensionar a 640×640. Este detalle es crítico para reproducir la inferencia: usar otro esquema de preprocesado (por ejemplo, letterbox o redimensionado directo) puede degradar las predicciones. No se especifican el número de imágenes de entrenamiento, la composición del dataset, si hubo aumento de datos ni si se aplicó ajuste fino desde pesos preentrenados de YOLO26. Tampoco se documenta ninguna innovación técnica adicional más allá de la propia conversión a TFLite FP16 para despliegue en el borde.
 
 ## Capacidades
 
-- Clasificacion de imagenes de hojas de patata en tres categorias: tizón temprano, hoja sana y tizón tardío.
-- Inferencia en el dispositivo (on-device) gracias al formato TFLite FP16, sin necesidad de conexion a internet.
-- Compatible con la libreria Ultralytics para cargar y ejecutar el modelo en Python.
-- No soporta tool calling, agentes, ni razonamiento multi-paso, al ser un modelo puramente discriminativo.
-- Capacidades multilingues: no aplica, ya que la salida son etiquetas en ingles; el modelo no procesa texto.
-- Sin modo de pensamiento ni generacion de texto.
+- Clasificación de imágenes de hojas de patata en tres clases: tizón temprano, hoja sana y tizón tardío.
+- Salida de probabilidades softmax por clase, apta para umbrales de confianza configurables en la aplicación.
+- Inferencia on-device gracias al formato TFLite FP16.
+- Entrada de imagen RGB de 640×640 con preprocesado de recorte central.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo de razonamiento (thinking), visión general, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Diagnostico en campo para agricultores: un agricultor puede fotografiar una hoja de patata con su telefono movil y obtener al instante la clasificacion de la enfermedad, gracias a la inferencia local del modelo TFLite. Esto permite una deteccion temprana y una actuacion rapida sin depender de conexion a internet.
-- Aplicacion movil de asesoria agricola: integrar el modelo en una app que, ademas de clasificar, ofrezca recomendaciones de tratamiento basadas en el resultado. El formato TFLite es ideal para su inclusion en aplicaciones Android o iOS.
-- Monitorizacion automatizada en invernaderos: usar camaras fijas conectadas a un sistema embebido (como Raspberry Pi) que capturen imagenes de plantas y ejecuten el modelo en tiempo real para alertar sobre brotes de tizón.
-- Herramienta educativa para estudiantes de agronomia: permitir a los alumnos practicar la identificacion de enfermedades de la patata con un modelo accesible y ligero, sin necesidad de infraestructura de servidores.
-- Integracion en sistemas de vision por computador para agricultura de precision: combinar la clasificacion con otros modelos (deteccion de objetos, segmentacion) para un analisis completo del estado del cultivo, aprovechando la compatibilidad con Ultralytics.
-- Validacion de tratamientos en investigacion: los investigadores pueden usar el modelo para evaluar rapidamente la eficacia de fungicidas comparando la proporcion de hojas sanas frente a enfermas en imagenes de ensayos de campo.
+- Aplicación móvil de diagnóstico en campo: el agricultor fotografía una hoja de patata y la app ejecuta el TFLite localmente para obtener la clase probable y una recomendación de tratamiento, sin necesidad de conexión a internet.
+- Sistema embebido en dron agrícola: integración del modelo en una placa de bajo consumo para clasificar imágenes capturadas durante el vuelo y generar mapas de incidencia de tizón por parcela.
+- Triaje en cooperativas agrícolas: clasificación rápida de muestras fotografiadas en la recepción de cultivos para derivar las sospechosas a un técnico fitosanitario.
+- Extensión agrícola en regiones con conectividad limitada: despliegue en dispositivos Android de bajo coste para técnicos de campo que necesitan una primera orientación diagnóstica.
+- Filtrado previo en pipelines de teledetección: usar el clasificador como etapa de descarte sobre recortes de imagen de parcelas antes de un análisis más costoso.
+- Material de formación y demostración: ejemplo docente de despliegue de un clasificador YOLO26-cls convertido a TFLite en un contexto de agricultura de precisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se proporcionan metricas como precision, recall, F1, ni comparaciones con otros modelos de clasificacion de enfermedades de patata.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye precisión, recall, F1, matriz de confusión ni métricas de validación sobre el conjunto de test.
 
 ## Requisitos de hardware
 
-- Al ser un modelo TFLite FP16, esta optimizado para ejecucion en CPU y GPU de dispositivos moviles y embebidos. No se especifica la VRAM necesaria, pero al tratarse de un clasificador ligero, se estima que puede ejecutarse en cualquier dispositivo con Android o iOS moderno.
-- GPU recomendadas: no disponible; se asume que la inferencia puede realizarse en CPU o con aceleracion por GPU movil (como Adreno o Mali).
-- No se requiere GPU de escritorio; es adecuado para edge devices.
-- Opciones de despliegue: TFLite Runtime, TensorFlow Lite Interpreter, y tambien se puede cargar con la libreria Ultralytics (aunque el formato principal es TFLite).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo TFLite FP16 de clasificación, está pensado para ejecutarse en CPU o aceleradores móviles (GPU integrada, NPU o DSP) más que en GPU de escritorio.
+- GPU recomendadas: no aplica para el artefacto TFLite; para reentrenamiento o exportación desde Ultralytics se requeriría una GPU con CUDA, pero no se especifica el modelo concreto.
+- Compatibilidad con GPU de consumo: el artefacto TFLite está orientado a dispositivos móviles y embebidos; no se documenta su ejecución en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: intérprete TensorFlow Lite (Android, iOS, Linux embebido), TensorFlow Lite Delegate para GPU/NPU, y el ecosistema Ultralytics para exportación y validación.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la misma categoria (clasificacion de enfermedades de patata con arquitectura YOLO26-cls). Existen otros modelos de clasificacion de enfermedades de plantas, como los basados en ResNet o EfficientNet, pero no se han encontrado datos suficientes para una comparacion objetiva.
+| Modelo | Arquitectura | Clases | Contexto/entrada | Licencia | Formato |
+|---|---|---|---|---|---|
+| ChashiBhAI Potato Disease Classifier (v2) | YOLO26-cls | 3 (patata) | Imagen 640×640 | MIT | TFLite FP16 |
+| Modelos de clasificación de enfermedades de cultivos en Hugging Face | no disponible | variable | no disponible | variable | no disponible |
+| Detectores YOLO genéricos de Ultralytics | YOLO (detección) | 80 COCO | Imagen variable | AGPL-3.0 / Enterprise | PyTorch, ONNX, TFLite |
+
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría. La comparación con detectores YOLO genéricos es solo orientativa: aquellos localizan objetos, mientras que este modelo clasifica la imagen completa.
 
 ## Limitaciones y advertencias
 
-- El modelo solo reconoce tres clases: tizón temprano, hoja sana y tizón tardío. No cubre otras enfermedades comunes de la patata como el virus del enrollado de la hoja o la sarna.
-- No se proporcionan datos de rendimiento (precision, recall, etc.), por lo que no se puede evaluar su fiabilidad en condiciones reales.
-- El preprocesado requiere un centre-crop de 640x640; si la imagen de entrada no se ajusta a este protocolo, los resultados pueden degradarse.
-- No se mencionan sesgos especificos, pero al ser un modelo entrenado probablemente con imagenes de Bangladesh, puede tener menor precision con variedades de patata o condiciones de cultivo de otras regiones.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo se ofrece sin garantias de exactitud; es recomendable validarlo con un conjunto de datos propio antes de usarlo en produccion.
-- No hay informacion sobre el tamaño del archivo TFLite ni sobre los requisitos minimos de memoria del dispositivo.
+- El modelo distingue solo tres clases; cualquier otra enfermedad, plaga o especie vegetal quedará forzada a una de ellas con una probabilidad softmax, lo que puede producir falsos positivos.
+- No se documentan métricas de validación ni tamaño del dataset, por lo que no es posible estimar su fiabilidad real en campo.
+- El preprocesado "variant C centre-crop" es obligatorio para reproducir el comportamiento esperado; otros esquemas pueden alterar las predicciones.
+- El sesgo geográfico es probable: el etiquetado menciona Bangladés y no se especifica la diversidad de variedades de patata, condiciones de iluminación ni fondo de las imágenes de entrenamiento.
+- Riesgo de alucinación en el sentido de clasificaciones confiadas pero erróneas: al ser un clasificador cerrado, siempre devuelve una de las tres clases con una probabilidad, sin mecanismo de rechazo.
+- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las obligaciones derivadas de Ultralytics YOLO26 si se reentrena o redistribuye el modelo base.
+- No apto para diagnóstico fitosanitario definitivo sin supervisión de un técnico; debe usarse como herramienta de apoyo.
+- El repositorio tiene 0.0 GB de tamaño declarado y los artefactos de la generación anterior pueden seguir en la raíz; hay que asegurarse de usar los archivos de `v2/`.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Shaq2/chashibhai-potato-disease-cls)
-- [Coleccion ChashiBhAI on-device disease classifiers](https://huggingface.co/collections/Shaq2/chashibhai-on-device-disease-classifiers)
-- [Modelo de arroz de la misma coleccion (referencia)](https://huggingface.co/Shaq2/chashibhai-rice-disease-cls)
+- Modelo en Hugging Face: https://huggingface.co/Shaq2/chashibhai-potato-disease-cls
+- Ultralytics (framework base): https://github.com/ultralytics/ultralytics
+- Documentación de Ultralytics: https://docs.ultralytics.com
+- TensorFlow Lite: https://www.tensorflow.org/lite

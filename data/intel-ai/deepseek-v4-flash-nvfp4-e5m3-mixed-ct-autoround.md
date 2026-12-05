@@ -2,64 +2,61 @@
 
 ## Resumen
 
-DeepSeek-V4-Flash-NVFP4-E5M3-Mixed-CT-AutoRound es un checkpoint cuantizado del modelo DeepSeek-V4-Flash, publicado por el equipo de Intel AI (intel-ai) mediante su herramienta AutoRound. El modelo aplica una cuantizacion mixta: NVFP4 con formato E5M3 para los expertos enrutados y MXFP8 para el resto de capas lineales originalmente en FP8, manteniendo la precision de origen en los tensores de mayor rango. El resultado es un checkpoint de aproximadamente 149.210 millones de parametros empaquetados en formato compressed-tensors, con un repositorio de 168,7 GB.
+DeepSeek-V4-Flash-NVFP4-E5M3-Mixed-CT-AutoRound es un checkpoint cuantizado del modelo DeepSeek-V4-Flash, publicado por Intel AI (intel-ai) mediante la herramienta AutoRound de Intel Neural Compressor. El modelo aplica una cuantizacion mixta que combina NVFP4 E5M3 para los expertos enrutados y MXFP8 para el resto de capas lineales originalmente en FP8, manteniendo la precision de origen en los tensores de mayor rango. El resultado se exporta en formato compressed-tensors, listo para su carga directa en vLLM con el plugin de Intel.
 
-La relevancia de esta publicacion radica en que demuestra que es posible reducir un modelo de gran tamano a 4 bits en sus componentes mas pesados (los expertos de una arquitectura MoE) sin perdida medible de rendimiento: la recuperacion media frente al modelo base supera el 99 % en la mayoria de benchmarks. El checkpoint esta pensado para despliegue en produccion con vLLM 0.33.0 y el plugin de Intel Neural Compressor, y ha sido validado en dos GPUs NVIDIA B200 con tensor parallelism de 2.
+El modelo base es un transformer de tipo Mixture of Experts (MoE) con 149.210.695.634 parametros totales, orientado a generacion de texto y razonamiento. Esta variante cuantizada es relevante porque reduce el peso del repositorio a 168,7 GB y permite servir el modelo en dos GPUs NVIDIA B200 con paralelismo tensorial de 2, manteniendo una recuperacion de rendimiento proxima al 100 % en la mayoria de benchmarks frente al modelo base sin cuantizar.
 
-La licencia es MIT, lo que facilita su uso comercial, y el checkpoint hereda las capacidades del modelo base DeepSeek-V4-Flash, incluyendo modo de razonamiento (thinking), generacion de codigo, matematicas y soporte de contexto largo. La cuantizacion se realizo con RTN (round-to-nearest) sin datos de calibracion y sin iteraciones de optimizacion, lo que simplifica la reproducibilidad del proceso.
+La cuantizacion emplea RTN (round-to-nearest) sin optimizacion ni datos de calibracion, lo que simplifica la reproducibilidad del proceso. El checkpoint hereda la licencia MIT del modelo base y esta pensado para despliegues en produccion que necesiten maximizar el throughput por GPU sin sacrificar de forma apreciable la calidad de las respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MoE (deepseek_v4), con expertos enrutados y expertos compartidos |
-| Parametros totales | 149.210.695.634 (segun safetensors) |
+| Arquitectura | Transformer Mixture of Experts (deepseek_v4) |
+| Parametros totales | 149.210.695.634 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada (la evaluacion uso un limite de generacion de 131.072 tokens) |
-| Tipos de cuantizacion | NVFP4 E5M3 (grupo 16) para expertos enrutados; MXFP8 (grupo 32) para capas lineales originalmente FP8; precision de origen para tensores de mayor rango; formato compressed-tensors |
+| Longitud de contexto | no disponible (la configuracion de servicio de ejemplo usa 8192 tokens; la evaluacion usa un limite de generacion de 131.072 tokens) |
+| Tipos de cuantizacion | NVFP4 E5M3 (grupo 16) para expertos enrutados; MXFP8 (grupo 32) para capas lineales originalmente FP8; precision de origen para tensores de mayor rango |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors con compressed-tensors (integracion via transformers y vLLM) |
+| Formato de pesos | safetensors en formato compressed-tensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4-Flash es un transformer con arquitectura de mezcla de expertos (MoE), identificado en Hugging Face con la arquitectura `deepseek_v4`. El checkpoint cuantizado conserva la estructura del modelo original: 43 capas por rango de tensor parallelism, con expertos enrutados, expertos compartidos y modulos auxiliares como `wo_a`, `compressor` e `indexer`. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponderia a la model card del modelo base, que no se incluye en la informacion proporcionada.
+El modelo base DeepSeek-V4-Flash es un transformer con arquitectura Mixture of Experts, tal como indica la etiqueta `deepseek_v4` y la presencia de capas `ffn.experts` en la configuracion de cuantizacion. La capa `wo_a` corresponde a la proyeccion de salida de la atencion, y el modelo incluye un modulo `compressor` con pesos `wgate` y `wkv`, asi como un `indexer` con `weights_proj`, lo que sugiere mecanismos de compresion de contexto y seleccion de indices en la atencion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
-La innovacion tecnica de este checkpoint es el esquema de cuantizacion mixta. Los expertos enrutados, que concentran la mayor parte de los parametros, se cuantizan a NVFP4 con formato E5M3 (5 bits de exponente, 3 de mantisa) y tamano de grupo 16, lo que reduce drasticamente el peso en memoria. El resto de capas lineales originalmente en FP8 (incluidos expertos compartidos y `wo_a`) se cuantizan a MXFP8 con grupo 32, y los tensores que ya estaban en mayor precision se mantienen intactos. El proceso usa RTN sin calibracion (`--model_free --disable_opt_rtn`), lo que evita dependencias de datos y acelera la generacion del checkpoint.
-
-En inferencia, el plugin de vLLM enruta los expertos por FP4 Marlin con cuantizacion de activaciones E5M3 y convierte `wo_a` de MXFP8 a BF16 en tiempo de carga para computo en CUDA. Esta conversion se controla con las variables de entorno `VLLM_PLUGINS=deepseek_v4_wo_a_bf16` y `VLLM_DEEPSEEK_V4_WO_A_BF16=1`.
+La innovacion tecnica de este checkpoint reside en la estrategia de cuantizacion mixta. Los expertos enrutados se cuantizan a NVFP4 E5M3 con tamano de grupo 16, lo que reduce el coste de almacenamiento y computo de la parte mas voluminosa del modelo. Las capas lineales que originalmente estaban en FP8 (incluidos los expertos compartidos y `wo_a`) se cuantizan a MXFP8 con grupo 32, y los tensores de mayor precision se mantienen en su formato original. El proceso usa RTN sin iteraciones de optimizacion ni datos de calibracion, y el checkpoint resultante se carga en vLLM mediante el plugin de Intel Neural Compressor, que enruta los expertos por FP4 Marlin con cuantizacion de activaciones E5M3 y convierte `wo_a` de MXFP8 a BF16 en tiempo de carga para inferencia en CUDA.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo thinking activable mediante `--reasoning-parser deepseek_v4` y `--default-chat-template-kwargs '{"thinking":true,"enable_thinking":true}'`.
-- Razonamiento matematico de nivel competitivo: los benchmarks reportados incluyen AIME26 (96,67), MATH-500 (96,80) y GSM8K (96,89).
-- Razonamiento cientifico y de conocimiento general: GPQA Diamond (85,76), MMLU (92,05), MMLU-Pro (85,76).
-- Generacion de codigo: el modelo base esta orientado a tareas de programacion, aunque la model card no desglosa resultados de HumanEval ni similares.
-- Soporte de tool calling y function calling: no se detalla explicitamente en la informacion proporcionada, aunque el pipeline `text-generation` y la integracion con vLLM permiten su uso en pipelines de agentes.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Contexto largo: la evaluacion se realizo con un limite de generacion de 131.072 tokens, lo que sugiere soporte de ventanas de contexto extensas, aunque la longitud exacta no se especifica.
-- Despliegue eficiente en precision mixta: el checkpoint esta disenado para servir en vLLM con tensor parallelism y cuantizacion compressed-tensors.
+- Generacion de texto y razonamiento multi-paso, con modo de pensamiento (thinking) habilitado por defecto en la configuracion de servicio de ejemplo.
+- Razonamiento matematico de nivel competitivo, evidenciado por los resultados en AIME26, MATH-500 y GSM8K.
+- Resolucion de preguntas de conocimiento general y cientifico (MMLU, MMLU-Pro, GPQA Diamond).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el modo thinking permite cadenas de razonamiento largas, con un limite de generacion evaluado de 131.072 tokens.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: modo thinking configurable mediante `--default-chat-template-kwargs` con las claves `thinking` y `enable_thinking`; parser de razonamiento `deepseek_v4` integrado en vLLM.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo puede resolver problemas de competicion (AIME, MATH-500) con puntuaciones superiores al 96 %, adecuado para tutoria automatizada, verificacion de demostraciones y generacion de problemas con solucion.
-- Atencion al cliente con contexto largo: la ventana de generacion de hasta 131.072 tokens permite gestionar conversaciones multi-turno con historial extenso y documentos adjuntos, manteniendo coherencia en dialogues largos.
-- Generacion de codigo en produccion: integrable en pipelines de CI/CD mediante vLLM como servidor OpenAI-compatible, con modo thinking para tareas de depuracion y refactorizacion compleja.
-- Analisis de documentos tecnicos y cientificos: el rendimiento en GPQA Diamond (85,76) y MMLU-Pro (85,76) lo hace adecuado para extraccion de informacion y respuesta a preguntas sobre literatura especializada.
-- Despliegue en infraestructura de gama alta con requisitos de eficiencia: la cuantizacion NVFP4 reduce el peso en memoria de los expertos, permitiendo servir un modelo de 149.000 millones de parametros en dos GPUs B200 con tensor parallelism de 2.
-- Evaluacion comparativa de tecnicas de cuantizacion: util como referencia para investigadores que estudian la recuperacion de rendimiento tras cuantizacion agresiva (4 bits) en arquitecturas MoE.
-- Sistemas de agentes con razonamiento multi-paso: el modo thinking y el parser de razonamiento de vLLM permiten construir agentes que planifican y ejecutan tareas secuenciales con trazas de razonamiento separadas.
+- Razonamiento matematico asistido: el modelo obtiene 96,67 en AIME26 y 96,89 en GSM8K tras la cuantizacion, por lo que es adecuado para tutoria matematica, verificacion de demostraciones y generacion de problemas resueltos con cadenas de razonamiento largas.
+- Generacion de codigo y analisis tecnico: aunque no se publican resultados de HumanEval en la informacion disponible, el rendimiento en MMLU-Pro (85,76) y GPQA Diamond (85,76) sugiere competencia en tareas tecnicas de nivel avanzado; puede integrarse en pipelines de revision de codigo o generacion de documentacion tecnica.
+- Investigacion cientifica asistida: la puntuacion en GPQA Diamond (85,76, recuperacion del 98,16 % respecto al base) lo hace util para responder preguntas de fisica, quimica y biologia a nivel de posgrado, con la salvedad de que requiere verificacion humana.
+- Despliegue en infraestructura limitada: al caber en dos GPUs B200 con paralelismo tensorial de 2 y usar cuantizacion NVFP4/MXFP8, permite servir un modelo de 149.000 millones de parametros en hardware de centro de datos sin necesidad de un cluster mayor.
+- Evaluacion comparativa de tecnicas de cuantizacion: sirve como referencia reproducible para medir la perdida de calidad de NVFP4 E5M3 frente a FP8/BF16, gracias a que el proceso RTN no usa calibracion y es determinista.
+- Servicio de chat con razonamiento extendido: la configuracion de vLLM con `--max-model-len 8192`, `--max-num-seqs 4` y chunked prefill permite atender conversaciones multi-turno con modo thinking en entornos de baja concurrencia.
+- Prototipado de agentes con contexto largo: el limite de generacion de 131.072 tokens usado en la evaluacion habilita tareas de resumen de documentos extensos y razonamiento sobre corpus grandes, siempre que la memoria de la GPU lo permita.
 
 ## Benchmarks y rendimiento
 
-Resultados de EvalScope con thinking habilitado y limite de generacion de 131.072 tokens. PIQA y HellaSwag usan accuracy; MMLU esta ponderado por numero de preguntas por materia; AIME26 usa 30 preguntas con 10 repeticiones y GPQA Diamond 198 preguntas con 5 repeticiones. La columna de recuperacion divide la puntuacion del checkpoint cuantizado entre la del modelo base.
+Resultados publicados en la model card. La evaluacion se realizo con EvalScope, thinking habilitado y un limite de generacion de 131.072 tokens. PIQA y HellaSwag usan exactitud (acc); MMLU es la media aritmetica de las 57 materias; AIME26 usa 30 preguntas con 10 repeticiones; GPQA Diamond usa 198 preguntas con 5 repeticiones. La recuperacion (recovery) divide la puntuacion cuantizada entre la del modelo base.
 
-| Benchmark | Modelo base | NVFP4 E5M3 Mixed | Recuperacion |
+| Benchmark | Modelo base | NVFP4 E5M3 mixto | Recuperacion |
 |---|---:|---:|---:|
 | AIME26 | 96,00 | 96,67 | 100,70 % |
 | GPQA Diamond | 87,37 | 85,76 | 98,16 % |
 | PIQA | 95,16 | 95,05 | 99,88 % |
-| MMLU | 91,86 | 92,05 | 100,21 % |
+| MMLU (media 57 materias) | 92,21 | 92,42 | 100,23 % |
 | MMLU-Pro | 85,37 | 85,76 | 100,46 % |
 | MATH-500 | 96,80 | 96,80 | 100,00 % |
 | HellaSwag | 86,34 | 86,02 | 99,63 % |
@@ -67,39 +64,37 @@ Resultados de EvalScope con thinking habilitado y limite de generacion de 131.07
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 168,7 GB en disco; en inferencia, el checkpoint se sirve con `--gpu-memory-utilization 0.75` sobre dos GPUs B200, lo que implica un consumo agregado de aproximadamente 135 GB de VRAM (0,75 × 2 × 180 GB). No se dispone de estimaciones para otras configuraciones.
-- GPUs recomendadas: NVIDIA B200 (validado con dos unidades y tensor parallelism de 2). No hay datos de validacion en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no disponible; el tamano del checkpoint (168,7 GB) y la necesidad de FP4 Marlin sugieren que no es viable en GPUs de consumo convencionales, pero no se ha publicado una prueba al respecto.
-- Opciones de despliegue: vLLM 0.33.0 con el plugin de Intel Neural Compressor (`benchmark/vllm-qdq-plugin`), PyTorch 2.14.0, Transformers 5.20.2, compressed-tensors 0.17.0 y FlashInfer 0.7.2.post1. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La configuracion de servicio usa `--max-num-seqs 4`, `--max-num-batched-tokens 4096`, `--block-size 256` y `--enable-chunked-prefill`.
-- Variables de entorno relevantes: `CUDA_VISIBLE_DEVICES=0,1`, `NCCL_NVLS_ENABLE=0`, `VLLM_WORKER_MULTIPROC_METHOD=spawn`, `VLLM_PLUGINS=deepseek_v4_wo_a_bf16`, `VLLM_DEEPSEEK_V4_WO_A_BF16=1`.
+- VRAM estimada para inferencia: el repositorio ocupa 168,7 GB en safetensors; con el plugin de vLLM y conversion de `wo_a` a BF16 en carga, se recomienda al menos 2 GPUs con 80 GB o mas cada una para el despliegue probado.
+- GPUs recomendadas: el smoke test oficial se ejecuto en dos NVIDIA B200 con paralelismo tensorial de 2. No se documenta compatibilidad con A100, H100 ni RTX 4090 en la informacion disponible.
+- Cabe en GPU consumer: no disponible; el tamano del checkpoint (168,7 GB) y la necesidad de tensor parallelism de 2 hacen improbable su despliegue en GPUs de consumo.
+- Opciones de despliegue: vLLM 0.33.0 con el plugin de Intel Neural Compressor (`benchmark/vllm-qdq-plugin`, revision probada `e6825b6`), PyTorch 2.14.0, Transformers 5.20.2, compressed-tensors 0.17.0 y FlashInfer 0.7.2.post1. No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. La configuracion de ejemplo usa `--max-num-seqs 4`, `--max-num-batched-tokens 4096`, `--gpu-memory-utilization 0.75` y `--block-size 256`, con CUDA graphs habilitados y FlashInfer autotune desactivado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| intel-ai/DeepSeek-V4-Flash-NVFP4-E5M3-Mixed-CT-AutoRound | 149.210.695.634 | no disponible | NVFP4 E5M3 + MXFP8 | MIT | Hugging Face (intel-ai) |
-| deepseek-ai/DeepSeek-V4-Flash (base) | no disponible en la informacion | no disponible | FP8 / BF16 original | no disponible en la informacion | Hugging Face (deepseek-ai) |
-| intel-ai/DeepSeek-V4-Flash-NVFP4-Mixed-CT-AutoRound | no disponible en la informacion | no disponible | NVFP4 mixto | no disponible en la informacion | Hugging Face (intel-ai) |
+| DeepSeek-V4-Flash-NVFP4-E5M3-Mixed-CT-AutoRound (este) | 149,2 mil millones | no disponible | NVFP4 E5M3 + MXFP8 mixto | MIT | Hugging Face, 109 descargas |
+| DeepSeek-V4-Flash (base) | 149,2 mil millones | no disponible | FP8 / BF16 de origen | MIT | Hugging Face |
+| DeepSeek-V4-Flash-NVFP4-Mixed-CT-AutoRound (referencia Intel) | 149,2 mil millones | no disponible | NVFP4 mixto | MIT | Hugging Face |
 
-La comparativa se limita a las variantes mencionadas en la model card. No se dispone de datos de otros modelos de la misma categoria (por ejemplo, otros MoE de ~150.000 millones de parametros) en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de modelos alternativos de otros autores. El checkpoint de referencia de Intel (NVFP4-Mixed) se usa como punto de comparacion en la evaluacion de recuperacion de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El checkpoint hereda las limitaciones del modelo base, incluida la generacion de contenido inexacto o sesgado; la model card lo advierte explicitamente.
-- La cuantizacion a 4 bits en los expertos puede degradar tareas no cubiertas por los benchmarks reportados; la recuperacion en GPQA Diamond cae al 98,16 %, la mas baja de la tabla.
-- No se especifican los idiomas soportados, por lo que no se puede garantizar un rendimiento multilingue homogeneo.
-- La longitud de contexto no se documenta; el limite de 131.072 tokens corresponde al ajuste de evaluacion, no necesariamente a la ventana nativa del modelo.
-- El despliegue requiere una version concreta de vLLM (0.33.0) y un plugin especifico de Intel Neural Compressor (revision `e6825b6`), lo que limita la portabilidad a otros stacks de inferencia.
-- La validacion se ha realizado exclusivamente en NVIDIA B200; no hay datos de compatibilidad con A100, H100 u otras GPUs.
-- El proceso de cuantizacion usa RTN sin calibracion, lo que puede ser suboptimo frente a tecnicas con datos de calibracion en dominios especializados.
-- Aunque la licencia es MIT, el uso comercial debe verificar tambien las condiciones del modelo base DeepSeek-V4-Flash, cuya licencia no se detalla en la informacion proporcionada.
+- Hereda las limitaciones del modelo base DeepSeek-V4-Flash, incluida la posibilidad de generar contenido inexacto o sesgado, segun la propia model card.
+- La cuantizacion NVFP4 E5M3 introduce una perdida de rendimiento medible: la recuperacion cae al 98,16 % en GPQA Diamond y al 99,63 % en HellaSwag, aunque en la mayoria de benchmarks se mantiene por encima del 99,8 %.
+- El proceso RTN sin calibracion no optimiza los pesos para un dataset concreto; puede haber degradacion adicional en dominios no cubiertos por los benchmarks publicados.
+- La evaluacion se realizo con thinking habilitado y un limite de generacion de 131.072 tokens; el rendimiento en modo no-thinking no se documenta.
+- El despliegue probado requiere dos GPUs B200 y el plugin especifico de Intel Neural Compressor; no se garantiza funcionamiento en otras configuraciones de hardware o versiones de vLLM.
+- La licencia MIT permite uso comercial, pero el usuario debe verificar las condiciones del modelo base y citar el trabajo de AutoRound (arXiv:2309.05516) segun corresponda.
+- No se dispone de informacion sobre sesgos especificos, idiomas soportados ni riesgos de alucinacion medidos para este checkpoint.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/intel-ai/DeepSeek-V4-Flash-NVFP4-E5M3-Mixed-CT-AutoRound
+- Hugging Face: https://huggingface.co/intel-ai/DeepSeek-V4-Flash-NVFP4-E5M3-Mixed-CT-AutoRound
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash
-- Repositorio AutoRound: https://github.com/intel/auto-round
-- Paper AutoRound (arXiv:2309.05516): https://arxiv.org/abs/2309.05516
-- Variante de referencia NVFP4 Mixed: https://huggingface.co/intel-ai/DeepSeek-V4-Flash-NVFP4-Mixed-CT-AutoRound
-- Plugin vLLM de Intel Neural Compressor: https://github.com/intel/neural-compressor/tree/main/benchmark/vllm-qdq-plugin
+- Checkpoint de referencia NVFP4-Mixed: https://huggingface.co/intel-ai/DeepSeek-V4-Flash-NVFP4-Mixed-CT-AutoRound
+- AutoRound (GitHub): https://github.com/intel/auto-round
+- Paper AutoRound (arXiv): https://arxiv.org/abs/2309.05516
+- Intel Neural Compressor (plugin vLLM): https://github.com/intel/neural-compressor
